@@ -8,9 +8,9 @@
 
 - `docs/NEXT_IMPLEMENTATION_PLAN.md`
 - `docs/data-pipeline-llm-node.md`
-- `docs/data-pipeline-current-state.md`
+- `docs/DATA_PIPELINE_M01_M03_CURRENT_STATE.md`
 
-2026-05-16 までの実装履歴、検証結果、次タスクの引き継ぎは `docs/DATA_PIPELINE_SESSION_HANDOFF.md` に集約しています。さらに、複数セッションを横断した問題、原因、対応、残課題、次にやることは `docs/DATA_PIPELINE_RETROSPECTIVE_2026-05-16.md` にまとめています。別セッションでは、まず handoff と retrospective を読み、その後に本書の実装方針と `docs/data-pipeline-current-state.md` の詳細を確認してください。
+2026-05-16 までの実装履歴、検証結果、次タスクの引き継ぎは `docs/DATA_PIPELINE_M01_M03_SESSION_HANDOFF.md` に集約しています。さらに、複数セッションを横断した問題、原因、対応、残課題、次にやることは `docs/DATA_PIPELINE_M01_M03_RETROSPECTIVE_2026-05-16.md` にまとめています。別セッションでは、まず handoff と retrospective を読み、その後に本書の実装方針と `docs/DATA_PIPELINE_M01_M03_CURRENT_STATE.md` の詳細を確認してください。
 
 結論は、LLM node を先に増やすのではなく、まず **Data Pipeline の品質、可観測性、説明可能性**を実装することです。`data_pipeline_run_steps.metadata` と `DataPipelineRunStepBody.metadata` を使う Month 1 の metadata 基盤、Month 2 の失敗処理、Month 3 の主要 runtime node と optional hardening は完了扱いです。snapshot / SCD2 / Gold publish の運用 UI と lineage / quality summary への接続も v1 として完了しました。さらに SCD2 の `deleteDetection=close_current` / `mark_deleted`、`sameValidFromPolicy=reject` / `latest_ingested_wins`、composite key 履歴 drilldown、SCD2 policy の Output 設定 UI、Gold publish history row から Data Pipeline run/output へ戻る deep link、publish run 作成時点の source run/output 参照永続化、既存 Gold publish run の backfill migration、frontend palette / node catalog の backend step catalog contract 化、保存済み pipeline の API schema 優先化、`validate` の行単位 `validation_status` / `validation_errors_json` と `quarantine` 連携も実装済みです。次は Month 4 の LLM node v1 に進みます。
 
@@ -35,7 +35,7 @@
 - Data Pipeline detail の Runs tab で run output と run step metadata summary を表示する。
 - Work table 一覧 API が columns を返すようになり、Inspector の上流列警告の誤検知を解消した。
 
-補足: Work table / Dataset の columns 取得と、hybrid node の runtime 出力列推論は別問題です。Work table 一覧 API により structured input の列候補は改善しましたが、`extract_text`、`schema_mapping`、`human_review`、`product_extraction` などが ClickHouse 中間 table に追加する列は、frontend Inspector 側でも別途推論する必要があります。2026-05-14 に `4757732 Fix data pipeline inspector column inference` と `bfcbb4a Align data pipeline inspector column inference` で代表 node の推論を backend materializer に合わせました。詳細な問題分析、原因、検証結果、今後の単一正本化方針は `docs/DATA_PIPELINE_UI_COLUMN_INFERENCE.md` にまとめています。
+補足: Work table / Dataset の columns 取得と、hybrid node の runtime 出力列推論は別問題です。Work table 一覧 API により structured input の列候補は改善しましたが、`extract_text`、`schema_mapping`、`human_review`、`product_extraction` などが ClickHouse 中間 table に追加する列は、frontend Inspector 側でも別途推論する必要があります。2026-05-14 に `4757732 Fix data pipeline inspector column inference` と `bfcbb4a Align data pipeline inspector column inference` で代表 node の推論を backend materializer に合わせました。詳細な問題分析、原因、検証結果、今後の単一正本化方針は `docs/DATA_PIPELINE_M03_UI_COLUMN_INFERENCE.md` にまとめています。
 
 Drive file input を含む pipeline の smoke 自動化は `0160678 Add data pipeline drive smoke` で実装済みです。
 
@@ -85,7 +85,7 @@ HaoHao の次の 6 か月は、機能数を増やすよりも、Drive / Dataset 
 
 Month 2 では `quality_report`、`confidence_gate`、`quarantine`、`human_review` を信頼できる失敗処理へつなげる計画です。したがって、Month 1 の metadata 基盤が先行しないと Month 2 の実装は安定しません。
 
-### data-pipeline-current-state.md から確認した現状
+### DATA_PIPELINE_M01_M03_CURRENT_STATE.md から確認した現状
 
 Data Pipeline は graph JSON、DAG validation、preview、run、schedule、structured path、hybrid path、複数 output をすでに持っています。
 
@@ -453,7 +453,7 @@ UI v1:
 
 ### Month 2: 失敗処理と人手確認
 
-詳細計画: `docs/DATA_PIPELINE_MONTH2_RELIABLE_FAILURE_HANDLING_PLAN.md`
+詳細計画: `docs/DATA_PIPELINE_M02_RELIABLE_FAILURE_HANDLING_PLAN.md`
 
 - `quality_report` と `confidence_gate` の metadata 保存を強化する。
 - Drive text / `extract_fields` / `extract_table`、Drive JSON / `schema_mapping`、Drive product extraction の低信頼結果は `confidence_gate` / `human_review` / review item queue へ接続済み。Drive file detail から該当 review item / pipeline run へ戻る導線も追加済み。

@@ -9,16 +9,16 @@
 詳細な設計背景は次を参照します。
 
 - 全体計画: `docs/NEXT_IMPLEMENTATION_PLAN.md`
-- Data Pipeline 実装計画: `docs/DATA_PIPELINE_IMPLEMENTATION_PLAN.md`
-- 現状メモ: `docs/data-pipeline-current-state.md`
-- セッション横断の振り返り: `docs/DATA_PIPELINE_RETROSPECTIVE_2026-05-16.md`
-- Month 2 詳細: `docs/DATA_PIPELINE_MONTH2_RELIABLE_FAILURE_HANDLING_PLAN.md`
-- Inspector 列推論問題: `docs/DATA_PIPELINE_UI_COLUMN_INFERENCE.md`
-- validation endpoint: `docs/DATA_PIPELINE_VALIDATION_ENDPOINT_PLAN.md`
+- Data Pipeline 実装計画: `docs/DATA_PIPELINE_M01_M03_IMPLEMENTATION_PLAN.md`
+- 現状メモ: `docs/DATA_PIPELINE_M01_M03_CURRENT_STATE.md`
+- セッション横断の振り返り: `docs/DATA_PIPELINE_M01_M03_RETROSPECTIVE_2026-05-16.md`
+- Month 2 詳細: `docs/DATA_PIPELINE_M02_RELIABLE_FAILURE_HANDLING_PLAN.md`
+- Inspector 列推論問題: `docs/DATA_PIPELINE_M03_UI_COLUMN_INFERENCE.md`
+- validation endpoint: `docs/DATA_PIPELINE_M03_VALIDATION_ENDPOINT_PLAN.md`
 
 ## 現在の結論
 
-Month 1 の品質 / 可観測性、Month 2 の信頼できる失敗処理、Month 3 の主要 runtime node と optional hardening は完了扱いです。2026-05-16 時点の詳細な振り返り、問題、原因、対応、未完了領域、次タスクは `docs/DATA_PIPELINE_RETROSPECTIVE_2026-05-16.md` に集約しました。
+Month 1 の品質 / 可観測性、Month 2 の信頼できる失敗処理、Month 3 の主要 runtime node と optional hardening は完了扱いです。2026-05-16 時点の詳細な振り返り、問題、原因、対応、未完了領域、次タスクは `docs/DATA_PIPELINE_M01_M03_RETROSPECTIVE_2026-05-16.md` に集約しました。
 
 2026-05-16 の追加 hardening として、保存済み pipeline の Inspector は backend validation / preview の `outputSchemas` を列候補の正本として扱うようにし、`validate` node は `validation_status` / `validation_errors_json` を行データ列として出せるようになりました。`quarantine` は `statusColumn` 未指定時に `validation_status` があればそれを優先し、`error` / `warning` を隔離対象にできます。
 

@@ -6,7 +6,7 @@
 
 Month 2 の目的は、Data Pipeline の失敗行、低信頼行、レビュー待ち行を通常 output から分離し、理由と履歴を追える状態にすることです。Month 1 で run step metadata、`profile`、`validate`、`quality_report`、`confidence_gate` の土台は完了済みです。Month 2 の `quarantine` node v1、失敗理由 metadata 強化、`human_review` の永続 review item / queue 入口、Drive / OCR / extraction 連携は実装済みです。
 
-この文書は Month 2 の実装を別セッションで開始するための詳細計画として作成しました。2026-05-14 時点で Month 2 の主要実装は完了済みです。現在は履歴として残し、Month 2 の判断根拠、完了条件、残課題を確認するために使います。直近の Month 3 / SCD2 / Gold publish まで含む引き継ぎは `docs/DATA_PIPELINE_SESSION_HANDOFF.md` を参照してください。
+この文書は Month 2 の実装を別セッションで開始するための詳細計画として作成しました。2026-05-14 時点で Month 2 の主要実装は完了済みです。現在は履歴として残し、Month 2 の判断根拠、完了条件、残課題を確認するために使います。直近の Month 3 / SCD2 / Gold publish まで含む引き継ぎは `docs/DATA_PIPELINE_M01_M03_SESSION_HANDOFF.md` を参照してください。
 
 ## Current State
 
@@ -22,7 +22,7 @@ Month 2 の目的は、Data Pipeline の失敗行、低信頼行、レビュー�
 - `quarantine` は `statusColumn` と `matchValues` で行を分離し、`outputMode=quarantine_only` / `pass_only` で別 Work table へ出力できる。
 - `human_review` は `review_status`、`review_queue`、`review_reason_json` を行データへ追加できる。`createReviewItems=true` の場合は永続 review item を作成し、Reviews tab、transition、comment API から扱える。
 - Data Pipeline smoke suite は JSON、Excel、text、quarantine、field review、product review scenario で run step metadata、quarantine output 分離、review item 作成、Drive file から review item への追跡を検証する。
-- Inspector の上流列 warning は、代表的な hybrid node について runtime 出力列と静的推論を同期済み。`extract_text -> quality_report` の `text, confidence` と、`schema_mapping(includeSourceColumns=true) -> human_review -> output` の `file_public_id` false positive は修正済み。詳細は `docs/DATA_PIPELINE_UI_COLUMN_INFERENCE.md` を参照する。
+- Inspector の上流列 warning は、代表的な hybrid node について runtime 出力列と静的推論を同期済み。`extract_text -> quality_report` の `text, confidence` と、`schema_mapping(includeSourceColumns=true) -> human_review -> output` の `file_public_id` false positive は修正済み。詳細は `docs/DATA_PIPELINE_M03_UI_COLUMN_INFERENCE.md` を参照する。
 
 残課題:
 

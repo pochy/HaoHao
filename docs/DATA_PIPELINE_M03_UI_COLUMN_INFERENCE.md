@@ -250,7 +250,7 @@ git diff --check
 
 中期:
 
-- 2026-05-14 に、preview 実行なしで `outputSchemas` と missing-column warnings を返す軽量 validation endpoint を追加した。詳細は `docs/DATA_PIPELINE_VALIDATION_ENDPOINT_PLAN.md` を参照する。
+- 2026-05-14 に、preview 実行なしで `outputSchemas` と missing-column warnings を返す軽量 validation endpoint を追加した。詳細は `docs/DATA_PIPELINE_M03_VALIDATION_ENDPOINT_PLAN.md` を参照する。
 - 2026-05-16 に、`dataPipelineStepCatalog` の全 step type が backend `inferOutputSchemas` で non-empty schema を返すことを `TestInferOutputSchemasCoversEveryCatalogStep` で固定した。これにより、step 追加時に backend validation schema の追随漏れを検出できる。
 - 保存済み pipeline では validation endpoint を missing-column warning の primary source とし、validation 未取得時は Inspector の local fallback warning を表示しない。local fallback は pipelinePublicId がない一時状態向けに残す。
 - 保存済み pipeline の列候補も backend `outputSchemas` を優先する。これにより、`extract_text`、`schema_mapping(includeSourceColumns=true)`、`human_review`、`product_extraction`、`snapshot_scd2`、`validate` などの runtime 出力列は、UI でも API schema を正本として扱う。

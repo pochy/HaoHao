@@ -23,11 +23,11 @@ frontend build では Monaco / Data Pipeline detail 周辺を中心に大きい 
 
 - 既存の foundation は作り直さない。OpenAPI 3.1、Monorepo、Go/Huma/Gin、Vue/Vite、PostgreSQL/sqlc、Redis、OpenFGA、ClickHouse、SeaweedFS、単一バイナリ配信はすでに実装済みの前提で進める。
 - 今後の中心は、Drive、Dataset、Data Pipeline、Medallion、Gold、Local Search、RAG です。
-- Data Pipeline は多くの node が catalog / UI に存在しますが、すべてが同じ深さで実行・監視できるわけではありません。Month 1 の品質・可観測性の土台、Month 2 の失敗処理 / review queue、Month 3 の主要 runtime node は実装済みです。直近の実装履歴と検証結果は `docs/DATA_PIPELINE_SESSION_HANDOFF.md` を参照してください。
+- Data Pipeline は多くの node が catalog / UI に存在しますが、すべてが同じ深さで実行・監視できるわけではありません。Month 1 の品質・可観測性の土台、Month 2 の失敗処理 / review queue、Month 3 の主要 runtime node は実装済みです。直近の実装履歴と検証結果は `docs/DATA_PIPELINE_M01_M03_SESSION_HANDOFF.md` を参照してください。
 - `DataPipelineRunStepBody.metadata` は API contract として使われ、`profile`、`validate`、`quality_report`、`confidence_gate`、`inputRows`、`samples`、`queryStats`、Runs tab 詳細、Data Pipeline smoke suite まで実装済みです。
-- Data Pipeline Inspector の上流列警告は、runtime 出力列と frontend 静的推論がずれると false positive になります。`4757732` と `bfcbb4a` で代表 node の推論は修正済みです。さらに `23ec2c6` で preview API が selected subgraph の `outputSchemas` を返すようになりました。2026-05-14 に軽量 validation endpoint の初期実装も追加し、preview 実行なしで backend schema / missing-column warnings を返せるようにしました。詳細は `docs/DATA_PIPELINE_UI_COLUMN_INFERENCE.md` と `docs/DATA_PIPELINE_VALIDATION_ENDPOINT_PLAN.md` を参照してください。
+- Data Pipeline Inspector の上流列警告は、runtime 出力列と frontend 静的推論がずれると false positive になります。`4757732` と `bfcbb4a` で代表 node の推論は修正済みです。さらに `23ec2c6` で preview API が selected subgraph の `outputSchemas` を返すようになりました。2026-05-14 に軽量 validation endpoint の初期実装も追加し、preview 実行なしで backend schema / missing-column warnings を返せるようにしました。詳細は `docs/DATA_PIPELINE_M03_UI_COLUMN_INFERENCE.md` と `docs/DATA_PIPELINE_M03_VALIDATION_ENDPOINT_PLAN.md` を参照してください。
 - SCD2 / snapshot Work table の運用 UI を追加しました。Work table preview で `valid_from`、`valid_to`、`is_current`、`change_hash` が揃う場合に SCD2 table として検出し、table 全体の current/history 件数、key 数、preview filter、key 単位履歴 drilldown を表示します。
-- Data Pipeline / SCD2 / Gold publish のセッション横断振り返りを `docs/DATA_PIPELINE_RETROSPECTIVE_2026-05-16.md` に追加しました。複数セッションで何を実装し、どの問題をどう解消し、何が残っているかはこの文書を最初に確認してください。
+- Data Pipeline / SCD2 / Gold publish のセッション横断振り返りを `docs/DATA_PIPELINE_M01_M03_RETROSPECTIVE_2026-05-16.md` に追加しました。複数セッションで何を実装し、どの問題をどう解消し、何が残っているかはこの文書を最初に確認してください。
 - Drive OCR、商品抽出、Local Search、pgvector、Drive RAG は主要な足場が動いています。次は broad な機能追加ではなく、評価、追跡、失敗理由、運用導線を強くします。
 - frontend は機能がかなり増え、Data Pipeline detail と Monaco editor の chunk が大きくなっています。運用前に code splitting を改善する余地があります。
 - AI coding 改善は一部だけ実装済みです。repo-local skill として `haohao-db-dev`、`haohao-drive-debug`、`supabase-postgres-best-practices` は使える状態です。さらに 2026-05-16 に `docs/AGENT_KNOWLEDGE_INDEX.md` を追加し、作業タイプ別の入口を整理しました。一方で RAG/OpenFGA/OpenAPI/frontend 専用 skill、smoke 結果を自動で docs / PR に反映する仕組みはまだありません。
@@ -42,9 +42,9 @@ frontend build では Monaco / Data Pipeline detail 周辺を中心に大きい 
 - `docs/CONCEPT.md`
 - `IMPL.md`
 - `FUTURE_FEATURES.md`
-- `docs/data-pipeline-current-state.md`
-- `docs/DATA_PIPELINE_SESSION_HANDOFF.md`
-- `docs/DATA_PIPELINE_RETROSPECTIVE_2026-05-16.md`
+- `docs/DATA_PIPELINE_M01_M03_CURRENT_STATE.md`
+- `docs/DATA_PIPELINE_M01_M03_SESSION_HANDOFF.md`
+- `docs/DATA_PIPELINE_M01_M03_RETROSPECTIVE_2026-05-16.md`
 - `docs/AGENT_KNOWLEDGE_INDEX.md`
 - `docs/data-pipeline-llm-node.md`
 - `docs/VECTOR_SEARCH_RAG_IMPLEMENTATION_PLAN.md`
@@ -53,6 +53,12 @@ frontend build では Monaco / Data Pipeline detail 周辺を中心に大きい 
 - `docs/HARNESS_ENGINEERING_ADOPTION_ANALYSIS.md`
 - `docs/TUTORIAL_P16_DRIVE_FEATURE_COMPLETION.md`
 - `docs/TUTORIAL_P19_DRIVE_LOCAL_OCR_PRODUCT_EXTRACTION.md`
+
+Data Pipeline の Month 1 から Month 3 までに作成・更新した文書は、ファイル名の先頭に対象範囲を付けています。
+
+- `DATA_PIPELINE_M01_M03_*`: Month 1 から Month 3 までの全体実装、現状、引き継ぎ、振り返り。
+- `DATA_PIPELINE_M02_*`: Month 2 の「信頼できる失敗処理」に特化した詳細計画。
+- `DATA_PIPELINE_M03_*`: Month 3 の hardening や UI / validation schema 関連の詳細計画。
 
 確認した主要コード領域:
 
@@ -301,11 +307,11 @@ AI coding / agent:
 
 Data Pipeline を触る場合:
 
-- `docs/data-pipeline-current-state.md`
-- `docs/DATA_PIPELINE_SESSION_HANDOFF.md`
-- `docs/DATA_PIPELINE_RETROSPECTIVE_2026-05-16.md`
-- `docs/DATA_PIPELINE_UI_COLUMN_INFERENCE.md`
-- `docs/DATA_PIPELINE_VALIDATION_ENDPOINT_PLAN.md`
+- `docs/DATA_PIPELINE_M01_M03_CURRENT_STATE.md`
+- `docs/DATA_PIPELINE_M01_M03_SESSION_HANDOFF.md`
+- `docs/DATA_PIPELINE_M01_M03_RETROSPECTIVE_2026-05-16.md`
+- `docs/DATA_PIPELINE_M03_UI_COLUMN_INFERENCE.md`
+- `docs/DATA_PIPELINE_M03_VALIDATION_ENDPOINT_PLAN.md`
 - `docs/data-pipeline.md`
 - `docs/data-pipeline-draft-run-preview.md`
 - `docs/data-pipeline-llm-node.md`
@@ -323,7 +329,7 @@ Dataset / Gold / Lineage を触る場合:
 
 - `FUTURE_FEATURES.md`
 - `docs/DATA_LINEAGE_DEPENDENCY_GRAPH.md`
-- `docs/data-pipeline-current-state.md` の ClickHouse / lineage 関連節
+- `docs/DATA_PIPELINE_M01_M03_CURRENT_STATE.md` の ClickHouse / lineage 関連節
 
 AI coding / agent 改善を触る場合:
 
@@ -367,7 +373,7 @@ AI coding / agent 改善を触る場合:
 
 ### Month 2: 信頼できる失敗処理
 
-詳細計画: `docs/DATA_PIPELINE_MONTH2_RELIABLE_FAILURE_HANDLING_PLAN.md`
+詳細計画: `docs/DATA_PIPELINE_M02_RELIABLE_FAILURE_HANDLING_PLAN.md`
 
 - `quality_report` と `confidence_gate` の metadata 保存を強化する。
 - `quarantine` node を追加し、失敗行・低信頼行を通常 output と分離する。

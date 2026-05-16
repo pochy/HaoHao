@@ -6,7 +6,7 @@
 
 Data Pipeline は、tenant ごとの Dataset / Work table / Drive file を入力にし、DAG 形式の graph を version 管理して、preview、manual run、schedule run を行う機能です。構造化データだけの graph は ClickHouse SQL に compile して実行し、Drive OCR や JSON / Excel extract などを含む graph は ClickHouse 上の中間テーブルへ materialize しながら実行する hybrid path に分岐します。
 
-2026-05-16 までの一連の実装セッションで追加した runtime node、SCD2 merge、Gold publish 導線、検証コマンドの短い引き継ぎは `docs/DATA_PIPELINE_SESSION_HANDOFF.md` にまとめています。複数セッションを横断した振り返り、問題、原因、対応、残課題、次にやることは `docs/DATA_PIPELINE_RETROSPECTIVE_2026-05-16.md` を参照してください。
+2026-05-16 までの一連の実装セッションで追加した runtime node、SCD2 merge、Gold publish 導線、検証コマンドの短い引き継ぎは `docs/DATA_PIPELINE_M01_M03_SESSION_HANDOFF.md` にまとめています。複数セッションを横断した振り返り、問題、原因、対応、残課題、次にやることは `docs/DATA_PIPELINE_M01_M03_RETROSPECTIVE_2026-05-16.md` を参照してください。
 
 ## この文書の読み方
 
@@ -252,7 +252,7 @@ Data Pipeline detail の Inspector は、選択 node の config が上流 step �
 4. downstream の `orderBy`、`columns`、`scoreColumns`、`reasonColumns`、`statusColumn` が false positive にならないこと。
 5. representative smoke または browser check で warning 文言が想定通りであること。
 
-詳細な調査記録、原因、対応済みコミット、検証結果、恒久対策は `docs/DATA_PIPELINE_UI_COLUMN_INFERENCE.md` にまとめています。
+詳細な調査記録、原因、対応済みコミット、検証結果、恒久対策は `docs/DATA_PIPELINE_M03_UI_COLUMN_INFERENCE.md` にまとめています。
 
 ## Node Details
 

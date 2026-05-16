@@ -19,8 +19,14 @@
 
 - `AGENTS.md`
 - `docs/NEXT_IMPLEMENTATION_PLAN.md`
-- `docs/DATA_PIPELINE_RETROSPECTIVE_2026-05-16.md`
-- `docs/DATA_PIPELINE_SESSION_HANDOFF.md`
+- `docs/DATA_PIPELINE_M01_M03_RETROSPECTIVE_2026-05-16.md`
+- `docs/DATA_PIPELINE_M01_M03_SESSION_HANDOFF.md`
+
+Data Pipeline docs の命名:
+
+- `DATA_PIPELINE_M01_M03_*`: Month 1 から Month 3 までの全体実装、現状、引き継ぎ、振り返り。
+- `DATA_PIPELINE_M02_*`: Month 2 の失敗処理 / review / quarantine 詳細。
+- `DATA_PIPELINE_M03_*`: Month 3 の UI schema / validation endpoint / hardening 詳細。
 
 共通コマンド:
 
@@ -43,10 +49,10 @@ npm --prefix frontend run build
 
 読む docs:
 
-- `docs/data-pipeline-current-state.md`
-- `docs/DATA_PIPELINE_IMPLEMENTATION_PLAN.md`
-- `docs/DATA_PIPELINE_RETROSPECTIVE_2026-05-16.md`
-- `docs/DATA_PIPELINE_VALIDATION_ENDPOINT_PLAN.md`
+- `docs/DATA_PIPELINE_M01_M03_CURRENT_STATE.md`
+- `docs/DATA_PIPELINE_M01_M03_IMPLEMENTATION_PLAN.md`
+- `docs/DATA_PIPELINE_M01_M03_RETROSPECTIVE_2026-05-16.md`
+- `docs/DATA_PIPELINE_M03_VALIDATION_ENDPOINT_PLAN.md`
 
 見るコード:
 
@@ -78,9 +84,9 @@ make smoke-data-pipeline-suite
 
 読む docs:
 
-- `docs/DATA_PIPELINE_UI_COLUMN_INFERENCE.md`
-- `docs/DATA_PIPELINE_VALIDATION_ENDPOINT_PLAN.md`
-- `docs/DATA_PIPELINE_RETROSPECTIVE_2026-05-16.md`
+- `docs/DATA_PIPELINE_M03_UI_COLUMN_INFERENCE.md`
+- `docs/DATA_PIPELINE_M03_VALIDATION_ENDPOINT_PLAN.md`
+- `docs/DATA_PIPELINE_M01_M03_RETROSPECTIVE_2026-05-16.md`
 
 見るコード:
 
@@ -111,9 +117,9 @@ git diff --check
 
 読む docs:
 
-- `docs/DATA_PIPELINE_RETROSPECTIVE_2026-05-16.md`
-- `docs/DATA_PIPELINE_SESSION_HANDOFF.md`
-- `docs/data-pipeline-current-state.md`
+- `docs/DATA_PIPELINE_M01_M03_RETROSPECTIVE_2026-05-16.md`
+- `docs/DATA_PIPELINE_M01_M03_SESSION_HANDOFF.md`
+- `docs/DATA_PIPELINE_M01_M03_CURRENT_STATE.md`
 
 見るコード:
 
@@ -146,8 +152,8 @@ npm --prefix frontend run build
 
 読む docs:
 
-- `docs/DATA_PIPELINE_RETROSPECTIVE_2026-05-16.md`
-- `docs/data-pipeline-current-state.md`
+- `docs/DATA_PIPELINE_M01_M03_RETROSPECTIVE_2026-05-16.md`
+- `docs/DATA_PIPELINE_M01_M03_CURRENT_STATE.md`
 - `docs/DATA_LINEAGE_DEPENDENCY_GRAPH.md`
 
 見るコード:
@@ -258,7 +264,7 @@ npm --prefix frontend run build
 読む docs:
 
 - `docs/RUNBOOK_OPERABILITY.md`
-- `docs/data-pipeline-current-state.md`
+- `docs/DATA_PIPELINE_M01_M03_CURRENT_STATE.md`
 
 使う skill:
 
@@ -288,7 +294,7 @@ go test ./backend/...
 読む docs:
 
 - `docs/TUTORIAL_P9_UI_PLAYWRIGHT_E2E.md`
-- `docs/DATA_PIPELINE_RETROSPECTIVE_2026-05-16.md`
+- `docs/DATA_PIPELINE_M01_M03_RETROSPECTIVE_2026-05-16.md`
 
 検証:
 
@@ -314,7 +320,7 @@ browser 確認:
 Data Pipeline:
 
 - Month 3 v1 と optional hardening は完了扱い。`mark_deleted` と `latest_ingested_wins` は実装済み。
-- SCD2 の概念、列の意味、HaoHao での `snapshot_scd2` / `scd2_merge` の違い、使いどころ、誤解しやすい点は `docs/data-pipeline-current-state.md` の「SCD2 を初めて読む人向けの説明」を参照する。
+- SCD2 の概念、列の意味、HaoHao での `snapshot_scd2` / `scd2_merge` の違い、使いどころ、誤解しやすい点は `docs/DATA_PIPELINE_M01_M03_CURRENT_STATE.md` の「SCD2 を初めて読む人向けの説明」を参照する。
 - `highest_source_priority_wins`、`highest_confidence_wins`、`manual_review_wins` などの追加 winner policy は業務要件が決まってから検討する。
 - output schema inference は保存済み pipeline の通常経路では backend validation / preview の `outputSchemas` を正本にする。frontend palette / node catalog は `/api/v1/data-pipelines/step-catalog` 取得へ移行済み。`frontend/src/utils/data-pipeline-step-output-schema.ts` は new draft / validation 未取得時の fallback として残る。
 - `validate` status column と quarantine 連携は実装済み。`validate` は `validation_status` / `validation_errors_json` を出し、`quarantine` は `statusColumn` 未指定時に `validation_status` を優先して `error` / `warning` を隔離対象にする。

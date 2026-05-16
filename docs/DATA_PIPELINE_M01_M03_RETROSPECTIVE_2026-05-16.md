@@ -15,7 +15,7 @@
 - どの検証を通したか。
 - 次に何をすべきか。
 
-短い引き継ぎは `docs/DATA_PIPELINE_SESSION_HANDOFF.md`、全体計画は `docs/NEXT_IMPLEMENTATION_PLAN.md`、詳細な現状メモは `docs/data-pipeline-current-state.md` を参照します。本書はそれらを横断した「ここまでの会話と作業のまとめ」です。
+短い引き継ぎは `docs/DATA_PIPELINE_M01_M03_SESSION_HANDOFF.md`、全体計画は `docs/NEXT_IMPLEMENTATION_PLAN.md`、詳細な現状メモは `docs/DATA_PIPELINE_M01_M03_CURRENT_STATE.md` を参照します。本書はそれらを横断した「ここまでの会話と作業のまとめ」です。
 
 ## 全体結論
 
@@ -390,14 +390,14 @@ make frontend-dev
 ## 別セッションで再開する手順
 
 1. `git status --short` で作業ツリーを見る。
-2. `docs/DATA_PIPELINE_SESSION_HANDOFF.md` を読む。
+2. `docs/DATA_PIPELINE_M01_M03_SESSION_HANDOFF.md` を読む。
 3. 本書の「現時点の API / metadata 正本」と「次にやること」を読む。
 4. 触る領域に応じて次を読む。
-   - Data Pipeline 実行: `docs/data-pipeline-current-state.md`
+   - Data Pipeline 実行: `docs/DATA_PIPELINE_M01_M03_CURRENT_STATE.md`
    - 全体計画: `docs/NEXT_IMPLEMENTATION_PLAN.md`
-   - Inspector 警告: `docs/DATA_PIPELINE_UI_COLUMN_INFERENCE.md`
-   - validation endpoint: `docs/DATA_PIPELINE_VALIDATION_ENDPOINT_PLAN.md`
-   - Month 2: `docs/DATA_PIPELINE_MONTH2_RELIABLE_FAILURE_HANDLING_PLAN.md`
+   - Inspector 警告: `docs/DATA_PIPELINE_M03_UI_COLUMN_INFERENCE.md`
+   - validation endpoint: `docs/DATA_PIPELINE_M03_VALIDATION_ENDPOINT_PLAN.md`
+   - Month 2: `docs/DATA_PIPELINE_M02_RELIABLE_FAILURE_HANDLING_PLAN.md`
 5. 実装後は最低限次を確認する。
 
 ```bash

@@ -179,7 +179,7 @@ sqlc query を変更しない場合でも、Huma response type を変えるた�
 - preview API が selected subgraph の `outputSchemas` を返すようになった。
 - Inspector は preview `outputSchemas` があればそれを優先する。
 - field review / product review smoke で代表 workflow の false positive が出ないことを確認した。
-- `docs/DATA_PIPELINE_UI_COLUMN_INFERENCE.md` に問題、原因、対応、今後を記録した。
+- `docs/DATA_PIPELINE_M03_UI_COLUMN_INFERENCE.md` に問題、原因、対応、今後を記録した。
 
 未完了:
 
