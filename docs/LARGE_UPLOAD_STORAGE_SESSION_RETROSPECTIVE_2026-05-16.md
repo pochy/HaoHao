@@ -36,6 +36,28 @@
 - 一時復旧: SeaweedFS volume の初期化、Docker build cache の削除、ClickHouse free space の回復。
 - 実装修正: Drive storage capacity error の分類、raw Drive route の application error logging、Dataset import の事前 disk check、staging import、失敗時 cleanup、outbox retry 抑制。
 
+## コミット要約
+
+この調査と恒久対応は、次のコミットとして保存しました。
+
+```text
+a8d69834793d106cd84918f42bcd693a719aecca
+Harden large upload storage handling
+CommitDate: 2026-05-19 00:45:58 +0900
+```
+
+Codex 履歴上は、2026-05-16 の session `019e30e4-3d09-7d53-aeb7-3e908668d7f6` で 13GB 級 Drive upload と `hacknernews.csv` Dataset import の調査、復旧、実装修正、ドキュメント化を行い、2026-05-19 に別 session で commit しました。
+
+commit に含めた主な変更:
+
+- Drive storage capacity error を `drive.storage_capacity_exhausted` / HTTP 507 として分類する。
+- raw Drive route の 5xx / 507 で `application_error` と stack trace を出す。
+- Dataset import 前に ClickHouse free space を確認する。
+- Dataset import を staging table に投入し、成功時だけ raw table に promote する。
+- Dataset import 失敗時は staging table を cleanup する。
+- import failure を business failure として扱い、outbox retry で同じ巨大 import を繰り返さない。
+- runbook、retrospective、knowledge index に調査順と判断基準を残す。
+
 ## セッションで起きたこと
 
 ### 最初の症状: 13GB 級 Drive upload が 500 になる
@@ -407,6 +429,13 @@ Dataset import:
 - `backend/internal/api/errors_test.go`
 - `backend/internal/service/s3_file_storage_test.go`
 - `backend/internal/service/dataset_service_test.go`
+
+commit 前に確認したコマンド:
+
+```bash
+go test ./backend/internal/api ./backend/internal/service
+git diff --cached --check
+```
 
 ## 残課題
 

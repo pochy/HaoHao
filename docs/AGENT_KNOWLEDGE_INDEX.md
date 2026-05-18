@@ -111,6 +111,20 @@ docker system df
 - ClickHouse の `Cannot reserve ... not enough space` は Docker Desktop の Linux VM disk 全体が埋まっている場合がある。
 - `docker system prune --volumes` は PostgreSQL / ClickHouse / SeaweedFS の dev data を消し得るため、安易に使わない。
 
+2026-05-19 の関連 commit:
+
+- `a8d69834793d106cd84918f42bcd693a719aecca` (`Harden large upload storage handling`)
+- Drive storage capacity error を HTTP 507 / `drive.storage_capacity_exhausted` に分類。
+- raw Drive route の 5xx / 507 で `application_error` と stack trace を出す。
+- Dataset import に ClickHouse free space 事前 check、staging table import、失敗時 cleanup、outbox retry 抑制を追加。
+
+関連変更の検証:
+
+```bash
+go test ./backend/internal/api ./backend/internal/service
+git diff --cached --check
+```
+
 ## Data Pipeline UI / Inspector を触る場合
 
 読む docs:

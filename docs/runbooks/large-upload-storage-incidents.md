@@ -64,6 +64,16 @@ send clickhouse batch: code: 243, message: Cannot reserve 25.20 MiB, not enough 
 - 失敗時は staging table を `DROP TABLE ... SYNC` で cleanup する。
 - import failure は business failure として扱い、outbox の自動 retry で同じ巨大 import を 8 回繰り返さない。
 
+この挙動は `a8d69834793d106cd84918f42bcd693a719aecca` (`Harden large upload storage handling`, 2026-05-19 00:45:58 +0900) で導入した。
+
+現行挙動を確認する場合は、まず以下を見る。
+
+- Drive error mapping: `backend/internal/api/drive_types.go`, `backend/internal/service/drive_errors.go`
+- raw Drive application error logging: `backend/internal/api/drive_files.go`, `backend/internal/api/errors.go`
+- SeaweedFS/S3 capacity classification: `backend/internal/service/s3_file_storage.go`
+- Dataset disk check / staging import / cleanup: `backend/internal/service/dataset_service.go`
+- config: `CLICKHOUSE_IMPORT_MIN_FREE_BYTES`, `CLICKHOUSE_IMPORT_DISK_AMPLIFICATION_FACTOR`
+
 ## Drive upload / SeaweedFS 調査
 
 ### 1. SeaweedFS log を同時刻で確認する
