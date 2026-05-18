@@ -643,7 +643,15 @@ func rawDriveActiveTenant(c *gin.Context, deps Dependencies, csrf bool) (service
 }
 
 func writeRawDriveError(c *gin.Context, err error) {
-	writeRawDriveProblem(c, driveProblemFromError(c.Request.Context(), err))
+	problem := driveProblemFromError(c.Request.Context(), err)
+	if problem.Status >= http.StatusInternalServerError {
+		operation := "raw drive request"
+		if path := c.FullPath(); strings.TrimSpace(path) != "" {
+			operation = c.Request.Method + " " + path
+		}
+		logApplicationError(c.Request.Context(), nil, operation, err)
+	}
+	writeRawDriveProblem(c, problem)
 }
 
 func writeRawDriveProblem(c *gin.Context, problem driveProblem) {

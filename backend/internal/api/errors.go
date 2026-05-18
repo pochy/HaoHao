@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"reflect"
+	"runtime/debug"
 	"strings"
 
 	"example.com/haohao/backend/internal/platform"
@@ -50,6 +51,7 @@ func logApplicationError(ctx context.Context, logger *slog.Logger, operation str
 		"operation", normalizedOperation(operation),
 		"error", safeErrorString(err),
 		"error_type", errorType(err),
+		"stack", string(debug.Stack()),
 	}
 	spanContext := trace.SpanContextFromContext(ctx)
 	if spanContext.IsValid() {

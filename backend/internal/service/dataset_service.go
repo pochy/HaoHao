@@ -25,6 +25,7 @@ import (
 
 	"github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
+	chproto "github.com/ClickHouse/clickhouse-go/v2/lib/proto"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -35,6 +36,8 @@ const (
 	DatasetSourceFilePurpose = "dataset_source"
 	datasetColumnType        = "Nullable(String)"
 	datasetInsertBatchSize   = 50000
+	datasetImportMinFree     = int64(1024 * 1024 * 1024)
+	datasetImportDiskFactor  = 3.0
 	datasetPreviewRowLimit   = 1000
 	datasetRowsPageLimit     = 250
 
@@ -69,6 +72,7 @@ var (
 	ErrInvalidDatasetInput                    = errors.New("invalid dataset input")
 	ErrUnsafeDatasetSQL                       = errors.New("unsafe dataset SQL")
 	ErrDatasetClickHouseNotReady              = errors.New("clickhouse is not configured")
+	ErrDatasetClickHouseInsufficientDisk      = errors.New("clickhouse has insufficient disk space for dataset import")
 	datasetExternalFunctionPattern            = regexp.MustCompile(`(?i)\b(file|url|s3|s3cluster|hdfs|hdfscluster|postgresql|mysql|mongodb|jdbc|odbc|remote|cluster)\s*\(`)
 	datasetTenantDBPattern                    = regexp.MustCompile(`(?i)\bhh_t_([0-9]+)_(raw|work|gold|gold_internal)\b`)
 	datasetBlockedDBPattern                   = regexp.MustCompile(`(?i)\b(system|information_schema|default)\s*\.`)
@@ -85,6 +89,8 @@ type DatasetClickHouseConfig struct {
 	QueryMaxMemoryBytes int64
 	QueryMaxRowsToRead  int64
 	QueryMaxThreads     int
+	ImportMinFreeBytes  int64
+	ImportDiskFactor    float64
 }
 
 type Dataset struct {
@@ -637,6 +643,9 @@ func (s *DatasetService) HandleImportRequested(ctx context.Context, tenantID, im
 	if job.Status == "completed" {
 		return nil
 	}
+	if job.Status == "failed" {
+		return nil
+	}
 	if _, err := s.queries.MarkDatasetImportJobProcessing(ctx, db.MarkDatasetImportJobProcessingParams{
 		ID:            job.ID,
 		OutboxEventID: pgtype.Int8{Int64: outboxEventID, Valid: outboxEventID > 0},
@@ -651,7 +660,8 @@ func (s *DatasetService) HandleImportRequested(ctx context.Context, tenantID, im
 	_, _ = s.queries.MarkDatasetImporting(ctx, dataset.ID)
 	result, err := s.importCSV(ctx, tenantID, dataset, job)
 	if err != nil {
-		return s.failImport(ctx, tenantID, job, dataset.ID, err)
+		_ = s.failImport(ctx, tenantID, job, dataset.ID, err)
+		return nil
 	}
 	errorSample, _ := json.Marshal(result.ErrorSample)
 	errorSummary := pgtype.Text{}
@@ -713,11 +723,21 @@ func (s *DatasetService) importCSV(ctx context.Context, tenantID int64, dataset 
 	if err := s.replaceDatasetColumns(ctx, dataset.ID, header, columns); err != nil {
 		return datasetImportResult{}, err
 	}
-	if err := s.recreateRawTable(ctx, dataset, columns); err != nil {
+	if err := s.ensureImportDiskCapacity(ctx, dataset, job); err != nil {
 		return datasetImportResult{}, err
 	}
+	stagingTable := datasetImportStagingTable(dataset, job)
+	if err := s.recreateDatasetTable(ctx, dataset.RawDatabase, stagingTable, columns); err != nil {
+		return datasetImportResult{}, err
+	}
+	promoted := false
+	defer func() {
+		if !promoted {
+			_ = s.dropDatasetTable(ctx, dataset.RawDatabase, stagingTable, true)
+		}
+	}()
 
-	insertSQL := datasetInsertSQL(dataset)
+	insertSQL := datasetInsertSQLForTable(dataset.RawDatabase, stagingTable)
 	batch, err := s.clickhouse.PrepareBatch(ctx, insertSQL)
 	if err != nil {
 		return datasetImportResult{}, fmt.Errorf("prepare clickhouse batch: %w", err)
@@ -759,7 +779,7 @@ func (s *DatasetService) importCSV(ctx context.Context, tenantID int64, dataset 
 		result.ValidRows++
 		if batch.Rows() >= datasetInsertBatchSize {
 			if err := batch.Send(); err != nil {
-				return result, fmt.Errorf("send clickhouse batch: %w", err)
+				return result, classifyDatasetClickHouseError("send clickhouse batch", err)
 			}
 			batch, err = s.clickhouse.PrepareBatch(ctx, insertSQL)
 			if err != nil {
@@ -769,11 +789,15 @@ func (s *DatasetService) importCSV(ctx context.Context, tenantID int64, dataset 
 	}
 	if batch.Rows() > 0 {
 		if err := batch.Send(); err != nil {
-			return result, fmt.Errorf("send clickhouse batch: %w", err)
+			return result, classifyDatasetClickHouseError("send clickhouse batch", err)
 		}
 	} else {
 		_ = batch.Abort()
 	}
+	if err := s.promoteDatasetImportTable(ctx, dataset, stagingTable); err != nil {
+		return result, err
+	}
+	promoted = true
 	return result, nil
 }
 
@@ -800,12 +824,16 @@ func (s *DatasetService) replaceDatasetColumns(ctx context.Context, datasetID in
 }
 
 func (s *DatasetService) recreateRawTable(ctx context.Context, dataset db.Dataset, columns []string) error {
+	return s.recreateDatasetTable(ctx, dataset.RawDatabase, dataset.RawTable, columns)
+}
+
+func (s *DatasetService) recreateDatasetTable(ctx context.Context, database, tableName string, columns []string) error {
 	defs := []string{"`__row_number` UInt64"}
 	for _, column := range columns {
 		defs = append(defs, fmt.Sprintf("%s %s", quoteCHIdent(column), datasetColumnType))
 	}
-	table := fmt.Sprintf("%s.%s", quoteCHIdent(dataset.RawDatabase), quoteCHIdent(dataset.RawTable))
-	if err := s.clickhouse.Exec(ctx, "DROP TABLE IF EXISTS "+table); err != nil {
+	table := fmt.Sprintf("%s.%s", quoteCHIdent(database), quoteCHIdent(tableName))
+	if err := s.dropDatasetTable(ctx, database, tableName, true); err != nil {
 		return fmt.Errorf("drop clickhouse raw table: %w", err)
 	}
 	query := fmt.Sprintf(
@@ -817,6 +845,68 @@ func (s *DatasetService) recreateRawTable(ctx context.Context, dataset db.Datase
 		return fmt.Errorf("create clickhouse raw table: %w", err)
 	}
 	return nil
+}
+
+func (s *DatasetService) promoteDatasetImportTable(ctx context.Context, dataset db.Dataset, stagingTable string) error {
+	raw := fmt.Sprintf("%s.%s", quoteCHIdent(dataset.RawDatabase), quoteCHIdent(dataset.RawTable))
+	staging := fmt.Sprintf("%s.%s", quoteCHIdent(dataset.RawDatabase), quoteCHIdent(stagingTable))
+	if err := s.dropDatasetTable(ctx, dataset.RawDatabase, dataset.RawTable, true); err != nil {
+		return fmt.Errorf("drop clickhouse raw table: %w", err)
+	}
+	if err := s.clickhouse.Exec(ctx, fmt.Sprintf("RENAME TABLE %s TO %s", staging, raw)); err != nil {
+		return classifyDatasetClickHouseError("promote clickhouse raw table", err)
+	}
+	return nil
+}
+
+func (s *DatasetService) ensureImportDiskCapacity(ctx context.Context, dataset db.Dataset, job db.DatasetImportJob) error {
+	sourceBytes := dataset.ByteSize
+	if sourceBytes <= 0 {
+		return nil
+	}
+	required := s.datasetImportRequiredFreeBytes(sourceBytes)
+	var free uint64
+	if err := s.clickhouse.QueryRow(ctx, "SELECT max(free_space) FROM system.disks").Scan(&free); err != nil {
+		return fmt.Errorf("check clickhouse disk capacity: %w", err)
+	}
+	if free >= uint64(required) {
+		return nil
+	}
+	return fmt.Errorf("%w: available_bytes=%d required_bytes=%d source_bytes=%d dataset_id=%d import_job_id=%d raw_table=%s.%s",
+		ErrDatasetClickHouseInsufficientDisk,
+		free,
+		required,
+		sourceBytes,
+		dataset.ID,
+		job.ID,
+		dataset.RawDatabase,
+		dataset.RawTable,
+	)
+}
+
+func (s *DatasetService) datasetImportRequiredFreeBytes(sourceBytes int64) int64 {
+	minFree := s.chConfig.ImportMinFreeBytes
+	if minFree <= 0 {
+		minFree = datasetImportMinFree
+	}
+	factor := s.chConfig.ImportDiskFactor
+	if factor <= 0 {
+		factor = datasetImportDiskFactor
+	}
+	required := int64(float64(sourceBytes) * factor)
+	if required < minFree {
+		return minFree
+	}
+	return required
+}
+
+func (s *DatasetService) dropDatasetTable(ctx context.Context, database, tableName string, sync bool) error {
+	table := fmt.Sprintf("%s.%s", quoteCHIdent(database), quoteCHIdent(tableName))
+	query := "DROP TABLE IF EXISTS " + table
+	if sync {
+		query += " SYNC"
+	}
+	return s.clickhouse.Exec(ctx, query)
 }
 
 func (s *DatasetService) CreateQueryJob(ctx context.Context, tenantID, userID int64, statement string) (DatasetQueryJob, error) {
@@ -4078,7 +4168,38 @@ func isDatasetCSVSource(filename, contentType string) bool {
 }
 
 func datasetInsertSQL(dataset db.Dataset) string {
-	return fmt.Sprintf("INSERT INTO %s.%s", quoteCHIdent(dataset.RawDatabase), quoteCHIdent(dataset.RawTable))
+	return datasetInsertSQLForTable(dataset.RawDatabase, dataset.RawTable)
+}
+
+func datasetInsertSQLForTable(database, tableName string) string {
+	return fmt.Sprintf("INSERT INTO %s.%s", quoteCHIdent(database), quoteCHIdent(tableName))
+}
+
+func datasetImportStagingTable(dataset db.Dataset, job db.DatasetImportJob) string {
+	suffix := strings.ReplaceAll(job.PublicID.String(), "-", "")
+	if suffix == "" {
+		suffix = strconv.FormatInt(job.ID, 10)
+	}
+	return dataset.RawTable + "__tmp_" + suffix
+}
+
+func classifyDatasetClickHouseError(operation string, err error) error {
+	if err == nil {
+		return nil
+	}
+	if isClickHouseInsufficientDiskError(err) {
+		return fmt.Errorf("%w: %s: %w", ErrDatasetClickHouseInsufficientDisk, operation, err)
+	}
+	return fmt.Errorf("%s: %w", operation, err)
+}
+
+func isClickHouseInsufficientDiskError(err error) bool {
+	var exception *chproto.Exception
+	if errors.As(err, &exception) && exception.Code == 243 {
+		return true
+	}
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "not enough space") || strings.Contains(message, "cannot reserve")
 }
 
 func quoteCHIdent(value string) string {

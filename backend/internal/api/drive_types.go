@@ -244,6 +244,10 @@ func driveStatusCode(err error) int {
 			return http.StatusRequestEntityTooLarge
 		case service.DriveErrorQuotaExceeded:
 			return http.StatusConflict
+		case service.DriveErrorStorageCapacity:
+			return http.StatusInsufficientStorage
+		case service.DriveErrorStorageUnavailable:
+			return http.StatusServiceUnavailable
 		case service.DriveErrorWorkspaceNotFound, service.DriveErrorParentFolderNotFound:
 			return http.StatusNotFound
 		case service.DriveErrorPermissionDenied:
@@ -256,6 +260,10 @@ func driveStatusCode(err error) int {
 	case errors.Is(err, service.ErrDriveInvalidInput), errors.Is(err, service.ErrInvalidFileInput):
 		return http.StatusBadRequest
 	case errors.Is(err, service.ErrDriveAuthzUnavailable):
+		return http.StatusServiceUnavailable
+	case errors.Is(err, service.ErrFileStorageCapacityExceeded):
+		return http.StatusInsufficientStorage
+	case errors.Is(err, service.ErrFileStorageUnavailable):
 		return http.StatusServiceUnavailable
 	case errors.Is(err, service.ErrDrivePermissionDenied), errors.Is(err, service.ErrDrivePolicyDenied):
 		return http.StatusForbidden
@@ -277,6 +285,10 @@ func driveErrorCode(err error) string {
 		return "drive.invalid_input"
 	case errors.Is(err, service.ErrDriveAuthzUnavailable):
 		return "drive.authorization_unavailable"
+	case errors.Is(err, service.ErrFileStorageCapacityExceeded):
+		return service.DriveErrorStorageCapacity
+	case errors.Is(err, service.ErrFileStorageUnavailable):
+		return service.DriveErrorStorageUnavailable
 	case errors.Is(err, service.ErrDrivePermissionDenied), errors.Is(err, service.ErrDrivePolicyDenied):
 		if errors.Is(err, service.ErrDrivePolicyDenied) {
 			return service.DriveErrorPolicyDenied
@@ -309,6 +321,8 @@ func driveErrorTitle(status int) string {
 		return "Drive file is too large"
 	case http.StatusServiceUnavailable:
 		return "Drive service unavailable"
+	case http.StatusInsufficientStorage:
+		return "Drive storage is full"
 	case http.StatusForbidden:
 		return "Drive access denied"
 	case http.StatusConflict:

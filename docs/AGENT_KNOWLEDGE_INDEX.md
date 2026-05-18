@@ -20,6 +20,7 @@
 - `AGENTS.md`
 - `docs/NEXT_IMPLEMENTATION_PLAN.md`
 - `docs/DATA_PIPELINE_M01_M03_RETROSPECTIVE_2026-05-16.md`
+- `docs/LARGE_UPLOAD_STORAGE_SESSION_RETROSPECTIVE_2026-05-16.md`
 - `docs/DATA_PIPELINE_M01_M03_SESSION_HANDOFF.md`
 
 Data Pipeline docs の命名:
@@ -79,6 +80,36 @@ make smoke-data-pipeline-suite
 - `data_pipeline_run_outputs.metadata` は output 成果物の summary。
 - ClickHouse の行データ列は後続 node が読む判定や注釈。
 - metadata と行データ列を混同しない。
+
+## 大容量 Upload / Storage 障害を調査する場合
+
+読む docs:
+
+- `docs/runbooks/large-upload-storage-incidents.md`
+- `docs/LARGE_UPLOAD_STORAGE_SESSION_RETROSPECTIVE_2026-05-16.md`
+- `docs/TUTORIAL_SEAWEEDFS_DRIVE_PLAN.md`
+- `docs/RUNBOOK_OBSERVABILITY.md`
+
+見る対象:
+
+- Drive upload: SeaweedFS log、`file_objects`、`backend/internal/api/drive_files.go`、`backend/internal/service/s3_file_storage.go`
+- Dataset import: `dataset_import_jobs`、`outbox_events`、ClickHouse `system.disks` / `system.parts`
+- Docker Desktop: `docker system df`、build cache、local volumes
+
+代表コマンド:
+
+```bash
+docker logs --tail 200 haohao-seaweedfs
+docker exec haohao-clickhouse df -h /var/lib/clickhouse /var/log/clickhouse-server /tmp
+docker exec haohao-clickhouse clickhouse-client --query "SELECT name, formatReadableSize(free_space) FROM system.disks"
+docker system df
+```
+
+注意:
+
+- Drive upload の 500 は API bug とは限らない。SeaweedFS の `No writable volumes` / `no free volumes left` を確認する。
+- ClickHouse の `Cannot reserve ... not enough space` は Docker Desktop の Linux VM disk 全体が埋まっている場合がある。
+- `docker system prune --volumes` は PostgreSQL / ClickHouse / SeaweedFS の dev data を消し得るため、安易に使わない。
 
 ## Data Pipeline UI / Inspector を触る場合
 

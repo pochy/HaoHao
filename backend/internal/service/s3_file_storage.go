@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,6 +16,7 @@ import (
 	awscfg "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/smithy-go"
 )
 
 type S3FileStorageConfig struct {
@@ -144,6 +146,9 @@ func (s *S3FileStorage) PutObject(ctx context.Context, key string, reader io.Rea
 	output, err := s.client.PutObject(ctx, input)
 	closeErr := temp.Close()
 	if err != nil {
+		if isS3StorageCapacityError(err) {
+			return StoredFile{}, fmt.Errorf("put s3 object: %w: %v", ErrFileStorageCapacityExceeded, err)
+		}
 		return StoredFile{}, fmt.Errorf("put s3 object: %w", err)
 	}
 	if closeErr != nil {
@@ -158,6 +163,29 @@ func (s *S3FileStorage) PutObject(ctx context.Context, key string, reader io.Rea
 		SHA256Hex: hex.EncodeToString(hasher.Sum(nil)),
 		ETag:      cleanS3ETag(aws.ToString(output.ETag)),
 	}, nil
+}
+
+func isS3StorageCapacityError(err error) bool {
+	if err == nil {
+		return false
+	}
+	var apiErr smithy.APIError
+	if errors.As(err, &apiErr) {
+		value := strings.ToLower(apiErr.ErrorCode() + " " + apiErr.ErrorMessage())
+		if strings.Contains(value, "no writable volumes") ||
+			strings.Contains(value, "no free volumes left") ||
+			strings.Contains(value, "not enough data nodes found") ||
+			strings.Contains(value, "volume full") ||
+			strings.Contains(value, "insufficient storage") {
+			return true
+		}
+	}
+	value := strings.ToLower(err.Error())
+	return strings.Contains(value, "no writable volumes") ||
+		strings.Contains(value, "no free volumes left") ||
+		strings.Contains(value, "not enough data nodes found") ||
+		strings.Contains(value, "volume full") ||
+		strings.Contains(value, "insufficient storage")
 }
 
 func (s *S3FileStorage) Open(ctx context.Context, key string) (FileReadCloser, error) {

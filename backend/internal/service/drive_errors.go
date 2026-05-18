@@ -3,12 +3,14 @@ package service
 import "errors"
 
 var (
-	ErrDriveAuthzUnavailable = errors.New("drive authorization unavailable")
-	ErrDrivePermissionDenied = errors.New("drive permission denied")
-	ErrDriveNotFound         = errors.New("drive resource not found")
-	ErrDriveInvalidInput     = errors.New("invalid drive input")
-	ErrDriveLocked           = errors.New("drive resource is locked")
-	ErrDrivePolicyDenied     = errors.New("drive policy denied")
+	ErrDriveAuthzUnavailable       = errors.New("drive authorization unavailable")
+	ErrDrivePermissionDenied       = errors.New("drive permission denied")
+	ErrDriveNotFound               = errors.New("drive resource not found")
+	ErrDriveInvalidInput           = errors.New("invalid drive input")
+	ErrDriveLocked                 = errors.New("drive resource is locked")
+	ErrDrivePolicyDenied           = errors.New("drive policy denied")
+	ErrFileStorageCapacityExceeded = errors.New("file storage capacity exceeded")
+	ErrFileStorageUnavailable      = errors.New("file storage unavailable")
 )
 
 const (
@@ -21,6 +23,8 @@ const (
 	DriveErrorPermissionDenied     = "drive.permission_denied"
 	DriveErrorPolicyDenied         = "drive.policy_denied"
 	DriveErrorQuotaExceeded        = "drive.quota_exceeded"
+	DriveErrorStorageCapacity      = "drive.storage_capacity_exhausted"
+	DriveErrorStorageUnavailable   = "drive.storage_unavailable"
 )
 
 type DriveCodedError struct {

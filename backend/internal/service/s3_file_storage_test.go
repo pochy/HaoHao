@@ -157,6 +157,36 @@ func TestS3FileStorageRejectsOversizedObjectBeforeUpload(t *testing.T) {
 	}
 }
 
+func TestS3FileStorageClassifiesSeaweedCapacityError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Content-Type", "application/xml")
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`<Error><Code>InternalError</Code><Message>No writable volumes and no free volumes left</Message></Error>`))
+	}))
+	defer server.Close()
+
+	storage, err := NewS3FileStorage(context.Background(), S3FileStorageConfig{
+		Endpoint:        server.URL,
+		Region:          "us-east-1",
+		Bucket:          "haohao-drive-dev",
+		AccessKeyID:     "test",
+		SecretAccessKey: "test",
+		ForcePathStyle:  true,
+	})
+	if err != nil {
+		t.Fatalf("NewS3FileStorage() error = %v", err)
+	}
+
+	_, err = storage.PutObject(context.Background(), "tenants/1/files/full.txt", strings.NewReader("hello"), 1024, ObjectPutOptions{})
+	if !errors.Is(err, ErrFileStorageCapacityExceeded) {
+		t.Fatalf("PutObject() error = %v, want ErrFileStorageCapacityExceeded", err)
+	}
+}
+
 func TestS3FileStoragePresignedURLs(t *testing.T) {
 	storage, err := NewS3FileStorage(context.Background(), S3FileStorageConfig{
 		Endpoint:        "http://127.0.0.1:8333",

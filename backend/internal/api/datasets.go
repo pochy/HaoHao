@@ -2388,6 +2388,12 @@ func toDatasetHTTPError(ctx context.Context, deps Dependencies, operation string
 		return huma.Error400BadRequest(err.Error())
 	case errors.Is(err, service.ErrDatasetClickHouseNotReady):
 		return huma.Error503ServiceUnavailable(err.Error())
+	case errors.Is(err, service.ErrDatasetClickHouseInsufficientDisk):
+		return &huma.ErrorModel{
+			Title:  "Dataset storage is full",
+			Status: http.StatusInsufficientStorage,
+			Detail: err.Error(),
+		}
 	default:
 		return toHTTPErrorWithLog(ctx, deps, operation, err)
 	}

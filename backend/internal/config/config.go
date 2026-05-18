@@ -130,6 +130,8 @@ type Config struct {
 	ClickHouseQueryMaxMemoryBytes        int64
 	ClickHouseQueryMaxRowsToRead         int64
 	ClickHouseQueryMaxThreads            int
+	ClickHouseImportMinFreeBytes         int64
+	ClickHouseImportDiskFactor           float64
 	LoginStateTTL                        time.Duration
 	SessionTTL                           time.Duration
 	CookieSecure                         bool
@@ -418,6 +420,8 @@ func Load() (Config, error) {
 		ClickHouseQueryMaxMemoryBytes:        positiveInt64(getEnvInt64("CLICKHOUSE_QUERY_MAX_MEMORY_BYTES", 1024*1024*1024), 1024*1024*1024),
 		ClickHouseQueryMaxRowsToRead:         positiveInt64(getEnvInt64("CLICKHOUSE_QUERY_MAX_ROWS_TO_READ", 100000000), 100000000),
 		ClickHouseQueryMaxThreads:            positiveInt(getEnvInt("CLICKHOUSE_QUERY_MAX_THREADS", 4), 4),
+		ClickHouseImportMinFreeBytes:         positiveInt64(getEnvInt64("CLICKHOUSE_IMPORT_MIN_FREE_BYTES", 1024*1024*1024), 1024*1024*1024),
+		ClickHouseImportDiskFactor:           positiveFloat64(getEnvFloat64("CLICKHOUSE_IMPORT_DISK_AMPLIFICATION_FACTOR", 3.0), 3.0),
 		LoginStateTTL:                        loginStateTTL,
 		SessionTTL:                           sessionTTL,
 		CookieSecure:                         getEnvBool("COOKIE_SECURE", false),
@@ -526,6 +530,13 @@ func positiveInt(value, fallback int) int {
 }
 
 func positiveInt64(value, fallback int64) int64 {
+	if value <= 0 {
+		return fallback
+	}
+	return value
+}
+
+func positiveFloat64(value, fallback float64) float64 {
 	if value <= 0 {
 		return fallback
 	}

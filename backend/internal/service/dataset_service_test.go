@@ -15,7 +15,10 @@ import (
 
 	"example.com/haohao/backend/internal/db"
 
+	"github.com/ClickHouse/clickhouse-go/v2/lib/column"
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
+	chproto "github.com/ClickHouse/clickhouse-go/v2/lib/proto"
+	"github.com/google/uuid"
 )
 
 type fakeDatasetColumnType struct {
@@ -92,8 +95,11 @@ func assignFakeScanValue(dest any, value any) {
 }
 
 type fakeDatasetClickHouseConn struct {
-	rows  driver.Rows
-	query string
+	rows     driver.Rows
+	row      driver.Row
+	query    string
+	execLog  []string
+	batchLog []string
 }
 
 func (f *fakeDatasetClickHouseConn) Contributors() []string { return nil }
@@ -105,17 +111,59 @@ func (f *fakeDatasetClickHouseConn) Query(_ context.Context, query string, _ ...
 	f.query = query
 	return f.rows, nil
 }
-func (f *fakeDatasetClickHouseConn) QueryRow(context.Context, string, ...any) driver.Row { return nil }
-func (f *fakeDatasetClickHouseConn) PrepareBatch(context.Context, string, ...driver.PrepareBatchOption) (driver.Batch, error) {
-	return nil, nil
+func (f *fakeDatasetClickHouseConn) QueryRow(_ context.Context, query string, _ ...any) driver.Row {
+	f.query = query
+	return f.row
 }
-func (f *fakeDatasetClickHouseConn) Exec(context.Context, string, ...any) error { return nil }
+func (f *fakeDatasetClickHouseConn) PrepareBatch(_ context.Context, query string, _ ...driver.PrepareBatchOption) (driver.Batch, error) {
+	f.batchLog = append(f.batchLog, query)
+	return &fakeDatasetBatch{}, nil
+}
+func (f *fakeDatasetClickHouseConn) Exec(_ context.Context, query string, _ ...any) error {
+	f.execLog = append(f.execLog, query)
+	return nil
+}
 func (f *fakeDatasetClickHouseConn) AsyncInsert(context.Context, string, bool, ...any) error {
 	return nil
 }
 func (f *fakeDatasetClickHouseConn) Ping(context.Context) error { return nil }
 func (f *fakeDatasetClickHouseConn) Stats() driver.Stats        { return driver.Stats{} }
 func (f *fakeDatasetClickHouseConn) Close() error               { return nil }
+
+type fakeDatasetRow struct {
+	values []any
+	err    error
+}
+
+func (f fakeDatasetRow) Err() error { return f.err }
+func (f fakeDatasetRow) Scan(dest ...any) error {
+	if f.err != nil {
+		return f.err
+	}
+	for i := range dest {
+		if i < len(f.values) {
+			assignFakeScanValue(dest[i], f.values[i])
+		}
+	}
+	return nil
+}
+func (f fakeDatasetRow) ScanStruct(any) error { return f.err }
+
+type fakeDatasetBatch struct {
+	rows int
+	sent bool
+}
+
+func (f *fakeDatasetBatch) Abort() error                  { return nil }
+func (f *fakeDatasetBatch) Append(...any) error           { f.rows++; return nil }
+func (f *fakeDatasetBatch) AppendStruct(any) error        { f.rows++; return nil }
+func (f *fakeDatasetBatch) Column(int) driver.BatchColumn { return nil }
+func (f *fakeDatasetBatch) Flush() error                  { return nil }
+func (f *fakeDatasetBatch) Send() error                   { f.sent = true; return nil }
+func (f *fakeDatasetBatch) IsSent() bool                  { return f.sent }
+func (f *fakeDatasetBatch) Rows() int                     { return f.rows }
+func (f *fakeDatasetBatch) Columns() []column.Interface   { return nil }
+func (f *fakeDatasetBatch) Close() error                  { return nil }
 
 func TestDatasetClickHouseSettingsEnableExternalSpill(t *testing.T) {
 	service := &DatasetService{chConfig: DatasetClickHouseConfig{
@@ -365,6 +413,65 @@ func TestDatasetInsertSQLUsesNativeBatchForm(t *testing.T) {
 	}
 	if statement != "INSERT INTO `hh_t_1_raw`.`ds_test`" {
 		t.Fatalf("datasetInsertSQL() = %q", statement)
+	}
+}
+
+func TestDatasetImportStagingTableUsesJobPublicID(t *testing.T) {
+	jobID := uuid.MustParse("019e30fe-87a6-75e6-9de7-ca446133b7cb")
+	got := datasetImportStagingTable(db.Dataset{RawTable: "ds_test"}, db.DatasetImportJob{ID: 9, PublicID: jobID})
+	want := "ds_test__tmp_019e30fe87a675e69de7ca446133b7cb"
+	if got != want {
+		t.Fatalf("datasetImportStagingTable() = %q, want %q", got, want)
+	}
+	statement := datasetInsertSQLForTable("hh_t_1_raw", got)
+	if statement != "INSERT INTO `hh_t_1_raw`.`ds_test__tmp_019e30fe87a675e69de7ca446133b7cb`" {
+		t.Fatalf("datasetInsertSQLForTable() = %q", statement)
+	}
+}
+
+func TestDatasetImportRequiredFreeBytesUsesConfiguredFactorAndMinimum(t *testing.T) {
+	service := &DatasetService{chConfig: DatasetClickHouseConfig{ImportDiskFactor: 2.5, ImportMinFreeBytes: 1000}}
+	if got, want := service.datasetImportRequiredFreeBytes(100), int64(1000); got != want {
+		t.Fatalf("small required = %d, want %d", got, want)
+	}
+	if got, want := service.datasetImportRequiredFreeBytes(1000), int64(2500); got != want {
+		t.Fatalf("large required = %d, want %d", got, want)
+	}
+}
+
+func TestEnsureImportDiskCapacityRejectsInsufficientFreeSpace(t *testing.T) {
+	conn := &fakeDatasetClickHouseConn{row: fakeDatasetRow{values: []any{uint64(2_000)}}}
+	service := &DatasetService{
+		clickhouse: conn,
+		chConfig:   DatasetClickHouseConfig{ImportDiskFactor: 3, ImportMinFreeBytes: 1_000},
+	}
+	err := service.ensureImportDiskCapacity(context.Background(),
+		db.Dataset{ID: 7, ByteSize: 1_000, RawDatabase: "hh_t_1_raw", RawTable: "ds_test"},
+		db.DatasetImportJob{ID: 11},
+	)
+	if !errors.Is(err, ErrDatasetClickHouseInsufficientDisk) {
+		t.Fatalf("ensureImportDiskCapacity() error = %v, want ErrDatasetClickHouseInsufficientDisk", err)
+	}
+	if !strings.Contains(err.Error(), "available_bytes=2000") || !strings.Contains(err.Error(), "required_bytes=3000") {
+		t.Fatalf("ensureImportDiskCapacity() error missing capacity details: %v", err)
+	}
+}
+
+func TestEnsureImportDiskCapacityAllowsSufficientFreeSpace(t *testing.T) {
+	conn := &fakeDatasetClickHouseConn{row: fakeDatasetRow{values: []any{uint64(3_000)}}}
+	service := &DatasetService{
+		clickhouse: conn,
+		chConfig:   DatasetClickHouseConfig{ImportDiskFactor: 3, ImportMinFreeBytes: 1_000},
+	}
+	if err := service.ensureImportDiskCapacity(context.Background(), db.Dataset{ByteSize: 1_000}, db.DatasetImportJob{}); err != nil {
+		t.Fatalf("ensureImportDiskCapacity() error = %v", err)
+	}
+}
+
+func TestClassifyDatasetClickHouseErrorMapsNotEnoughSpace(t *testing.T) {
+	err := classifyDatasetClickHouseError("send clickhouse batch", &chproto.Exception{Code: 243, Message: "Cannot reserve 25.20 MiB, not enough space"})
+	if !errors.Is(err, ErrDatasetClickHouseInsufficientDisk) {
+		t.Fatalf("classifyDatasetClickHouseError() = %v, want ErrDatasetClickHouseInsufficientDisk", err)
 	}
 }
 

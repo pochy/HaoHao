@@ -50,6 +50,7 @@ func TestInternalHTTPErrorLogsApplicationError(t *testing.T) {
 		`"request_id":"req-app"`,
 		`"operation":"listDatasetScopedQueryJobs"`,
 		`"error_type":"*pgconn.PgError"`,
+		`"stack":`,
 		`"sqlstate":"42703"`,
 		`"severity":"ERROR"`,
 		`"table":"dataset_query_jobs"`,

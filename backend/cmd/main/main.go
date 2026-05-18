@@ -182,6 +182,8 @@ func main() {
 		QueryMaxMemoryBytes: cfg.ClickHouseQueryMaxMemoryBytes,
 		QueryMaxRowsToRead:  cfg.ClickHouseQueryMaxRowsToRead,
 		QueryMaxThreads:     cfg.ClickHouseQueryMaxThreads,
+		ImportMinFreeBytes:  cfg.ClickHouseImportMinFreeBytes,
+		ImportDiskFactor:    cfg.ClickHouseImportDiskFactor,
 	})
 	datasetAuthorizationService := service.NewDatasetAuthorizationService(queries, openFGAClient, cfg.OpenFGA.Enabled, cfg.OpenFGA.FailClosed)
 	medallionCatalogService := service.NewMedallionCatalogService(queries, driveService, datasetService)
