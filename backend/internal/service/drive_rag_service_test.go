@@ -356,3 +356,14 @@ func TestDriveRAGRetryQueryPlanUsesMissingSignals(t *testing.T) {
 		t.Fatalf("retrievalQueries = %#v, want furniture retry query", retry.RetrievalQueries)
 	}
 }
+
+func TestDriveRAGFailureReasonIsStable(t *testing.T) {
+	reason := driveRAGFailureReason("no_citation", "citation_guard")
+	if reason.Code != "no_citation" || reason.Stage != "citation_guard" || reason.Message == "" || reason.Action == "" {
+		t.Fatalf("reason = %#v, want populated no_citation reason", reason)
+	}
+	fallback := driveRAGFailureReason("unknown", "retrieval")
+	if fallback.Code != "no_usable_context" || fallback.Stage != "retrieval" {
+		t.Fatalf("fallback = %#v, want no_usable_context", fallback)
+	}
+}

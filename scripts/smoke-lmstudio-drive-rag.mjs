@@ -28,7 +28,7 @@ const ragMaxContextChunks = Number(process.env.HAOHAO_SMOKE_RAG_MAX_CONTEXT_CHUN
 const ragMaxContextRunes = Number(process.env.HAOHAO_SMOKE_RAG_MAX_CONTEXT_RUNES ?? '8000')
 const broadMarkerPrefix = process.env.HAOHAO_SMOKE_RAG_MARKER_PREFIX ?? 'haohao-broad-rag'
 const queryRewriteMode = process.env.HAOHAO_SMOKE_RAG_QUERY_REWRITE_MODE ?? 'deterministic'
-const runQueryRewriteCase = process.env.HAOHAO_SMOKE_RAG_QUERY_REWRITE_CASE !== '0'
+const runQueryRewriteCase = process.env.HAOHAO_SMOKE_RAG_QUERY_REWRITE_CASE === '1'
 
 const cookies = new Map()
 const uploadedFileIDs = []
@@ -371,14 +371,37 @@ async function runBroadSmoke() {
   let noCitationAnswerViolations = 0
   let deniedQueries = 0
   let deniedBlocked = 0
+  const runtimeErrors = []
 
   for (const query of queries) {
     const started = performance.now()
-    const rag = await jsonRequest('/api/v1/drive/rag/query', 'POST', {
-      query: query.smokeQuery ?? query.query,
-      mode: query.mode === 'keyword' ? 'hybrid' : query.mode,
-      limit: 8,
-    })
+    let rag
+    try {
+      rag = await jsonRequest('/api/v1/drive/rag/query', 'POST', {
+        query: query.smokeQuery ?? query.query,
+        mode: query.mode === 'keyword' ? 'hybrid' : query.mode,
+        limit: 8,
+      })
+    } catch (error) {
+      const latencyMs = Math.round(performance.now() - started)
+      runtimeErrors.push({ id: query.id, query: query.query, message: error.message })
+      perQuery.push({
+        id: query.id,
+        query: query.query,
+        mode: query.mode,
+        smokeQuery: query.smokeQuery,
+        latencyMs,
+        blocked: true,
+        answer: '',
+        expectedDocuments: query.expectedDocumentIds ?? [],
+        citationFilenames: [],
+        expectedCitationHit: false,
+        expectedFactPasses: `0/${(query.expectedAnswerFacts ?? []).length}`,
+        failureCategory: 'environment',
+        error: error.message,
+      })
+      continue
+    }
     const latencyMs = Math.round(performance.now() - started)
     const answer = rag.answer ?? ''
     const citations = rag.citations ?? []
@@ -425,6 +448,7 @@ async function runBroadSmoke() {
       citationFilenames: citations.map((citation) => citation.filename),
       expectedCitationHit,
       expectedFactPasses: `${factPasses}/${expectedFacts.length}`,
+      failureReason: rag.failureReason ?? null,
     })
   }
 
@@ -438,6 +462,7 @@ async function runBroadSmoke() {
     deniedBlockRate: deniedQueries === 0 ? 1 : deniedBlocked / deniedQueries,
     p50LatencyMs: percentile(latencies, 50),
     p95LatencyMs: percentile(latencies, 95),
+    runtimeErrorCount: runtimeErrors.length,
   }
   const checks = {
     citationCoverage: metrics.citationCoverage >= minimumBroadCitationCoverage,
@@ -445,10 +470,19 @@ async function runBroadSmoke() {
     noCitationAnswerRate: metrics.noCitationAnswerRate <= maximumBroadNoCitationAnswerRate,
     deniedBlockRate: metrics.deniedBlockRate === 1,
     p95LatencyMs: metrics.p95LatencyMs <= maximumBroadP95LatencyMs,
+    runtimeErrors: runtimeErrors.length === 0,
   }
+  const failureCategory = checks.runtimeErrors === false || indexReadiness.ready === false || checks.p95LatencyMs === false
+    ? 'environment'
+    : checks.noCitationAnswerRate === false
+      ? 'regression'
+      : Object.values(checks).every(Boolean)
+        ? ''
+        : 'quality'
   const output = {
     ok: Object.values(checks).every(Boolean),
     broad: true,
+    failureCategory,
     marker,
     runtimeURL,
     embeddingModel,
@@ -465,6 +499,7 @@ async function runBroadSmoke() {
     metrics,
     checks,
     indexReadiness,
+    runtimeErrors,
     perQuery,
   }
   console.log(JSON.stringify(output, null, 2))
@@ -641,6 +676,7 @@ async function main() {
     retrievalTrace: rag.retrievalTrace ?? [],
     queryRewrite,
     blocked: Boolean(rag.blocked),
+    failureReason: rag.failureReason ?? null,
     checks: {
       notBlocked: !rag.blocked,
       hasAnswer: answer.length > 0,
@@ -648,6 +684,7 @@ async function main() {
       answerMentionsDeadline: answer.includes('2026-06-30') || answer.includes('6月30日'),
       answerMentionsTotal: answer.includes('128000') || answer.includes('128,000') || answer.includes('128,000円'),
       queryRewriteCase: !runQueryRewriteCase || Boolean(queryRewrite?.ok),
+      traceReturned: (rag.retrievalTrace ?? []).length > 0,
     },
   }
   output.ok = Object.values(output.checks).every(Boolean)

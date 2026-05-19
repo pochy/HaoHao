@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 
 import type { DriveFileBody, DriveItemBody, DrivePermissionBody, DriveRagAnswerBody, DriveRagCitationBody, DriveSearchResultBody } from '../api/generated/types.gen'
-import { toApiErrorMessage } from '../api/client'
+import { toApiErrorMessage, toApiErrorType } from '../api/client'
 import { queryDriveRAG } from '../api/drive'
 import ConfirmActionDialog from '../components/ConfirmActionDialog.vue'
 import DriveCommandBar from '../components/DriveCommandBar.vue'
@@ -185,6 +185,8 @@ const fileCount = computed(() => visibleItems.value.filter((item) => item.file).
 const folderCount = computed(() => visibleItems.value.filter((item) => item.folder).length)
 const ragCitations = computed(() => ragResult.value?.citations ?? [])
 const ragMatches = computed(() => ragResult.value?.matches ?? [])
+const ragRetrievalTrace = computed(() => ragResult.value?.retrievalTrace ?? [])
+const ragFailureReason = computed(() => ragResult.value?.failureReason ?? null)
 const driveTitle = computed(() => {
   if (trashMode.value) {
     return t('routes.driveTrash')
@@ -943,7 +945,7 @@ async function askDriveRag() {
       limit: 8,
     })
   } catch (error) {
-    ragError.value = toApiErrorMessage(error)
+    ragError.value = ragFailureMessageFromError(error)
   } finally {
     ragLoading.value = false
   }
@@ -951,6 +953,15 @@ async function askDriveRag() {
 
 function citationScoreLabel(item: DriveRagCitationBody) {
   return typeof item.score === 'number' ? item.score.toFixed(3) : '-'
+}
+
+function ragFailureMessageFromError(error: unknown) {
+  const type = toApiErrorType(error)
+  if (type.endsWith('drive.rag_policy_disabled')) return t('drive.rag.failure.ragPolicyDisabled')
+  if (type.endsWith('drive.rag_local_search_vector_disabled')) return t('drive.rag.failure.localSearchVectorDisabled')
+  if (type.endsWith('drive.rag_generation_runtime_disabled')) return t('drive.rag.failure.generationRuntimeDisabled')
+  if (type.endsWith('drive.rag_generation_runtime_unavailable')) return t('drive.rag.failure.generationRuntimeUnavailable')
+  return toApiErrorMessage(error)
 }
 
 async function clearDriveFilters() {
@@ -1253,6 +1264,12 @@ async function toggleStar(item: DriveItemBody) {
             <p class="drive-rag-answer-text">{{ ragResult.answer || t('drive.rag.noAnswer') }}</p>
           </div>
 
+          <div v-if="ragFailureReason" class="drive-rag-failure">
+            <strong>{{ ragFailureReason.message || t(`drive.rag.failure.${ragFailureReason.code}`) }}</strong>
+            <span class="cell-subtle">{{ ragFailureReason.stage }} / {{ ragFailureReason.code }}</span>
+            <p>{{ ragFailureReason.action }}</p>
+          </div>
+
           <div v-if="ragCitations.length > 0" class="drive-rag-citations">
             <h3>{{ t('drive.rag.citations') }}</h3>
             <article v-for="item in ragCitations" :key="item.citationId" class="drive-rag-citation">
@@ -1275,6 +1292,38 @@ async function toggleStar(item: DriveItemBody) {
                 <span class="cell-subtle">{{ t('drive.rag.score', { score: citationScoreLabel(item) }) }}</span>
               </li>
             </ul>
+          </details>
+
+          <details v-if="ragRetrievalTrace.length > 0" class="drive-rag-trace">
+            <summary>{{ t('drive.rag.trace', { count: ragRetrievalTrace.length }) }}</summary>
+            <div class="table-wrap">
+              <table class="data-table compact-table">
+                <thead>
+                  <tr>
+                    <th>{{ t('drive.rag.traceQuery') }}</th>
+                    <th>{{ t('drive.rag.traceIntent') }}</th>
+                    <th>{{ t('drive.rag.traceMode') }}</th>
+                    <th>{{ t('drive.rag.traceResults') }}</th>
+                    <th>{{ t('drive.rag.traceRetry') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(item, index) in ragRetrievalTrace" :key="`${item.query}-${index}`">
+                    <td>
+                      <strong>{{ item.query }}</strong>
+                      <span class="cell-subtle">{{ item.planSource || '-' }}</span>
+                    </td>
+                    <td>{{ item.intent || '-' }}</td>
+                    <td>{{ item.searchMode }}</td>
+                    <td>{{ item.resultCount }} / {{ item.mergedCount }}</td>
+                    <td>
+                      <span>{{ item.retry ? item.retryReason || 'retry' : '-' }}</span>
+                      <span v-if="item.missingSignals?.length" class="cell-subtle">{{ item.missingSignals.join(', ') }}</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </details>
         </div>
       </section>

@@ -14,17 +14,21 @@ var (
 )
 
 const (
-	DriveErrorFileRequired         = "drive.file_required"
-	DriveErrorInvalidMultipart     = "drive.invalid_multipart"
-	DriveErrorFilenameRequired     = "drive.filename_required"
-	DriveErrorFileTooLarge         = "drive.file_too_large"
-	DriveErrorWorkspaceNotFound    = "drive.workspace_not_found"
-	DriveErrorParentFolderNotFound = "drive.parent_folder_not_found"
-	DriveErrorPermissionDenied     = "drive.permission_denied"
-	DriveErrorPolicyDenied         = "drive.policy_denied"
-	DriveErrorQuotaExceeded        = "drive.quota_exceeded"
-	DriveErrorStorageCapacity      = "drive.storage_capacity_exhausted"
-	DriveErrorStorageUnavailable   = "drive.storage_unavailable"
+	DriveErrorFileRequired          = "drive.file_required"
+	DriveErrorInvalidMultipart      = "drive.invalid_multipart"
+	DriveErrorFilenameRequired      = "drive.filename_required"
+	DriveErrorFileTooLarge          = "drive.file_too_large"
+	DriveErrorWorkspaceNotFound     = "drive.workspace_not_found"
+	DriveErrorParentFolderNotFound  = "drive.parent_folder_not_found"
+	DriveErrorPermissionDenied      = "drive.permission_denied"
+	DriveErrorPolicyDenied          = "drive.policy_denied"
+	DriveErrorRAGPolicyDisabled     = "drive.rag_policy_disabled"
+	DriveErrorRAGVectorDisabled     = "drive.rag_local_search_vector_disabled"
+	DriveErrorRAGRuntimeDisabled    = "drive.rag_generation_runtime_disabled"
+	DriveErrorRAGRuntimeUnavailable = "drive.rag_generation_runtime_unavailable"
+	DriveErrorQuotaExceeded         = "drive.quota_exceeded"
+	DriveErrorStorageCapacity       = "drive.storage_capacity_exhausted"
+	DriveErrorStorageUnavailable    = "drive.storage_unavailable"
 )
 
 type DriveCodedError struct {

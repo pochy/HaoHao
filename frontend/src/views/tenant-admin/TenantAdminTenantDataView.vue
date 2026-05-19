@@ -48,6 +48,32 @@ const evidenceFilters = computed(() => ({
   decision: evidenceDecision.value === 'all' ? undefined : evidenceDecision.value,
   limit: 100,
 }))
+const localSearchJobSummary = computed(() => {
+  const counts = localSearchJobs.value.reduce<Record<string, number>>((acc, job) => {
+    acc[job.status] = (acc[job.status] ?? 0) + 1
+    return acc
+  }, {})
+  const latest = localSearchJobs.value[0]
+  return {
+    latestStatus: latest?.status ?? '-',
+    active: (counts.queued ?? 0) + (counts.processing ?? 0),
+    completed: counts.completed ?? 0,
+    failed: counts.failed ?? 0,
+    indexed: localSearchJobs.value.reduce((sum, job) => sum + (job.indexedCount ?? 0), 0),
+    skipped: localSearchJobs.value.reduce((sum, job) => sum + (job.skippedCount ?? 0), 0),
+    failedRows: localSearchJobs.value.reduce((sum, job) => sum + (job.failedCount ?? 0), 0),
+    latestError: latest?.lastError ?? '',
+  }
+})
+const evidenceSummary = computed(() => ({
+  total: evidenceItems.value.length,
+  accepted: evidenceItems.value.filter((item) => item.decision === 'accepted').length,
+  rejected: evidenceItems.value.filter((item) => item.decision === 'rejected').length,
+  tenantShared: evidenceItems.value.filter((item) => item.sharedScope === 'tenant').length,
+  private: evidenceItems.value.filter((item) => item.sharedScope === 'private').length,
+  materialized: evidenceItems.value.filter((item) => item.searchDocumentMaterialized).length,
+  notMaterialized: evidenceItems.value.filter((item) => !item.searchDocumentMaterialized).length,
+}))
 
 let refreshTimer: number | undefined
 
@@ -188,6 +214,24 @@ async function rebuildSchemaMappingSearchDocuments() {
     <p v-if="localSearchError" class="form-error">{{ localSearchError }}</p>
     <p v-if="localSearchMessage" class="form-success">{{ localSearchMessage }}</p>
 
+    <div class="metric-grid">
+      <div class="metric-tile">
+        <span>{{ t('tenantAdmin.metrics.latestStatus') }}</span>
+        <strong>{{ localSearchJobSummary.latestStatus }}</strong>
+        <small v-if="localSearchJobSummary.latestError">{{ localSearchJobSummary.latestError }}</small>
+      </div>
+      <div class="metric-tile">
+        <span>{{ t('tenantAdmin.metrics.activeJobs') }}</span>
+        <strong>{{ localSearchJobSummary.active }}</strong>
+        <small>{{ t('tenantAdmin.metrics.completedFailed', { completed: localSearchJobSummary.completed, failed: localSearchJobSummary.failed }) }}</small>
+      </div>
+      <div class="metric-tile">
+        <span>{{ t('tenantAdmin.metrics.indexedSkipped') }}</span>
+        <strong>{{ localSearchJobSummary.indexed }} / {{ localSearchJobSummary.skipped }}</strong>
+        <small>{{ t('tenantAdmin.metrics.failedRows', { count: localSearchJobSummary.failedRows }) }}</small>
+      </div>
+    </div>
+
     <div v-if="localSearchJobs.length > 0" class="table-wrap">
       <table class="data-table">
         <thead>
@@ -289,6 +333,24 @@ async function rebuildSchemaMappingSearchDocuments() {
         mappingExamples: rebuildResult.mappingExamplesIndexed,
       }) }}
     </p>
+
+    <div class="metric-grid">
+      <div class="metric-tile">
+        <span>{{ t('tenantAdmin.metrics.evidenceTotal') }}</span>
+        <strong>{{ evidenceSummary.total }}</strong>
+        <small>{{ t('tenantAdmin.metrics.acceptedRejected', { accepted: evidenceSummary.accepted, rejected: evidenceSummary.rejected }) }}</small>
+      </div>
+      <div class="metric-tile">
+        <span>{{ t('tenantAdmin.metrics.sharedPrivate') }}</span>
+        <strong>{{ evidenceSummary.tenantShared }} / {{ evidenceSummary.private }}</strong>
+        <small>{{ t('tenantAdmin.labels.tenantSharedPrivateHint') }}</small>
+      </div>
+      <div class="metric-tile">
+        <span>{{ t('tenantAdmin.metrics.materialized') }}</span>
+        <strong>{{ evidenceSummary.materialized }} / {{ evidenceSummary.notMaterialized }}</strong>
+        <small>{{ t('tenantAdmin.labels.schemaMappingMaterializedHint') }}</small>
+      </div>
+    </div>
 
     <div v-if="evidenceItems.length > 0" class="table-wrap">
       <table class="data-table">

@@ -54,7 +54,15 @@ type DriveRAGAnswerBody struct {
 	Citations      []DriveRAGCitationBody       `json:"citations"`
 	Matches        []DriveRAGCitationBody       `json:"matches"`
 	Blocked        bool                         `json:"blocked"`
+	FailureReason  *DriveRAGFailureReasonBody   `json:"failureReason,omitempty"`
 	RetrievalTrace []DriveRAGRetrievalTraceBody `json:"retrievalTrace,omitempty"`
+}
+
+type DriveRAGFailureReasonBody struct {
+	Code    string `json:"code"`
+	Stage   string `json:"stage"`
+	Message string `json:"message"`
+	Action  string `json:"action"`
 }
 
 type DriveRAGRetrievalTraceBody struct {
@@ -489,7 +497,20 @@ func toDriveRAGAnswerBody(result service.DriveRAGResult) DriveRAGAnswerBody {
 		Citations:      toDriveRAGCitationBodies(result.Citations),
 		Matches:        toDriveRAGCitationBodies(result.Matches),
 		Blocked:        result.Blocked,
+		FailureReason:  toDriveRAGFailureReasonBody(result.FailureReason),
 		RetrievalTrace: toDriveRAGRetrievalTraceBodies(result.RetrievalTrace),
+	}
+}
+
+func toDriveRAGFailureReasonBody(reason *service.DriveRAGFailureReason) *DriveRAGFailureReasonBody {
+	if reason == nil {
+		return nil
+	}
+	return &DriveRAGFailureReasonBody{
+		Code:    reason.Code,
+		Stage:   reason.Stage,
+		Message: reason.Message,
+		Action:  reason.Action,
 	}
 }
 

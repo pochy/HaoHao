@@ -2050,6 +2050,53 @@ components:
           minimum: 1
           type: integer
       type: object
+    DataPipelineStepCatalogBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/DataPipelineStepCatalogBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/DataPipelineStepCatalogItemBody"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
+    DataPipelineStepCatalogItemBody:
+      additionalProperties: false
+      properties:
+        category:
+          examples:
+            - example
+          type: string
+        labelKey:
+          examples:
+            - example
+          type: string
+        order:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        type:
+          examples:
+            - example
+          type: string
+      required:
+        - type
+        - category
+        - order
+        - labelKey
+      type: object
     DataPipelineUpdateBody:
       additionalProperties: false
       properties:
@@ -2628,6 +2675,10 @@ components:
           examples:
             - {}
           type: object
+        sourceDataPipelineRun:
+          $ref: "#/components/schemas/DatasetGoldSourcePipelineRunBody"
+          examples:
+            - support
         sourceWorkTablePublicId:
           examples:
             - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
@@ -7610,6 +7661,10 @@ components:
           type:
             - array
             - "null"
+        failureReason:
+          $ref: "#/components/schemas/DriveRAGFailureReasonBody"
+          examples:
+            - example
         matches:
           examples:
             - - example
@@ -7680,6 +7735,31 @@ components:
         - filePublicId
         - filename
         - snippet
+      type: object
+    DriveRAGFailureReasonBody:
+      additionalProperties: false
+      properties:
+        action:
+          examples:
+            - example
+          type: string
+        code:
+          examples:
+            - example
+          type: string
+        message:
+          examples:
+            - example
+          type: string
+        stage:
+          examples:
+            - example
+          type: string
+      required:
+        - code
+        - stage
+        - message
+        - action
       type: object
     DriveRAGQueryBody:
       additionalProperties: false
@@ -23645,6 +23725,65 @@ paths:
       summary: schema mapping の採用/却下履歴を記録する
       tags:
         - Data & Datasets
+  /api/v1/data-pipelines/step-catalog:
+    get:
+      description: |-
+        data pipeline step catalog を返す。
+
+        file metadata、dataset、work table、query job、export の管理に使う endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: listDataPipelineStepCatalog
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    items:
+                      - category: example
+                        labelKey: example
+                        order: 1
+                        type: example
+              schema:
+                $ref: "#/components/schemas/DataPipelineStepCatalogBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: data pipeline step catalog を返す
+      tags:
+        - Data & Datasets
   /api/v1/data-pipelines/{pipelinePublicId}:
     get:
       description: |-
@@ -26475,6 +26614,17 @@ paths:
                       publicationPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       rowCount: 1000
                       schemaSummary: {}
+                      sourceDataPipelineRun:
+                        completedAt: "2026-01-15T09:30:00Z"
+                        outputNodeId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        outputRowCount: 1000
+                        outputWriteMode: scd2_merge
+                        pipelineName: Acme
+                        pipelinePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        runPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        runStatus: completed
+                        scd2MergePolicy: current_only
+                        scd2UniqueKeys: []
                       sourceWorkTablePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       startedAt: "2026-01-15T09:30:00Z"
                       status: completed
@@ -34610,6 +34760,11 @@ paths:
                         resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         score: 42.5
                         snippet: example
+                    failureReason:
+                      action: example
+                      code: example
+                      message: example
+                      stage: example
                     matches:
                       - citationId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         filePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
@@ -36064,6 +36219,18 @@ paths:
                       publicationPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       rowCount: 1000
                       schemaSummary: {}
+                      sourceDataPipelineRun:
+                        completedAt: "2026-01-15T09:30:00Z"
+                        outputNodeId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        outputRowCount: 1000
+                        outputWriteMode: scd2_merge
+                        pipelineName: Acme
+                        pipelinePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        runPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        runStatus: completed
+                        scd2MergePolicy: current_only
+                        scd2UniqueKeys:
+                          - example
                       sourceWorkTablePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       startedAt: "2026-01-15T09:30:00Z"
                       status: completed
@@ -36200,6 +36367,18 @@ paths:
                       publicationPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       rowCount: 1000
                       schemaSummary: {}
+                      sourceDataPipelineRun:
+                        completedAt: "2026-01-15T09:30:00Z"
+                        outputNodeId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        outputRowCount: 1000
+                        outputWriteMode: scd2_merge
+                        pipelineName: Acme
+                        pipelinePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        runPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        runStatus: completed
+                        scd2MergePolicy: current_only
+                        scd2UniqueKeys:
+                          - example
                       sourceWorkTablePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       startedAt: "2026-01-15T09:30:00Z"
                       status: completed
@@ -36410,6 +36589,7 @@ paths:
                         publicationPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         rowCount: 1000
                         schemaSummary: {}
+                        sourceDataPipelineRun: {}
                         sourceWorkTablePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         startedAt: "2026-01-15T09:30:00Z"
                         status: completed
@@ -36492,6 +36672,30 @@ paths:
                     publicationPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                     rowCount: 1000
                     schemaSummary: {}
+                    sourceDataPipelineRun:
+                      completedAt: "2026-01-15T09:30:00Z"
+                      outputNodeId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                      outputRowCount: 1000
+                      outputWriteMode: scd2_merge
+                      pipelineName: Acme
+                      pipelinePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                      qualitySummary:
+                        confidenceNeedsReviewRows: 20
+                        confidencePassRows: 980
+                        failedRows: 0
+                        qualityColumns: 12
+                        qualityRows: 1000
+                        quarantinedRows: 20
+                        reviewItemCount: 1
+                        stepCount: 8
+                        validationErrors: 0
+                        validationWarnings: 1
+                        warningCount: 2
+                      runPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                      runStatus: completed
+                      scd2MergePolicy: current_only
+                      scd2UniqueKeys:
+                        - example
                     sourceWorkTablePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                     startedAt: "2026-01-15T09:30:00Z"
                     status: completed
@@ -36583,6 +36787,18 @@ paths:
                       publicationPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       rowCount: 1000
                       schemaSummary: {}
+                      sourceDataPipelineRun:
+                        completedAt: "2026-01-15T09:30:00Z"
+                        outputNodeId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        outputRowCount: 1000
+                        outputWriteMode: scd2_merge
+                        pipelineName: Acme
+                        pipelinePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        runPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        runStatus: completed
+                        scd2MergePolicy: current_only
+                        scd2UniqueKeys:
+                          - example
                       sourceWorkTablePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       startedAt: "2026-01-15T09:30:00Z"
                       status: completed

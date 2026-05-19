@@ -30,7 +30,15 @@ type DriveRAGResult struct {
 	Citations      []DriveRAGCitation
 	Matches        []DriveRAGCitation
 	Blocked        bool
+	FailureReason  *DriveRAGFailureReason
 	RetrievalTrace []DriveRAGRetrievalTrace
+}
+
+type DriveRAGFailureReason struct {
+	Code    string
+	Stage   string
+	Message string
+	Action  string
 }
 
 type DriveRAGCitation struct {
@@ -142,15 +150,24 @@ func (s *DriveService) QueryRAG(ctx context.Context, input DriveRAGQueryInput, a
 	if query == "" {
 		return DriveRAGResult{}, fmt.Errorf("%w: rag query is required", ErrDriveInvalidInput)
 	}
-	if s.tenantSettings == nil || s.localSearch == nil {
-		return DriveRAGResult{}, ErrDrivePolicyDenied
+	if s.tenantSettings == nil {
+		return DriveRAGResult{}, NewDriveCodedError(ErrDrivePolicyDenied, DriveErrorRAGPolicyDisabled, "Drive RAG policy is unavailable")
+	}
+	if s.localSearch == nil {
+		return DriveRAGResult{}, NewDriveCodedError(ErrDrivePolicyDenied, DriveErrorRAGVectorDisabled, "Drive local search service is unavailable")
 	}
 	policy, err := s.tenantSettings.GetDrivePolicy(ctx, input.TenantID)
 	if err != nil {
 		return DriveRAGResult{}, err
 	}
-	if !policy.RAG.Enabled || !policy.LocalSearch.VectorEnabled || policy.RAG.GenerationRuntime == "none" {
-		return DriveRAGResult{}, ErrDrivePolicyDenied
+	if !policy.RAG.Enabled {
+		return DriveRAGResult{}, NewDriveCodedError(ErrDrivePolicyDenied, DriveErrorRAGPolicyDisabled, "Drive RAG is disabled")
+	}
+	if !policy.LocalSearch.VectorEnabled {
+		return DriveRAGResult{}, NewDriveCodedError(ErrDrivePolicyDenied, DriveErrorRAGVectorDisabled, "Drive local search vector is disabled")
+	}
+	if policy.RAG.GenerationRuntime == "none" {
+		return DriveRAGResult{}, NewDriveCodedError(ErrDrivePolicyDenied, DriveErrorRAGRuntimeDisabled, "Drive RAG generation runtime is disabled")
 	}
 	mode := normalizeDriveSearchMode(input.Mode)
 	if mode == DriveSearchModeKeyword {
@@ -215,7 +232,12 @@ func (a *DriveRAGAgent) Run(ctx context.Context) (DriveRAGResult, error) {
 		matches = append(matches, item.Citation)
 	}
 	if len(contexts) == 0 {
-		return DriveRAGResult{Blocked: true, Matches: matches, RetrievalTrace: trace}, nil
+		return DriveRAGResult{
+			Blocked:        true,
+			Matches:        matches,
+			FailureReason:  a.noContextFailureReason(ctx),
+			RetrievalTrace: trace,
+		}, nil
 	}
 	provider := NewLocalGenerationProvider(a.policy.GenerationRuntime, a.policy.GenerationRuntimeURL)
 	generated, err := provider.Generate(ctx, GenerationRequest{
@@ -227,13 +249,18 @@ func (a *DriveRAGAgent) Run(ctx context.Context) (DriveRAGResult, error) {
 		JSONSchema:  driveRAGResponseFormat(),
 	})
 	if err != nil {
-		return DriveRAGResult{}, err
+		return DriveRAGResult{}, NewDriveCodedError(err, DriveErrorRAGRuntimeUnavailable, "Drive RAG generation runtime is unavailable")
 	}
 	answer, citations := validateDriveRAGGenerated(generated.Text, contexts)
 	if strings.TrimSpace(answer) == "" || len(citations) == 0 {
 		answer, citations = fallbackDriveRAGAnswer(contexts)
 		if strings.TrimSpace(answer) == "" || len(citations) == 0 {
-			return DriveRAGResult{Blocked: true, Matches: matches, RetrievalTrace: trace}, nil
+			return DriveRAGResult{
+				Blocked:        true,
+				Matches:        matches,
+				FailureReason:  driveRAGFailureReason("no_citation", "citation_guard"),
+				RetrievalTrace: trace,
+			}, nil
 		}
 	}
 	return DriveRAGResult{
@@ -242,6 +269,49 @@ func (a *DriveRAGAgent) Run(ctx context.Context) (DriveRAGResult, error) {
 		Matches:        matches,
 		RetrievalTrace: trace,
 	}, nil
+}
+
+func (a *DriveRAGAgent) noContextFailureReason(ctx context.Context) *DriveRAGFailureReason {
+	if a != nil && a.service != nil && a.service.localSearch != nil {
+		if jobs, err := a.service.localSearch.ListIndexJobs(ctx, a.input.TenantID, "", 20); err == nil {
+			for _, job := range jobs {
+				if job.Status == "queued" || job.Status == "processing" {
+					return driveRAGFailureReason("index_not_ready", "index")
+				}
+			}
+		}
+	}
+	return driveRAGFailureReason("no_usable_context", "retrieval")
+}
+
+func driveRAGFailureReason(code, stage string) *DriveRAGFailureReason {
+	reason := &DriveRAGFailureReason{Code: code, Stage: stage}
+	switch code {
+	case "rag_policy_disabled":
+		reason.Message = "Drive RAG is disabled for this tenant."
+		reason.Action = "Enable Drive RAG in Tenant Admin > Drive Policy."
+	case "local_search_vector_disabled":
+		reason.Message = "Local Search vector search is disabled for this tenant."
+		reason.Action = "Enable Local search vector and configure the embedding runtime."
+	case "generation_runtime_disabled":
+		reason.Message = "RAG generation runtime is disabled."
+		reason.Action = "Set the RAG generation runtime, URL, and model in Drive Policy."
+	case "generation_runtime_unavailable":
+		reason.Message = "The configured RAG generation runtime is unavailable."
+		reason.Action = "Check LM Studio or Ollama, runtime URL, and loaded generation model."
+	case "index_not_ready":
+		reason.Message = "Local Search indexing is still queued or processing."
+		reason.Action = "Wait for local search index jobs to complete, then retry the question."
+	case "no_citation":
+		reason.Message = "The answer was blocked because it did not contain usable citations."
+		reason.Action = "Retry with a more specific question or check whether the expected document appears in Hybrid search."
+	default:
+		reason.Code = "no_usable_context"
+		reason.Stage = "retrieval"
+		reason.Message = "RAG could not find usable Drive context."
+		reason.Action = "Rebuild Local Search and confirm the expected file appears in Semantic or Hybrid search."
+	}
+	return reason
 }
 
 func (a *DriveRAGAgent) retrieve(ctx context.Context, plan DriveRAGQueryPlan, retry *DriveRAGSufficiencyResult) ([]DriveSearchResult, []DriveRAGRetrievalTrace, error) {

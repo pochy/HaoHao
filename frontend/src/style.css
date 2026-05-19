@@ -5231,6 +5231,20 @@ code {
   line-height: 1.7;
 }
 
+.drive-rag-failure {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--warning) 28%, var(--border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--warning) 8%, var(--surface));
+}
+
+.drive-rag-failure p {
+  margin: 0;
+  color: var(--text);
+}
+
 .drive-rag-citations {
   display: grid;
   gap: 10px;
@@ -5260,6 +5274,12 @@ code {
 }
 
 .drive-rag-matches summary {
+  cursor: pointer;
+  color: var(--text-strong);
+  font-weight: 700;
+}
+
+.drive-rag-trace summary {
   cursor: pointer;
   color: var(--text-strong);
   font-weight: 700;

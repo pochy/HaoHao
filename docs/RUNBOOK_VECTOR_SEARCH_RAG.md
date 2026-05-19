@@ -11,11 +11,11 @@ Included:
 - schema mapping search document rebuild
 - embedding backfill / rebuild
 - tenant-gated enablement
+- Drive semantic / hybrid search rollout
+- Permission-filtered RAG rollout and smoke
 
 Not included:
 
-- Drive semantic / hybrid search rollout
-- Permission-filtered RAG rollout
 - production local LLM runtime sizing
 
 Those remain later phases.
@@ -284,6 +284,18 @@ If the UI shows `drive policy denied`, check the saved Drive Policy screen first
 - `Local search runtime`, `Local search runtime URL`, `Local search model`, and `Local search dimension=1024` are filled.
 - The policy was saved successfully before returning to `/drive/search`.
 
+Current RAG failures expose a structured reason in the Drive answer panel. Use the code first:
+
+| code | meaning | first action |
+| --- | --- | --- |
+| `rag_policy_disabled` | Drive RAG is disabled | Enable `Drive RAG` in Drive Policy |
+| `local_search_vector_disabled` | Vector search is disabled or unavailable | Enable `Local search vector` and embedding runtime |
+| `generation_runtime_disabled` | RAG generation runtime is `Disabled` | Set LM Studio or Ollama runtime, URL, and model |
+| `generation_runtime_unavailable` | The configured runtime did not answer | Check LM Studio / Ollama, proxy URL, and loaded model |
+| `index_not_ready` | Local Search jobs are still queued or processing | Wait for jobs to complete in Tenant Admin Data |
+| `no_usable_context` | Retrieval produced no usable Drive context | Rebuild Local Search and verify Semantic / Hybrid search |
+| `no_citation` | Citation guard blocked the answer | Check generation JSON/citation output and retrieved matches |
+
 If the policy is correct but the answer is blocked with no citation, that is a different failure mode: retrieval did not produce usable cited context. Rebuild local search, confirm the file is searchable in `Semantic` / `Hybrid` mode, then retry the RAG question.
 
 If the UI shows `引用付き回答は生成されませんでした。`, the policy gate has already passed. This message means one of these happened:
@@ -311,6 +323,41 @@ If `Drive に質問` shows unrelated documents in the matches, check the query a
 - Switch `/drive/search` to `Semantic` and `Hybrid` separately to see whether the unrelated document is coming from vector retrieval or keyword retrieval.
 
 ## Smoke Checks
+
+RAG quick gate:
+
+```bash
+make smoke-lmstudio-drive-rag
+```
+
+The quick gate uploads one invoice and one unrelated note, waits for the invoice local search embedding, asks a single RAG question, and checks:
+
+- answer is not blocked
+- answer mentions the due date and total
+- at least one citation points to the invoice
+- `retrievalTrace` is returned
+
+The query rewrite comparison case is optional and can be enabled with:
+
+```bash
+HAOHAO_SMOKE_RAG_QUERY_REWRITE_CASE=1 make smoke-lmstudio-drive-rag
+```
+
+RAG broad gate:
+
+```bash
+HAOHAO_SMOKE_RAG_BROAD=1 make smoke-lmstudio-drive-rag
+```
+
+The broad gate uses `samples/evaluation/drive-rag-retrieval-ja.json` and reports `citationCoverage`, `answerFactCoverage`, `deniedBlockRate`, `noCitationAnswerRate`, p50 / p95 latency, `indexReadiness`, and `failureCategory`.
+
+Interpret `failureCategory` this way:
+
+- `environment`: runtime error, index not ready, or local model latency exceeded the threshold.
+- `regression`: no-citation answer violation.
+- `quality`: citation or answer fact coverage missed the configured threshold.
+
+Broad mode is not a CI-required gate because it depends on local model load state, outbox processing, and embedding readiness.
 
 API / UI:
 

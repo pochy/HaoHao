@@ -796,6 +796,21 @@ export type DataPipelineScheduleWriteBody = {
     weekday?: number;
 };
 
+export type DataPipelineStepCatalogBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<DataPipelineStepCatalogItemBody> | null;
+};
+
+export type DataPipelineStepCatalogItemBody = {
+    category: string;
+    labelKey: string;
+    order: number;
+    type: string;
+};
+
 export type DataPipelineUpdateBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -3059,6 +3074,7 @@ export type DriveRagAnswerBody = {
     answer: string;
     blocked: boolean;
     citations: Array<DriveRagCitationBody> | null;
+    failureReason?: DriveRagFailureReasonBody;
     matches: Array<DriveRagCitationBody> | null;
     retrievalTrace?: Array<DriveRagRetrievalTraceBody> | null;
 };
@@ -3077,6 +3093,13 @@ export type DriveRagCitationBody = {
     resourcePublicId: string;
     score?: number;
     snippet: string;
+};
+
+export type DriveRagFailureReasonBody = {
+    action: string;
+    code: string;
+    message: string;
+    stage: string;
 };
 
 export type DriveRagQueryBody = {
@@ -5541,6 +5564,10 @@ export type DataPipelineScheduleWriteBodyWritable = {
     weekday?: number;
 };
 
+export type DataPipelineStepCatalogBodyWritable = {
+    items: Array<DataPipelineStepCatalogItemBody> | null;
+};
+
 export type DataPipelineUpdateBodyWritable = {
     /**
      * resource の説明文です。
@@ -6879,6 +6906,7 @@ export type DriveRagAnswerBodyWritable = {
     answer: string;
     blocked: boolean;
     citations: Array<DriveRagCitationBody> | null;
+    failureReason?: DriveRagFailureReasonBody;
     matches: Array<DriveRagCitationBody> | null;
     retrievalTrace?: Array<DriveRagRetrievalTraceBody> | null;
 };
@@ -12285,6 +12313,31 @@ export type RecordSchemaMappingExampleResponses = {
 };
 
 export type RecordSchemaMappingExampleResponse = RecordSchemaMappingExampleResponses[keyof RecordSchemaMappingExampleResponses];
+
+export type ListDataPipelineStepCatalogData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/data-pipelines/step-catalog';
+};
+
+export type ListDataPipelineStepCatalogErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListDataPipelineStepCatalogError = ListDataPipelineStepCatalogErrors[keyof ListDataPipelineStepCatalogErrors];
+
+export type ListDataPipelineStepCatalogResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: DataPipelineStepCatalogBody;
+};
+
+export type ListDataPipelineStepCatalogResponse = ListDataPipelineStepCatalogResponses[keyof ListDataPipelineStepCatalogResponses];
 
 export type GetDataPipelineData = {
     body?: never;

@@ -23,9 +23,8 @@ Local Search / RAG 側は、pgvector local search、schema mapping candidate / e
 
 Month4 core の主な残課題は次である。
 
-- RAG broad smoke が local model latency と outbox / index readiness に左右されるため、quick gate と broad gate の役割を分ける。
-- RAG policy disabled、index 未完了、generation runtime unavailable、citation 不足を、UI / job detail / runbook から迷わず切り分けられるようにする。
-- schema mapping evidence の共有、却下、rebuild 状態を tenant admin が安全に管理できる形に磨く。
+- RAG quick gate / broad gate の役割分離、failure reason、retrieval trace UI、Tenant Admin の local search / schema mapping evidence summary は実装済み。
+- 残る主な確認は、local LM Studio 環境で quick / broad smoke を継続的に回し、threshold と runbook を運用に合わせて調整すること。
 
 Month4 extended の状態は次である。
 
@@ -41,31 +40,31 @@ Phase 1 は Local Search / Drive RAG の製品化を完了条件にする。Data
 
 #### 1. RAG smoke を quick gate / broad gate に分ける
 
-- `make smoke-lmstudio-drive-rag` は quick gate として維持し、1-2 個の代表 document / query で API contract、policy、citation guard、answer panel regression を短時間で検出する。
+- Status: 完了。`make smoke-lmstudio-drive-rag` は quick gate として、代表 invoice / query で API contract、policy、citation guard、retrieval trace regression を短時間で検出する。
 - `HAOHAO_SMOKE_RAG_BROAD=1 make smoke-lmstudio-drive-rag` は任意の broad gate とし、12+ query / 16 documents 規模で citation coverage、answer fact coverage、no-citation block rate、denied exclusion、p50 / p95 latency、index readiness 待ち時間を記録する。
 - broad gate は CI 必須にしない。local LM Studio / Ollama の latency、モデル load 状態、outbox worker 設定に依存するため、手動評価または nightly 相当の長時間評価として扱う。
-- smoke output は失敗 query、期待 citation、期待 fact、readiness timeout、runtime error を分けて表示する。実装 regression と評価環境問題を同じ失敗として扱わない。
+- smoke output は失敗 query、期待 citation、期待 fact、readiness timeout、runtime error、`failureCategory` を分けて表示する。実装 regression と評価環境問題を同じ失敗として扱わない。
 
 #### 2. RAG trace / failure reason の UI を製品化する
 
-- Drive RAG answer panel に、管理者または debug 表示として retrieval trace を折りたたみ表示する。
+- Status: 完了。Drive RAG answer panel に retrieval trace を折りたたみ表示する。
 - trace には query、intent、plan source、search mode、result count、merged count、retry、retry reason、missing signals を表示する。raw prompt、raw context、tenant ID、user ID、file storage key は表示しない。
 - policy disabled、local search vector disabled、index 未完了、generation runtime unavailable、no citation / no usable context を別の user-facing reason として扱う。
-- Tenant Admin の Data / Drive Policy 周辺に、Local Search Index の最新 job 状態、pending / completed / failed count、RAG policy の有効条件、runtime URL / model の到達性確認結果をまとめる。
+- Tenant Admin Data に、Local Search Index の最新 job 状態、active / completed / failed count、indexed / skipped / failed count、最新 error をまとめる。
 - job detail または debug UI から、RAG が失敗したときに「policy」「index」「retrieval」「generation」「citation guard」のどこで止まったか分かるようにする。
 
 #### 3. schema mapping evidence 管理を運用者向けに整理する
 
-- 既存の private / tenant shared evidence、accepted / rejected decision、materialized status、rebuild search documents 導線を Tenant Admin Data 画面の運用単位として整理する。
-- rejected evidence は ranking 抑制に効くことを UI 上で分かる表示にし、tenant shared に昇格できる evidence と private に留める evidence の違いを明確にする。
-- rebuild 実行後は、対象件数、indexed / skipped / failed、最新 job status、失敗 reason を同じ画面で確認できるようにする。
+- Status: 完了。既存の private / tenant shared evidence、accepted / rejected decision、materialized status、rebuild search documents 導線を Tenant Admin Data 画面の運用単位として整理した。
+- rejected evidence は warning 表示し、tenant shared / private、materialized / not materialized の summary を表示する。
+- rebuild 実行後は indexed / schemaColumnsIndexed / mappingExamplesIndexed を同じ画面で確認できる。
 - candidate API は引き続き row-level evidence payload を公開せず、counts と score explanation だけを返す。private evidence は current pipeline に限定し、tenant shared evidence だけを pipeline 横断 ranking に使う。
 
 #### 4. Runbook を更新する
 
-- `docs/RUNBOOK_VECTOR_SEARCH_RAG.md` に quick / broad RAG smoke の役割、推奨 env、標準 embedding model、generation model、localhost proxy、outbox worker timeout / batch size の推奨値を追記する。
-- `RAG policy disabled`、`index not ready`、`generation runtime unavailable`、`no citation answer blocked` の切り分け手順を runbook の troubleshooting に追加する。
-- schema mapping evidence の共有 / private 化 / reject / rebuild の運用手順を追記する。
+- Status: 完了。`docs/RUNBOOK_VECTOR_SEARCH_RAG.md` に quick / broad RAG smoke の役割、推奨 env、標準 embedding model、generation model、localhost proxy、failure category を追記した。
+- `RAG policy disabled`、`index not ready`、`generation runtime unavailable`、`no citation answer blocked` の切り分け手順を runbook の troubleshooting に追加した。
+- schema mapping evidence の共有 / private 化 / reject / rebuild の運用手順を追記した。
 
 ### Phase 2: Month4 extended
 
