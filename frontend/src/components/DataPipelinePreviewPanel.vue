@@ -439,6 +439,14 @@ function stepMetadataSummary(step: DataPipelineRunStepBody) {
       review: confidenceGate.needsReviewRows ?? 0,
     }))
   }
+  const llmExtractFields = metadataRecord(metadata, 'llmExtractFields')
+  if (llmExtractFields) {
+    parts.push(t('dataPipelines.llmExtractFieldsSummary', {
+      completed: llmExtractFields.completed_rows ?? 0,
+      review: llmExtractFields.needs_review_rows ?? 0,
+      failed: llmExtractFields.failed_rows ?? 0,
+    }))
+  }
   const quality = metadataRecord(metadata, 'quality')
   if (quality) {
     parts.push(t('dataPipelines.qualitySummary', {

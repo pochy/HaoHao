@@ -188,6 +188,7 @@ func main() {
 	datasetAuthorizationService := service.NewDatasetAuthorizationService(queries, openFGAClient, cfg.OpenFGA.Enabled, cfg.OpenFGA.FailClosed)
 	medallionCatalogService := service.NewMedallionCatalogService(queries, driveService, datasetService)
 	dataPipelineService := service.NewDataPipelineService(pool, queries, outboxService, datasetService, medallionCatalogService, auditService)
+	dataPipelineService.SetTenantSettingsService(tenantSettingsService)
 	dataPipelineService.SetDatasetAuthorizationService(datasetAuthorizationService)
 	localSearchService := service.NewLocalSearchService(pool, queries, driveService, datasetService, medallionCatalogService, outboxService, tenantSettingsService)
 	dataPipelineService.SetLocalSearchService(localSearchService)

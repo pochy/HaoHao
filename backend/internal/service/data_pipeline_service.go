@@ -398,15 +398,17 @@ type DataPipelineScheduleRunSummary struct {
 }
 
 type DataPipelineService struct {
-	pool        *pgxpool.Pool
-	queries     *db.Queries
-	outbox      *OutboxService
-	datasets    *DatasetService
-	driveOCR    *DriveOCRService
-	medallion   *MedallionCatalogService
-	authz       *DatasetAuthorizationService
-	localSearch *LocalSearchService
-	audit       AuditRecorder
+	pool           *pgxpool.Pool
+	queries        *db.Queries
+	outbox         *OutboxService
+	datasets       *DatasetService
+	driveOCR       *DriveOCRService
+	tenantSettings *TenantSettingsService
+	medallion      *MedallionCatalogService
+	authz          *DatasetAuthorizationService
+	localSearch    *LocalSearchService
+	audit          AuditRecorder
+	llmGenerator   dataPipelineLLMGenerator
 }
 
 func NewDataPipelineService(pool *pgxpool.Pool, queries *db.Queries, outbox *OutboxService, datasets *DatasetService, medallion *MedallionCatalogService, audit AuditRecorder) *DataPipelineService {
@@ -423,6 +425,18 @@ func NewDataPipelineService(pool *pgxpool.Pool, queries *db.Queries, outbox *Out
 func (s *DataPipelineService) SetDriveOCRService(driveOCR *DriveOCRService) {
 	if s != nil {
 		s.driveOCR = driveOCR
+	}
+}
+
+func (s *DataPipelineService) SetTenantSettingsService(tenantSettings *TenantSettingsService) {
+	if s != nil {
+		s.tenantSettings = tenantSettings
+	}
+}
+
+func (s *DataPipelineService) SetLLMGenerator(generator dataPipelineLLMGenerator) {
+	if s != nil {
+		s.llmGenerator = generator
 	}
 }
 

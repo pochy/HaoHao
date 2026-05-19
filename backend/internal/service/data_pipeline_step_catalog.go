@@ -25,6 +25,7 @@ var dataPipelineStepCatalogEntries = []DataPipelineStepCatalogEntry{
 	{Type: DataPipelineStepExcelExtract, Category: "extraction", Order: 14},
 	{Type: DataPipelineStepClassifyDocument, Category: "extraction", Order: 15},
 	{Type: DataPipelineStepExtractFields, Category: "extraction", Order: 16},
+	{Type: DataPipelineStepLLMExtractFields, Category: "extraction", Order: 17},
 	{Type: DataPipelineStepExtractTable, Category: "extraction", Order: 18},
 	{Type: DataPipelineStepProductExtraction, Category: "extraction", Order: 19},
 	{Type: DataPipelineStepDetectLanguage, Category: "quality", Order: 19},

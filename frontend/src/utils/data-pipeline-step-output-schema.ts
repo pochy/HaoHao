@@ -35,6 +35,8 @@ export function inferDataPipelineStepOutputColumns(
     return inferClassifyDocumentColumns(config, upstreamColumns)
   case 'extract_fields':
     return inferExtractFieldsColumns(config, upstreamColumns)
+  case 'llm_extract_fields':
+    return inferLLMExtractFieldsColumns(config, upstreamColumns)
   case 'extract_table':
     return inferExtractTableColumns(upstreamColumns)
   case 'product_extraction':
@@ -121,6 +123,27 @@ function inferExtractFieldsColumns(config: ConfigRecord, upstreamColumns: string
     'fields_json',
     'evidence_json',
     'field_confidence',
+  ])
+}
+
+function inferLLMExtractFieldsColumns(config: ConfigRecord, upstreamColumns: string[]) {
+  const prefix = stringValue(config.outputPrefix).trim()
+  const fieldColumns = arrayFromConfig(config, 'fields')
+    .map((field) => stringField(field, 'name').trim())
+    .filter(Boolean)
+    .flatMap((name) => [
+      `${prefix}${name}`,
+      `${prefix}${name}_confidence`,
+      `${prefix}${name}_evidence_json`,
+    ])
+  return uniqueStrings([
+    ...upstreamColumns,
+    ...fieldColumns,
+    `${prefix}fields_json`,
+    `${prefix}llm_status`,
+    `${prefix}llm_confidence`,
+    `${prefix}llm_reason`,
+    `${prefix}llm_warnings_json`,
   ])
 }
 

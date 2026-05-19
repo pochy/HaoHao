@@ -26,6 +26,7 @@ const (
 	DataPipelineStepExcelExtract      = "excel_extract"
 	DataPipelineStepClassifyDocument  = "classify_document"
 	DataPipelineStepExtractFields     = "extract_fields"
+	DataPipelineStepLLMExtractFields  = "llm_extract_fields"
 	DataPipelineStepExtractTable      = "extract_table"
 	DataPipelineStepProductExtraction = "product_extraction"
 	DataPipelineStepConfidenceGate    = "confidence_gate"

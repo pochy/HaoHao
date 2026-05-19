@@ -56,6 +56,7 @@ func dataPipelineUnstructuredStep(stepType string) bool {
 		DataPipelineStepExcelExtract,
 		DataPipelineStepClassifyDocument,
 		DataPipelineStepExtractFields,
+		DataPipelineStepLLMExtractFields,
 		DataPipelineStepExtractTable,
 		DataPipelineStepProductExtraction,
 		DataPipelineStepConfidenceGate,
@@ -376,6 +377,12 @@ func (s *DataPipelineService) materializeHybridNode(ctx context.Context, conn dr
 			return dataPipelineMaterializedRelation{}, err
 		}
 		return s.materializeExtractFields(ctx, conn, database, table, node, upstream)
+	case DataPipelineStepLLMExtractFields:
+		upstream, err := materializedSingleUpstream(node, compiler.incoming, relations)
+		if err != nil {
+			return dataPipelineMaterializedRelation{}, err
+		}
+		return s.materializeLLMExtractFields(ctx, conn, database, table, node, upstream, tenantID)
 	case DataPipelineStepExtractTable:
 		upstream, err := materializedSingleUpstream(node, compiler.incoming, relations)
 		if err != nil {

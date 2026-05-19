@@ -24,6 +24,7 @@ export type DataPipelineStepType =
   | 'excel_extract'
   | 'classify_document'
   | 'extract_fields'
+  | 'llm_extract_fields'
   | 'extract_table'
   | 'product_extraction'
   | 'confidence_gate'
@@ -399,6 +400,7 @@ const manualPreviewStepTypes = new Set([
   'excel_extract',
   'classify_document',
   'extract_fields',
+  'llm_extract_fields',
   'extract_table',
   'confidence_gate',
   'deduplicate',

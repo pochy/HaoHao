@@ -618,6 +618,8 @@ function defaultConfig(type: DataPipelineStepType): Record<string, unknown> {
     return { classes: [{ label: 'invoice', keywords: ['invoice', '請求書'], priority: 10 }], outputColumn: 'document_type', confidenceColumn: 'document_type_confidence' }
   case 'extract_fields':
     return { provider: 'rules', outputMode: 'columns_and_json', fields: [{ name: 'document_date', type: 'date', required: false, patterns: ['(\\\\d{4}[-/]\\\\d{1,2}[-/]\\\\d{1,2})'] }] }
+  case 'llm_extract_fields':
+    return { textColumn: 'text', contextColumns: ['file_name'], outputPrefix: '', promptVersion: 'llm_extract_fields_v1', confidenceThreshold: 0.8, maxInputChars: 6000, maxRows: 1000, fields: [{ name: 'invoice_number', description: 'Invoice number', type: 'string', required: true, enumValues: [] }] }
   case 'extract_table':
     return { source: 'text_delimited', delimiter: ',', headerRow: false }
   case 'product_extraction':

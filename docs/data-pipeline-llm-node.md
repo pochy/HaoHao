@@ -1,8 +1,8 @@
-# Data Pipeline LLM Node Ideas
+# Data Pipeline LLM Nodes
 
 ## 概要
 
-この文書は、HaoHao Data Pipeline で AI / LLM を活用する node 候補を整理した提案メモです。ここに書く `llm_*` node は、現時点の backend catalog に実装済みの step type ではありません。現在の `classify_document`、`extract_fields`、`entity_resolution` などは主に rule / regex / dictionary based であり、この文書ではそれらを補完する将来案として LLM node を説明します。
+この文書は、HaoHao Data Pipeline で AI / LLM を活用する node 候補と運用方針を整理したメモです。`llm_extract_fields` は実装済みです。その他の `llm_*` node は、現在の `classify_document`、`extract_fields`、`entity_resolution` などを補完する将来案として説明します。
 
 HaoHao で LLM を使う価値が高いのは、曖昧な非構造化データを、根拠と confidence 付きで構造化する場面です。例えば請求書、注文書、契約書、メール、問い合わせ文、OCR text のように、入力形式や表現が揺れるデータでは、rule だけで全パターンを拾うのが難しくなります。
 
@@ -26,6 +26,28 @@ LLM node は、SQL や rule で安定して処理できることを置き換え�
 - 同じ入力と同じ prompt version でできるだけ再現性が出るように、temperature は低く保つ。
 
 初心者向けに言うと、LLM node は「自動で決める機械」ではなく、「候補と理由を作る補助者」です。後続 node がそれを検査し、必要なら人に回すことで、運用で壊れにくい pipeline になります。
+
+## `llm_extract_fields` sample pipelines
+
+ローカルの demo tenant にサンプルを作るには、backend、frontend、LM Studio を起動した状態で次を実行します。
+
+```sh
+node scripts/create-llm-extract-fields-pipeline-samples.mjs
+```
+
+既定では LM Studio 設定を tenant policy に反映し、3本の pipeline を作成、publish、manual run まで実行します。既存の tenant policy を変えたくない場合は `HAOHAO_CONFIGURE_LMSTUDIO=0`、run を作らず preview だけ確認したい場合は `HAOHAO_RUN_SAMPLES=0` を指定します。
+
+ブラウザでは各 pipeline の canvas で `3. LLM extracts ...` という `llm_extract_fields` node を選び、右側 inspector の field 定義と、下部 Preview table を見ます。重要な列は、業務値の列、各 `*_confidence`、各 `*_evidence_json`、`llm_status`、`llm_confidence`、`llm_reason`、`llm_warnings_json` です。
+
+サンプルの見どころは次の通りです。
+
+| pipeline | 見る場所 | 期待する状態 |
+| --- | --- | --- |
+| `Sample: llm_extract_fields 01 clean invoice pass` | `3. LLM extracts invoice fields` の Preview table | `invoice_number`、`vendor`、`currency`、`total_amount` が抽出され、根拠付きで `llm_status=passed` になる |
+| `Sample: llm_extract_fields 02 purchase enum review` | `3. LLM extracts purchase approval fields` の Preview table | `risk_category` を業務用 enum 候補に正規化するが、値そのものは本文に無いため confidence が下がり、`llm_status=needs_review` になる |
+| `Sample: llm_extract_fields 03 support enum review` | Preview table | 自由文から `issue_type` の enum 候補を作るが、根拠が直接一致しない場合は confidence が下がり `needs_review` になる |
+
+この構成で `llm_extract_fields` を有効活用できている点は、LLM が人間向けの曖昧な text から候補値を作り、HaoHao 側が evidence grounding、required check、type / enum validation で confidence を決め、`confidence_gate` と `human_review` に渡していることです。LLM 自身の自己申告 confidence は信頼値として採用しません。
 
 ## 共通 contract
 

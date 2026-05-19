@@ -195,6 +195,17 @@ func inferStepOutputColumns(stepType string, config map[string]any, upstreamColu
 			columns = append(columns, dataPipelineString(field, "name"))
 		}
 		return dataPipelineUniqueStrings(append(columns, "fields_json", "evidence_json", "field_confidence"))
+	case DataPipelineStepLLMExtractFields:
+		columns := append([]string{}, upstreamColumns...)
+		prefix := dataPipelineString(config, "outputPrefix")
+		for _, field := range dataPipelineConfigArray(config, "fields") {
+			name := dataPipelineString(field, "name")
+			if name == "" {
+				continue
+			}
+			columns = append(columns, prefix+name, prefix+name+"_confidence", prefix+name+"_evidence_json")
+		}
+		return dataPipelineUniqueStrings(append(columns, prefix+"fields_json", prefix+"llm_status", prefix+"llm_confidence", prefix+"llm_reason", prefix+"llm_warnings_json"))
 	case DataPipelineStepExtractTable:
 		return dataPipelineUniqueStrings(append(append([]string{}, upstreamColumns...),
 			"table_id", "row_number", "row_json", "source_text", "table_column_count", "table_missing_cell_count", "table_confidence",

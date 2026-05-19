@@ -69,6 +69,54 @@ func TestInferOutputSchemasForFieldReviewPipeline(t *testing.T) {
 	}
 }
 
+func TestInferOutputSchemasForLLMExtractFieldsPipeline(t *testing.T) {
+	graph := DataPipelineGraph{
+		Nodes: []DataPipelineNode{
+			{
+				ID: "input",
+				Data: DataPipelineNodeData{
+					StepType: DataPipelineStepInput,
+					Config: map[string]any{
+						"sourceKind":    dataPipelineDriveFileSource,
+						"filePublicIds": []any{"file_1"},
+					},
+				},
+			},
+			{ID: "extract_text", Data: DataPipelineNodeData{StepType: DataPipelineStepExtractText}},
+			{
+				ID: "llm_extract_fields",
+				Data: DataPipelineNodeData{
+					StepType: DataPipelineStepLLMExtractFields,
+					Config: map[string]any{
+						"outputPrefix": "llm_",
+						"fields": []any{
+							map[string]any{"name": "invoice_id"},
+							map[string]any{"name": "customer"},
+						},
+					},
+				},
+			},
+			{ID: "output", Data: DataPipelineNodeData{StepType: DataPipelineStepOutput}},
+		},
+		Edges: []DataPipelineEdge{
+			{Source: "input", Target: "extract_text"},
+			{Source: "extract_text", Target: "llm_extract_fields"},
+			{Source: "llm_extract_fields", Target: "output"},
+		},
+	}
+
+	schemas, err := (&DataPipelineService{}).inferOutputSchemas(context.Background(), 1, graph)
+	if err != nil {
+		t.Fatalf("inferOutputSchemas() error = %v", err)
+	}
+	output := schemaColumnsByNode(schemas)["output"]
+	for _, column := range []string{"file_public_id", "text", "confidence", "llm_invoice_id", "llm_invoice_id_confidence", "llm_invoice_id_evidence_json", "llm_customer", "llm_fields_json", "llm_llm_status", "llm_llm_confidence", "llm_llm_reason", "llm_llm_warnings_json"} {
+		if !dataPipelineContainsString(output, column) {
+			t.Fatalf("output schema missing %q: %#v", column, output)
+		}
+	}
+}
+
 func TestInferOutputSchemasForProductReviewPipeline(t *testing.T) {
 	graph := DataPipelineGraph{
 		Nodes: []DataPipelineNode{

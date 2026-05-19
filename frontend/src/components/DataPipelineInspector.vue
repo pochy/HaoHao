@@ -67,7 +67,7 @@ const transformOperations = ['select_columns', 'drop_columns', 'rename_columns',
 const joinTypes = ['inner', 'left', 'right', 'full', 'cross']
 const joinStrictnesses = ['all', 'any']
 const aggregateFunctions = ['count', 'sum', 'avg', 'min', 'max']
-const fieldTypes = ['string', 'number', 'date', 'boolean', 'json']
+const fieldTypes = ['string', 'number', 'integer', 'date', 'boolean', 'json']
 const canonicalizeOperations = ['trim', 'lowercase', 'uppercase', 'normalize_spaces', 'remove_symbols', 'zenkaku_to_hankaku_basic']
 const piiTypes = ['email', 'phone', 'postal_code', 'api_key_like', 'credit_card_like']
 const driveInputModes = [
@@ -1075,6 +1075,11 @@ function configuredPrimaryColumnRefs(type: string, config: ConfigRecord) {
   case 'redact_pii':
   case 'union':
     return stringList(config.columns)
+  case 'llm_extract_fields':
+    return [
+      stringValue(config.textColumn),
+      ...stringList(config.contextColumns),
+    ]
   case 'quarantine':
     return [stringValue(config.statusColumn)]
   case 'route_by_condition':
@@ -2253,6 +2258,74 @@ function labelForStep(type: DataPipelineStepType | string) {
             </label>
           </div>
           <button class="secondary-button compact-button" type="button" @click="addArrayItem('fields', { name: '', type: 'string', required: false, patterns: [] })">
+            <Plus :size="15" stroke-width="1.9" aria-hidden="true" />
+            {{ t('dataPipelines.addField') }}
+          </button>
+        </template>
+
+        <template v-else-if="stepType === 'llm_extract_fields'">
+          <div class="config-grid">
+            <label class="field">
+              <span>{{ t('dataPipelines.textColumn') }}</span>
+              <input :value="stringConfig('textColumn') || 'text'" list="data-pipeline-column-options" @input="updateConfigField('textColumn', targetValue($event))">
+            </label>
+            <label class="field">
+              <span>{{ t('dataPipelines.contextColumns') }}</span>
+              <input :value="listToInput(configDraft.contextColumns)" list="data-pipeline-column-options" placeholder="file_name, page_number" @input="updateConfigList('contextColumns', targetValue($event))">
+            </label>
+            <label class="field">
+              <span>{{ t('dataPipelines.confidenceThreshold') }}</span>
+              <input :value="numberField(configDraft, 'confidenceThreshold') || '0.8'" type="number" min="0" max="1" step="0.01" @input="updateConfigField('confidenceThreshold', Number(targetValue($event)))">
+            </label>
+            <label class="field">
+              <span>{{ t('dataPipelines.maxInputChars') }}</span>
+              <input :value="numberField(configDraft, 'maxInputChars') || '6000'" type="number" min="1" step="1" @input="updateConfigField('maxInputChars', Number(targetValue($event)))">
+            </label>
+            <label class="field">
+              <span>{{ t('dataPipelines.maxRows') }}</span>
+              <input :value="numberField(configDraft, 'maxRows') || '1000'" type="number" min="1" step="1" @input="updateConfigField('maxRows', Number(targetValue($event)))">
+            </label>
+            <label class="field">
+              <span>{{ t('dataPipelines.outputPrefix') }}</span>
+              <input :value="stringConfig('outputPrefix')" placeholder="llm_" @input="updateConfigField('outputPrefix', targetValue($event))">
+            </label>
+          </div>
+          <label class="field">
+            <span>{{ t('dataPipelines.promptVersion') }}</span>
+            <input :value="stringConfig('promptVersion') || 'llm_extract_fields_v1'" @input="updateConfigField('promptVersion', targetValue($event))">
+          </label>
+          <div v-for="(field, index) in arrayConfig('fields')" :key="index" class="config-rule">
+            <div class="config-rule-header">
+              <label class="field">
+                <span>{{ t('dataPipelines.fieldName') }}</span>
+                <input :value="stringField(field, 'name')" @input="updateArrayItem('fields', index, { name: targetValue($event) })">
+              </label>
+              <button class="icon-button danger" type="button" :aria-label="t('dataPipelines.removeField', { index: index + 1 })" @click="removeArrayItem('fields', index)">
+                <Trash2 :size="15" stroke-width="1.9" aria-hidden="true" />
+              </button>
+            </div>
+            <div class="config-grid">
+              <label class="field">
+                <span>{{ t('dataPipelines.type') }}</span>
+                <select :value="stringField(field, 'type') || 'string'" @change="updateArrayItem('fields', index, { type: targetValue($event) })">
+                  <option v-for="fieldType in fieldTypes" :key="fieldType" :value="fieldType">{{ fieldType }}</option>
+                </select>
+              </label>
+              <label class="data-pipeline-toggle">
+                <input :checked="boolField(field, 'required')" type="checkbox" @change="updateArrayItem('fields', index, { required: targetChecked($event) })">
+                <span>{{ t('dataPipelines.required') }}</span>
+              </label>
+              <label class="field">
+                <span>{{ t('dataPipelines.enumValues') }}</span>
+                <input :value="listToInput(field.enumValues)" placeholder="paid, unpaid, unknown" @input="updateArrayListField('fields', index, 'enumValues', targetValue($event))">
+              </label>
+            </div>
+            <label class="field">
+              <span>{{ t('dataPipelines.description') }}</span>
+              <input :value="stringField(field, 'description')" @input="updateArrayItem('fields', index, { description: targetValue($event) })">
+            </label>
+          </div>
+          <button class="secondary-button compact-button" type="button" @click="addArrayItem('fields', { name: '', description: '', type: 'string', required: false, enumValues: [] })">
             <Plus :size="15" stroke-width="1.9" aria-hidden="true" />
             {{ t('dataPipelines.addField') }}
           </button>
