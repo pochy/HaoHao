@@ -359,6 +359,12 @@ Interpret `failureCategory` this way:
 
 Broad mode is not a CI-required gate because it depends on local model load state, outbox processing, and embedding readiness.
 
+Latest local broad result:
+
+- 2026-05-19: `HAOHAO_SMOKE_BASE_URL=http://127.0.0.1:8080 HAOHAO_DRIVE_WORKSPACE_PUBLIC_ID=019e0139-cf11-78e1-b19a-2bd008e45329 HAOHAO_LMSTUDIO_PROXY_URL=http://127.0.0.1:1234 HAOHAO_SMOKE_RAG_BROAD=1 make smoke-lmstudio-drive-rag`
+- Result after 429 retry and stale broad artifact pre-cleanup: `ok=false`, `failureCategory=environment`, `indexReadiness=10/11`, `citationCoverage=0.9091`, `answerFactCoverage=0.7692`, `deniedBlockRate=0`, `noCitationAnswerRate=0`, `p95LatencyMs=25382`, `runtimeErrorCount=0`.
+- Interpretation: citation contamination improved after cleanup. Remaining items are index readiness for Tokyo Parts, answer fact miss on Tokyo Parts and sales weekly queries, and denied query behavior for account-number style requests.
+
 API / UI:
 
 - schema mapping candidate API returns keyword candidates while vector runtime is disabled

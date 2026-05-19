@@ -434,6 +434,8 @@ AI coding / agent 改善を触る場合:
 
 ### Month 5: Gold / Lineage / Data Mart
 
+詳細計画: `docs/DATA_PIPELINE_M05_IMPLEMENTATION_PLAN.md`
+
 - 既存の Gold publication と lineage v2 を、Dataset detail / Gold detail / Job detail で一貫して読めるようにする。
 - parser / manual lineage change set の承認、差し戻し、公開履歴を UI で扱う。
 - Gold table は full publish を既定にし、失敗時に既存 Gold を壊さない pointer / swap 方式を維持する。

@@ -6,6 +6,8 @@ import { useI18n } from 'vue-i18n'
 
 import { toApiErrorMessage, toApiErrorRequestId } from '../api/client'
 import ConfirmActionDialog from '../components/ConfirmActionDialog.vue'
+import LineageCompactGraph from '../components/LineageCompactGraph.vue'
+import LineageTimeline from '../components/LineageTimeline.vue'
 import MedallionCatalogPanel from '../components/MedallionCatalogPanel.vue'
 import { useDatasetStore } from '../stores/datasets'
 import { useRealtimeStore } from '../stores/realtime'
@@ -58,6 +60,7 @@ const sourceWorkTableLabel = computed(() => {
 const sourceSCD2Summary = computed(() => publication.value?.sourceScd2Summary ?? null)
 const sourceDataPipelineRun = computed(() => publication.value?.sourceDataPipelineRun ?? null)
 const sourceQualitySummary = computed(() => sourceDataPipelineRun.value?.qualitySummary ?? null)
+const goldLineage = computed(() => datasetStore.goldPublicationLineage)
 const sourcePipelineOutputFacts = computed(() => {
   return sourcePipelineOutputFactsFor(sourceDataPipelineRun.value)
 })
@@ -419,6 +422,25 @@ function formatActionError(error: unknown) {
           :loading="datasetStore.goldMedallionLoading"
           :title="t('medallion.goldTitle')"
         />
+      </section>
+
+      <section class="panel stack">
+        <div class="section-header">
+          <div>
+            <span class="status-pill">{{ t('datasets.lineage') }}</span>
+            <h2>{{ t('datasets.lineageGraph') }}</h2>
+            <span class="cell-subtle">{{ t('datasets.goldLineageDescription') }}</span>
+          </div>
+          <button class="secondary-button compact-button" type="button" :disabled="datasetStore.goldPublicationLineageLoading" @click="datasetStore.loadGoldPublicationLineage(goldPublicId)">
+            <RefreshCw :size="16" aria-hidden="true" />
+            {{ datasetStore.goldPublicationLineageLoading ? t('common.refreshing') : t('common.refresh') }}
+          </button>
+        </div>
+        <p v-if="datasetStore.goldPublicationLineageLoading" class="cell-subtle">{{ t('datasets.loadingLineage') }}</p>
+        <template v-else>
+          <LineageCompactGraph :lineage="goldLineage" />
+          <LineageTimeline :lineage="goldLineage" />
+        </template>
       </section>
 
       <section v-if="sourceQualitySummary" class="panel stack">

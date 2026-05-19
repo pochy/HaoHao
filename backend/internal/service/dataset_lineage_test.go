@@ -97,6 +97,47 @@ func TestDatasetLineageBuilderDeduplicatesMetadataEdges(t *testing.T) {
 	}
 }
 
+func TestDatasetLineageBuilderAddsGoldPublicationNode(t *testing.T) {
+	now := time.Date(2026, 5, 19, 10, 0, 0, 0, time.UTC)
+	builder := newDatasetLineageBuilder()
+	workTable := builder.addWorkTableNode(DatasetWorkTable{
+		ID:          10,
+		PublicID:    "018f2f05-c6c9-7a49-b32d-04f4dd84ef4a",
+		DisplayName: "Curated invoices",
+		Status:      "active",
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	})
+	gold := builder.addGoldPublicationNode(DatasetGoldPublication{
+		PublicID:                "018f2f05-c6c9-7a49-b32d-04f4dd84ef4b",
+		SourceWorkTablePublicID: "018f2f05-c6c9-7a49-b32d-04f4dd84ef4a",
+		DisplayName:             "Invoice mart",
+		GoldDatabase:            "hh_t_1_gold",
+		GoldTable:               "gm_invoices",
+		Status:                  "active",
+		RowCount:                42,
+		RefreshPolicy:           "manual",
+		CreatedAt:               now,
+		UpdatedAt:               now,
+	})
+	builder.rootID = gold.ID
+	builder.addEdge(workTable, gold, DatasetLineageRelationGoldPublish, now)
+
+	graph := builder.graph()
+	if graph.Root.ResourceType != DatasetLineageResourceGoldTable {
+		t.Fatalf("root resource = %q, want gold_table", graph.Root.ResourceType)
+	}
+	if len(graph.Edges) != 1 {
+		t.Fatalf("len(Edges) = %d, want 1", len(graph.Edges))
+	}
+	if graph.Edges[0].RelationType != DatasetLineageRelationGoldPublish {
+		t.Fatalf("relation = %q, want gold_publish", graph.Edges[0].RelationType)
+	}
+	if got := graph.Root.Metadata["goldTable"]; got != "gm_invoices" {
+		t.Fatalf("goldTable metadata = %#v, want gm_invoices", got)
+	}
+}
+
 func TestExtractLineageColumnRefsIgnoresFunctionNames(t *testing.T) {
 	query := mustParseSelectQuery(t, "SELECT count(*) AS n, sum(t.amount) AS total, t.customer_id FROM hh_t_1_work.orders AS t GROUP BY t.customer_id")
 	if len(query.SelectItems) != 3 {

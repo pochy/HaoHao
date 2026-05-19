@@ -18,6 +18,7 @@ import {
   getCsrf,
   getDataset,
   getDatasetGoldPublication,
+  getDatasetGoldPublicationLineage,
   getDatasetLineage,
   getDatasetLineageChangeSet,
   getDatasetQueryJobLineage,
@@ -152,6 +153,13 @@ function lineageQuery(direction: DatasetLineageDirection, options: DatasetLineag
 export async function fetchDatasetLineage(datasetPublicId: string, direction: DatasetLineageDirection = 'both', options: DatasetLineageFetchOptions = {}): Promise<DatasetLineageBody> {
   return getDatasetLineage({
     path: { datasetPublicId },
+    query: lineageQuery(direction, options),
+  }) as unknown as Promise<DatasetLineageBody>
+}
+
+export async function fetchGoldPublicationLineage(goldPublicId: string, direction: DatasetLineageDirection = 'both', options: DatasetLineageFetchOptions = {}): Promise<DatasetLineageBody> {
+  return getDatasetGoldPublicationLineage({
+    path: { goldPublicId },
     query: lineageQuery(direction, options),
   }) as unknown as Promise<DatasetLineageBody>
 }

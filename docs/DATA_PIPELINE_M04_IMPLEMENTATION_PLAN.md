@@ -24,7 +24,7 @@ Local Search / RAG 側は、pgvector local search、schema mapping candidate / e
 Month4 core の主な残課題は次である。
 
 - RAG quick gate / broad gate の役割分離、failure reason、retrieval trace UI、Tenant Admin の local search / schema mapping evidence summary は実装済み。
-- 残る主な確認は、local LM Studio 環境で quick / broad smoke を継続的に回し、threshold と runbook を運用に合わせて調整すること。
+- 2026-05-19 に local LM Studio 直結で broad smoke を実行し、429 retry と stale broad artifact pre-cleanup 追加後は完走した。最新結果は `failureCategory=environment`、`indexReadiness=10/11`、`citationCoverage=0.9091`、`answerFactCoverage=0.7692`、`deniedBlockRate=0`、`p95LatencyMs=25382` だった。citation 汚染は改善したため、残りは index readiness 未達、Tokyo Parts query の retrieval、denied query の block 判定を次の調整対象にする。
 
 Month4 extended の状態は次である。
 
@@ -42,6 +42,7 @@ Phase 1 は Local Search / Drive RAG の製品化を完了条件にする。Data
 
 - Status: 完了。`make smoke-lmstudio-drive-rag` は quick gate として、代表 invoice / query で API contract、policy、citation guard、retrieval trace regression を短時間で検出する。
 - `HAOHAO_SMOKE_RAG_BROAD=1 make smoke-lmstudio-drive-rag` は任意の broad gate とし、12+ query / 16 documents 規模で citation coverage、answer fact coverage、no-citation block rate、denied exclusion、p50 / p95 latency、index readiness 待ち時間を記録する。
+- 2026-05-19 の broad smoke では API 429 を request retry で回避し、stale broad artifact pre-cleanup で duplicate sample citation を改善した。最新値は citation coverage 0.9091 / fact coverage 0.7692 / index readiness 10 of 11 / denied block 0。
 - broad gate は CI 必須にしない。local LM Studio / Ollama の latency、モデル load 状態、outbox worker 設定に依存するため、手動評価または nightly 相当の長時間評価として扱う。
 - smoke output は失敗 query、期待 citation、期待 fact、readiness timeout、runtime error、`failureCategory` を分けて表示する。実装 regression と評価環境問題を同じ失敗として扱わない。
 

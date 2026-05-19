@@ -823,6 +823,8 @@ func (s *DatasetService) validateLineageResource(ctx context.Context, tenantID i
 		_, err = s.queries.GetDatasetWorkTableForTenant(ctx, db.GetDatasetWorkTableForTenantParams{PublicID: parsed, TenantID: tenantID})
 	case DatasetLineageResourceQueryJob:
 		_, err = s.queries.GetDatasetQueryJobForTenant(ctx, db.GetDatasetQueryJobForTenantParams{PublicID: parsed, TenantID: tenantID})
+	case DatasetLineageResourceGoldTable:
+		_, err = s.queries.GetDatasetGoldPublicationForTenant(ctx, db.GetDatasetGoldPublicationForTenantParams{PublicID: parsed, TenantID: tenantID})
 	default:
 		return nil
 	}

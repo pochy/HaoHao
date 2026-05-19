@@ -24,10 +24,19 @@ function nodeFor(item: DatasetLineageTimelineItemBody): DatasetLineageNodeBody |
 }
 
 function nodeRoute(node: DatasetLineageNodeBody | null): RouteLocationRaw | null {
-  if (!node?.publicId || node.resourceType !== 'dataset') {
+  if (!node?.publicId) {
     return null
   }
-  return { name: 'dataset-detail', params: { datasetPublicId: node.publicId } }
+  if (node.resourceType === 'dataset') {
+    return { name: 'dataset-detail', params: { datasetPublicId: node.publicId } }
+  }
+  if (node.resourceType === 'gold_table') {
+    return { name: 'dataset-gold-detail', params: { goldPublicId: node.publicId } }
+  }
+  if (node.resourceType === 'dataset_work_table') {
+    return { name: 'datasets', query: { tab: 'workTables', workTable: node.publicId } }
+  }
+  return null
 }
 
 function formatDate(value?: string) {

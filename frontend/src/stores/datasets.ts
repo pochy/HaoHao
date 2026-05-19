@@ -27,6 +27,7 @@ import {
   fetchDatasetWorkTablePreview,
   fetchDatasetWorkTables,
   fetchGoldPublication,
+  fetchGoldPublicationLineage,
   fetchGoldPublicationPreview,
   fetchGoldPublications,
   fetchGoldPublishRuns,
@@ -77,6 +78,7 @@ export const useDatasetStore = defineStore('datasets', {
     goldMedallionCatalog: null as MedallionCatalogBody | null,
     datasetLineage: null as DatasetLineageBody | null,
     workTableLineage: null as DatasetLineageBody | null,
+    goldPublicationLineage: null as DatasetLineageBody | null,
     lineageLevel: 'table' as DatasetLineageLevel,
     lineageSources: ['metadata', 'parser', 'manual'] as DatasetLineageSource[],
     lineageChangeSets: [] as DatasetLineageChangeSetBody[],
@@ -85,6 +87,7 @@ export const useDatasetStore = defineStore('datasets', {
     lineageActionLoading: false,
     datasetLineageLoading: false,
     workTableLineageLoading: false,
+    goldPublicationLineageLoading: false,
     workTablesLoading: false,
     workTablePreviewLoading: false,
     goldPublicationsLoading: false,
@@ -332,6 +335,7 @@ export const useDatasetStore = defineStore('datasets', {
         this.goldPublicationPreview = null
         this.goldPublishRuns = []
         this.goldMedallionCatalog = null
+        this.goldPublicationLineage = null
         return null
       }
       this.goldPublicationLoading = true
@@ -345,6 +349,7 @@ export const useDatasetStore = defineStore('datasets', {
           this.loadGoldPublicationPreview(goldPublicId).catch(() => undefined),
           this.loadGoldPublishRuns(goldPublicId).catch(() => undefined),
           this.loadGoldMedallion(goldPublicId).catch(() => undefined),
+          this.loadGoldPublicationLineage(goldPublicId).catch(() => undefined),
         ])
         return item
       } catch (error) {
@@ -352,6 +357,7 @@ export const useDatasetStore = defineStore('datasets', {
         this.goldPublicationPreview = null
         this.goldPublishRuns = []
         this.goldMedallionCatalog = null
+        this.goldPublicationLineage = null
         this.goldErrorMessage = toApiErrorMessage(error)
         throw error
       } finally {
@@ -495,6 +501,21 @@ export const useDatasetStore = defineStore('datasets', {
         this.goldMedallionCatalog = null
       } finally {
         this.goldMedallionLoading = false
+      }
+    },
+
+    async loadGoldPublicationLineage(goldPublicId: string) {
+      if (!goldPublicId) {
+        this.goldPublicationLineage = null
+        return
+      }
+      this.goldPublicationLineageLoading = true
+      try {
+        this.goldPublicationLineage = await fetchGoldPublicationLineage(goldPublicId, 'both', this.lineageFetchOptions)
+      } catch {
+        this.goldPublicationLineage = null
+      } finally {
+        this.goldPublicationLineageLoading = false
       }
     },
 
@@ -1171,6 +1192,7 @@ export const useDatasetStore = defineStore('datasets', {
       this.goldMedallionCatalog = null
       this.datasetLineage = null
       this.workTableLineage = null
+      this.goldPublicationLineage = null
       this.lineageLevel = 'table'
       this.lineageSources = ['metadata', 'parser', 'manual']
       this.lineageChangeSets = []
@@ -1179,6 +1201,7 @@ export const useDatasetStore = defineStore('datasets', {
       this.lineageActionLoading = false
       this.datasetLineageLoading = false
       this.workTableLineageLoading = false
+      this.goldPublicationLineageLoading = false
       this.workTablesLoading = false
       this.workTablePreviewLoading = false
       this.goldPublicationsLoading = false

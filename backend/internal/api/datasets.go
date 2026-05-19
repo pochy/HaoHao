@@ -241,7 +241,7 @@ type DatasetRowsPageBody struct {
 
 type DatasetLineageNodeBody struct {
 	ID           string                      `json:"id" example:"dataset:018f2f05-c6c9-7a49-b32d-04f4dd84ef4a"`
-	ResourceType string                      `json:"resourceType" enum:"dataset,dataset_query_job,dataset_work_table,dataset_work_table_export,dataset_work_table_export_schedule,dataset_sync_job,custom" example:"dataset"`
+	ResourceType string                      `json:"resourceType" enum:"dataset,dataset_query_job,dataset_work_table,dataset_work_table_export,dataset_work_table_export_schedule,dataset_sync_job,gold_table,custom" example:"dataset"`
 	PublicID     string                      `json:"publicId,omitempty" format:"uuid"`
 	DisplayName  string                      `json:"displayName" example:"Sales"`
 	Status       string                      `json:"status,omitempty" example:"ready"`
@@ -265,7 +265,7 @@ type DatasetLineageEdgeBody struct {
 	ID           string     `json:"id"`
 	SourceNodeID string     `json:"sourceNodeId"`
 	TargetNodeID string     `json:"targetNodeId"`
-	RelationType string     `json:"relationType" enum:"query_input,query_created_work_table,source_dataset,promoted_dataset,work_table_export,export_schedule,scheduled_export_run,dataset_sync_source,dataset_sync_target,column_derives,manual_dependency" example:"source_dataset"`
+	RelationType string     `json:"relationType" enum:"query_input,query_created_work_table,source_dataset,promoted_dataset,work_table_export,export_schedule,scheduled_export_run,dataset_sync_source,dataset_sync_target,gold_publish,column_derives,manual_dependency" example:"source_dataset"`
 	Confidence   string     `json:"confidence" enum:"metadata,parser_exact,parser_partial,manual" example:"metadata"`
 	SourceKind   string     `json:"sourceKind,omitempty" enum:"metadata,parser,manual" example:"metadata"`
 	Label        string     `json:"label,omitempty"`
@@ -278,9 +278,9 @@ type DatasetLineageEdgeBody struct {
 type DatasetLineageTimelineItemBody struct {
 	ID           string         `json:"id"`
 	NodeID       string         `json:"nodeId"`
-	ResourceType string         `json:"resourceType" enum:"dataset,dataset_query_job,dataset_work_table,dataset_work_table_export,dataset_work_table_export_schedule,dataset_sync_job" example:"dataset_work_table"`
+	ResourceType string         `json:"resourceType" enum:"dataset,dataset_query_job,dataset_work_table,dataset_work_table_export,dataset_work_table_export_schedule,dataset_sync_job,gold_table" example:"dataset_work_table"`
 	PublicID     string         `json:"publicId,omitempty" format:"uuid"`
-	RelationType string         `json:"relationType" enum:"query_input,query_created_work_table,source_dataset,promoted_dataset,work_table_export,export_schedule,scheduled_export_run,dataset_sync_source,dataset_sync_target" example:"query_created_work_table"`
+	RelationType string         `json:"relationType" enum:"query_input,query_created_work_table,source_dataset,promoted_dataset,work_table_export,export_schedule,scheduled_export_run,dataset_sync_source,dataset_sync_target,gold_publish" example:"query_created_work_table"`
 	Status       string         `json:"status,omitempty" example:"completed"`
 	OccurredAt   *time.Time     `json:"occurredAt,omitempty" format:"date-time"`
 	Metadata     map[string]any `json:"metadata,omitempty"`

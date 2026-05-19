@@ -142,6 +142,19 @@ type DatasetGoldPublicationPreviewInput struct {
 	Limit         int32       `query:"limit" minimum:"1" maximum:"100"`
 }
 
+type DatasetGoldPublicationLineageInput struct {
+	SessionCookie     http.Cookie `cookie:"SESSION_ID"`
+	GoldPublicID      string      `path:"goldPublicId" format:"uuid"`
+	Direction         string      `query:"direction" enum:"upstream,downstream,both" default:"both"`
+	Depth             int32       `query:"depth" minimum:"1" maximum:"2" default:"1"`
+	IncludeHistory    bool        `query:"includeHistory" default:"true"`
+	Limit             int32       `query:"limit" minimum:"1" maximum:"100" default:"50"`
+	Level             string      `query:"level" enum:"table,column,both" default:"table"`
+	Sources           string      `query:"sources" example:"metadata,parser,manual"`
+	IncludeDraft      bool        `query:"includeDraft" default:"false"`
+	ChangeSetPublicID string      `query:"changeSetPublicId" format:"uuid"`
+}
+
 type DatasetGoldPublicationMutateInput struct {
 	SessionCookie http.Cookie `cookie:"SESSION_ID"`
 	CSRFToken     string      `header:"X-CSRF-Token"`
@@ -243,6 +256,34 @@ func registerDatasetGoldPublicationRoutes(api huma.API, deps Dependencies) {
 			Columns:     item.Columns,
 			PreviewRows: item.PreviewRows,
 		}}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "getDatasetGoldPublicationLineage",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/gold-publications/{goldPublicId}/lineage",
+		Summary:     "Gold data mart lineage graph を返す",
+		Tags:        []string{DocTagDataDatasets},
+		Security:    []map[string][]string{{"cookieAuth": {}}},
+	}, func(ctx context.Context, input *DatasetGoldPublicationLineageInput) (*DatasetLineageOutput, error) {
+		_, tenant, err := requireDatasetTenant(ctx, deps, input.SessionCookie.Value, "")
+		if err != nil {
+			return nil, err
+		}
+		graph, err := deps.DatasetService.GetGoldPublicationLineage(ctx, tenant.ID, input.GoldPublicID, service.DatasetLineageOptions{
+			Direction:         input.Direction,
+			Depth:             input.Depth,
+			IncludeHistory:    input.IncludeHistory,
+			Limit:             input.Limit,
+			Level:             input.Level,
+			Sources:           datasetLineageSourcesFromQuery(input.Sources),
+			IncludeDraft:      input.IncludeDraft,
+			ChangeSetPublicID: input.ChangeSetPublicID,
+		})
+		if err != nil {
+			return nil, toDatasetHTTPError(ctx, deps, "getDatasetGoldPublicationLineage", err)
+		}
+		return &DatasetLineageOutput{Body: toDatasetLineageBody(graph)}, nil
 	})
 
 	huma.Register(api, huma.Operation{

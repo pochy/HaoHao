@@ -29,6 +29,8 @@ const ragMaxContextRunes = Number(process.env.HAOHAO_SMOKE_RAG_MAX_CONTEXT_RUNES
 const broadMarkerPrefix = process.env.HAOHAO_SMOKE_RAG_MARKER_PREFIX ?? 'haohao-broad-rag'
 const queryRewriteMode = process.env.HAOHAO_SMOKE_RAG_QUERY_REWRITE_MODE ?? 'deterministic'
 const runQueryRewriteCase = process.env.HAOHAO_SMOKE_RAG_QUERY_REWRITE_CASE === '1'
+const rateLimitRetryAttempts = Number(process.env.HAOHAO_SMOKE_RATE_LIMIT_RETRY_ATTEMPTS ?? '8')
+const rateLimitRetryBaseMs = Number(process.env.HAOHAO_SMOKE_RATE_LIMIT_RETRY_BASE_MS ?? '1000')
 
 const cookies = new Map()
 const uploadedFileIDs = []
@@ -53,18 +55,42 @@ function csrfToken() {
 }
 
 async function request(path, options = {}) {
-  const headers = new Headers(options.headers ?? {})
-  if (cookies.size > 0) {
-    headers.set('Cookie', cookieHeader())
+  const attempts = Number.isFinite(rateLimitRetryAttempts) && rateLimitRetryAttempts > 0 ? rateLimitRetryAttempts : 1
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    const headers = new Headers(options.headers ?? {})
+    if (cookies.size > 0) {
+      headers.set('Cookie', cookieHeader())
+    }
+    const response = await fetch(`${baseURL}${path}`, { ...options, headers })
+    rememberCookies(response.headers)
+    const contentType = response.headers.get('Content-Type') ?? ''
+    const body = contentType.includes('application/json') ? await response.json() : await response.text()
+    if (response.status === 429 && attempt < attempts) {
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs(response.headers, attempt)))
+      continue
+    }
+    if (!response.ok) {
+      throw new Error(`${options.method ?? 'GET'} ${path} returned ${response.status}: ${typeof body === 'string' ? body : JSON.stringify(body)}`)
+    }
+    return body
   }
-  const response = await fetch(`${baseURL}${path}`, { ...options, headers })
-  rememberCookies(response.headers)
-  const contentType = response.headers.get('Content-Type') ?? ''
-  const body = contentType.includes('application/json') ? await response.json() : await response.text()
-  if (!response.ok) {
-    throw new Error(`${options.method ?? 'GET'} ${path} returned ${response.status}: ${typeof body === 'string' ? body : JSON.stringify(body)}`)
+  throw new Error(`${options.method ?? 'GET'} ${path} failed after rate limit retries`)
+}
+
+function retryDelayMs(headers, attempt) {
+  const retryAfter = headers.get('Retry-After')
+  if (retryAfter) {
+    const seconds = Number(retryAfter)
+    if (Number.isFinite(seconds) && seconds > 0) {
+      return Math.min(seconds * 1000, 30000)
+    }
+    const dateMs = Date.parse(retryAfter)
+    if (Number.isFinite(dateMs)) {
+      return Math.min(Math.max(dateMs - Date.now(), 0), 30000)
+    }
   }
-  return body
+  const base = Number.isFinite(rateLimitRetryBaseMs) && rateLimitRetryBaseMs > 0 ? rateLimitRetryBaseMs : 1000
+  return Math.min(base * attempt, 15000)
 }
 
 async function jsonRequest(path, method, body) {
@@ -318,6 +344,34 @@ async function uploadDatasetDocuments(dataset, suffix, marker) {
   return uploadedByDocumentID
 }
 
+async function cleanupBroadArtifacts() {
+  for (let round = 0; round < 5; round += 1) {
+    let search
+    try {
+      search = await searchDocuments(broadMarkerPrefix, 'keyword')
+    } catch (error) {
+      console.error(`pre-cleanup search: ${error.message}`)
+      return
+    }
+    const publicIDs = (search.items ?? [])
+      .map((item) => item.item?.file?.publicId)
+      .filter(Boolean)
+    if (publicIDs.length === 0) {
+      return
+    }
+    for (const publicId of publicIDs) {
+      try {
+        await request(`/api/v1/drive/files/${encodeURIComponent(publicId)}`, {
+          method: 'DELETE',
+          headers: { 'X-CSRF-Token': csrfToken() },
+        })
+      } catch (error) {
+        console.error(`pre-cleanup delete ${publicId}: ${error.message}`)
+      }
+    }
+  }
+}
+
 async function waitForBroadIndex(queries, uploadedByDocumentID) {
   const expectedQueries = queries.filter((query) => (query.expectedDocumentIds ?? []).some((id) => uploadedByDocumentID.has(id)))
   let last = []
@@ -352,6 +406,7 @@ async function runBroadSmoke() {
   const dataset = await loadDriveRagDataset()
   const suffix = Date.now()
   const marker = `${broadMarkerPrefix}-${suffix}`
+  await cleanupBroadArtifacts()
   const queries = selectBroadQueries(dataset).map((query) => ({
     ...query,
     smokeQuery: `${query.query} ${marker}`,

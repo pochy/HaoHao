@@ -37,6 +37,7 @@ const (
 	DatasetLineageResourceWorkTableExport         = "dataset_work_table_export"
 	DatasetLineageResourceWorkTableExportSchedule = "dataset_work_table_export_schedule"
 	DatasetLineageResourceSyncJob                 = "dataset_sync_job"
+	DatasetLineageResourceGoldTable               = "gold_table"
 	DatasetLineageResourceCustom                  = "custom"
 
 	DatasetLineageRelationQueryInput            = "query_input"
@@ -48,6 +49,7 @@ const (
 	DatasetLineageRelationScheduledExportRun    = "scheduled_export_run"
 	DatasetLineageRelationDatasetSyncSource     = "dataset_sync_source"
 	DatasetLineageRelationDatasetSyncTarget     = "dataset_sync_target"
+	DatasetLineageRelationGoldPublish           = "gold_publish"
 	DatasetLineageRelationColumnDerives         = "column_derives"
 	DatasetLineageRelationManualDependency      = "manual_dependency"
 
@@ -184,6 +186,44 @@ func (s *DatasetService) GetWorkTableLineage(ctx context.Context, tenantID int64
 	if lineageIncludesDownstream(opts.Direction) {
 		if err := s.addWorkTableLineageDownstream(ctx, tenantID, builder, workTable, opts.Depth, opts); err != nil {
 			return DatasetLineageGraph{}, err
+		}
+	}
+	return s.mergePersistedLineage(ctx, tenantID, builder, opts)
+}
+
+func (s *DatasetService) GetGoldPublicationLineage(ctx context.Context, tenantID int64, publicID string, opts DatasetLineageOptions) (DatasetLineageGraph, error) {
+	if s == nil || s.queries == nil {
+		return DatasetLineageGraph{}, fmt.Errorf("dataset service is not configured")
+	}
+	opts, err := normalizeDatasetLineageOptions(opts)
+	if err != nil {
+		return DatasetLineageGraph{}, err
+	}
+	row, err := s.getGoldPublicationRow(ctx, tenantID, publicID)
+	if err != nil {
+		return DatasetLineageGraph{}, err
+	}
+	publication := datasetGoldPublicationFromDB(row)
+	s.hydrateGoldPublication(ctx, tenantID, &publication)
+	builder := newDatasetLineageBuilder()
+	root := builder.addGoldPublicationNode(publication)
+	builder.rootID = root.ID
+	if lineageIncludesUpstream(opts.Direction) {
+		workTable, ok, err := s.getLineageWorkTableByID(ctx, tenantID, row.SourceWorkTableID)
+		if err != nil {
+			return DatasetLineageGraph{}, err
+		}
+		if ok {
+			workTableNode := builder.addWorkTableNode(workTable)
+			builder.addEdge(workTableNode, root, DatasetLineageRelationGoldPublish, publication.CreatedAt)
+			builder.addTimeline(root, DatasetLineageRelationGoldPublish, publication.Status, publication.UpdatedAt, map[string]any{
+				"sourceWorkTable": workTable.DisplayName,
+			})
+			if depth := opts.Depth; depth > 1 {
+				if err := s.addWorkTableLineageUpstream(ctx, tenantID, builder, workTable, depth-1, opts); err != nil {
+					return DatasetLineageGraph{}, err
+				}
+			}
 		}
 	}
 	return s.mergePersistedLineage(ctx, tenantID, builder, opts)
@@ -382,6 +422,24 @@ func (s *DatasetService) addWorkTableLineageDownstream(ctx context.Context, tena
 		datasetNode := builder.addDatasetNode(dataset)
 		builder.addEdge(workTableNode, datasetNode, DatasetLineageRelationPromotedDataset, dataset.CreatedAt)
 		builder.addTimeline(datasetNode, DatasetLineageRelationPromotedDataset, dataset.Status, dataset.CreatedAt, nil)
+	}
+	goldRows, err := s.queries.ListDatasetGoldPublicationsForWorkTable(ctx, db.ListDatasetGoldPublicationsForWorkTableParams{
+		TenantID:          tenantID,
+		SourceWorkTableID: workTable.ID,
+		LimitCount:        opts.Limit,
+	})
+	if err != nil {
+		return fmt.Errorf("list gold publications for lineage: %w", err)
+	}
+	for _, row := range goldRows {
+		publication := datasetGoldPublicationFromDB(row)
+		publication.SourceWorkTablePublicID = workTable.PublicID
+		goldNode := builder.addGoldPublicationNode(publication)
+		builder.addEdge(workTableNode, goldNode, DatasetLineageRelationGoldPublish, publication.CreatedAt)
+		builder.addTimeline(goldNode, DatasetLineageRelationGoldPublish, publication.Status, publication.UpdatedAt, map[string]any{
+			"goldDatabase": publication.GoldDatabase,
+			"goldTable":    publication.GoldTable,
+		})
 	}
 	if !opts.IncludeHistory {
 		return nil
@@ -613,6 +671,27 @@ func (b *datasetLineageBuilder) addWorkTableNode(item DatasetWorkTable) DatasetL
 			"table":    item.Table,
 			"engine":   item.Engine,
 			"rowCount": item.TotalRows,
+		}),
+	})
+}
+
+func (b *datasetLineageBuilder) addGoldPublicationNode(item DatasetGoldPublication) DatasetLineageNode {
+	return b.addNode(DatasetLineageNode{
+		ID:           lineageNodeID(DatasetLineageResourceGoldTable, item.PublicID),
+		ResourceType: DatasetLineageResourceGoldTable,
+		PublicID:     item.PublicID,
+		DisplayName:  firstNonEmpty(item.DisplayName, item.GoldTable),
+		Status:       item.Status,
+		NodeKind:     DatasetLineageNodeKindResource,
+		SourceKind:   DatasetLineageSourceMetadata,
+		CreatedAt:    timePtr(item.CreatedAt),
+		UpdatedAt:    timePtr(item.UpdatedAt),
+		Metadata: compactLineageMetadata(map[string]any{
+			"goldDatabase":            item.GoldDatabase,
+			"goldTable":               item.GoldTable,
+			"rowCount":                item.RowCount,
+			"refreshPolicy":           item.RefreshPolicy,
+			"sourceWorkTablePublicId": item.SourceWorkTablePublicID,
 		}),
 	})
 }

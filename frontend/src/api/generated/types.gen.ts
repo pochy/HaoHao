@@ -1220,7 +1220,7 @@ export type DatasetLineageEdgeBody = {
      */
     id: string;
     label?: string;
-    relationType: 'query_input' | 'query_created_work_table' | 'source_dataset' | 'promoted_dataset' | 'work_table_export' | 'export_schedule' | 'scheduled_export_run' | 'dataset_sync_source' | 'dataset_sync_target' | 'column_derives' | 'manual_dependency';
+    relationType: 'query_input' | 'query_created_work_table' | 'source_dataset' | 'promoted_dataset' | 'work_table_export' | 'export_schedule' | 'scheduled_export_run' | 'dataset_sync_source' | 'dataset_sync_target' | 'gold_publish' | 'column_derives' | 'manual_dependency';
     sourceKind?: 'metadata' | 'parser' | 'manual';
     sourceNodeId: string;
     targetNodeId: string;
@@ -1287,7 +1287,7 @@ export type DatasetLineageNodeBody = {
     /**
      * `file` や `folder` など、対象 resource の種類です。
      */
-    resourceType: 'dataset' | 'dataset_query_job' | 'dataset_work_table' | 'dataset_work_table_export' | 'dataset_work_table_export_schedule' | 'dataset_sync_job' | 'custom';
+    resourceType: 'dataset' | 'dataset_query_job' | 'dataset_work_table' | 'dataset_work_table_export' | 'dataset_work_table_export_schedule' | 'dataset_sync_job' | 'gold_table' | 'custom';
     sourceKind?: 'metadata' | 'parser' | 'manual';
     /**
      * 現在の lifecycle status です。
@@ -1387,11 +1387,11 @@ export type DatasetLineageTimelineItemBody = {
      * client や URL path で参照する public UUID です。
      */
     publicId?: string;
-    relationType: 'query_input' | 'query_created_work_table' | 'source_dataset' | 'promoted_dataset' | 'work_table_export' | 'export_schedule' | 'scheduled_export_run' | 'dataset_sync_source' | 'dataset_sync_target';
+    relationType: 'query_input' | 'query_created_work_table' | 'source_dataset' | 'promoted_dataset' | 'work_table_export' | 'export_schedule' | 'scheduled_export_run' | 'dataset_sync_source' | 'dataset_sync_target' | 'gold_publish';
     /**
      * `file` や `folder` など、対象 resource の種類です。
      */
-    resourceType: 'dataset' | 'dataset_query_job' | 'dataset_work_table' | 'dataset_work_table_export' | 'dataset_work_table_export_schedule' | 'dataset_sync_job';
+    resourceType: 'dataset' | 'dataset_query_job' | 'dataset_work_table' | 'dataset_work_table_export' | 'dataset_work_table_export_schedule' | 'dataset_sync_job' | 'gold_table';
     /**
      * 現在の lifecycle status です。
      */
@@ -17619,6 +17619,69 @@ export type ArchiveDatasetGoldPublicationResponses = {
 };
 
 export type ArchiveDatasetGoldPublicationResponse = ArchiveDatasetGoldPublicationResponses[keyof ArchiveDatasetGoldPublicationResponses];
+
+export type GetDatasetGoldPublicationLineageData = {
+    body?: never;
+    path: {
+        /**
+         * path 内の `goldPublicId` を指定します。
+         */
+        goldPublicId: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `direction` です。
+         */
+        direction?: 'upstream' | 'downstream' | 'both';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `depth` です。
+         */
+        depth?: number;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `includeHistory` です。
+         */
+        includeHistory?: boolean;
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `level` です。
+         */
+        level?: 'table' | 'column' | 'both';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `sources` です。
+         */
+        sources?: string;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `includeDraft` です。
+         */
+        includeDraft?: boolean;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `changeSetPublicId` です。
+         */
+        changeSetPublicId?: string;
+    };
+    url: '/api/v1/gold-publications/{goldPublicId}/lineage';
+};
+
+export type GetDatasetGoldPublicationLineageErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetDatasetGoldPublicationLineageError = GetDatasetGoldPublicationLineageErrors[keyof GetDatasetGoldPublicationLineageErrors];
+
+export type GetDatasetGoldPublicationLineageResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: DatasetLineageBody;
+};
+
+export type GetDatasetGoldPublicationLineageResponse = GetDatasetGoldPublicationLineageResponses[keyof GetDatasetGoldPublicationLineageResponses];
 
 export type PreviewDatasetGoldPublicationData = {
     body?: never;
