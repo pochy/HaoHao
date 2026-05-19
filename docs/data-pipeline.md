@@ -4,7 +4,9 @@
 
 この文書は、`docs/data-pipeline-ui-and-implementation.md` で整理したデータクレンジング / 前処理カテゴリを、HaoHao の既存 Dataset / Work table / outbox / medallion catalog 基盤に合わせて実装するための計画です。
 
-v1 は ClickHouse 優先で実装します。入力は active tenant の Dataset または managed Work table、出力は tenant work database 上の managed Work table とします。DuckDB / Parquet runtime、外部 S3 / DB input、LLM enrichment、任意 SQL node、backfill UI、multi-output fanout write は v1 では扱いません。
+v1 は ClickHouse 優先で実装します。入力は active tenant の Dataset または managed Work table、出力は tenant work database 上の managed Work table とします。DuckDB / Parquet runtime、外部 S3 / DB input、任意 SQL node、backfill UI、multi-output fanout write は v1 では扱いません。
+
+LLM 連携は、汎用 enrichment ではなく `llm_extract_fields` の narrow node として扱います。目的は非構造化 text から field 候補を作ることであり、正解判定や信頼値の自己採点を LLM に任せるものではありません。信頼値は HaoHao 側で evidence grounding、required check、type / enum validation から決定論的に算出し、低信頼結果は `confidence_gate` / `human_review` に渡します。詳細は `docs/data-pipeline-llm-node.md` を参照してください。
 
 UI は独立ページ `/data-pipelines` として追加し、Vue Flow を使って DAG builder を提供します。Vue Flow は `@vue-flow/core` の nodes / edges model を使い、既存 `LineageFlowGraph.vue` と同じ style import / Controls / MiniMap パターンを再利用します。
 
@@ -261,6 +263,39 @@ Drive product extraction item をパイプライン行へ展開します。事�
 - `product_confidence` が閾値未満、または confidence が未設定の場合は `needs_review` を出力する。
 - `confidence_gate.scoreColumns=["product_confidence"]` と `human_review(createReviewItems=true)` に接続すると、低信頼商品抽出結果を review queue に残せる。
 
+### `llm_extract_fields`
+
+Drive OCR / text extraction 後の text から、指定した field 候補を LLM で抽出します。tenant の Drive OCR structured extraction policy で `lmstudio` または `ollama` が有効な場合に使えます。
+
+設定:
+
+- `textColumn`: LLM に渡す本文列。default は `text`。
+- `contextColumns`: 補助 context として渡す列。
+- `fields[]`: 抽出対象 field。`name`、`type`、`required`、`description`、`enumValues` を持つ。
+- `confidenceThreshold`: `llm_status` の判定閾値。default は `0.8`。
+- `maxInputChars`: 1 row あたり LLM に渡す最大文字数。
+- `maxRows`: 1 step で処理する最大 row 数。
+- `outputPrefix`: 出力列名の prefix。
+- `promptVersion`: prompt template version。
+
+出力:
+
+- field ごとの値列。例: `invoice_number`、`vendor`、`total_amount`
+- field ごとの confidence 列。例: `invoice_number_confidence`
+- field ごとの evidence 列。例: `invoice_number_evidence_json`
+- `fields_json`
+- `llm_status`
+- `llm_confidence`
+- `llm_reason`
+- `llm_warnings_json`
+
+実行:
+
+- LLM は field 候補、evidence、reason を structured JSON で返す。
+- LLM が返す `confidence` は advisory としても採用しない。HaoHao 側で evidence が入力 text に存在するか、required field が埋まっているか、type / enum が妥当かを検査し、field confidence と row-level `llm_confidence` を算出する。
+- evidence が無い、または入力 text に grounding できない値は confidence を下げる。enum 正規化のように意味的には妥当でも値そのものが本文に無い場合は、候補を残したうえで `needs_review` に回す。
+- `confidence_gate.scoreColumns=["llm_confidence"]` と `human_review` に接続すると、低信頼の LLM 抽出結果を review queue に残せる。
+
 ### `schema_completion`
 
 足りない列を固定値、rule、他列からの生成で補完します。
@@ -273,7 +308,7 @@ Drive product extraction item をパイプライン行へ展開します。事�
 - `coalesce`
 - `copy_column`
 
-LLM / API / 外部マスタ補完は v1 では扱いません。
+LLM / API / 外部マスタによる汎用補完は v1 では扱いません。LLM を使う場合は、補完ではなく `llm_extract_fields` で根拠付きの抽出候補を作り、後続 node で検査します。
 
 ### `enrich_join`
 
@@ -866,7 +901,8 @@ cd frontend && npm run e2e -- data-pipelines
 - file / Parquet preprocessing 用 DuckDB runtime。
 - 外部 source input: S3 / GCS / PostgreSQL / MySQL。
 - Parquet output と file export integration。
-- LLM / API enrichment node。
+- `llm_classify_document`、`llm_schema_mapping` など、`llm_extract_fields` 以外の LLM node。
+- API enrichment node。
 - Backfill UI と historical schedule replay。
 - pipeline graph からの column-level lineage。
 - 再利用可能な pipeline template。

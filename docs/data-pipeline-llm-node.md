@@ -10,6 +10,133 @@ HaoHao で LLM を使う価値が高いのは、曖昧な非構造化データ�
 
 2026-05-16 時点で、LLM node を受け止めるための前提は v1 として揃っています。`confidence_gate` は `gate_status` / `gate_reason` を行データに残し、`validate` は `validation_status` / `validation_errors_json` を行データに残し、`quarantine` はそれらの status column を使って低信頼行や validation 失敗行を通常 output から分離できます。保存済み pipeline の Inspector も backend validation / preview の `outputSchemas` を列候補の正本として扱うため、LLM node を追加するときは backend output schema resolver と validation endpoint を先に更新すれば UI warning の false positive を抑えやすい状態です。
 
+## 背景
+
+Data Pipeline には、すでに `extract_text`、`extract_fields`、`json_extract`、`schema_mapping`、`validate`、`confidence_gate`、`human_review` などの node があります。これらは、入力形式や抽出ルールが安定している場合には強力です。CSV、JSON、定型 OCR、固定帳票、既知の regex で取れる値は、LLM を使わず既存 node で処理する方が速く、安く、再現性も高くなります。
+
+一方で、実務で扱う文書や問い合わせ文は、次のように揺れます。
+
+- 同じ請求番号でも、`Invoice No`、`Invoice ID`、`請求番号`、本文中の自然文など表記が変わる。
+- 問い合わせ文では、顧客が `damaged_item` とは書かず「水タンクが割れていた」と書く。
+- 購買申請では、申請者が `hardware_replacement` とは書かず「壊れたモニターの交換」と書く。
+- 契約書では、更新条件や通知期限が一文に埋め込まれている。
+- OCR text では、改行、順序、ラベル、空白、誤認識がファイルごとに変わる。
+
+このような入力に対して、すべての表現を regex や rule に落とすと、rule が増え続け、例外対応が保守不能になります。`llm_extract_fields` は、この「意味は人間には分かるが、固定 rule では拾いにくい」部分を候補生成として補うための node です。
+
+## 目的
+
+`llm_extract_fields` の目的は、非構造化 text から業務で使う field 候補を作り、その候補を後続の deterministic な検査と review workflow に渡すことです。
+
+重要なのは、LLM を最終判断者にしないことです。LLM は、候補値、根拠らしき text、短い理由を作ります。HaoHao は、その候補が入力 text に grounding できるか、required field を満たすか、type / enum として妥当かを検査します。自動で通せるものは `passed`、人に見せるべきものは `needs_review`、構造化応答として扱えないものは `failed` にします。
+
+この目的により、`llm_extract_fields` は次の立ち位置になります。
+
+- 置き換えるもの: 表現揺れに弱い大量の個別 regex、手作業の初期抽出、一次分類の目視。
+- 置き換えないもの: 金額計算、join、集計、正規化済み JSON の展開、最終承認、監査上の正本。
+- つなぐもの: `extract_text` で得た text と、`confidence_gate` / `human_review` / `output` の間。
+
+## 何ができるか
+
+`llm_extract_fields` でできることは、主に「意味に基づく field 候補の抽出」です。
+
+| できること | 例 | 出力の扱い |
+| --- | --- | --- |
+| ラベルや表現が揺れる値を抽出する | `Invoice No`、`請求番号`、自然文中の請求番号から `invoice_number` を作る | 根拠が text にあれば高 confidence |
+| 自由文から業務 enum 候補を作る | 「割れていた」から `damaged_item` を候補にする | 値そのものが text に無ければ低 confidence で review |
+| 複数の文脈を見て field を埋める | 申請理由、顧客メッセージ、契約条項からカテゴリや期日候補を作る | required / type / enum validation に通す |
+| review しやすい理由を残す | evidence、reason、warnings を列に残す | `human_review` の reason columns に渡す |
+| local runtime で試す | LM Studio / Ollama の tenant policy を使う | remote provider なしで検証できる |
+
+現在の v1 は、OCR layout や table structure を高度に理解する node ではありません。入力は基本的に text column です。複雑な表構造、複数ページの位置関係、画像そのものの理解は、前段で OCR / extraction を済ませ、text や JSON として渡す前提です。
+
+## よい使い方
+
+もっとも相性がよいのは、`extract_text -> llm_extract_fields -> confidence_gate -> human_review -> output` の流れです。LLM は候補を作るだけにし、信頼できる候補だけを自動通過させ、不確かな候補は review に積みます。
+
+代表的な使い方:
+
+- 請求書 OCR text から、請求番号、取引先、通貨、合計金額を抽出する。
+- 注文メールや問い合わせ文から、注文 ID、顧客名、要求アクション、緊急度を抽出する。
+- 購買申請の自由記述から、申請 ID、申請者、金額、承認状態、リスクカテゴリ候補を抽出する。
+- 契約書 text から、契約相手、開始日、更新条件、通知期限候補を抽出する。
+- 既存 rule で拾えなかった文書だけを別 branch で LLM に回す。
+
+実務で使う場合は、最初から field を増やしすぎない方が安定します。まずは業務上必要な required field を 3 から 6 個程度に絞り、description と enumValues を明確にします。optional field は、誤抽出が運用上問題にならないものから追加します。
+
+field 設計の指針:
+
+- `name` は downstream table の列名として使える安定した英数字にする。
+- `description` は、抽出すべき値と抽出してはいけない値の境界が分かるように書く。
+- `required=true` は、row を自動通過させるために本当に必要な field だけに使う。
+- enum は、業務で許容する値だけに絞る。自由生成させない。
+- 金額、日付、ID のように後続で validation しやすい field から始める。
+
+## 合わない使い方
+
+次の用途には `llm_extract_fields` を使わない方がよいです。
+
+| 合わない用途 | 理由 | 代替 |
+| --- | --- | --- |
+| 固定 JSON / CSV の値取り出し | LLM を使うより deterministic parser の方が正確 | `json_extract`、schema mapping |
+| 定型文字列からの単純抽出 | regex の方が安定して速い | `extract_fields` |
+| 金額の合計、集計、ランキング | LLM は計算 runtime ではない | ClickHouse aggregation |
+| 大量 row の低コスト処理 | LLM 呼び出しは遅く、runtime 依存がある | rule / SQL / batch preprocessing |
+| 監査上の正本作成 | LLM は誤る可能性がある | validation と review 後の output を正本にする |
+| 最終承認や法的判断 | 判断責任を LLM に置けない | `human_review`、承認 workflow |
+| 根拠のない推測 | grounding できない値は review 対象になる | 入力 text / context を増やす |
+| 毎回完全に同じ結果が必要な処理 | local model や prompt の揺れが残る | deterministic node |
+
+LLM を「人が読むように意味を取る補助」として使う場合は有効です。LLM を「常に正しい API」「信頼値を自分で測れる審査員」「SQL や parser の代替」として使うと、運用上の事故につながります。
+
+## 推奨 pipeline patterns
+
+### Clean extraction
+
+請求書のように、値が text に明示されている場合の基本形です。
+
+```text
+input
+  -> extract_text
+  -> llm_extract_fields
+  -> confidence_gate(scoreColumns=["llm_confidence"])
+  -> human_review
+  -> output
+```
+
+この形では、値と evidence が入力 text に grounding できる row は `passed` になります。`invoice_number`、`vendor`、`currency`、`total_amount` のように原文に明示される field と相性がよいです。
+
+### Semantic enum candidate
+
+自由文を業務 enum に寄せたい場合の形です。
+
+```text
+input
+  -> extract_text
+  -> llm_extract_fields(fields[].enumValues=[...])
+  -> confidence_gate(scoreColumns=["llm_confidence"])
+  -> human_review
+  -> output
+```
+
+例えば「水タンクが割れていた」から `issue_type=damaged_item` を候補にできます。ただし、`damaged_item` という値そのものは原文に無いため confidence は下がります。これは false positive を避けるための設計です。reviewer は候補と evidence を見て、承認または修正します。
+
+### Fallback branch
+
+既存 rule で十分に拾えるデータが多く、一部だけ表現揺れが大きい場合は、最初から全 row を LLM に渡さず、失敗行だけを LLM に回します。
+
+```text
+input
+  -> extract_text
+  -> extract_fields
+  -> confidence_gate
+    -> passed output
+    -> llm_extract_fields
+    -> human_review
+```
+
+この使い方は、コストと latency を抑えながら、rule では拾えない例外を減らすのに向いています。
+
 ## 基本方針
 
 LLM node は、SQL や rule で安定して処理できることを置き換えるものではありません。ClickHouse の集計、join、filter、数値計算、regex で十分に表現できる抽出は、既存 node を優先します。LLM は「意味理解が必要」「入力形式が揺れる」「候補や理由を出したい」場合に使います。
@@ -26,6 +153,25 @@ LLM node は、SQL や rule で安定して処理できることを置き換え�
 - 同じ入力と同じ prompt version でできるだけ再現性が出るように、temperature は低く保つ。
 
 初心者向けに言うと、LLM node は「自動で決める機械」ではなく、「候補と理由を作る補助者」です。後続 node がそれを検査し、必要なら人に回すことで、運用で壊れにくい pipeline になります。
+
+## セッションで固めた判断
+
+この実装では、`llm_extract_fields` を「LLM に抽出させる便利 node」ではなく、「LLM が候補を作り、HaoHao が検査して、人手レビューへ渡す node」として扱います。
+
+この方針にした理由は、LLM に confidence を自己採点させても、それだけでは信頼値として意味が薄いからです。LLM はもっともらしい値や説明を作れますが、その値が入力 text に実在するか、required field を満たすか、日付や数値として妥当か、enum の許容値に入るかは、アプリケーション側で検査できます。したがって `llm_extract_fields` の confidence は、LLM の返した `confidence` ではなく、次の決定論的な検査で計算します。
+
+| 検査 | confidence への影響 |
+| --- | --- |
+| required field が空 | 0 |
+| evidence が無い、または入力 text に存在しない | 最大 0.3 |
+| value が入力 text に grounding できない | 最大 0.5 |
+| type / enum validation に失敗 | 最大 0.4 |
+| required field がある row | required field confidence の最小値を row-level `llm_confidence` にする |
+| required field が無い row | 値が入った field confidence の平均を row-level `llm_confidence` にする |
+
+この設計では、LLM が `damaged_item` や `hardware_replacement` のような業務 enum へ意味的に正規化できても、その文字列が原文に直接無い場合は confidence が下がります。これは意図した挙動です。候補は残しつつ、自動確定せず `needs_review` に回すことで、LLM の意味理解を活かしながら監査可能性を保ちます。
+
+動作確認では、LM Studio のローカル model が JSON object ではなく bare array、説明文付き JSON、`<think>` 付き fenced JSON、文字列 confidence などを返すことがありました。そのため parser は複数の JSON candidate を試し、LLM の advisory confidence 型には依存しない実装にしています。
 
 ## `llm_extract_fields` sample pipelines
 
@@ -48,6 +194,20 @@ node scripts/create-llm-extract-fields-pipeline-samples.mjs
 | `Sample: llm_extract_fields 03 support enum review` | Preview table | 自由文から `issue_type` の enum 候補を作るが、根拠が直接一致しない場合は confidence が下がり `needs_review` になる |
 
 この構成で `llm_extract_fields` を有効活用できている点は、LLM が人間向けの曖昧な text から候補値を作り、HaoHao 側が evidence grounding、required check、type / enum validation で confidence を決め、`confidence_gate` と `human_review` に渡していることです。LLM 自身の自己申告 confidence は信頼値として採用しません。
+
+サンプルで見るべき場所は、pipeline 全体ではなく `llm_extract_fields` node の出力です。canvas 上で `3. LLM extracts ...` node を選択し、Inspector で field 定義を確認してから Preview table の次の列を横に追います。
+
+- 業務値: `invoice_number`、`risk_category`、`issue_type` など。
+- field confidence: `*_confidence`。
+- field evidence: `*_evidence_json`。
+- row 判定: `llm_status`、`llm_confidence`、`llm_reason`。
+- review 理由: `llm_warnings_json`。
+
+期待値の例:
+
+- invoice pass sample は、値と evidence が原文に grounding できるため `llm_status=passed`、`llm_confidence=1.0000` になる。
+- purchase enum review sample は、`risk_category=hardware_replacement` を候補として出すが、値そのものは原文に無いため `risk_category_confidence=0.5000`、`llm_status=needs_review` になる。
+- support enum review sample は、`issue_type=damaged_item` を候補として出すが、値そのものは原文に無いため `issue_type_confidence=0.5000`、`llm_status=needs_review` になる。
 
 ## 共通 contract
 
