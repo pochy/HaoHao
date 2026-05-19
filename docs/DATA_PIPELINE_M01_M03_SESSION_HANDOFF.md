@@ -22,11 +22,14 @@ Month 1 の品質 / 可観測性、Month 2 の信頼できる失敗処理、Mont
 
 2026-05-16 の追加 hardening として、保存済み pipeline の Inspector は backend validation / preview の `outputSchemas` を列候補の正本として扱うようにし、`validate` node は `validation_status` / `validation_errors_json` を行データ列として出せるようになりました。`quarantine` は `statusColumn` 未指定時に `validation_status` があればそれを優先し、`error` / `warning` を隔離対象にできます。
 
-現在の次タスクは、Data Pipeline Month4 の入口として LLM node v1 の実装計画を作ることです。優先候補は次です。
+2026-05-19 の追加対応で、Data Pipeline Month4 extended の `llm_extract_fields` v1 は実装、サンプル pipeline、専用 smoke まで完了しました。`llm_extract_fields` は LLM の自己申告 confidence を信頼値にせず、evidence grounding、required、type / enum validation から HaoHao 側で confidence を算出し、`confidence_gate`、`validate`、`quarantine`、`human_review` に渡せます。
 
-1. `docs/data-pipeline-llm-node.md` を再確認し、`llm_extract_fields` v1 の実装計画を作る。
-2. LLM node の provider policy、prompt version、output schema、confidence、evidence、review / quarantine 連携、metadata、raw prompt / raw response 保存方針を決める。
-3. 追加 winner policy 検討。`mark_deleted` と `latest_ingested_wins` は実装済みなので、次に検討するなら `highest_source_priority_wins` など業務優先順位付き policy。ただし業務要件が決まるまでは保留でよい。
+現在の次タスクは Month4 core の続きです。優先候補は次です。
+
+1. RAG smoke を quick gate / broad gate に分け、local model latency と index readiness による不安定さを切り分ける。
+2. Drive RAG の retrieval trace / failure reason を UI または admin debug で見えるようにする。
+3. schema mapping evidence の shared / private / accepted / rejected / rebuild 状態を Tenant Admin で運用しやすくする。
+4. `docs/RUNBOOK_VECTOR_SEARCH_RAG.md` に RAG smoke、runtime troubleshooting、schema mapping evidence 運用を追記する。
 
 ## 実装済みの流れ
 
@@ -327,13 +330,14 @@ docker exec haohao-clickhouse clickhouse-client --query \
 
 ## 次にやること
 
-最優先候補は Data Pipeline Month4 の LLM node v1 計画です。Frontend palette / node catalog の backend contract 化、保存済み pipeline の API schema 優先化、validate 行データ列、Gold publish history の厳密履歴化、Month 3 optional hardening は完了しました。
+最優先候補は Month4 core の Local Search / Drive RAG 製品化です。Frontend palette / node catalog の backend contract 化、保存済み pipeline の API schema 優先化、validate 行データ列、Gold publish history の厳密履歴化、Month 3 optional hardening、Month4 extended の `llm_extract_fields` v1 は完了しました。
 
 実装案:
 
-- `llm_extract_fields` v1 を最初の対象にする。既存の `extract_fields` / `confidence_gate` / `validate` / `quarantine` / `human_review` と接続できる形を優先する。
-- raw prompt / raw response は既定保存しない。保存する場合は tenant policy、PII、audit、retention を明示する。
-- LLM node の共通 metadata は `data_pipeline_run_steps.metadata` に保存し、行単位の confidence / evidence / reason は ClickHouse 列に残す。
+- `make smoke-lmstudio-drive-rag` を quick gate として短時間で回し、broad gate は `HAOHAO_SMOKE_RAG_BROAD=1` の任意評価に分ける。
+- RAG failure reason を `policy`、`index`、`retrieval`、`generation`、`citation guard` に分け、UI / job detail / runbook から追えるようにする。
+- schema mapping evidence の共有、却下、private 化、rebuild 状態を Tenant Admin の運用導線として整理する。
+- `llm_extract_fields` は専用 smoke `make smoke-data-pipeline-llm-extract-fields` で締め確認する。通常 suite には local LM Studio 依存のため含めない。
 - `highest_source_priority_wins`、`highest_confidence_wins`、`manual_review_wins` のような追加 winner policy を採用するかは業務要件に合わせて別途決める。`mark_deleted` と `latest_ingested_wins` は実装済み。
 
 次点候補:

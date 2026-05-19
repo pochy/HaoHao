@@ -183,6 +183,14 @@ node scripts/create-llm-extract-fields-pipeline-samples.mjs
 
 既定では LM Studio 設定を tenant policy に反映し、3本の pipeline を作成、publish、manual run まで実行します。既存の tenant policy を変えたくない場合は `HAOHAO_CONFIGURE_LMSTUDIO=0`、run を作らず preview だけ確認したい場合は `HAOHAO_RUN_SAMPLES=0` を指定します。
 
+締め smoke は次で実行します。
+
+```sh
+make smoke-data-pipeline-llm-extract-fields
+```
+
+この smoke は `drive_file -> extract_text -> llm_extract_fields -> confidence_gate -> validate -> quarantine -> human_review -> output` の流れを、pass run と needs_review run の両方で確認します。LM Studio の既定接続先は `http://127.0.0.1:1234`、既定 model は `qwen/qwen3-4b` です。環境に合わせる場合は `HAOHAO_LMSTUDIO_BASE_URL` と `HAOHAO_LMSTUDIO_MODEL` を指定します。tenant policy を smoke 側で更新したくない場合は `HAOHAO_CONFIGURE_LMSTUDIO=0` を使います。
+
 ブラウザでは各 pipeline の canvas で `3. LLM extracts ...` という `llm_extract_fields` node を選び、右側 inspector の field 定義と、下部 Preview table を見ます。重要な列は、業務値の列、各 `*_confidence`、各 `*_evidence_json`、`llm_status`、`llm_confidence`、`llm_reason`、`llm_warnings_json` です。
 
 サンプルの見どころは次の通りです。
@@ -215,16 +223,16 @@ LLM node は node ごとに目的が違っても、共通の contract を持つ�
 
 ### 共通 input
 
-- `inputColumns`: LLM に渡す列。例: `text`、`normalized_text`、`layout_json`、`vendor`、`address`。
+- `textColumn`: LLM に渡す本文列。例: `text`、`normalized_text`。
 - `contextColumns`: 補助 context として渡す列。例: `file_name`、`page_number`、`document_type`。
+- `fields`: 抽出する field 定義。name、description、type、required、enumValues を持つ。
 - `promptVersion`: prompt template の version。結果の再現性と監査のために必須にする。
-- `modelPolicy`: tenant または system で許可された model policy 名。直接 model 名を node に固定しすぎない。
 - `outputPrefix`: 出力列名の prefix。複数 LLM node を置いた場合の列衝突を避ける。
 - `confidenceThreshold`: 自動通過と review の境界。
 - `maxInputChars`: 1 row あたり LLM に渡す最大文字数。
-- `batchSize`: provider に送る batch size。rate limit と cost control に使う。
-- `redactBeforeSend`: LLM 送信前に PII / secret らしい値を mask するか。
-- `storeRawResponse`: raw response を保存するか。既定は false または管理者限定が安全。
+- `maxRows`: 1 run で LLM に渡す最大行数。
+
+v1 の provider は tenant の Drive OCR structured extraction policy から決まります。`structuredExtractor=lmstudio` または `ollama` を使い、node config には provider URL や raw model 名を直接持たせません。
 
 ### 共通 output columns
 
@@ -235,11 +243,11 @@ LLM node は、node 固有の値に加えて、次のような共通列を持つ
 | `llm_status` | `passed` / `needs_review` / `failed` / `skipped` |
 | `llm_confidence` | 0.0 から 1.0 の総合 confidence |
 | `llm_reason` | status や判断の短い理由 |
-| `llm_evidence_json` | 根拠 text、page、source column、span、box id など |
 | `llm_warnings_json` | 欠損、曖昧、schema mismatch、truncation など |
-| `llm_result_json` | node 固有の structured output |
+| `fields_json` | field ごとの値、confidence、evidence、warnings をまとめた structured output |
+| `<field>_evidence_json` | field ごとの根拠 text、source column など |
 
-業務列として後続処理が読む値は通常列に展開します。例えば `llm_extract_fields` なら `invoice_number`、`invoice_date`、`total_amount` のような列です。一方、debug や監査向けの詳細は `llm_result_json` や run step metadata に寄せます。
+業務列として後続処理が読む値は通常列に展開します。例えば `llm_extract_fields` なら `invoice_number`、`invoice_date`、`total_amount` のような列です。field ごとの詳細は `<field>_evidence_json` と `fields_json`、集計は run step metadata に寄せます。
 
 ### 共通 run step metadata
 
@@ -254,13 +262,10 @@ LLM node は、node 固有の値に加えて、次のような共通列を持つ
 | `completed_rows` | 成功行数 |
 | `needs_review_rows` | review 行数 |
 | `failed_rows` | 失敗行数 |
-| `skipped_rows` | 入力不足などで skipped の行数 |
 | `avg_confidence` | 平均 confidence |
-| `low_confidence_samples` | 低 confidence の sample。ただし個人情報は mask する |
-| `token_usage` | prompt / completion token の集計 |
-| `latency_ms` | total / p50 / p95 など |
-| `provider_errors` | rate limit、timeout、schema validation error など |
-| `warnings` | truncation、redaction、fallback 使用など |
+| `provider_errors` | provider / parse error 件数 |
+| `warnings` | warning 種別ごとの件数 |
+| `latency_ms` | node 全体の実行時間 |
 
 行ごとの判定は ClickHouse の列に残し、run detail や監視で見たい集計は `data_pipeline_run_steps.metadata` に残す、という分担を守ります。
 
@@ -653,7 +658,7 @@ LLM は原因を断定しすぎる可能性があります。入力 metadata か
 入力:
 
 - `review_reason_json`
-- `llm_result_json`
+- `fields_json`
 - `evidence_json`
 - low confidence field
 - source text / row values
@@ -778,12 +783,12 @@ LLM node は保存する情報が多くなりやすいため、保存先を明�
 | 保存先 | 置くもの |
 | --- | --- |
 | ClickHouse の行データ列 | 後続 node が読む値、confidence、status、reason、evidence JSON |
-| `data_pipeline_run_steps.metadata` | node 単位の summary、model、prompt version、token usage、latency、error count |
+| `data_pipeline_run_steps.metadata` | node 単位の summary、model、prompt version、latency、error count |
 | `data_pipeline_run_outputs.metadata` | 最終 output に関する補足。LLM node の詳細は通常ここには置かない |
 | audit log | 誰が LLM node を含む pipeline を実行したか、どの tenant policy で許可されたか |
 | provider log / local runtime log | provider 通信や runtime debug。ただし機密データの保存は制限する |
 
-行ごとの `llm_result_json` にすべてを詰め込むと、後続 node は使いやすい一方で、ClickHouse の行サイズや preview 表示が重くなります。v1 では、後続処理に必要な最小限の値を通常列へ出し、詳細は JSON、集計は run step metadata に分けるのが扱いやすいです。
+行ごとの `fields_json` にすべてを詰め込むと、後続 node は使いやすい一方で、ClickHouse の行サイズや preview 表示が重くなります。v1 では、後続処理に必要な最小限の値を通常列へ出し、field ごとの根拠は `<field>_evidence_json`、集計は run step metadata に分けるのが扱いやすいです。
 
 LLM node の metadata には、最低限次を残します。
 
@@ -795,7 +800,6 @@ LLM node の metadata には、最低限次を残します。
 - `needs_review_rows`
 - `failed_rows`
 - `avg_confidence`
-- `token_usage`
 - `latency_ms`
 - `provider_errors`
 - `warnings`
@@ -822,10 +826,10 @@ LLM node は外部送信、local runtime、prompt、モデル選択、コスト�
 
 コスト:
 
-- `maxInputChars`、`batchSize`、`maxRows` を node config または tenant policy で制限する。
+- `maxInputChars`、`maxRows` を node config または tenant policy で制限する。
 - preview では sample rows のみ LLM 実行し、本番 run と区別する。
 - 同じ file revision、prompt version、model policy、input hash の結果は cache できる余地がある。
-- token usage と latency を metadata に保存し、node ごとのコストを見える化する。
+- latency、provider error、warning を metadata に保存し、node ごとの運用状態を見える化する。
 
 品質:
 

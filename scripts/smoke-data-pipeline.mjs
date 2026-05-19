@@ -8,6 +8,9 @@ const pollAttempts = Number(process.env.HAOHAO_SMOKE_POLL_ATTEMPTS ?? '60')
 const pollDelayMs = Number(process.env.HAOHAO_SMOKE_POLL_DELAY_MS ?? '1500')
 const cleanupDriveFile = process.env.HAOHAO_SMOKE_CLEANUP_DRIVE_FILE === '1'
 const requestedScenario = (process.argv[2] ?? process.env.HAOHAO_SMOKE_SCENARIO ?? 'json').toLowerCase()
+const configureLMStudio = process.env.HAOHAO_CONFIGURE_LMSTUDIO !== '0'
+const lmStudioBaseURL = process.env.HAOHAO_LMSTUDIO_BASE_URL ?? 'http://127.0.0.1:1234'
+const lmStudioModel = process.env.HAOHAO_LMSTUDIO_MODEL ?? 'qwen/qwen3-4b'
 
 const cookies = new Map()
 const created = {
@@ -89,6 +92,34 @@ async function resolveWorkspacePublicID() {
     throw new Error('no Drive workspace is available for smoke upload')
   }
   return workspace.publicId
+}
+
+async function updateTenantLMStudioPolicy() {
+  if (!configureLMStudio) {
+    return undefined
+  }
+  const settings = await request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/settings`)
+  const features = structuredClone(settings.features ?? {})
+  const drive = structuredClone(features.drive ?? {})
+  const ocr = structuredClone(drive.ocr ?? {})
+  drive.ocr = {
+    ...ocr,
+    enabled: true,
+    structuredExtractionEnabled: true,
+    structuredExtractor: 'lmstudio',
+    lmStudioBaseURL,
+    lmStudioModel,
+  }
+  features.drive = drive
+  const updated = await jsonRequest(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/settings`, 'PUT', {
+    fileQuotaBytes: settings.fileQuotaBytes,
+    notificationsEnabled: settings.notificationsEnabled,
+    rateLimitLoginPerMinute: settings.rateLimitLoginPerMinute,
+    rateLimitBrowserApiPerMinute: settings.rateLimitBrowserApiPerMinute,
+    rateLimitExternalApiPerMinute: settings.rateLimitExternalApiPerMinute,
+    features,
+  })
+  return updated.features?.drive?.ocr
 }
 
 async function uploadFile(workspacePublicId, filename, contentType, body) {
@@ -197,6 +228,30 @@ async function uploadProductReviewTextFile(workspacePublicId) {
     'カテゴリ: Smoke Test',
   ].join('\n')
   return uploadFile(workspacePublicId, `data-pipeline-product-review-smoke-${Date.now()}.txt`, 'text/plain', text)
+}
+
+async function uploadLLMInvoiceTextFile(workspacePublicId) {
+  const text = [
+    'Invoice No: INV-2026-0519',
+    'Vendor: Sakura Office Supplies',
+    'Currency: JPY',
+    'Total Amount: 184500',
+    'Payment Status: unpaid',
+  ].join('\n')
+  return uploadFile(workspacePublicId, `data-pipeline-llm-invoice-smoke-${Date.now()}.txt`, 'text/plain', text)
+}
+
+async function uploadLLMSupportTextFile(workspacePublicId) {
+  const text = [
+    'Customer message',
+    'Order ID: ORD-7788',
+    'Customer: Blue River Cafe',
+    'Issue: The delivered espresso machine arrived with a cracked water tank.',
+    'Requested Action: replacement',
+    'Urgency: high',
+    'Promised Response Date: 2026-05-20',
+  ].join('\n')
+  return uploadFile(workspacePublicId, `data-pipeline-llm-support-smoke-${Date.now()}.txt`, 'text/plain', text)
 }
 
 async function uploadXLSXFile(workspacePublicId) {
@@ -808,6 +863,103 @@ function productReviewGraph(filePublicId, suffix) {
   }
 }
 
+const llmInvoiceFields = [
+  { name: 'invoice_number', description: 'Invoice number or invoice ID', type: 'string', required: true },
+  { name: 'vendor', description: 'Vendor or supplier name', type: 'string', required: true },
+  { name: 'currency', description: 'Invoice currency', type: 'string', required: true, enumValues: ['JPY', 'USD', 'EUR'] },
+  { name: 'total_amount', description: 'Total amount as a number without currency symbol', type: 'number', required: true },
+  { name: 'payment_status', description: 'Payment status', type: 'string', required: false, enumValues: ['paid', 'unpaid', 'unknown'] },
+]
+
+const llmSupportFields = [
+  { name: 'order_id', description: 'Order ID', type: 'string', required: true },
+  { name: 'customer_name', description: 'Customer name', type: 'string', required: true },
+  { name: 'issue_type', description: 'Support issue type', type: 'string', required: true, enumValues: ['damaged_item', 'late_delivery', 'billing', 'other'] },
+  { name: 'requested_action', description: 'Customer requested action', type: 'string', required: true, enumValues: ['replacement', 'refund', 'repair', 'callback', 'unknown'] },
+  { name: 'urgency', description: 'Urgency level', type: 'string', required: false, enumValues: ['high', 'medium', 'low', 'unknown'] },
+  { name: 'promised_response_date', description: 'Promised response date in YYYY-MM-DD', type: 'date', required: false },
+]
+
+function llmExtractFieldsNode(fields, threshold = 0.8) {
+  return node('llm_extract_fields', 'llm_extract_fields', 'LLM extract fields', 560, 180, {
+    textColumn: 'text',
+    contextColumns: ['file_public_id'],
+    confidenceThreshold: threshold,
+    maxInputChars: 6000,
+    maxRows: 20,
+    promptVersion: 'llm_extract_fields_v1',
+    fields,
+  })
+}
+
+function llmValidateNode(columns, x = 1040) {
+  return node('validate', 'validate', 'Validate LLM fields', x, 180, {
+    rules: columns.map((column) => ({ column, operator: 'required', severity: 'error' })),
+  })
+}
+
+function llmExtractPassGraph(filePublicId, suffix) {
+  return {
+    nodes: [
+      node('input', 'input', 'Smoke LLM invoice text', 60, 180, {
+        sourceKind: 'drive_file',
+        filePublicIds: [filePublicId],
+      }),
+      node('extract_text', 'extract_text', 'Extract text', 300, 180, {
+        chunkMode: 'full_text',
+      }),
+      llmExtractFieldsNode(llmInvoiceFields, 0.8),
+      node('confidence_gate', 'confidence_gate', 'Confidence gate', 800, 180, {
+        scoreColumns: ['llm_confidence'],
+        threshold: 0.8,
+      }),
+      llmValidateNode(['invoice_number', 'vendor', 'currency', 'total_amount']),
+      node('quarantine_pass', 'quarantine', 'Pass LLM rows', 1300, 180, {
+        statusColumn: 'gate_status',
+        matchValues: ['needs_review'],
+        outputMode: 'pass_only',
+        mode: 'filter',
+      }),
+      outputNode(suffix, ['file_public_id'], 'output', 1560, 180),
+    ],
+    edges: linearEdges(['input', 'extract_text', 'llm_extract_fields', 'confidence_gate', 'validate', 'quarantine_pass', 'output']),
+  }
+}
+
+function llmExtractReviewGraph(filePublicId, suffix) {
+  return {
+    nodes: [
+      node('input', 'input', 'Smoke LLM support text', 60, 180, {
+        sourceKind: 'drive_file',
+        filePublicIds: [filePublicId],
+      }),
+      node('extract_text', 'extract_text', 'Extract text', 300, 180, {
+        chunkMode: 'full_text',
+      }),
+      llmExtractFieldsNode(llmSupportFields, 0.8),
+      node('confidence_gate', 'confidence_gate', 'Confidence gate', 800, 180, {
+        scoreColumns: ['llm_confidence'],
+        threshold: 0.8,
+      }),
+      node('human_review', 'human_review', 'Human review', 1040, 180, {
+        reasonColumns: ['gate_status', 'llm_reason', 'gate_reason', 'llm_warnings_json'],
+        queue: 'llm-extract-fields-smoke',
+        createReviewItems: true,
+        mode: 'filter_review',
+      }),
+      llmValidateNode(['order_id', 'customer_name', 'issue_type', 'requested_action'], 1300),
+      node('quarantine_review', 'quarantine', 'Quarantine LLM review rows', 1560, 180, {
+        statusColumn: 'gate_status',
+        matchValues: ['needs_review'],
+        outputMode: 'quarantine_only',
+        mode: 'filter',
+      }),
+      outputNode(suffix, ['file_public_id'], 'output', 1820, 180),
+    ],
+    edges: linearEdges(['input', 'extract_text', 'llm_extract_fields', 'confidence_gate', 'human_review', 'validate', 'quarantine_review', 'output']),
+  }
+}
+
 function profileNode() {
   return node('profile', 'profile', 'Profile smoke rows', 620, 120, {})
 }
@@ -1305,6 +1457,70 @@ async function assertProductReviewItems(pipelinePublicId, filePublicId) {
   return { item, driveLink }
 }
 
+function assertLLMExtractPassRun(run) {
+  assertCommonRun(run, 1)
+  const llmStep = findStep(run, 'llm_extract_fields')
+  const metadata = llmStep?.metadata?.llmExtractFields
+  if (!metadata || metadata.input_rows !== 1 || metadata.completed_rows !== 1 || metadata.needs_review_rows !== 0 || metadata.failed_rows !== 0) {
+    throw new Error(`unexpected llm extract pass metadata: ${JSON.stringify(llmStep)}`)
+  }
+  if (!metadata.model || metadata.prompt_version !== 'llm_extract_fields_v1') {
+    throw new Error(`llm extract model or prompt metadata missing: ${JSON.stringify(metadata)}`)
+  }
+  const gateStep = findStep(run, 'confidence_gate')
+  if (gateStep?.metadata?.confidenceGate?.needsReviewRows !== 0) {
+    throw new Error(`unexpected pass confidence gate metadata: ${JSON.stringify(gateStep?.metadata?.confidenceGate)}`)
+  }
+}
+
+function assertLLMExtractReviewRun(run) {
+  assertCommonRun(run, 1)
+  const llmStep = findStep(run, 'llm_extract_fields')
+  const metadata = llmStep?.metadata?.llmExtractFields
+  if (!metadata || metadata.input_rows !== 1 || metadata.completed_rows !== 0 || metadata.needs_review_rows !== 1 || metadata.failed_rows !== 0) {
+    throw new Error(`unexpected llm extract review metadata: ${JSON.stringify(llmStep)}`)
+  }
+  if (metadata.warnings?.['value_not_grounded:issue_type'] !== 1 || Number(metadata.avg_confidence) !== 0.5) {
+    throw new Error(`unexpected llm extract warnings/confidence: ${JSON.stringify(metadata)}`)
+  }
+  const gateStep = findStep(run, 'confidence_gate')
+  if (gateStep?.metadata?.confidenceGate?.needsReviewRows !== 1) {
+    throw new Error(`unexpected review confidence gate metadata: ${JSON.stringify(gateStep?.metadata?.confidenceGate)}`)
+  }
+  const quarantineStep = findStep(run, 'quarantine_review')
+  if (quarantineStep?.metadata?.quarantinedRows !== 1) {
+    throw new Error(`unexpected LLM quarantine metadata: ${JSON.stringify(quarantineStep?.metadata)}`)
+  }
+  const reviewStep = findStep(run, 'human_review')
+  if (reviewStep?.metadata?.reviewItemCount !== 1) {
+    throw new Error(`unexpected LLM human review metadata: ${JSON.stringify(reviewStep?.metadata)}`)
+  }
+}
+
+async function assertLLMExtractReviewItems(pipelinePublicId, filePublicId) {
+  const listed = await request(`/api/v1/data-pipelines/${encodeURIComponent(pipelinePublicId)}/review-items?status=open&limit=10`)
+  const items = listed.items ?? []
+  if (items.length !== 1) {
+    throw new Error(`llm extract review item count = ${items.length}, want 1: ${JSON.stringify(listed)}`)
+  }
+  const item = items[0]
+  if (item.queue !== 'llm-extract-fields-smoke' || item.nodeId !== 'human_review') {
+    throw new Error(`unexpected llm extract review item: ${JSON.stringify(item)}`)
+  }
+  const snapshot = item.sourceSnapshot ?? {}
+  if (snapshot.issue_type !== 'damaged_item' || String(snapshot.issue_type_confidence) !== '0.5000') {
+    throw new Error(`llm extract review snapshot missing issue candidate: ${JSON.stringify(snapshot)}`)
+  }
+  if (snapshot.llm_status !== 'needs_review' || String(snapshot.llm_confidence) !== '0.5000' || snapshot.llm_reason !== 'below_threshold') {
+    throw new Error(`llm extract review snapshot missing LLM status: ${JSON.stringify(snapshot)}`)
+  }
+  if (!String(snapshot.llm_warnings_json ?? '').includes('value_not_grounded:issue_type')) {
+    throw new Error(`llm extract review snapshot missing warning: ${JSON.stringify(snapshot)}`)
+  }
+  const driveLink = await assertDriveFileReviewItemLink(filePublicId, item, pipelinePublicId)
+  return { item, driveLink }
+}
+
 async function waitForRun(pipelinePublicId, runPublicId, assertRun) {
   let last
   for (let attempt = 1; attempt <= pollAttempts; attempt += 1) {
@@ -1400,6 +1616,64 @@ async function runScenario(workspacePublicId, scenario) {
     confidenceGate: findStep(completed, 'confidence_gate')?.metadata?.confidenceGate,
     reviewItems,
     outputs: completed.outputs,
+  }
+}
+
+async function runLLMExtractFieldsScenario(workspacePublicId) {
+  const tenantOCR = await updateTenantLMStudioPolicy()
+  const passSuffix = `llm_extract_pass_${Date.now()}`
+  const passFile = await uploadLLMInvoiceTextFile(workspacePublicId)
+  const passPipeline = await jsonRequest('/api/v1/data-pipelines', 'POST', {
+    name: `Smoke: llm_extract_fields pass ${new Date().toISOString()}`,
+    description: 'Smoke test for Data Pipeline LLM extraction passed rows.',
+  }, { 'Idempotency-Key': crypto.randomUUID() })
+  created.pipelinePublicIds.push(passPipeline.publicId)
+  const passVersion = await createPublishedVersion(passPipeline.publicId, llmExtractPassGraph(passFile.publicId, passSuffix))
+  const passRun = await requestRun(passVersion.publicId)
+  const passCompleted = await waitForRun(passPipeline.publicId, passRun.publicId, assertLLMExtractPassRun)
+
+  const reviewSuffix = `llm_extract_review_${Date.now()}`
+  const reviewFile = await uploadLLMSupportTextFile(workspacePublicId)
+  const reviewPipeline = await jsonRequest('/api/v1/data-pipelines', 'POST', {
+    name: `Smoke: llm_extract_fields review ${new Date().toISOString()}`,
+    description: 'Smoke test for Data Pipeline LLM extraction review rows.',
+  }, { 'Idempotency-Key': crypto.randomUUID() })
+  created.pipelinePublicIds.push(reviewPipeline.publicId)
+  const reviewVersion = await createPublishedVersion(reviewPipeline.publicId, llmExtractReviewGraph(reviewFile.publicId, reviewSuffix))
+  const reviewRun = await requestRun(reviewVersion.publicId)
+  const reviewCompleted = await waitForRun(reviewPipeline.publicId, reviewRun.publicId, assertLLMExtractReviewRun)
+  const reviewItems = await assertLLMExtractReviewItems(reviewPipeline.publicId, reviewFile.publicId)
+
+  return {
+    scenario: 'llm_extract_fields',
+    workspacePublicId,
+    lmStudioConfigured: configureLMStudio ? {
+      structuredExtractor: tenantOCR?.structuredExtractor,
+      structuredExtractionEnabled: tenantOCR?.structuredExtractionEnabled,
+      lmStudioBaseURL: tenantOCR?.lmStudioBaseURL,
+      lmStudioModel: tenantOCR?.lmStudioModel,
+    } : false,
+    pass: {
+      driveFilePublicId: passFile.publicId,
+      pipelinePublicId: passPipeline.publicId,
+      versionPublicId: passVersion.publicId,
+      runPublicId: passCompleted.publicId,
+      detailUrl: `${frontendURL}/data-pipelines/${passPipeline.publicId}`,
+      llmExtractFields: findStep(passCompleted, 'llm_extract_fields')?.metadata?.llmExtractFields,
+      confidenceGate: findStep(passCompleted, 'confidence_gate')?.metadata?.confidenceGate,
+      outputs: passCompleted.outputs,
+    },
+    review: {
+      driveFilePublicId: reviewFile.publicId,
+      pipelinePublicId: reviewPipeline.publicId,
+      versionPublicId: reviewVersion.publicId,
+      runPublicId: reviewCompleted.publicId,
+      detailUrl: `${frontendURL}/data-pipelines/${reviewPipeline.publicId}`,
+      llmExtractFields: findStep(reviewCompleted, 'llm_extract_fields')?.metadata?.llmExtractFields,
+      confidenceGate: findStep(reviewCompleted, 'confidence_gate')?.metadata?.confidenceGate,
+      reviewItems,
+      outputs: reviewCompleted.outputs,
+    },
   }
 }
 
@@ -1739,7 +2013,7 @@ async function cleanup() {
 }
 
 async function main() {
-  const scenarioNames = ['json', 'typed_output', 'partition', 'watermark_previous', 'snapshot_scd2', 'snapshot_append', 'snapshot_merge', 'snapshot_merge_delete', 'snapshot_merge_conflict', 'snapshot_merge_composite', 'snapshot_merge_backfill', 'union', 'excel', 'text', 'quarantine', 'route', 'review', 'field_review', 'table_review', 'schema_mapping_review', 'product_review', 'validation']
+  const scenarioNames = ['json', 'typed_output', 'partition', 'watermark_previous', 'snapshot_scd2', 'snapshot_append', 'snapshot_merge', 'snapshot_merge_delete', 'snapshot_merge_conflict', 'snapshot_merge_composite', 'snapshot_merge_backfill', 'union', 'excel', 'text', 'quarantine', 'route', 'review', 'field_review', 'table_review', 'schema_mapping_review', 'product_review', 'llm_extract_fields', 'validation']
   const scenarios = requestedScenario === 'suite' ? ['json', 'typed_output', 'partition', 'watermark_previous', 'snapshot_scd2', 'snapshot_append', 'snapshot_merge', 'snapshot_merge_delete', 'snapshot_merge_conflict', 'snapshot_merge_composite', 'snapshot_merge_backfill', 'union', 'excel', 'text', 'quarantine', 'route', 'review', 'field_review', 'table_review', 'schema_mapping_review', 'product_review'] : [requestedScenario]
   for (const scenario of scenarios) {
     if (!scenarioNames.includes(scenario)) {
@@ -1764,6 +2038,8 @@ async function main() {
                 ? await runSnapshotMergeCompositeKeyScenario(workspacePublicId)
                 : scenario === 'snapshot_merge_backfill'
                   ? await runSnapshotMergeBackfillScenario(workspacePublicId)
+                  : scenario === 'llm_extract_fields'
+                    ? await runLLMExtractFieldsScenario(workspacePublicId)
       : await runScenario(workspacePublicId, scenario))
   }
   console.log(JSON.stringify(requestedScenario === 'suite' ? { scenarios: results } : results[0], null, 2))

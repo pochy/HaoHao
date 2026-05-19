@@ -9,9 +9,9 @@ Month 4 は、Month 1-3 で整えた品質、失敗処理、graph runtime、Gold
 Month 4 の優先順位は次のように分ける。
 
 1. Month4 core: Local Search / Drive RAG の評価、trace、failure reason、schema mapping evidence 管理、runbook を製品化する。
-2. Month4 extended: Data Pipeline の最初の LLM node として `llm_extract_fields` v1 を追加し、OCR / text extraction の後段で field 候補、confidence、evidence、review 連携を扱えるようにする。
+2. Month4 extended: Data Pipeline の最初の LLM node として `llm_extract_fields` v1 を追加し、OCR / text extraction の後段で field 候補、confidence、evidence、review 連携を扱えるようにする。2026-05-19 時点で実装、サンプル、専用 smoke まで追加済み。
 
-親計画である `docs/NEXT_IMPLEMENTATION_PLAN.md` の Month 4 は Local Search / RAG の製品化を中心にしている。そのため、この文書でも Month4 core の完了判定は RAG 製品化に置く。`llm_extract_fields` v1 は Month4 の Data Pipeline side track として扱い、core 完了後または core と並行できるタイミングで着手する。
+親計画である `docs/NEXT_IMPLEMENTATION_PLAN.md` の Month 4 は Local Search / RAG の製品化を中心にしている。そのため、この文書でも Month4 core の完了判定は RAG 製品化に置く。`llm_extract_fields` v1 は Month4 の Data Pipeline side track として扱い、core とは別に完了判定する。
 
 Month 4 では新しい AI 機能を広げすぎない。RAG は既存の `POST /api/v1/drive/rag/query`、Drive semantic / hybrid search、tenant policy、citation guard を前提に、原因調査と regression 検出を強くする。LLM node は `llm_extract_fields` だけに絞り、raw LLM output を正解扱いせず、`confidence_gate`、`validate`、`quarantine`、`human_review` に渡せる監査可能な候補生成 node として実装する。
 
@@ -27,9 +27,11 @@ Month4 core の主な残課題は次である。
 - RAG policy disabled、index 未完了、generation runtime unavailable、citation 不足を、UI / job detail / runbook から迷わず切り分けられるようにする。
 - schema mapping evidence の共有、却下、rebuild 状態を tenant admin が安全に管理できる形に磨く。
 
-Month4 extended の残課題は次である。
+Month4 extended の状態は次である。
 
-- `llm_extract_fields` v1 を、既存の confidence / validation / quarantine / review flow に接続する。
+- `llm_extract_fields` v1 は backend step catalog、graph validation / output schema inference、frontend palette / Inspector、preview summary、sample pipeline 作成 script まで実装済み。
+- confidence は LLM の自己申告ではなく、evidence grounding、required、type / enum validation から HaoHao 側で決定論的に算出する。
+- 専用 smoke `make smoke-data-pipeline-llm-extract-fields` で pass run と needs_review run を検証する。local LM Studio 依存のため通常 suite には含めない。
 
 ## Implementation Plan
 
@@ -67,30 +69,29 @@ Phase 1 は Local Search / Drive RAG の製品化を完了条件にする。Data
 
 ### Phase 2: Month4 extended
 
-Phase 2 は Data Pipeline LLM node v1 の side track として実施する。Month4 core の完了後に着手するのが基本だが、RAG trace / evidence 管理と競合しない範囲で並行してもよい。
+Phase 2 は Data Pipeline LLM node v1 の side track として実施した。Month4 core の RAG 製品化とは独立して完了扱いにする。
 
 #### 5. `llm_extract_fields` v1 を追加する
 
-- 新 step type `llm_extract_fields` を backend step catalog、graph validation、output schema inference、frontend palette / Inspector に追加する。
-- v1 の config は `inputColumns`、`contextColumns`、`fields`、`promptVersion`、`modelPolicy`、`outputPrefix`、`confidenceThreshold`、`maxInputChars`、`batchSize`、`redactBeforeSend`、`storeRawResponse` を扱う。`storeRawResponse` の既定は `false` にする。
-- v1 provider は local runtime のみ許可する。remote LLM provider は data handling policy、audit redaction、cost control が固まるまで扱わない。
-- `fields` は field name、description、type、required、optional evidence requirement を持つ。最終的な型検査、required、range、regex は後続の `validate` に任せる。
-- LLM には structured JSON output を要求し、backend で JSON schema validation、field type normalization、evidence text presence check を行う。
-- provider timeout、parse failure、schema mismatch、evidence missing、low confidence は run 全体を即失敗させず、行単位で `failed` または `needs_review` に落とせる mode を既定にする。
+- Status: 完了。新 step type `llm_extract_fields` を backend step catalog、graph validation、output schema inference、frontend palette / Inspector に追加した。
+- v1 の config は `textColumn`、`contextColumns`、`fields`、`promptVersion`、`outputPrefix`、`confidenceThreshold`、`maxInputChars`、`maxRows` を扱う。
+- v1 provider は tenant Drive OCR structured extraction policy の local runtime に限定する。`structuredExtractor=lmstudio` または `ollama` のみ許可し、remote provider は扱わない。
+- `fields` は field name、description、type、required、enumValues を持つ。LLM の出力値は候補として扱い、最終的な業務判定は後続の `confidence_gate`、`validate`、`quarantine`、`human_review` に渡す。
+- LLM には structured JSON output を要求する。LM Studio / Ollama の応答揺れに備えて、JSON object、bare array、説明文付き JSON、`<think>` 付き fenced JSON、文字列 confidence を parser で許容する。
+- provider timeout、parse failure、evidence missing、low confidence は run 全体を即失敗させず、行単位で `failed` または `needs_review` に落とす。
 
 #### 6. LLM output / metadata / review 連携を固定する
 
-- `llm_extract_fields` は上流列を保持し、field ごとの通常列に加えて、`llm_status`、`llm_confidence`、`llm_reason`、`llm_evidence_json`、`llm_warnings_json`、`llm_result_json` を出力する。
-- `outputPrefix` は v1 では configured field columns だけに適用する。`llm_status`、`llm_confidence`、`llm_reason`、`llm_evidence_json`、`llm_warnings_json`、`llm_result_json` は後続 node から参照しやすいように固定名にする。
-- 同一 pipeline に複数の `llm_extract_fields` node を置く構成は v1 では非推奨とし、graph validation で warning を出す。複数 LLM node の共通列衝突を安全に扱う設計は、v2 以降で検討する。
-- `data_pipeline_run_steps.metadata` には `modelPolicy`、`model`、`promptVersion`、`inputRows`、`completedRows`、`needsReviewRows`、`failedRows`、`skippedRows`、`avgConfidence`、`tokenUsage`、`latencyMs`、`providerErrors`、`warnings` を保存する。
-- raw prompt / raw response は既定保存しない。保存を許可する場合も、tenant admin 限定、短期 TTL、redaction 済み、audit 対象にする。
-- `llm_status=needs_review` と `llm_confidence` は `confidence_gate` に接続できるようにし、required 欠損や型不一致は `validate -> quarantine` へ渡せるようにする。
-- `human_review(createReviewItems=true)` は LLM の reason、evidence、warnings を review reason として使えるようにし、review item では LLM 候補値と人が承認 / 修正した値を区別する。
+- `llm_extract_fields` は上流列を保持し、field ごとの通常列、`*_confidence`、`*_evidence_json`、`fields_json`、`llm_status`、`llm_confidence`、`llm_reason`、`llm_warnings_json` を出力する。
+- `outputPrefix` は configured field columns と LLM metadata columns の両方に適用できる。v1 で複数 LLM node を置く場合は prefix を設定する。
+- `data_pipeline_run_steps.metadata.llmExtractFields` には `model_policy`、`model`、`prompt_version`、`input_rows`、`completed_rows`、`needs_review_rows`、`failed_rows`、`avg_confidence`、`provider_errors`、`warnings`、`latency_ms`、`text_column`、`field_count` を保存する。
+- raw prompt / raw response は保存しない。
+- `llm_status=needs_review` と `llm_confidence` は `confidence_gate` に接続できる。required 欠損や型不一致は `validate -> quarantine` へ渡せる。
+- `human_review(createReviewItems=true)` は LLM の reason、evidence、warnings を review reason として使える。専用 smoke で review item の `sourceSnapshot` に LLM 候補、confidence、status、warnings が残ることを確認する。
 
 #### 7. LLM runbook を更新する
 
-- `llm_extract_fields` 用に、local runtime の設定、tenant policy、prompt version 更新、raw response 保存禁止、review / quarantine への流し方を Data Pipeline manual または新規 runbook section に追加する。
+- Status: 完了。`docs/data-pipeline-llm-node.md` と `docs/data-pipeline.md` に、背景、目的、向く使い方、向かない使い方、confidence 算出、sample pipeline の見方、local runtime の前提を追加した。
 
 ## Completion Criteria
 
@@ -108,6 +109,7 @@ Month4 extended complete:
 - `drive_file -> extract_text -> llm_extract_fields -> confidence_gate -> validate -> quarantine -> human_review -> output` の flow が検証できる。
 - LLM の候補値、confidence、evidence、reason、warnings、provider metadata が run output / run step metadata / review item から追える。
 - raw prompt / raw response は既定保存されず、local runtime のみが v1 provider として許可されている。
+- 専用 smoke `make smoke-data-pipeline-llm-extract-fields` が pass / needs_review の両方を検証する。
 
 ## Public Interfaces
 
@@ -117,40 +119,33 @@ Month4 extended complete:
 - 新規 Data Pipeline step type:
   - `llm_extract_fields`
 - `llm_extract_fields` config:
-  - `inputColumns: string[]`
+  - `textColumn?: string`
   - `contextColumns?: string[]`
-  - `fields: Array<{ name: string; description?: string; type?: "string" | "number" | "date" | "datetime" | "boolean"; required?: boolean; requireEvidence?: boolean }>`
-  - `promptVersion: string`
-  - `modelPolicy: string`
+  - `fields: Array<{ name: string; description?: string; type?: "string" | "number" | "integer" | "date" | "boolean" | "json"; required?: boolean; enumValues?: string[] }>`
+  - `promptVersion?: string`
   - `outputPrefix?: string`
   - `confidenceThreshold?: number`
   - `maxInputChars?: number`
-  - `batchSize?: number`
-  - `redactBeforeSend?: boolean`
-  - `storeRawResponse?: boolean`
+  - `maxRows?: number`
 - `llm_extract_fields` output columns:
   - configured field columns
-  - configured field columns are prefixed by `outputPrefix` when configured
+  - configured field confidence columns: `<field>_confidence`
+  - configured field evidence columns: `<field>_evidence_json`
+  - `fields_json`
   - `llm_status`
   - `llm_confidence`
   - `llm_reason`
-  - `llm_evidence_json`
   - `llm_warnings_json`
-  - `llm_result_json`
-  - shared `llm_*` columns are fixed names in v1 and are not prefixed
 - `data_pipeline_run_steps.metadata` stable keys:
-  - `modelPolicy`
+  - `llmExtractFields.model_policy`
   - `model`
-  - `promptVersion`
-  - `inputRows`
-  - `completedRows`
-  - `needsReviewRows`
-  - `failedRows`
-  - `skippedRows`
-  - `avgConfidence`
-  - `tokenUsage`
-  - `latencyMs`
-  - `providerErrors`
+  - `prompt_version`
+  - `input_rows`
+  - `completed_rows`
+  - `needs_review_rows`
+  - `failed_rows`
+  - `avg_confidence`
+  - `provider_errors`
   - `warnings`
 
 ## Test Plan
@@ -180,8 +175,10 @@ go test ./backend/internal/service
 - Data Pipeline LLM node 変更時:
 
 ```bash
+node --check scripts/smoke-data-pipeline.mjs
 go test ./backend/internal/service
 npm --prefix frontend run build
+make smoke-data-pipeline-llm-extract-fields
 ```
 
 最終確認:
@@ -216,9 +213,13 @@ E2E_BASE_URL=http://127.0.0.1:5174 npm --prefix frontend run e2e -- ../e2e/schem
 
 Data Pipeline LLM:
 
+```bash
+make smoke-data-pipeline-llm-extract-fields
+```
+
 - unit test で step catalog、graph validation、output schema inference、invalid config rejection、metadata aggregation を確認する。
 - service / smoke で `drive_file -> extract_text -> llm_extract_fields -> confidence_gate -> validate -> quarantine -> human_review -> output` を確認する。
-- provider timeout、JSON parse failure、schema mismatch、evidence missing、low confidence、redaction enabled、raw response disabled を確認する。
+- provider timeout、JSON parse failure、schema mismatch、evidence missing、low confidence、raw response disabled を確認する。
 - review item 作成時に LLM 候補、confidence、evidence、reason が追えることを確認する。
 
 ## Assumptions

@@ -369,7 +369,8 @@ Data Pipeline:
 - `highest_source_priority_wins`、`highest_confidence_wins`、`manual_review_wins` などの追加 winner policy は業務要件が決まってから検討する。
 - output schema inference は保存済み pipeline の通常経路では backend validation / preview の `outputSchemas` を正本にする。frontend palette / node catalog は `/api/v1/data-pipelines/step-catalog` 取得へ移行済み。`frontend/src/utils/data-pipeline-step-output-schema.ts` は new draft / validation 未取得時の fallback として残る。
 - `validate` status column と quarantine 連携は実装済み。`validate` は `validation_status` / `validation_errors_json` を出し、`quarantine` は `statusColumn` 未指定時に `validation_status` を優先して `error` / `warning` を隔離対象にする。
-- 次の Data Pipeline 主タスクは Month4 LLM node v1 の計画作成。まず `docs/data-pipeline-llm-node.md` を読み、`llm_extract_fields` v1 の provider policy、prompt、schema、confidence、evidence、review / quarantine 連携を決める。
+- Month4 extended の `llm_extract_fields` v1 は実装済み。`docs/data-pipeline-llm-node.md` に背景、向く使い方、向かない使い方、confidence 算出、sample pipeline、専用 smoke をまとめている。
+- 次の主タスクは Month4 core の Local Search / Drive RAG 製品化。quick / broad RAG smoke 分離、retrieval trace / failure reason UI、schema mapping evidence 運用、RAG runbook 更新を進める。
 
 Gold / Lineage:
 
