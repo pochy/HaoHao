@@ -24,12 +24,16 @@ Month 1 の品質 / 可観測性、Month 2 の信頼できる失敗処理、Mont
 
 2026-05-19 の追加対応で、Data Pipeline Month4 extended の `llm_extract_fields` v1 は実装、サンプル pipeline、専用 smoke まで完了しました。`llm_extract_fields` は LLM の自己申告 confidence を信頼値にせず、evidence grounding、required、type / enum validation から HaoHao 側で confidence を算出し、`confidence_gate`、`validate`、`quarantine`、`human_review` に渡せます。
 
-現在の次タスクは Month4 core の続きです。優先候補は次です。
+同じく 2026-05-19 に、Month4 core の Local Search / RAG 製品化も完了扱いにしました。quick / broad smoke の役割分離、retrieval trace / failure reason 表示、Tenant Admin の schema mapping evidence summary、RAG runbook 更新まで完了しています。broad smoke は local LM Studio と index readiness に依存するため CI 必須 gate ではなく、長時間の任意評価として扱います。最新 broad smoke では citation 汚染は改善し、残りは環境・評価条件に寄る index readiness 未達や一部 query の retrieval 調整です。
 
-1. RAG smoke を quick gate / broad gate に分け、local model latency と index readiness による不安定さを切り分ける。
-2. Drive RAG の retrieval trace / failure reason を UI または admin debug で見えるようにする。
-3. schema mapping evidence の shared / private / accepted / rejected / rebuild 状態を Tenant Admin で運用しやすくする。
-4. `docs/RUNBOOK_VECTOR_SEARCH_RAG.md` に RAG smoke、runtime troubleshooting、schema mapping evidence 運用を追記する。
+その後、Month5 Phase 1 の Gold lineage entrance を実装しました。Gold publication は lineage graph の `gold_table` resource になり、source Work table から `gold_publish` edge で Gold detail の `Dependency graph` に表示されます。API は `GET /api/v1/gold-publications/{goldPublicId}/lineage` を追加済みです。agent-browser では Data marts 一覧の行を `scrollintoview` してからクリックし、Gold detail で `Gold overview`、`Dependency graph`、source quality summary、SCD2 summary、schema、preview、publish history を確認しました。前回見えた Data marts 行リンクの不具合は、表示範囲外の要素を直接クリックした検証手順側の問題でした。
+
+現在の次タスクは Month5 Phase 2 の Data Mart metadata v1 です。優先候補は次です。
+
+1. Gold publication / medallion metadata に owner、説明、business domain、tags、主要指標、更新頻度を持たせる。
+2. Data marts 一覧に owner、status、row count、last publish、更新頻度、業務説明を表示し、公開済み Gold table の用途を判断しやすくする。
+3. Gold detail で metadata、source lineage、quality summary、publish history、主要指標を同じ文脈で確認できるようにする。
+4. metadata 未設定の既存 Gold publication でも表示が壊れない API / frontend contract にする。
 
 ## 実装済みの流れ
 

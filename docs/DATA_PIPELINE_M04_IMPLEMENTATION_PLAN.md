@@ -21,10 +21,11 @@ Data Pipeline Month 1-3 は完了扱いである。`data_pipeline_run_steps.meta
 
 Local Search / RAG 側は、pgvector local search、schema mapping candidate / evidence、Drive semantic / hybrid search、permission-filtered RAG API、structured citation guard、RAG answer panel、tenant admin RAG policy UI、LM Studio starter smoke が動いている。`DriveRAGResult` には `RetrievalTrace` があり、API response type も `retrievalTrace` を返せるが、通常 UI / admin debug での表示は限定的である。
 
-Month4 core の主な残課題は次である。
+Month4 core は 2026-05-19 時点で完了扱いである。完了時点の状態は次である。
 
 - RAG quick gate / broad gate の役割分離、failure reason、retrieval trace UI、Tenant Admin の local search / schema mapping evidence summary は実装済み。
 - 2026-05-19 に local LM Studio 直結で broad smoke を実行し、429 retry と stale broad artifact pre-cleanup 追加後は完走した。最新結果は `failureCategory=environment`、`indexReadiness=10/11`、`citationCoverage=0.9091`、`answerFactCoverage=0.7692`、`deniedBlockRate=0`、`p95LatencyMs=25382` だった。citation 汚染は改善したため、残りは index readiness 未達、Tokyo Parts query の retrieval、denied query の block 判定を次の調整対象にする。
+- 上記の残りは Month4 core の完了を妨げる blocking issue ではなく、broad smoke の評価品質・安定性改善として継続管理する。
 
 Month4 extended の状態は次である。
 

@@ -421,29 +421,34 @@ AI coding / agent 改善を触る場合:
 
 ### Month 4: Local Search / RAG の製品化
 
-- RAG smoke を quick gate と broad gate に分け、CI / 手動評価の役割を固定する。
-- Drive RAG の retrieval trace を tenant admin / debug UI で読めるようにする。
-- schema mapping evidence の共有、却下、rebuild 状態を、運用者が迷わず管理できる形に整理する。
-- LM Studio / local embedding の timeout、batch size、index readiness を runbook 化する。
+Status: 完了。詳細計画: `docs/DATA_PIPELINE_M04_IMPLEMENTATION_PLAN.md`
+
+- RAG smoke を quick gate と broad gate に分け、CI / 手動評価の役割を固定した。
+- Drive RAG の retrieval trace と failure reason を UI / debug 導線で読めるようにした。
+- schema mapping evidence の共有、却下、rebuild 状態を、運用者が迷わず管理できる形に整理した。
+- LM Studio / local embedding の timeout、batch size、index readiness を runbook 化した。
+- Month4 extended として `llm_extract_fields` v1 を追加した。LLM は非構造化 text から field 候補を作るだけにし、confidence は LLM の自己申告ではなく evidence grounding、required、type / enum validation から HaoHao 側で決定論的に算出する。
 
 完了条件:
 
 - quick RAG smoke が短時間で regression を検出できる。
 - broad RAG smoke は長時間・任意実行として citation coverage、fact coverage、latency を記録する。
 - RAG policy disabled、index 未完了、generation runtime unavailable の原因が UI / job detail で追える。
+- `llm_extract_fields` sample pipeline と専用 smoke で、pass / needs_review の両方を検証できる。
 
 ### Month 5: Gold / Lineage / Data Mart
 
 詳細計画: `docs/DATA_PIPELINE_M05_IMPLEMENTATION_PLAN.md`
 
-- 既存の Gold publication と lineage v2 を、Dataset detail / Gold detail / Job detail で一貫して読めるようにする。
+- Phase 1 の Gold lineage entrance は完了済み。Gold publication を lineage graph の `gold_table` resource として扱い、`gold_publish` edge で source Work table から Gold detail の Dependency graph へ接続した。
+- 次は Data Mart metadata v1 として、owner、説明、business domain、tags、主要指標、更新頻度、source lineage を持たせる。
 - parser / manual lineage change set の承認、差し戻し、公開履歴を UI で扱う。
 - Gold table は full publish を既定にし、失敗時に既存 Gold を壊さない pointer / swap 方式を維持する。
-- Data mart v1 として owner、説明、主要指標、更新頻度、source lineage を持たせる。
 
 完了条件:
 
 - Gold detail で source、schema、row count、publish history、lineage が分かる。
+- Data marts 一覧で、業務用途と責任範囲が metadata から判断できる。
 - lineage parser の結果は metadata / manual edge と混同せず、source kind と confidence を表示する。
 - publish 失敗時に既存 Gold を読み続けられる。
 
