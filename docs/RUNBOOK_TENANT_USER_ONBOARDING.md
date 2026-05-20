@@ -203,6 +203,7 @@ UI では、Tenant Admin の Members で対象ユーザーと role を確認す�
 3. display name と password を入力し、`Invitation accepted for Acme.` が表示されることを確認する。
 4. 別 session で `/login` から Sign in with Zitadel を実行し、同じ email / password でログインできることを確認する。
 5. logout 後に HaoHao session が消え、再ログイン時に Zitadel が login name 入力へ戻ることを確認する。
+6. 必要に応じて `/account` で display name、email change request、password change の導線を確認する。通常ユーザーのアカウント設定は `docs/RUNBOOK_ACCOUNT_SETTINGS.md` を参照する。
 
 API では tenant detail を取得する。
 
@@ -312,5 +313,6 @@ accept 操作をしているログインユーザーの email と invitation の
 - `db/queries/tenant_invitations.sql`
 - `db/queries/tenant_admin.sql`
 - `docs/AUTH_AUTHZ_CURRENT_STATE.md`
+- `docs/RUNBOOK_ACCOUNT_SETTINGS.md`
 - `docs/TUTORIAL_P5_TENANT_ADMIN_UI.md`
 - `docs/TUTORIAL_P7_WEB_SERVICE_COMMON.md`

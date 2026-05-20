@@ -20,6 +20,24 @@ export type AcceptTenantInvitationRequestBody = {
     token: string;
 };
 
+export type AccountBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    authMode: string;
+    capabilities: AccountCapabilitiesBody;
+    managedBy: string;
+    provider: string;
+    user: UserResponse;
+};
+
+export type AccountCapabilitiesBody = {
+    canChangeEmail: boolean;
+    canChangePassword: boolean;
+    canEditProfile: boolean;
+};
+
 export type AddDriveGroupMemberBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -36,6 +54,15 @@ export type AuthSettingsBody = {
     localPasswordLoginEnabled: boolean;
     mode: string;
     zitadel?: ZitadelSettingsBody;
+};
+
+export type ChangeAccountPasswordInputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    currentPassword: string;
+    newPassword: string;
 };
 
 export type Cookie = {
@@ -3859,6 +3886,17 @@ export type NotificationReadAllBody = {
     updatedCount: number;
 };
 
+export type PasswordResetRequestInputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * user または invitee の email address です。
+     */
+    email: string;
+};
+
 export type PublicDriveShareLinkOutputBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -3867,6 +3905,31 @@ export type PublicDriveShareLinkOutputBody = {
     file?: DriveFileBody;
     folder?: DriveFolderBody;
     link: DriveShareLinkBody;
+};
+
+export type RegisterTenantInvitationOutputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    invitation: TenantInvitationBody;
+    user: UserResponse;
+};
+
+export type RegisterTenantInvitationRequestBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName?: string;
+    /**
+     * share link 保護などに使う secret value です。response には返しません。
+     */
+    password: string;
+    token: string;
 };
 
 export type RestoreDriveResourceBody = {
@@ -3989,6 +4052,22 @@ export type SetupTenantInvitationIdentityRequestBody = {
      */
     readonly $schema?: string;
     token: string;
+};
+
+export type StartAccountEmailChangeInputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    newEmail: string;
+};
+
+export type StartAccountEmailChangeOutputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    verificationRequired: boolean;
 };
 
 export type StartSupportAccessBody = {
@@ -4752,6 +4831,7 @@ export type TenantInvitationBody = {
     identitySetupInviteCode?: string;
     identitySetupLoginUrl?: string;
     identitySetupUserId?: string;
+    identityStatus?: string;
     /**
      * user または invitee の email address です。
      */
@@ -4855,6 +4935,17 @@ export type TodoListBody = {
      */
     readonly $schema?: string;
     items: Array<TodoBody> | null;
+};
+
+export type UpdateAccountProfileInputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName: string;
 };
 
 export type UpdateCustomerSignalBody = {
@@ -4969,6 +5060,14 @@ export type UserResponse = {
      * client や URL path で参照する public UUID です。
      */
     publicId: string;
+};
+
+export type VerifyAccountEmailInputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    verificationCode: string;
 };
 
 export type VerifyIntegrationBody = {
@@ -5090,6 +5189,14 @@ export type AcceptTenantInvitationRequestBodyWritable = {
     token: string;
 };
 
+export type AccountBodyWritable = {
+    authMode: string;
+    capabilities: AccountCapabilitiesBody;
+    managedBy: string;
+    provider: string;
+    user: UserResponse;
+};
+
 export type AddDriveGroupMemberBodyWritable = {
     userPublicId: string;
 };
@@ -5098,6 +5205,11 @@ export type AuthSettingsBodyWritable = {
     localPasswordLoginEnabled: boolean;
     mode: string;
     zitadel?: ZitadelSettingsBody;
+};
+
+export type ChangeAccountPasswordInputBodyWritable = {
+    currentPassword: string;
+    newPassword: string;
 };
 
 export type CreateCustomerSignalBodyWritable = {
@@ -7310,10 +7422,34 @@ export type NotificationReadAllBodyWritable = {
     updatedCount: number;
 };
 
+export type PasswordResetRequestInputBodyWritable = {
+    /**
+     * user または invitee の email address です。
+     */
+    email: string;
+};
+
 export type PublicDriveShareLinkOutputBodyWritable = {
     file?: DriveFileBodyWritable;
     folder?: DriveFolderBodyWritable;
     link: DriveShareLinkBodyWritable;
+};
+
+export type RegisterTenantInvitationOutputBodyWritable = {
+    invitation: TenantInvitationBodyWritable;
+    user: UserResponse;
+};
+
+export type RegisterTenantInvitationRequestBodyWritable = {
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName?: string;
+    /**
+     * share link 保護などに使う secret value です。response には返しません。
+     */
+    password: string;
+    token: string;
 };
 
 export type RestoreDriveResourceBodyWritable = {
@@ -7377,6 +7513,14 @@ export type SessionBodyWritable = {
 
 export type SetupTenantInvitationIdentityRequestBodyWritable = {
     token: string;
+};
+
+export type StartAccountEmailChangeInputBodyWritable = {
+    newEmail: string;
+};
+
+export type StartAccountEmailChangeOutputBodyWritable = {
+    verificationRequired: boolean;
 };
 
 export type StartSupportAccessBodyWritable = {
@@ -7736,6 +7880,7 @@ export type TenantInvitationBodyWritable = {
     identitySetupInviteCode?: string;
     identitySetupLoginUrl?: string;
     identitySetupUserId?: string;
+    identityStatus?: string;
     /**
      * user または invitee の email address です。
      */
@@ -7821,6 +7966,13 @@ export type TodoListBodyWritable = {
     items: Array<TodoBodyWritable> | null;
 };
 
+export type UpdateAccountProfileInputBodyWritable = {
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName: string;
+};
+
 export type UpdateCustomerSignalBodyWritable = {
     body?: string;
     customerName?: string;
@@ -7890,6 +8042,10 @@ export type UpdateEntitlementsInputBodyWritable = {
 export type UpdateTodoBodyWritable = {
     completed?: boolean;
     title?: string;
+};
+
+export type VerifyAccountEmailInputBodyWritable = {
+    verificationCode: string;
 };
 
 export type VerifyIntegrationBodyWritable = {
@@ -8071,6 +8227,193 @@ export type ListPublicDriveShareLinkChildrenResponses = {
 };
 
 export type ListPublicDriveShareLinkChildrenResponse = ListPublicDriveShareLinkChildrenResponses[keyof ListPublicDriveShareLinkChildrenResponses];
+
+export type GetAccountData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/account';
+};
+
+export type GetAccountErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetAccountError = GetAccountErrors[keyof GetAccountErrors];
+
+export type GetAccountResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: AccountBody;
+};
+
+export type GetAccountResponse = GetAccountResponses[keyof GetAccountResponses];
+
+export type StartAccountEmailChangeData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: StartAccountEmailChangeInputBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/account/email/change';
+};
+
+export type StartAccountEmailChangeErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type StartAccountEmailChangeError = StartAccountEmailChangeErrors[keyof StartAccountEmailChangeErrors];
+
+export type StartAccountEmailChangeResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: StartAccountEmailChangeOutputBody;
+};
+
+export type StartAccountEmailChangeResponse = StartAccountEmailChangeResponses[keyof StartAccountEmailChangeResponses];
+
+export type VerifyAccountEmailData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: VerifyAccountEmailInputBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/account/email/verify';
+};
+
+export type VerifyAccountEmailErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type VerifyAccountEmailError = VerifyAccountEmailErrors[keyof VerifyAccountEmailErrors];
+
+export type VerifyAccountEmailResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: SessionBody;
+};
+
+export type VerifyAccountEmailResponse = VerifyAccountEmailResponses[keyof VerifyAccountEmailResponses];
+
+export type RequestAccountPasswordResetData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: PasswordResetRequestInputBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/api/v1/account/password-reset/request';
+};
+
+export type RequestAccountPasswordResetErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type RequestAccountPasswordResetError = RequestAccountPasswordResetErrors[keyof RequestAccountPasswordResetErrors];
+
+export type RequestAccountPasswordResetResponses = {
+    /**
+     * request を受け付けました。処理結果は job/status API で確認します。
+     */
+    202: unknown;
+};
+
+export type ChangeAccountPasswordData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: ChangeAccountPasswordInputBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/account/password/change';
+};
+
+export type ChangeAccountPasswordErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ChangeAccountPasswordError = ChangeAccountPasswordErrors[keyof ChangeAccountPasswordErrors];
+
+export type ChangeAccountPasswordResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type ChangeAccountPasswordResponse = ChangeAccountPasswordResponses[keyof ChangeAccountPasswordResponses];
+
+export type UpdateAccountProfileData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: UpdateAccountProfileInputBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/account/profile';
+};
+
+export type UpdateAccountProfileErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type UpdateAccountProfileError = UpdateAccountProfileErrors[keyof UpdateAccountProfileErrors];
+
+export type UpdateAccountProfileResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: SessionBody;
+};
+
+export type UpdateAccountProfileResponse = UpdateAccountProfileResponses[keyof UpdateAccountProfileResponses];
 
 export type ListTenantAdminTenantsData = {
     body?: never;
@@ -18036,6 +18379,40 @@ export type AcceptTenantInvitationResponses = {
 };
 
 export type AcceptTenantInvitationResponse = AcceptTenantInvitationResponses[keyof AcceptTenantInvitationResponses];
+
+export type RegisterTenantInvitationData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: RegisterTenantInvitationRequestBodyWritable;
+    headers?: {
+        /**
+         * 同じ request の retry を安全に扱うための任意 key です。同じ key は同じ method/path/body にだけ再利用できます。
+         */
+        'Idempotency-Key'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/invitations/register';
+};
+
+export type RegisterTenantInvitationErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type RegisterTenantInvitationError = RegisterTenantInvitationErrors[keyof RegisterTenantInvitationErrors];
+
+export type RegisterTenantInvitationResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: RegisterTenantInvitationOutputBody;
+};
+
+export type RegisterTenantInvitationResponse = RegisterTenantInvitationResponses[keyof RegisterTenantInvitationResponses];
 
 export type ResolveTenantInvitationData = {
     body?: never;

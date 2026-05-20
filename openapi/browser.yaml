@@ -34,6 +34,63 @@ components:
       required:
         - token
       type: object
+    AccountBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/AccountBody.json
+          format: uri
+          readOnly: true
+          type: string
+        authMode:
+          examples:
+            - zitadel
+          type: string
+        capabilities:
+          $ref: "#/components/schemas/AccountCapabilitiesBody"
+          examples:
+            - example
+        managedBy:
+          examples:
+            - zitadel
+          type: string
+        provider:
+          examples:
+            - zitadel
+          type: string
+        user:
+          $ref: "#/components/schemas/UserResponse"
+          examples:
+            - example
+      required:
+        - user
+        - authMode
+        - provider
+        - managedBy
+        - capabilities
+      type: object
+    AccountCapabilitiesBody:
+      additionalProperties: false
+      properties:
+        canChangeEmail:
+          examples:
+            - true
+          type: boolean
+        canChangePassword:
+          examples:
+            - true
+          type: boolean
+        canEditProfile:
+          examples:
+            - true
+          type: boolean
+      required:
+        - canEditProfile
+        - canChangeEmail
+        - canChangePassword
+      type: object
     AddDriveGroupMemberBody:
       additionalProperties: false
       properties:
@@ -76,6 +133,30 @@ components:
       required:
         - mode
         - localPasswordLoginEnabled
+      type: object
+    ChangeAccountPasswordInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ChangeAccountPasswordInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        currentPassword:
+          examples:
+            - share-demo-passphrase
+          minLength: 1
+          type: string
+        newPassword:
+          examples:
+            - share-demo-passphrase
+          minLength: 8
+          type: string
+      required:
+        - currentPassword
+        - newPassword
       type: object
     Cookie:
       additionalProperties: false
@@ -9639,6 +9720,25 @@ components:
       required:
         - updatedCount
       type: object
+    PasswordResetRequestInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/PasswordResetRequestInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        email:
+          description: user または invitee の email address です。
+          examples:
+            - demo@example.com
+          format: email
+          type: string
+      required:
+        - email
+      type: object
     PublicDriveShareLinkOutputBody:
       additionalProperties: false
       properties:
@@ -9663,6 +9763,58 @@ components:
             - example
       required:
         - link
+      type: object
+    RegisterTenantInvitationOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/RegisterTenantInvitationOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        invitation:
+          $ref: "#/components/schemas/TenantInvitationBody"
+          examples:
+            - example
+        user:
+          $ref: "#/components/schemas/UserResponse"
+          examples:
+            - example
+      required:
+        - invitation
+        - user
+      type: object
+    RegisterTenantInvitationRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/RegisterTenantInvitationRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        displayName:
+          description: 画面表示や検索で使う名前です。
+          examples:
+            - Acme
+          maxLength: 200
+          type: string
+        password:
+          description: share link 保護などに使う secret value です。response には返しません。
+          examples:
+            - share-demo-passphrase
+          minLength: 8
+          type: string
+        token:
+          examples:
+            - token_demo_1234567890
+          type: string
+      required:
+        - token
+        - password
       type: object
     RestoreDriveResourceBody:
       additionalProperties: false
@@ -10040,6 +10192,41 @@ components:
           type: string
       required:
         - token
+      type: object
+    StartAccountEmailChangeInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/StartAccountEmailChangeInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        newEmail:
+          examples:
+            - new-email@example.com
+          format: email
+          type: string
+      required:
+        - newEmail
+      type: object
+    StartAccountEmailChangeOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/StartAccountEmailChangeOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        verificationRequired:
+          examples:
+            - true
+          type: boolean
+      required:
+        - verificationRequired
       type: object
     StartSupportAccessBody:
       additionalProperties: false
@@ -11908,6 +12095,10 @@ components:
           examples:
             - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
           type: string
+        identityStatus:
+          examples:
+            - needs_registration
+          type: string
         inviteeEmailNormalized:
           description: user または invitee の email address です。
           examples:
@@ -12160,6 +12351,26 @@ components:
       required:
         - items
       type: object
+    UpdateAccountProfileInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/UpdateAccountProfileInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        displayName:
+          description: 画面表示や検索で使う名前です。
+          examples:
+            - Demo User
+          maxLength: 120
+          minLength: 1
+          type: string
+      required:
+        - displayName
+      type: object
     UpdateCustomerSignalBody:
       additionalProperties: false
       properties:
@@ -12394,6 +12605,24 @@ components:
         - publicId
         - email
         - displayName
+      type: object
+    VerifyAccountEmailInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/VerifyAccountEmailInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        verificationCode:
+          examples:
+            - example
+          minLength: 1
+          type: string
+      required:
+        - verificationCode
       type: object
     VerifyIntegrationBody:
       additionalProperties: false
@@ -12937,6 +13166,445 @@ paths:
       summary: public Drive folder share link children を返す
       tags:
         - Drive Sharing & Permissions
+  /api/v1/account:
+    get:
+      description: |-
+        現在のアカウント設定を返す。
+
+        login、session refresh、CSRF token 取得、認証設定確認に使う endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: getAccount
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    authMode: zitadel
+                    capabilities:
+                      canChangeEmail: true
+                      canChangePassword: true
+                      canEditProfile: true
+                    managedBy: zitadel
+                    provider: zitadel
+                    user:
+                      displayName: Demo User
+                      email: demo@example.com
+                      publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+              schema:
+                $ref: "#/components/schemas/AccountBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: 現在のアカウント設定を返す
+      tags:
+        - Auth & Session
+  /api/v1/account/email/change:
+    post:
+      description: |-
+        現在のユーザーのメールアドレス変更を開始する。
+
+        login、session refresh、CSRF token 取得、認証設定確認に使う endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: startAccountEmailChange
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  newEmail: new-email@example.com
+            schema:
+              $ref: "#/components/schemas/StartAccountEmailChangeInputBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    verificationRequired: true
+              schema:
+                $ref: "#/components/schemas/StartAccountEmailChangeOutputBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: 現在のユーザーのメールアドレス変更を開始する
+      tags:
+        - Auth & Session
+  /api/v1/account/email/verify:
+    post:
+      description: |-
+        現在のユーザーのメールアドレス変更を検証する。
+
+        login、session refresh、CSRF token 取得、認証設定確認に使う endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: verifyAccountEmail
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  verificationCode: example
+            schema:
+              $ref: "#/components/schemas/VerifyAccountEmailInputBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/SessionBody.json
+                    supportAccess:
+                      expiresAt: "2026-01-15T09:30:00Z"
+                      impersonatedUserDisplayName: Acme
+                      impersonatedUserEmail: demo@example.com
+                      publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                      reason: example
+                      startedAt: "2026-01-15T09:30:00Z"
+                      supportUserDisplayName: Acme
+                      supportUserEmail: demo@example.com
+                      tenantDisplayName: Acme
+                      tenantSlug: acme
+                    user:
+                      displayName: Demo User
+                      email: demo@example.com
+                      publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+              schema:
+                $ref: "#/components/schemas/SessionBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: 現在のユーザーのメールアドレス変更を検証する
+      tags:
+        - Auth & Session
+  /api/v1/account/password-reset/request:
+    post:
+      description: |-
+        パスワード再設定メールを要求する。
+
+        login、session refresh、CSRF token 取得、認証設定確認に使う endpoint です。
+
+        ### 使い方
+
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: requestAccountPasswordReset
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  email: demo@example.com
+            schema:
+              $ref: "#/components/schemas/PasswordResetRequestInputBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "202":
+          description: request を受け付けました。処理結果は job/status API で確認します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      summary: パスワード再設定メールを要求する
+      tags:
+        - Auth & Session
+  /api/v1/account/password/change:
+    post:
+      description: |-
+        現在のユーザーのパスワードを変更する。
+
+        login、session refresh、CSRF token 取得、認証設定確認に使う endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: changeAccountPassword
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  currentPassword: share-demo-passphrase
+                  newPassword: share-demo-passphrase
+            schema:
+              $ref: "#/components/schemas/ChangeAccountPasswordInputBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "204":
+          description: 操作に成功しました。response body はありません。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: 現在のユーザーのパスワードを変更する
+      tags:
+        - Auth & Session
+  /api/v1/account/profile:
+    patch:
+      description: |-
+        現在のユーザーの表示名を更新する。
+
+        login、session refresh、CSRF token 取得、認証設定確認に使う endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: updateAccountProfile
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  displayName: Demo User
+            schema:
+              $ref: "#/components/schemas/UpdateAccountProfileInputBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/SessionBody.json
+                    supportAccess:
+                      expiresAt: "2026-01-15T09:30:00Z"
+                      impersonatedUserDisplayName: Acme
+                      impersonatedUserEmail: demo@example.com
+                      publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                      reason: example
+                      startedAt: "2026-01-15T09:30:00Z"
+                      supportUserDisplayName: Acme
+                      supportUserEmail: demo@example.com
+                      tenantDisplayName: Acme
+                      tenantSlug: acme
+                    user:
+                      displayName: Demo User
+                      email: demo@example.com
+                      publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+              schema:
+                $ref: "#/components/schemas/SessionBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: 現在のユーザーの表示名を更新する
+      tags:
+        - Auth & Session
   /api/v1/admin/tenants:
     get:
       description: |-
@@ -18987,6 +19655,7 @@ paths:
                         identitySetupInviteCode: example
                         identitySetupLoginUrl: https://example.com/webhooks/haohao
                         identitySetupUserId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        identityStatus: needs_registration
                         inviteeEmailNormalized: demo@example.com
                         publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         roleCodes:
@@ -19095,6 +19764,7 @@ paths:
                     identitySetupInviteCode: example
                     identitySetupLoginUrl: https://example.com/webhooks/haohao
                     identitySetupUserId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    identityStatus: needs_registration
                     inviteeEmailNormalized: demo@example.com
                     publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                     roleCodes:
@@ -19261,6 +19931,7 @@ paths:
                     identitySetupInviteCode: example
                     identitySetupLoginUrl: https://example.com/webhooks/haohao
                     identitySetupUserId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    identityStatus: needs_registration
                     inviteeEmailNormalized: demo@example.com
                     publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                     roleCodes:
@@ -36195,6 +36866,7 @@ paths:
                     identitySetupInviteCode: example
                     identitySetupLoginUrl: https://example.com/webhooks/haohao
                     identitySetupUserId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    identityStatus: needs_registration
                     inviteeEmailNormalized: demo@example.com
                     publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                     roleCodes:
@@ -36232,6 +36904,102 @@ paths:
       summary: tenant invitation を accept する
       tags:
         - Tenant Workspace
+  /api/v1/invitations/register:
+    post:
+      description: |-
+        tenant invitation からアカウントを作成して accept する。
+
+        active tenant と tenant 内 workspace の日常操作に使う endpoint です。
+
+        ### 使い方
+
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: registerTenantInvitation
+      parameters:
+        - description: 同じ request の retry を安全に扱うための任意 key です。同じ key は同じ method/path/body にだけ再利用できます。
+          example: req_20260115_customer_signal_001
+          in: header
+          name: Idempotency-Key
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  displayName: Acme
+                  password: share-demo-passphrase
+                  token: token_demo_1234567890
+            schema:
+              $ref: "#/components/schemas/RegisterTenantInvitationRequestBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    invitation:
+                      $schema: https://example.com/schemas/TenantInvitationBody.json
+                      acceptUrl: https://example.com/webhooks/haohao
+                      createdAt: "2026-01-15T09:30:00Z"
+                      expiresAt: "2026-01-15T09:30:00Z"
+                      identitySetupDeliveryMode: return_code
+                      identitySetupEmailCode: demo@example.com
+                      identitySetupInviteCode: example
+                      identitySetupLoginUrl: https://example.com/webhooks/haohao
+                      identitySetupUserId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                      identityStatus: needs_registration
+                      inviteeEmailNormalized: demo@example.com
+                      publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                      roleCodes:
+                        - viewer
+                      status: pending
+                      tenantDisplayName: Acme
+                      tenantId: 1
+                      tenantSlug: acme
+                      token: token_demo_1234567890
+                      updatedAt: "2026-01-15T09:30:00Z"
+                    user:
+                      displayName: Demo User
+                      email: demo@example.com
+                      publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+              schema:
+                $ref: "#/components/schemas/RegisterTenantInvitationOutputBody"
+          description: 操作に成功し、response body に結果を返します。
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      summary: tenant invitation からアカウントを作成して accept する
+      tags:
+        - Tenant Workspace
   /api/v1/invitations/resolve:
     get:
       description: |-
@@ -36266,6 +37034,7 @@ paths:
                     identitySetupInviteCode: example
                     identitySetupLoginUrl: https://example.com/webhooks/haohao
                     identitySetupUserId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    identityStatus: needs_registration
                     inviteeEmailNormalized: demo@example.com
                     publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                     roleCodes:
@@ -36352,6 +37121,7 @@ paths:
                     identitySetupInviteCode: example
                     identitySetupLoginUrl: https://example.com/webhooks/haohao
                     identitySetupUserId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    identityStatus: needs_registration
                     inviteeEmailNormalized: demo@example.com
                     publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                     roleCodes:

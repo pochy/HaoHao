@@ -72,7 +72,20 @@ const statusLabel = computed(() => {
         {{ t('auth.signIn') }}
       </RouterLink>
 
-      <div class="identity-card" data-testid="identity-card">
+      <RouterLink
+        v-if="sessionStore.status === 'authenticated'"
+        class="identity-card"
+        data-testid="identity-card"
+        to="/account"
+      >
+        <CircleUserRound :size="20" stroke-width="1.8" aria-hidden="true" />
+        <span>
+          <strong>{{ displayName }}</strong>
+          <span data-testid="identity-status">{{ statusLabel }}</span>
+        </span>
+      </RouterLink>
+
+      <div v-else class="identity-card" data-testid="identity-card">
         <CircleUserRound :size="20" stroke-width="1.8" aria-hidden="true" />
         <span>
           <strong>{{ displayName }}</strong>

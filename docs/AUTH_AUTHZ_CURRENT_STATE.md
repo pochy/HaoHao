@@ -356,6 +356,50 @@ CSRF token は次のタイミングで発行・更新される。
 
 `POST /api/v1/logout` は CSRF 検証後に session を削除し、Cookie を expire する。Zitadel mode では可能なら post logout URL も返す。
 
+## Account settings
+
+一般ユーザー向けのアカウント設定は Browser API の `/api/v1/account*` に集約されている。画面は `/account`、ログイン前のパスワード再発行画面は `/forgot-password`。
+
+主要ファイル:
+
+- `backend/internal/api/account.go`
+- `backend/internal/service/account_service.go`
+- `backend/internal/service/zitadel_user_provisioning_service.go`
+- `frontend/src/views/AccountView.vue`
+- `frontend/src/views/ForgotPasswordView.vue`
+- `frontend/src/api/account.ts`
+
+### ログイン前: password reset request
+
+`POST /api/v1/account/password-reset/request` はログイン不要の公開 endpoint である。email を受け取り、Zitadel mode では Zitadel password reset API に委譲する。
+
+アカウント存在有無を漏らさないため、UI は存在する email / 存在しない email のどちらでも同じ成功メッセージを表示する。local mode では実リセット機構はまだなく、公開 API としては同じく `202` を返す。
+
+### ログイン後: profile / email / password
+
+`GET /api/v1/account` は現在の account 状態を返す。state-changing な account API は `SESSION_ID` と `X-CSRF-Token` を要求する。
+
+| API | 用途 | Zitadel mode の挙動 | local mode の挙動 |
+| --- | --- | --- | --- |
+| `PATCH /api/v1/account/profile` | display name 更新 | Zitadel Human profile と local `users.display_name` を更新 | local `users.display_name` を更新 |
+| `POST /api/v1/account/email/change` | email 変更開始 | Zitadel email change code を送信 | 未対応 |
+| `POST /api/v1/account/email/verify` | email 変更検証 | Zitadel verify 後、local `users.email` / `user_identities` を更新 | 未対応 |
+| `POST /api/v1/account/password/change` | password 更新 | Zitadel password API に委譲 | current password を `crypt()` で検証して DB hash 更新 |
+
+SCIM 管理 identity はアカウント設定画面から変更しない。SCIM が source of truth の場合は、IdP / SCIM 側で profile、email、password policy を管理する。
+
+### Audit
+
+account settings は次の audit action を記録する。
+
+- `account.password_reset.request`
+- `account.profile.update`
+- `account.password.change`
+- `account.email.change.request`
+- `account.email.change.verify`
+
+詳細な運用手順と 2026-05-21 の browser smoke 結果は `docs/RUNBOOK_ACCOUNT_SETTINGS.md` を参照する。
+
 ## Zitadel / OIDC ログイン
 
 Zitadel mode では、`/api/v1/auth/login` から OIDC login を開始し、`/api/v1/auth/callback` で code exchange を完了する。

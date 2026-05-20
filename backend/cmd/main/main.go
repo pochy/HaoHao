@@ -156,19 +156,23 @@ func main() {
 	driveService.SetOutboxService(outboxService)
 	driveOCRService := service.NewDriveOCRService(pool, queries, driveService, fileStorage, tenantSettingsService, auditService, nil, nil)
 	tenantInvitationService := service.NewTenantInvitationService(pool, queries, outboxService, auditService, cfg.InvitationTTL, cfg.FrontendBaseURL)
+	var accountIdentity service.AccountIdentityManager
 	if cfg.AuthMode == "zitadel" {
 		if cfg.ZitadelManagementAPIToken == "" {
 			tenantInvitationService.SetIdentityProvisioner(service.NewUnavailableIdentityProvisioner("ZITADEL_MANAGEMENT_API_TOKEN is required when AUTH_MODE=zitadel"))
 		} else {
-			tenantInvitationService.SetIdentityProvisioner(service.NewZitadelUserProvisioningService(service.ZitadelUserProvisioningConfig{
+			zitadelUsers := service.NewZitadelUserProvisioningService(service.ZitadelUserProvisioningConfig{
 				Issuer:          cfg.ZitadelIssuer,
 				ManagementToken: cfg.ZitadelManagementAPIToken,
 				OrganizationID:  cfg.ZitadelOrganizationID,
 				DefaultLanguage: cfg.ZitadelUserDefaultLanguage,
 				DeliveryMode:    cfg.ZitadelInviteDeliveryMode,
-			}))
+			})
+			tenantInvitationService.SetIdentityProvisioner(zitadelUsers)
+			accountIdentity = zitadelUsers
 		}
 	}
+	accountService := service.NewAccountService(queries, sessionService, auditService, cfg.AuthMode, cfg.EnableLocalPasswordLogin, accountIdentity)
 	tenantDataExportService := service.NewTenantDataExportService(pool, queries, outboxService, fileService, auditService, cfg.DataExportTTL, entitlementService)
 	customerSignalImportService := service.NewCustomerSignalImportService(pool, queries, outboxService, fileService, entitlementService, auditService)
 	datasetService := service.NewDatasetService(pool, queries, outboxService, fileService, auditService, clickHouseConn, service.DatasetClickHouseConfig{
@@ -310,7 +314,7 @@ func main() {
 	shutdownCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	appExtras := []any{entitlementService, webhookService, customerSignalImportService, customerSignalSavedFilterService, supportAccessService, driveService, driveOCRService, datasetService, datasetAuthorizationService, medallionCatalogService, dataPipelineService, localSearchService, systemJobService, realtimeService}
+	appExtras := []any{accountService, entitlementService, webhookService, customerSignalImportService, customerSignalSavedFilterService, supportAccessService, driveService, driveOCRService, datasetService, datasetAuthorizationService, medallionCatalogService, dataPipelineService, localSearchService, systemJobService, realtimeService}
 	markdownDocsFS, err := backendweb.MarkdownDocsFS()
 	if err != nil {
 		logger.Warn("markdown docs unavailable", "error", err)

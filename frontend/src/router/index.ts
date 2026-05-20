@@ -15,6 +15,8 @@ declare module 'vue-router' {
 
 const HomeView = () => import('../views/HomeView.vue')
 const LoginView = () => import('../views/LoginView.vue')
+const ForgotPasswordView = () => import('../views/ForgotPasswordView.vue')
+const AccountView = () => import('../views/AccountView.vue')
 const IntegrationsView = () => import('../views/IntegrationsView.vue')
 const NotificationsView = () => import('../views/NotificationsView.vue')
 const InvitationAcceptView = () => import('../views/InvitationAcceptView.vue')
@@ -73,6 +75,29 @@ const router = createRouter({
         group: 'Authentication',
         titleKey: 'routes.login',
         groupKey: 'nav.groups.authentication',
+      },
+    },
+    {
+      path: '/forgot-password',
+      name: 'forgot-password',
+      component: ForgotPasswordView,
+      meta: {
+        title: 'Forgot password',
+        group: 'Authentication',
+        titleKey: 'routes.forgotPassword',
+        groupKey: 'nav.groups.authentication',
+      },
+    },
+    {
+      path: '/account',
+      name: 'account',
+      component: AccountView,
+      meta: {
+        requiresAuth: true,
+        title: 'Account',
+        group: 'Workspace',
+        titleKey: 'routes.account',
+        groupKey: 'nav.groups.workspace',
       },
     },
     {

@@ -33,6 +33,7 @@ type MarkdownDocsFS struct {
 }
 
 func New(cfg config.Config, logger *slog.Logger, sessionService *service.SessionService, oidcLoginService *service.OIDCLoginService, delegationService *service.DelegationService, provisioningService *service.ProvisioningService, authzService *service.AuthzService, auditService *service.AuditService, tenantAdminService *service.TenantAdminService, customerSignalService *service.CustomerSignalService, todoService *service.TodoService, machineClientService *service.MachineClientService, outboxService *service.OutboxService, idempotencyService *service.IdempotencyService, notificationService *service.NotificationService, tenantInvitationService *service.TenantInvitationService, fileService *service.FileService, tenantSettingsService *service.TenantSettingsService, tenantDataExportService *service.TenantDataExportService, bearerVerifier *auth.BearerVerifier, m2mVerifier *auth.M2MVerifier, redisClient *redis.Client, metrics *platform.Metrics, extras ...any) *App {
+	var accountService *service.AccountService
 	var entitlementService *service.EntitlementService
 	var webhookService *service.WebhookService
 	var customerSignalImportService *service.CustomerSignalImportService
@@ -50,6 +51,8 @@ func New(cfg config.Config, logger *slog.Logger, sessionService *service.Session
 	markdownDocsFS := fs.FS(os.DirFS("docs"))
 	for _, extra := range extras {
 		switch item := extra.(type) {
+		case *service.AccountService:
+			accountService = item
 		case *service.EntitlementService:
 			entitlementService = item
 		case *service.WebhookService:
@@ -152,6 +155,7 @@ func New(cfg config.Config, logger *slog.Logger, sessionService *service.Session
 	deps := dependenciesWithConfig(cfg, backendapi.Dependencies{
 		Logger:                           logger,
 		SessionService:                   sessionService,
+		AccountService:                   accountService,
 		OIDCLoginService:                 oidcLoginService,
 		DelegationService:                delegationService,
 		ProvisioningService:              provisioningService,

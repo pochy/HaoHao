@@ -273,6 +273,88 @@ func (q *Queries) SetUserDefaultTenant(ctx context.Context, arg SetUserDefaultTe
 	return i, err
 }
 
+const updateUserDisplayName = `-- name: UpdateUserDisplayName :one
+UPDATE users
+SET display_name = $2,
+    updated_at = now()
+WHERE id = $1
+RETURNING
+    id,
+    public_id,
+    email,
+    display_name,
+    deactivated_at,
+    default_tenant_id
+`
+
+type UpdateUserDisplayNameParams struct {
+	ID          int64  `json:"id"`
+	DisplayName string `json:"display_name"`
+}
+
+type UpdateUserDisplayNameRow struct {
+	ID              int64              `json:"id"`
+	PublicID        uuid.UUID          `json:"public_id"`
+	Email           string             `json:"email"`
+	DisplayName     string             `json:"display_name"`
+	DeactivatedAt   pgtype.Timestamptz `json:"deactivated_at"`
+	DefaultTenantID pgtype.Int8        `json:"default_tenant_id"`
+}
+
+func (q *Queries) UpdateUserDisplayName(ctx context.Context, arg UpdateUserDisplayNameParams) (UpdateUserDisplayNameRow, error) {
+	row := q.db.QueryRow(ctx, updateUserDisplayName, arg.ID, arg.DisplayName)
+	var i UpdateUserDisplayNameRow
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.Email,
+		&i.DisplayName,
+		&i.DeactivatedAt,
+		&i.DefaultTenantID,
+	)
+	return i, err
+}
+
+const updateUserPassword = `-- name: UpdateUserPassword :exec
+UPDATE users
+SET password_hash = crypt($2, gen_salt('bf')),
+    updated_at = now()
+WHERE id = $1
+`
+
+type UpdateUserPasswordParams struct {
+	ID    int64  `json:"id"`
+	Crypt string `json:"crypt"`
+}
+
+func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error {
+	_, err := q.db.Exec(ctx, updateUserPassword, arg.ID, arg.Crypt)
+	return err
+}
+
+const updateUserPasswordWithCurrentPassword = `-- name: UpdateUserPasswordWithCurrentPassword :execrows
+UPDATE users
+SET password_hash = crypt($3, gen_salt('bf')),
+    updated_at = now()
+WHERE id = $1
+  AND password_hash IS NOT NULL
+  AND password_hash = crypt($2, password_hash)
+`
+
+type UpdateUserPasswordWithCurrentPasswordParams struct {
+	ID      int64  `json:"id"`
+	Crypt   string `json:"crypt"`
+	Crypt_2 string `json:"crypt_2"`
+}
+
+func (q *Queries) UpdateUserPasswordWithCurrentPassword(ctx context.Context, arg UpdateUserPasswordWithCurrentPasswordParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateUserPasswordWithCurrentPassword, arg.ID, arg.Crypt, arg.Crypt_2)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateUserProfile = `-- name: UpdateUserProfile :one
 UPDATE users
 SET email = $2,

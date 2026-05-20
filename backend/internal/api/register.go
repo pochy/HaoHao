@@ -12,6 +12,7 @@ import (
 type Dependencies struct {
 	Logger                           *slog.Logger
 	SessionService                   *service.SessionService
+	AccountService                   *service.AccountService
 	OIDCLoginService                 *service.OIDCLoginService
 	DelegationService                *service.DelegationService
 	ProvisioningService              *service.ProvisioningService
@@ -74,6 +75,7 @@ func RegisterSurface(api huma.API, deps Dependencies, surface Surface) {
 		registerAuthSettingsRoute(api, deps)
 		registerOIDCRoutes(api, deps)
 		registerSessionRoutes(api, deps)
+		registerAccountRoutes(api, deps)
 		registerIntegrationRoutes(api, deps)
 		registerTenantRoutes(api, deps)
 		registerTenantAdminRoutes(api, deps)

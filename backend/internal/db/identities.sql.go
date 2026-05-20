@@ -90,6 +90,61 @@ func (q *Queries) CreateUserIdentity(ctx context.Context, arg CreateUserIdentity
 	return err
 }
 
+const getPrimaryUserIdentityByUserID = `-- name: GetPrimaryUserIdentityByUserID :one
+SELECT
+    id,
+    user_id,
+    provider,
+    subject,
+    email,
+    email_verified,
+    external_id,
+    provisioning_source,
+    created_at,
+    updated_at
+FROM user_identities
+WHERE user_id = $1
+ORDER BY
+    CASE provider
+        WHEN 'zitadel' THEN 0
+        WHEN 'scim' THEN 1
+        ELSE 2
+    END,
+    id
+LIMIT 1
+`
+
+type GetPrimaryUserIdentityByUserIDRow struct {
+	ID                 int64              `json:"id"`
+	UserID             int64              `json:"user_id"`
+	Provider           string             `json:"provider"`
+	Subject            string             `json:"subject"`
+	Email              string             `json:"email"`
+	EmailVerified      bool               `json:"email_verified"`
+	ExternalID         pgtype.Text        `json:"external_id"`
+	ProvisioningSource pgtype.Text        `json:"provisioning_source"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) GetPrimaryUserIdentityByUserID(ctx context.Context, userID int64) (GetPrimaryUserIdentityByUserIDRow, error) {
+	row := q.db.QueryRow(ctx, getPrimaryUserIdentityByUserID, userID)
+	var i GetPrimaryUserIdentityByUserIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Provider,
+		&i.Subject,
+		&i.Email,
+		&i.EmailVerified,
+		&i.ExternalID,
+		&i.ProvisioningSource,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getProvisionedUserByExternalID = `-- name: GetProvisionedUserByExternalID :one
 SELECT
     u.id,

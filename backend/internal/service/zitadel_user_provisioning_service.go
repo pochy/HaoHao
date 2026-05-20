@@ -111,6 +111,20 @@ type zitadelListUsersResponse struct {
 	} `json:"result"`
 }
 
+type zitadelUserProfileResponse struct {
+	UserID   string `json:"userId"`
+	Username string `json:"username"`
+	Human    *struct {
+		Profile struct {
+			DisplayName string `json:"displayName"`
+		} `json:"profile"`
+		Email struct {
+			Email      string `json:"email"`
+			IsVerified bool   `json:"isVerified"`
+		} `json:"email"`
+	} `json:"human"`
+}
+
 func NewZitadelUserProvisioningService(cfg ZitadelUserProvisioningConfig) *ZitadelUserProvisioningService {
 	return &ZitadelUserProvisioningService{
 		baseURL:         strings.TrimRight(strings.TrimSpace(cfg.Issuer), "/"),
@@ -261,6 +275,250 @@ func (s *ZitadelUserProvisioningService) CreateHumanUserWithPassword(ctx context
 		}, nil
 	}
 	return IdentityRegistrationResult{}, fmt.Errorf("%w: zitadel password registration returned %d: %s", ErrIdentityProvisioningFailed, resp.StatusCode, strings.TrimSpace(string(responseBody)))
+}
+
+func (s *ZitadelUserProvisioningService) FindHumanUserByEmail(ctx context.Context, email string) (string, bool, error) {
+	if s == nil || s.baseURL == "" || s.token == "" {
+		return "", false, ErrIdentityProvisioningUnavailable
+	}
+	email = normalizeEmail(email)
+	if email == "" {
+		return "", false, fmt.Errorf("%w: email is required", ErrInvalidAccountInput)
+	}
+	organizationID, err := s.resolveOrganizationID(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	return s.findHumanUser(ctx, email, organizationID)
+}
+
+func (s *ZitadelUserProvisioningService) RequestHumanPasswordReset(ctx context.Context, userID string) error {
+	if s == nil || s.baseURL == "" || s.token == "" {
+		return ErrIdentityProvisioningUnavailable
+	}
+	userID = strings.TrimSpace(userID)
+	if userID == "" {
+		return fmt.Errorf("%w: user id is required", ErrInvalidAccountInput)
+	}
+	organizationID, err := s.resolveOrganizationID(ctx)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.baseURL+"/v2/users/"+userID+"/password_reset", strings.NewReader(`{"sendLink":{}}`))
+	if err != nil {
+		return fmt.Errorf("%w: build password reset link request: %v", ErrIdentityProvisioningFailed, err)
+	}
+	s.setHeaders(req, organizationID)
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return fmt.Errorf("%w: call zitadel password reset link: %v", ErrIdentityProvisioningFailed, err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("%w: zitadel password reset link returned %d: %s", ErrIdentityProvisioningFailed, resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	return nil
+}
+
+func (s *ZitadelUserProvisioningService) ChangeHumanPassword(ctx context.Context, userID, currentPassword, newPassword string) error {
+	if s == nil || s.baseURL == "" || s.token == "" {
+		return ErrIdentityProvisioningUnavailable
+	}
+	userID = strings.TrimSpace(userID)
+	currentPassword = strings.TrimSpace(currentPassword)
+	newPassword = strings.TrimSpace(newPassword)
+	if userID == "" || currentPassword == "" || newPassword == "" {
+		return fmt.Errorf("%w: user id, current password, and new password are required", ErrInvalidAccountInput)
+	}
+	organizationID, err := s.resolveOrganizationID(ctx)
+	if err != nil {
+		return err
+	}
+	body, err := json.Marshal(map[string]any{
+		"currentPassword": currentPassword,
+		"newPassword": map[string]any{
+			"password":       newPassword,
+			"changeRequired": false,
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("%w: encode password change request: %v", ErrIdentityProvisioningFailed, err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.baseURL+"/v2/users/"+userID+"/password", bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("%w: build password change request: %v", ErrIdentityProvisioningFailed, err)
+	}
+	s.setHeaders(req, organizationID)
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return fmt.Errorf("%w: call zitadel password change: %v", ErrIdentityProvisioningFailed, err)
+	}
+	defer resp.Body.Close()
+	responseBody, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		return ErrInvalidCredentials
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("%w: zitadel password change returned %d: %s", ErrIdentityProvisioningFailed, resp.StatusCode, strings.TrimSpace(string(responseBody)))
+	}
+	return nil
+}
+
+func (s *ZitadelUserProvisioningService) UpdateHumanProfile(ctx context.Context, userID, displayName string) error {
+	if s == nil || s.baseURL == "" || s.token == "" {
+		return ErrIdentityProvisioningUnavailable
+	}
+	userID = strings.TrimSpace(userID)
+	displayName = strings.TrimSpace(displayName)
+	if userID == "" || displayName == "" {
+		return fmt.Errorf("%w: user id and display name are required", ErrInvalidAccountInput)
+	}
+	organizationID, err := s.resolveOrganizationID(ctx)
+	if err != nil {
+		return err
+	}
+	givenName, familyName := splitDisplayName(displayName)
+	body, err := json.Marshal(map[string]any{
+		"human": map[string]any{
+			"profile": map[string]any{
+				"givenName":   givenName,
+				"familyName":  familyName,
+				"displayName": displayName,
+			},
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("%w: encode profile update request: %v", ErrIdentityProvisioningFailed, err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, s.baseURL+"/v2/users/"+userID, bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("%w: build profile update request: %v", ErrIdentityProvisioningFailed, err)
+	}
+	s.setHeaders(req, organizationID)
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return fmt.Errorf("%w: call zitadel profile update: %v", ErrIdentityProvisioningFailed, err)
+	}
+	defer resp.Body.Close()
+	responseBody, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("%w: zitadel profile update returned %d: %s", ErrIdentityProvisioningFailed, resp.StatusCode, strings.TrimSpace(string(responseBody)))
+	}
+	return nil
+}
+
+func (s *ZitadelUserProvisioningService) StartHumanEmailChange(ctx context.Context, userID, newEmail string) error {
+	if s == nil || s.baseURL == "" || s.token == "" {
+		return ErrIdentityProvisioningUnavailable
+	}
+	userID = strings.TrimSpace(userID)
+	newEmail = normalizeEmail(newEmail)
+	if userID == "" || newEmail == "" {
+		return fmt.Errorf("%w: user id and email are required", ErrInvalidAccountInput)
+	}
+	organizationID, err := s.resolveOrganizationID(ctx)
+	if err != nil {
+		return err
+	}
+	body, err := json.Marshal(map[string]any{
+		"email":    newEmail,
+		"sendCode": map[string]any{},
+	})
+	if err != nil {
+		return fmt.Errorf("%w: encode email change request: %v", ErrIdentityProvisioningFailed, err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.baseURL+"/v2/users/"+userID+"/email", bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("%w: build email change request: %v", ErrIdentityProvisioningFailed, err)
+	}
+	s.setHeaders(req, organizationID)
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return fmt.Errorf("%w: call zitadel email change: %v", ErrIdentityProvisioningFailed, err)
+	}
+	defer resp.Body.Close()
+	responseBody, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("%w: zitadel email change returned %d: %s", ErrIdentityProvisioningFailed, resp.StatusCode, strings.TrimSpace(string(responseBody)))
+	}
+	return nil
+}
+
+func (s *ZitadelUserProvisioningService) VerifyHumanEmail(ctx context.Context, userID, code string) (ExternalIdentity, error) {
+	if s == nil || s.baseURL == "" || s.token == "" {
+		return ExternalIdentity{}, ErrIdentityProvisioningUnavailable
+	}
+	userID = strings.TrimSpace(userID)
+	code = strings.TrimSpace(code)
+	if userID == "" || code == "" {
+		return ExternalIdentity{}, fmt.Errorf("%w: user id and verification code are required", ErrInvalidAccountInput)
+	}
+	organizationID, err := s.resolveOrganizationID(ctx)
+	if err != nil {
+		return ExternalIdentity{}, err
+	}
+	body, err := json.Marshal(map[string]any{"verificationCode": code})
+	if err != nil {
+		return ExternalIdentity{}, fmt.Errorf("%w: encode email verification request: %v", ErrIdentityProvisioningFailed, err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.baseURL+"/v2/users/"+userID+"/email/verify", bytes.NewReader(body))
+	if err != nil {
+		return ExternalIdentity{}, fmt.Errorf("%w: build email verification request: %v", ErrIdentityProvisioningFailed, err)
+	}
+	s.setHeaders(req, organizationID)
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return ExternalIdentity{}, fmt.Errorf("%w: call zitadel email verification: %v", ErrIdentityProvisioningFailed, err)
+	}
+	defer resp.Body.Close()
+	responseBody, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return ExternalIdentity{}, fmt.Errorf("%w: zitadel email verification returned %d: %s", ErrIdentityProvisioningFailed, resp.StatusCode, strings.TrimSpace(string(responseBody)))
+	}
+	return s.GetHumanUser(ctx, userID)
+}
+
+func (s *ZitadelUserProvisioningService) GetHumanUser(ctx context.Context, userID string) (ExternalIdentity, error) {
+	if s == nil || s.baseURL == "" || s.token == "" {
+		return ExternalIdentity{}, ErrIdentityProvisioningUnavailable
+	}
+	userID = strings.TrimSpace(userID)
+	if userID == "" {
+		return ExternalIdentity{}, fmt.Errorf("%w: user id is required", ErrInvalidAccountInput)
+	}
+	organizationID, err := s.resolveOrganizationID(ctx)
+	if err != nil {
+		return ExternalIdentity{}, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.baseURL+"/v2/users/"+userID, nil)
+	if err != nil {
+		return ExternalIdentity{}, fmt.Errorf("%w: build user get request: %v", ErrIdentityProvisioningFailed, err)
+	}
+	s.setHeaders(req, organizationID)
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return ExternalIdentity{}, fmt.Errorf("%w: call zitadel user get: %v", ErrIdentityProvisioningFailed, err)
+	}
+	defer resp.Body.Close()
+	responseBody, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return ExternalIdentity{}, fmt.Errorf("%w: zitadel user get returned %d: %s", ErrIdentityProvisioningFailed, resp.StatusCode, strings.TrimSpace(string(responseBody)))
+	}
+	var out zitadelUserProfileResponse
+	if err := json.Unmarshal(responseBody, &out); err != nil {
+		return ExternalIdentity{}, fmt.Errorf("%w: decode user get response: %v", ErrIdentityProvisioningFailed, err)
+	}
+	if out.Human == nil {
+		return ExternalIdentity{}, fmt.Errorf("%w: zitadel user is not human", ErrIdentityProvisioningFailed)
+	}
+	return ExternalIdentity{
+		Provider:      "zitadel",
+		Subject:       userID,
+		Email:         normalizeEmail(out.Human.Email.Email),
+		EmailVerified: out.Human.Email.IsVerified,
+		DisplayName:   strings.TrimSpace(out.Human.Profile.DisplayName),
+	}, nil
 }
 
 func (s *ZitadelUserProvisioningService) resetHumanPassword(ctx context.Context, userID, password, organizationID string) error {

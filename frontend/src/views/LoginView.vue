@@ -100,6 +100,10 @@ async function submit() {
         <button class="primary-button" :disabled="submitting" type="submit">
           {{ submitting ? t('auth.signInProgress') : t('auth.signIn') }}
         </button>
+
+        <RouterLink class="link-button" to="/forgot-password">
+          {{ t('login.forgotPassword') }}
+        </RouterLink>
       </form>
 
       <p v-else-if="authMode === 'local'" class="error-message">
@@ -113,6 +117,9 @@ async function submit() {
         <a class="primary-button zitadel-button" href="/api/v1/auth/login">
           {{ t('login.signInWithZitadel') }}
         </a>
+        <RouterLink class="link-button" to="/forgot-password">
+          {{ t('login.forgotPassword') }}
+        </RouterLink>
       </div>
 
       <p v-if="callbackErrorMessage" class="error-message">

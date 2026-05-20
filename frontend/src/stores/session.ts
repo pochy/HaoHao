@@ -72,5 +72,10 @@ export const useSessionStore = defineStore('session', {
         throw error
       }
     },
+
+    setUser(user: UserResponse) {
+      this.user = user
+      this.status = 'authenticated'
+    },
   },
 })

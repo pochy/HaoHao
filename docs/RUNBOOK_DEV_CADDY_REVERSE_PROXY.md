@@ -176,6 +176,16 @@ curl -sS -D - -o /dev/null http://haohao.local/api/v1/auth/login
 4. 招待 URL から登録し、HaoHao の session が発行される。
 5. logout 後に HaoHao session が消え、再度 Sign in with Zitadel した時に `localhost` や LAN IP ではなく `zitadel.haohao.local` を使う。
 
+Account settings の browser smoke では次も確認する。
+
+1. `/login` に **Forgot password?** が表示される。
+2. `/forgot-password` で password reset request が成功メッセージを返す。
+3. `/account` で display name を変更できる。
+4. email change request が成功し、verification code 入力欄が表示される。
+5. password change 後、logout して新しい password で Zitadel login できる。
+
+2026-05-21 の実地確認では、Caddy 経由の `http://haohao.local` と `http://zitadel.haohao.local` で、forgot password、Zitadel login、profile update、email change request、password change、変更後 password による再ログインまで確認した。email verification code の最終入力は、実メールまたは返却コードの取得が必要なため、mail delivery 設定に依存する。
+
 ## トラブルシューティング
 
 ### `haohao.local` が開けない
@@ -209,6 +219,10 @@ make backend-dev
 ```
 
 現在の招待 UX では、invitation 作成時点では Zitadel user を作らない。Zitadel Management API token が必要になるのは、ユーザーが HaoHao の招待 URL から登録し、backend が Zitadel Human User を作成または復旧する時である。
+
+### Account email change が `internal server error` になる
+
+Zitadel Management API token と user API の応答を確認する。Zitadel v2 の email change payload は `{"email":"new@example.com","sendCode":{}}` の形にする。`sendCode.email` のように email をネストすると provider 側で拒否される。
 
 ### Zitadel login 画面への redirect が `localhost` のまま
 

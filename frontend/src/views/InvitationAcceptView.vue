@@ -8,7 +8,7 @@ import type { TenantInvitationBody } from '../api/generated/types.gen'
 import { clearPendingTenantInvitationToken, readPendingTenantInvitationToken, savePendingTenantInvitationToken } from '../invitations/pending-token'
 import { useSessionStore } from '../stores/session'
 
-type ResolvedTenantInvitation = TenantInvitationBody & {
+type ResolvedTenantInvitation = Omit<TenantInvitationBody, 'identityStatus'> & {
   identityStatus?: 'needs_registration' | 'needs_sign_in' | 'accepted'
 }
 
@@ -129,13 +129,15 @@ async function acceptInvitation() {
   errorMessage.value = ''
   try {
     const acceptedInvitation = await acceptTenantInvitationItem(token.value.trim())
-    invitation.value = {
+    const nextInvitation = {
       ...invitation.value,
       ...acceptedInvitation,
       tenantSlug: invitation.value?.tenantSlug || acceptedInvitation.tenantSlug,
       tenantDisplayName: invitation.value?.tenantDisplayName || acceptedInvitation.tenantDisplayName,
-    }
-    message.value = `Invitation accepted for ${invitation.value.tenantDisplayName || invitation.value.tenantSlug || `tenant ${invitation.value.tenantId}`}.`
+      identityStatus: acceptedInvitation.identityStatus as ResolvedTenantInvitation['identityStatus'],
+    } as ResolvedTenantInvitation
+    invitation.value = nextInvitation
+    message.value = `Invitation accepted for ${nextInvitation.tenantDisplayName || nextInvitation.tenantSlug || `tenant ${nextInvitation.tenantId}`}.`
     clearPendingTenantInvitationToken()
     await sessionStore.bootstrap()
   } catch (error) {
