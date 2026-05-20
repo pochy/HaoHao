@@ -1,4 +1,25 @@
 services:
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2.10-alpine}
+    container_name: haohao-caddy
+    profiles:
+      - caddy
+    restart: unless-stopped
+    environment:
+      CADDY_HAOHAO_HOST: ${CADDY_HAOHAO_HOST:-haohao.local}
+      CADDY_ZITADEL_HOST: ${CADDY_ZITADEL_HOST:-zitadel.haohao.local}
+      CADDY_BACKEND_UPSTREAM: ${CADDY_BACKEND_UPSTREAM:-host.docker.internal:8080}
+      CADDY_FRONTEND_UPSTREAM: ${CADDY_FRONTEND_UPSTREAM:-host.docker.internal:5173}
+      CADDY_ZITADEL_UPSTREAM: ${CADDY_ZITADEL_UPSTREAM:-host.docker.internal:8081}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${CADDY_HTTP_PORT:-80}:80"
+    volumes:
+      - ./dev/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
   postgres:
     image: pgvector/pgvector:0.8.2-pg18-trixie
     container_name: haohao-postgres
@@ -169,6 +190,8 @@ services:
               capabilities: [gpu]
 
 volumes:
+  caddy-data:
+  caddy-config:
   postgres-data:
   redis-data:
   clickhouse-data:

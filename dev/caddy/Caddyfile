@@ -1,0 +1,19 @@
+{
+	auto_https off
+}
+
+http://{$CADDY_HAOHAO_HOST:haohao.local} {
+	@backend path /api* /schemas* /openapi* /docs* /_docs* /readyz /healthz /metrics
+
+	handle @backend {
+		reverse_proxy {$CADDY_BACKEND_UPSTREAM:host.docker.internal:8080}
+	}
+
+	handle {
+		reverse_proxy {$CADDY_FRONTEND_UPSTREAM:host.docker.internal:5173}
+	}
+}
+
+http://{$CADDY_ZITADEL_HOST:zitadel.haohao.local} {
+	reverse_proxy {$CADDY_ZITADEL_UPSTREAM:host.docker.internal:8081}
+}

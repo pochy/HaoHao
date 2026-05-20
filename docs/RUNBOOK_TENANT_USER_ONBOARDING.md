@@ -29,6 +29,28 @@ HaoHao には大きく 3 つの経路がある。
   - `tenant_admin`
   - `todo_user`
 
+## 開発用: ローカルDBとZitadelに一括作成する
+
+ローカル開発環境で、HaoHao DB と Zitadel の両方に同じユーザーを作る場合は次を使う。
+
+```bash
+scripts/create-dev-zitadel-user.sh \
+  --email acme-admin@example.com \
+  --password Password1! \
+  --tenant acme \
+  --role tenant_admin \
+  --display-name "Acme Admin"
+```
+
+この script は次をまとめて行う。
+
+- Zitadel に Human User を作成する。既に存在する場合は既存の user ID を使う。
+- `users` を upsert し、local password login 用の `password_hash` を更新する。
+- `tenant_memberships` に `source = 'local_override'` で tenant role を upsert する。
+- `user_identities` に `provider = 'zitadel'` と Zitadel subject を upsert する。
+
+既定では `--password` をローカルDBとZitadelの両方に使う。分けたい場合は `--local-password` と `--zitadel-password` を指定する。
+
 ## 推奨手順: Tenant invitation で追加する
 
 Tenant Admin UI では、対象 tenant detail の **Invitations** 画面から招待を作成する。

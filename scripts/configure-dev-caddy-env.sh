@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+if [ -z "${BASH_VERSION:-}" ]; then
+  exec bash "$0" "$@"
+fi
+
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
+
+HAOHAO_HOST="${CADDY_HAOHAO_HOST:-haohao.local}"
+ZITADEL_HOST="${CADDY_ZITADEL_HOST:-zitadel.haohao.local}"
+CADDY_HTTP_PORT="${CADDY_HTTP_PORT:-80}"
+
+usage() {
+  cat <<'USAGE'
+Usage: scripts/configure-dev-caddy-env.sh
+
+Configures local .env files for the Caddy development reverse proxy.
+Override hosts with CADDY_HAOHAO_HOST, CADDY_ZITADEL_HOST, or CADDY_HTTP_PORT.
+USAGE
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  usage
+  exit 0
+fi
+
+set_env_value() {
+  local file="$1"
+  local key="$2"
+  local value="$3"
+  if grep -qE "^${key}=" "$file"; then
+    perl -0pi -e "s|^${key}=.*$|${key}=${value}|m" "$file"
+  else
+    printf '%s=%s\n' "$key" "$value" >> "$file"
+  fi
+}
+
+url_for_host() {
+  local host="$1"
+  if [[ "$CADDY_HTTP_PORT" == "80" ]]; then
+    printf 'http://%s' "$host"
+  else
+    printf 'http://%s:%s' "$host" "$CADDY_HTTP_PORT"
+  fi
+}
+
+test -f .env || cp .env.example .env
+test -f dev/zitadel/.env || cp dev/zitadel/.env.example dev/zitadel/.env
+
+HAOHAO_URL="$(url_for_host "$HAOHAO_HOST")"
+ZITADEL_URL="$(url_for_host "$ZITADEL_HOST")"
+
+set_env_value .env APP_BASE_URL "$HAOHAO_URL"
+set_env_value .env FRONTEND_BASE_URL "$HAOHAO_URL"
+set_env_value .env ZITADEL_ISSUER "$ZITADEL_URL"
+set_env_value .env ZITADEL_REDIRECT_URI "$HAOHAO_URL/api/v1/auth/callback"
+set_env_value .env ZITADEL_POST_LOGOUT_REDIRECT_URI "$HAOHAO_URL/login"
+set_env_value .env CADDY_HTTP_PORT "$CADDY_HTTP_PORT"
+set_env_value .env CADDY_HAOHAO_HOST "$HAOHAO_HOST"
+set_env_value .env CADDY_ZITADEL_HOST "$ZITADEL_HOST"
+
+set_env_value dev/zitadel/.env ZITADEL_DOMAIN "$ZITADEL_HOST"
+set_env_value dev/zitadel/.env ZITADEL_EXTERNALPORT "$CADDY_HTTP_PORT"
+set_env_value dev/zitadel/.env ZITADEL_EXTERNALSECURE false
+set_env_value dev/zitadel/.env ZITADEL_PUBLIC_SCHEME http
+set_env_value dev/zitadel/.env ZITADEL_DEFAULT_REDIRECT_URI "$HAOHAO_URL/api/v1/auth/callback"
+
+cat <<EOF
+Configured Caddy development URLs:
+  HaoHao:  $HAOHAO_URL
+  Zitadel: $ZITADEL_URL
+
+Add this hosts entry on this machine and any client PC:
+  <dev-machine-ip> $HAOHAO_HOST $ZITADEL_HOST
+
+Then run:
+  make zitadel-up
+  make backend-dev
+  make frontend-dev
+  make caddy-up
+EOF

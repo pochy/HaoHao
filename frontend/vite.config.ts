@@ -6,6 +6,13 @@ import { defineConfig, type Plugin } from 'vite'
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 const apiProxyTarget = process.env.VITE_API_PROXY_TARGET ?? 'http://127.0.0.1:8080'
+const allowedHosts = [
+  'haohao.local',
+  ...((process.env.VITE_ALLOWED_HOSTS ?? '')
+    .split(',')
+    .map((host) => host.trim())
+    .filter(Boolean)),
+]
 
 function copyMarkdownDocsPlugin(): Plugin {
   return {
@@ -47,6 +54,7 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5173,
     strictPort: true,
+    allowedHosts,
     proxy: {
       '/api': {
         target: apiProxyTarget,
