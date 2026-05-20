@@ -350,3 +350,19 @@ func TestZitadelUserProvisioningServiceCreateHumanUserWithPasswordResetFailure(t
 		t.Fatalf("expected provisioning failed error, got %v", err)
 	}
 }
+
+func TestIdentityProviderErrorDetailExtractsZitadelMessages(t *testing.T) {
+	body := []byte(`{
+		"message": "Errors.User.PasswordComplexityPolicy.MinLength",
+		"details": [
+			{"message": "Errors.User.PasswordComplexityPolicy.HasNumber"},
+			{"message": "Errors.User.PasswordComplexityPolicy.HasUppercase"}
+		]
+	}`)
+
+	got := identityProviderErrorDetail(body)
+	want := "Errors.User.PasswordComplexityPolicy.MinLength; Errors.User.PasswordComplexityPolicy.HasNumber; Errors.User.PasswordComplexityPolicy.HasUppercase"
+	if got != want {
+		t.Fatalf("identityProviderErrorDetail() = %q, want %q", got, want)
+	}
+}

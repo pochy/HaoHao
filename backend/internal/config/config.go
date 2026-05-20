@@ -82,6 +82,7 @@ type Config struct {
 	IdempotencyTTL                       time.Duration
 	EmailDeliveryMode                    string
 	EmailFrom                            string
+	PasswordResetTTL                     time.Duration
 	InvitationTTL                        time.Duration
 	FileStorageDriver                    string
 	FileLocalDir                         string
@@ -216,6 +217,10 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	invitationTTL, err := getEnvPositiveDuration("INVITATION_TTL", "168h")
+	if err != nil {
+		return Config{}, err
+	}
+	passwordResetTTL, err := getEnvPositiveDuration("PASSWORD_RESET_TTL", "24h")
 	if err != nil {
 		return Config{}, err
 	}
@@ -372,6 +377,7 @@ func Load() (Config, error) {
 		IdempotencyTTL:                       idempotencyTTL,
 		EmailDeliveryMode:                    strings.ToLower(strings.TrimSpace(getEnv("EMAIL_DELIVERY_MODE", "log"))),
 		EmailFrom:                            getEnv("EMAIL_FROM", "no-reply@example.com"),
+		PasswordResetTTL:                     passwordResetTTL,
 		InvitationTTL:                        invitationTTL,
 		FileStorageDriver:                    fileStorageDriver,
 		FileLocalDir:                         getEnv("FILE_LOCAL_DIR", ".data/files"),

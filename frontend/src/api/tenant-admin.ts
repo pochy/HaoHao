@@ -29,6 +29,7 @@ import {
   rejectTenantAdminDriveShareApproval,
   removeTenantAdminDataAccessGroupMember,
   repairTenantAdminDriveOpenFgaSync,
+  requestTenantAdminMemberPasswordReset,
   revokeTenantAdminRole,
   updateTenantAdminSchemaMappingExampleSharing,
   updateTenantAdminDataAccessGroup,
@@ -56,6 +57,7 @@ import type {
   TenantAdminTenantBody,
   TenantAdminTenantDetailBody,
   TenantAdminTenantRequestBody,
+  TenantAdminPasswordResetOutputBody,
 } from './generated/types.gen'
 
 function csrfHeaders() {
@@ -264,6 +266,15 @@ export async function createTenantAdminDriveLocalSearchRebuildJob(tenantSlug: st
     responseStyle: 'data',
     throwOnError: true,
   }) as unknown as Promise<LocalSearchIndexJobBody>
+}
+
+export async function requestTenantAdminPasswordReset(tenantSlug: string, userPublicId: string): Promise<TenantAdminPasswordResetOutputBody> {
+  return requestTenantAdminMemberPasswordReset({
+    headers: csrfHeaders(),
+    path: { tenantSlug, userPublicId },
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<TenantAdminPasswordResetOutputBody>
 }
 
 export type TenantAdminSchemaMappingExampleFilters = {

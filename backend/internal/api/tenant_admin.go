@@ -108,6 +108,19 @@ type RevokeTenantAdminRoleInput struct {
 	RoleCode      string      `path:"roleCode"`
 }
 
+type RequestTenantAdminMemberPasswordResetInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug    string      `path:"tenantSlug" minLength:"3" maxLength:"64"`
+	UserPublicID  string      `path:"userPublicId" format:"uuid"`
+}
+
+type TenantAdminPasswordResetOutput struct {
+	Body struct {
+		Channels []string `json:"channels"`
+	}
+}
+
 type TenantAdminNoContentOutput struct{}
 
 func registerTenantAdminRoutes(api huma.API, deps Dependencies) {
@@ -265,6 +278,30 @@ func registerTenantAdminRoutes(api huma.API, deps Dependencies) {
 		return &TenantAdminNoContentOutput{}, nil
 	})
 
+	huma.Register(api, huma.Operation{
+		OperationID:   "requestTenantAdminMemberPasswordReset",
+		Method:        http.MethodPost,
+		Path:          "/api/v1/admin/tenants/{tenantSlug}/memberships/{userPublicId}/password-reset",
+		Summary:       "tenant member のパスワード再設定を開始する",
+		Tags:          []string{DocTagTenantAdministration},
+		DefaultStatus: http.StatusAccepted,
+		Security: []map[string][]string{
+			{"cookieAuth": {}},
+		},
+	}, func(ctx context.Context, input *RequestTenantAdminMemberPasswordResetInput) (*TenantAdminPasswordResetOutput, error) {
+		current, _, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		channels, err := deps.TenantAdminService.RequestMemberPasswordReset(ctx, input.TenantSlug, input.UserPublicID, sessionAuditContext(ctx, current, nil))
+		if err != nil {
+			return nil, toTenantAdminHTTPError(err)
+		}
+		out := &TenantAdminPasswordResetOutput{}
+		out.Body.Channels = channels
+		return out, nil
+	})
+
 	registerTenantAdminDriveRoutes(api, deps)
 }
 
@@ -411,6 +448,12 @@ func toTenantAdminHTTPError(err error) error {
 		return huma.Error404NotFound("local tenant role not found")
 	case errors.Is(err, service.ErrTenantAdminLastAdmin):
 		return huma.Error409Conflict("cannot remove the last tenant admin")
+	case errors.Is(err, service.ErrAccountOperationDisabled):
+		return huma.Error403Forbidden("account operation is managed by identity provider")
+	case errors.Is(err, service.ErrAccountIdentityUnavailable):
+		return huma.Error501NotImplemented("account identity management is not configured")
+	case errors.Is(err, service.ErrIdentityProvisioningUnavailable):
+		return huma.Error501NotImplemented("identity provisioning is not configured")
 	default:
 		return huma.Error500InternalServerError("internal server error")
 	}

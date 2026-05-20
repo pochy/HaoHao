@@ -5,6 +5,7 @@ import { useTenantAdminDetailContext } from '../../tenant-admin/detail-context'
 
 const { t } = useI18n()
 const {
+  askPasswordReset,
   askRevoke,
   canGrantRole,
   grantRole,
@@ -90,6 +91,14 @@ const {
                 </span>
               </td>
               <td>
+                <button
+                  class="secondary-button compact-button"
+                  type="button"
+                  :disabled="member.deactivated || store.saving"
+                  @click="askPasswordReset(member)"
+                >
+                  {{ t('tenantAdmin.actions.resetPassword') }}
+                </button>
                 <button
                   class="secondary-button danger-button compact-button"
                   type="button"

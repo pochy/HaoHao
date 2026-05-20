@@ -79,6 +79,7 @@ type TenantAdminService struct {
 	pool    *pgxpool.Pool
 	queries *db.Queries
 	audit   AuditRecorder
+	account *AccountService
 }
 
 func NewTenantAdminService(pool *pgxpool.Pool, queries *db.Queries, audit AuditRecorder) *TenantAdminService {
@@ -87,6 +88,13 @@ func NewTenantAdminService(pool *pgxpool.Pool, queries *db.Queries, audit AuditR
 		queries: queries,
 		audit:   audit,
 	}
+}
+
+func (s *TenantAdminService) SetAccountService(account *AccountService) {
+	if s == nil {
+		return
+	}
+	s.account = account
 }
 
 func (s *TenantAdminService) ListTenants(ctx context.Context) ([]TenantAdminTenant, error) {
@@ -499,6 +507,62 @@ func (s *TenantAdminService) RevokeLocalRole(ctx context.Context, tenantSlug, us
 		return fmt.Errorf("commit tenant role revoke transaction: %w", err)
 	}
 	return nil
+}
+
+func (s *TenantAdminService) RequestMemberPasswordReset(ctx context.Context, tenantSlug, userPublicID string, auditCtx AuditContext) ([]string, error) {
+	if s == nil || s.queries == nil {
+		return nil, fmt.Errorf("tenant admin service is not configured")
+	}
+	if s.account == nil {
+		return nil, ErrAccountIdentityUnavailable
+	}
+	if auditCtx.ActorUserID == nil || *auditCtx.ActorUserID <= 0 {
+		return nil, fmt.Errorf("%w: actor user is required", ErrTenantAdminInvalidInput)
+	}
+	normalizedSlug, err := normalizeTenantSlug(tenantSlug)
+	if err != nil {
+		return nil, err
+	}
+	parsedUserPublicID, err := uuid.Parse(strings.TrimSpace(userPublicID))
+	if err != nil {
+		return nil, ErrTenantAdminUserNotFound
+	}
+	target, err := s.queries.GetTenantAdminPasswordResetTarget(ctx, db.GetTenantAdminPasswordResetTargetParams{
+		Slug:     normalizedSlug,
+		PublicID: parsedUserPublicID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrTenantAdminUserNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load tenant password reset target: %w", err)
+	}
+	if target.DeactivatedAt.Valid || !target.ActiveMember {
+		return nil, ErrTenantAdminUserInactive
+	}
+	if target.ScimManaged {
+		return nil, ErrAccountOperationDisabled
+	}
+	channels, err := s.account.RequestPasswordResetForTenantAdmin(ctx, target.UserID, target.TenantID, *auditCtx.ActorUserID)
+	if err != nil {
+		return nil, err
+	}
+	if len(channels) == 0 {
+		return nil, ErrAccountIdentityUnavailable
+	}
+	if s.audit != nil {
+		auditCtx.TenantID = &target.TenantID
+		s.audit.RecordBestEffort(ctx, AuditEventInput{
+			AuditContext: auditCtx,
+			Action:       "tenant_member.password_reset.request",
+			TargetType:   "user",
+			TargetID:     target.UserPublicID.String(),
+			Metadata: map[string]any{
+				"channels": channels,
+			},
+		})
+	}
+	return channels, nil
 }
 
 func loadTenantAdminRole(ctx context.Context, queries *db.Queries, roleCode string) (db.GetRolesByCodeRow, error) {

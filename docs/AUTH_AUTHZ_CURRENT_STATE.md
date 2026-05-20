@@ -358,7 +358,7 @@ CSRF token は次のタイミングで発行・更新される。
 
 ## Account settings
 
-一般ユーザー向けのアカウント設定は Browser API の `/api/v1/account*` に集約されている。画面は `/account`、ログイン前のパスワード再発行画面は `/forgot-password`。
+一般ユーザー向けのアカウント設定は Browser API の `/api/v1/account*` に集約されている。画面は `/account`、ログイン前のパスワード再発行要求画面は `/forgot-password`、reset token を受け取る画面は `/reset-password`。
 
 主要ファイル:
 
@@ -367,13 +367,18 @@ CSRF token は次のタイミングで発行・更新される。
 - `backend/internal/service/zitadel_user_provisioning_service.go`
 - `frontend/src/views/AccountView.vue`
 - `frontend/src/views/ForgotPasswordView.vue`
+- `frontend/src/views/ResetPasswordView.vue`
 - `frontend/src/api/account.ts`
 
 ### ログイン前: password reset request
 
-`POST /api/v1/account/password-reset/request` はログイン不要の公開 endpoint である。email を受け取り、Zitadel mode では Zitadel password reset API に委譲する。
+`POST /api/v1/account/password-reset/request` はログイン不要の公開 endpoint である。email を受け取り、`AUTH_MODE=zitadel` で Zitadel identity があれば HaoHao local reset token を作成し、email outbox に `/reset-password?token=...` を積む。reset 完了時には Zitadel password と local password hash の両方を同じ値へ更新する。`AUTH_MODE=local` では local password hash があるユーザー向けに同じく HaoHao local reset token を作成する。
 
-アカウント存在有無を漏らさないため、UI は存在する email / 存在しない email のどちらでも同じ成功メッセージを表示する。local mode では実リセット機構はまだなく、公開 API としては同じく `202` を返す。
+アカウント存在有無を漏らさないため、UI は存在する email / 存在しない email のどちらでも同じ成功メッセージを表示する。local reset token は `password_reset_tokens` に hash として保存され、`PASSWORD_RESET_TTL` の既定は `24h`。
+
+`POST /api/v1/account/password-reset/complete` はログイン不要で、valid な未使用 local reset token の場合だけ password を更新し、token を使用済みにする。`AUTH_MODE=zitadel` で Zitadel identity がある場合は、Zitadel password reset code を backend が取得し、Zitadel password も更新する。
+
+Zitadel password 更新時に provider が policy violation などで拒否した場合、backend は provider response body から `message` / `detail` / `title` / `reason` / `error` / `description` を抽出し、4xx provider error は Browser API の `400 Bad Request` detail として返す。frontend はその detail を画面に表示する。provider 由来の password policy error を `internal server error` として隠さない。
 
 ### ログイン後: profile / email / password
 
@@ -385,6 +390,7 @@ CSRF token は次のタイミングで発行・更新される。
 | `POST /api/v1/account/email/change` | email 変更開始 | Zitadel email change code を送信 | 未対応 |
 | `POST /api/v1/account/email/verify` | email 変更検証 | Zitadel verify 後、local `users.email` / `user_identities` を更新 | 未対応 |
 | `POST /api/v1/account/password/change` | password 更新 | Zitadel password API に委譲 | current password を `crypt()` で検証して DB hash 更新 |
+| `POST /api/v1/account/password-reset/complete` | reset token で password 更新 | local reset token が有効なら Zitadel password と local DB hash を更新 | local reset token が有効なら local DB hash 更新 |
 
 SCIM 管理 identity はアカウント設定画面から変更しない。SCIM が source of truth の場合は、IdP / SCIM 側で profile、email、password policy を管理する。
 
@@ -393,6 +399,7 @@ SCIM 管理 identity はアカウント設定画面から変更しない。SCIM 
 account settings は次の audit action を記録する。
 
 - `account.password_reset.request`
+- `account.password_reset.complete`
 - `account.profile.update`
 - `account.password.change`
 - `account.email.change.request`
@@ -684,7 +691,9 @@ tenant:<tenant_slug>:<role_code>
 4. active tenant がなければ `409 active tenant is required`。
 5. active tenant に必要 role がなければ `403`。
 
-tenant admin API では、global `tenant_admin` または対象 tenant の `tenant_admin` が必要。
+tenant admin API では、global `tenant_admin` または対象 tenant の `tenant_admin` が必要。`POST /api/v1/admin/tenants/{tenantSlug}/memberships/{userPublicId}/password-reset` は、同じ tenant の active member に対して password reset を要求する。`AUTH_MODE=zitadel` では HaoHao reset URL を発行し、完了時に Zitadel password と local DB hash の両方を更新する。`AUTH_MODE=local` では local password hash に対する HaoHao local reset token を発行する。返却 `channels` は更新対象の `zitadel` / `local` を示す。対象が SCIM managed identity、deactivated user、同一 tenant 外の user、reset channel なしの場合は拒否する。
+
+この endpoint 自体は password を受け取らない。password policy error は reset URL の完了 API (`/api/v1/account/password-reset/complete`) で発生し、provider detail として画面へ返される。
 
 Drive Browser API は `requireDriveTenant` 経由でこの guard を使うが、要求 role には空文字を渡す。そのため Drive の通常 Browser API は特定 tenant role を要求せず、active tenant があることと Drive/OpenFGA 側の resource permission を主な認可条件にする。Todo や Data Pipeline などは、それぞれ `todo_user` / `data_pipeline_user` などの tenant role を要求する。
 
@@ -979,6 +988,7 @@ Drive では resource / share / share link / group / workspace などの DB 状�
 | `AUTH_MODE` | `local` | local password / Zitadel mode 切り替え |
 | `ENABLE_LOCAL_PASSWORD_LOGIN` | `true` | local password login 許可。ただし `AUTH_MODE=zitadel` では無効 |
 | `SESSION_TTL` | `24h` | Redis session と Cookie TTL |
+| `PASSWORD_RESET_TTL` | `24h` | HaoHao local password reset token TTL |
 | `COOKIE_SECURE` | `false` | session / CSRF Cookie の Secure 属性 |
 | `DOCS_AUTH_REQUIRED` | `false` | `/docs` 認証必須化 |
 | `ZITADEL_ISSUER` | 空 | OIDC / Bearer verifier の issuer |

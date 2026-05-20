@@ -16,6 +16,7 @@ declare module 'vue-router' {
 const HomeView = () => import('../views/HomeView.vue')
 const LoginView = () => import('../views/LoginView.vue')
 const ForgotPasswordView = () => import('../views/ForgotPasswordView.vue')
+const ResetPasswordView = () => import('../views/ResetPasswordView.vue')
 const AccountView = () => import('../views/AccountView.vue')
 const IntegrationsView = () => import('../views/IntegrationsView.vue')
 const NotificationsView = () => import('../views/NotificationsView.vue')
@@ -85,6 +86,17 @@ const router = createRouter({
         title: 'Forgot password',
         group: 'Authentication',
         titleKey: 'routes.forgotPassword',
+        groupKey: 'nav.groups.authentication',
+      },
+    },
+    {
+      path: '/reset-password',
+      name: 'reset-password',
+      component: ResetPasswordView,
+      meta: {
+        title: 'Reset password',
+        group: 'Authentication',
+        titleKey: 'routes.resetPassword',
         groupKey: 'nav.groups.authentication',
       },
     },

@@ -398,3 +398,17 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 	)
 	return i, err
 }
+
+const userHasLocalPassword = `-- name: UserHasLocalPassword :one
+SELECT (password_hash IS NOT NULL)::boolean AS has_local_password
+FROM users
+WHERE id = $1
+LIMIT 1
+`
+
+func (q *Queries) UserHasLocalPassword(ctx context.Context, id int64) (bool, error) {
+	row := q.db.QueryRow(ctx, userHasLocalPassword, id)
+	var has_local_password bool
+	err := row.Scan(&has_local_password)
+	return has_local_password, err
+}

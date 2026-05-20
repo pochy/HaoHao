@@ -4727,6 +4727,40 @@ CREATE TABLE public.tenant_entitlements (
 
 
 --
+-- Name: password_reset_tokens; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.password_reset_tokens (
+    id bigint NOT NULL,
+    public_id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id bigint NOT NULL,
+    tenant_id bigint,
+    requested_by_user_id bigint,
+    token_hash text NOT NULL,
+    source text NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    used_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT password_reset_tokens_source_check CHECK ((source = ANY (ARRAY['self_service'::text, 'tenant_admin'::text]))),
+    CONSTRAINT password_reset_tokens_token_hash_check CHECK ((btrim(token_hash) <> ''::text))
+);
+
+
+--
+-- Name: password_reset_tokens_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.password_reset_tokens ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.password_reset_tokens_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: tenant_invitations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -8505,6 +8539,34 @@ CREATE INDEX realtime_events_tenant_recipient_cursor_idx ON public.realtime_even
 
 
 --
+-- Name: password_reset_tokens_pending_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX password_reset_tokens_pending_idx ON public.password_reset_tokens USING btree (token_hash, expires_at) WHERE (used_at IS NULL);
+
+
+--
+-- Name: password_reset_tokens_public_id_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX password_reset_tokens_public_id_key ON public.password_reset_tokens USING btree (public_id);
+
+
+--
+-- Name: password_reset_tokens_token_hash_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX password_reset_tokens_token_hash_key ON public.password_reset_tokens USING btree (token_hash);
+
+
+--
+-- Name: password_reset_tokens_user_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX password_reset_tokens_user_created_idx ON public.password_reset_tokens USING btree (user_id, created_at DESC);
+
+
+--
 -- Name: support_access_sessions_public_id_key; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -11587,6 +11649,30 @@ ALTER TABLE ONLY public.tenant_entitlements
 
 ALTER TABLE ONLY public.tenant_entitlements
     ADD CONSTRAINT tenant_entitlements_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: password_reset_tokens password_reset_tokens_requested_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_reset_tokens
+    ADD CONSTRAINT password_reset_tokens_requested_by_user_id_fkey FOREIGN KEY (requested_by_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: password_reset_tokens password_reset_tokens_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_reset_tokens
+    ADD CONSTRAINT password_reset_tokens_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE SET NULL;
+
+
+--
+-- Name: password_reset_tokens password_reset_tokens_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_reset_tokens
+    ADD CONSTRAINT password_reset_tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
 --

@@ -46,6 +46,53 @@ go test ./backend/internal/api
 npm --prefix frontend run build
 ```
 
+## Auth / Account / Tenant Admin を触る場合
+
+読む docs:
+
+- `docs/AUTH_AUTHZ_CURRENT_STATE.md`
+- `docs/RUNBOOK_ACCOUNT_SETTINGS.md`
+- `docs/RUNBOOK_TENANT_USER_ONBOARDING.md`
+- `docs/RUNBOOK_DEV_CADDY_REVERSE_PROXY.md`
+
+見るコード:
+
+- `backend/internal/api/account.go`
+- `backend/internal/api/tenant_admin.go`
+- `backend/internal/service/account_service.go`
+- `backend/internal/service/tenant_admin_service.go`
+- `backend/internal/service/session_service.go`
+- `db/queries/users.sql`
+- `db/queries/identities.sql`
+- `db/queries/tenant_admin.sql`
+- `db/queries/password_reset_tokens.sql`
+- `frontend/src/views/AccountView.vue`
+- `frontend/src/views/ForgotPasswordView.vue`
+- `frontend/src/views/ResetPasswordView.vue`
+- `frontend/src/views/tenant-admin/TenantAdminTenantMembersView.vue`
+
+検証:
+
+```bash
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api
+npm --prefix frontend run build
+```
+
+OpenAPI / sqlc を触った場合:
+
+```bash
+GOCACHE=/tmp/haohao-go-build ./scripts/gen.sh
+```
+
+注意:
+
+- `AUTH_MODE=zitadel` では local password login (`POST /api/v1/login`) は無効。API smoke で local login が必要な場合は別ポートで `AUTH_MODE=local` を明示して起動する。
+- password reset request はアカウント存在有無を漏らさないため、UI は存在する email / 存在しない email で同じ成功表示にする。
+- tenant admin password reset は password を直接設定せず、同一 tenant の active member に reset URL を発行する。`AUTH_MODE=zitadel` では reset 完了時に Zitadel password と local password hash の両方を更新する。
+- local reset token の平文は DB に保存しない。`password_reset_tokens.token_hash` と `outbox_events` の email body を確認する。
+- Zitadel password policy など provider 由来の拒否は `internal server error` にしない。`IdentityProviderError` として provider response body の detail を Browser API の `400` detail に返し、frontend の `toApiErrorMessage` で画面表示する。
+- `account-smoke-20260521@example.com`、`reset-admin-smoke@example.com`、`reset-target-smoke@example.com` はローカル検証用。資格情報は会話ではなく DB / script / runbook の手順から再作成する。
+
 ## Data Pipeline Runtime を触る場合
 
 読む docs:

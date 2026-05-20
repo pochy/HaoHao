@@ -173,6 +173,8 @@ func main() {
 		}
 	}
 	accountService := service.NewAccountService(queries, sessionService, auditService, cfg.AuthMode, cfg.EnableLocalPasswordLogin, accountIdentity)
+	accountService.SetPasswordResetDependencies(pool, outboxService, cfg.FrontendBaseURL, cfg.PasswordResetTTL)
+	tenantAdminService.SetAccountService(accountService)
 	tenantDataExportService := service.NewTenantDataExportService(pool, queries, outboxService, fileService, auditService, cfg.DataExportTTL, entitlementService)
 	customerSignalImportService := service.NewCustomerSignalImportService(pool, queries, outboxService, fileService, entitlementService, auditService)
 	datasetService := service.NewDatasetService(pool, queries, outboxService, fileService, auditService, clickHouseConn, service.DatasetClickHouseConfig{

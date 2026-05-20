@@ -52,6 +52,28 @@ ORDER BY
     id
 LIMIT 1;
 
+-- name: ListUserIdentitiesByUserID :many
+SELECT
+    id,
+    user_id,
+    provider,
+    subject,
+    email,
+    email_verified,
+    external_id,
+    provisioning_source,
+    created_at,
+    updated_at
+FROM user_identities
+WHERE user_id = $1
+ORDER BY
+    CASE provider
+        WHEN 'zitadel' THEN 0
+        WHEN 'scim' THEN 1
+        ELSE 2
+    END,
+    id;
+
 -- name: CreateUserIdentity :exec
 INSERT INTO user_identities (
     user_id,

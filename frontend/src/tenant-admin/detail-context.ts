@@ -13,6 +13,7 @@ import { useTenantCommonStore } from '../stores/tenant-common'
 type PendingAction =
   | { kind: 'deactivate' }
   | { kind: 'revoke', userPublicId: string, userLabel: string, roleCode: string }
+  | { kind: 'password-reset', userPublicId: string, userLabel: string }
 
 export function createTenantAdminDetailContext() {
   const route = useRoute()
@@ -243,6 +244,9 @@ export function createTenantAdminDetailContext() {
     if (pendingAction.value?.kind === 'revoke') {
       return t('tenantAdmin.confirm.revokeTitle')
     }
+    if (pendingAction.value?.kind === 'password-reset') {
+      return t('tenantAdmin.confirm.passwordResetTitle')
+    }
     return t('tenantAdmin.confirm.deactivateTitle')
   })
 
@@ -253,14 +257,25 @@ export function createTenantAdminDetailContext() {
         roleCode: pendingAction.value.roleCode,
       })
     }
+    if (pendingAction.value?.kind === 'password-reset') {
+      return t('tenantAdmin.confirm.passwordResetMessage', {
+        userLabel: pendingAction.value.userLabel,
+      })
+    }
     return t('tenantAdmin.confirm.deactivateMessage', {
       slug: tenant.value?.slug ?? tenantSlug.value,
     })
   })
 
-  const confirmLabel = computed(() => (
-    pendingAction.value?.kind === 'revoke' ? t('tenantAdmin.actions.revoke') : t('tenantAdmin.actions.deactivate')
-  ))
+  const confirmLabel = computed(() => {
+    if (pendingAction.value?.kind === 'revoke') {
+      return t('tenantAdmin.actions.revoke')
+    }
+    if (pendingAction.value?.kind === 'password-reset') {
+      return t('tenantAdmin.actions.resetPassword')
+    }
+    return t('tenantAdmin.actions.deactivate')
+  })
 
   onMounted(async () => {
     await loadCurrent()
@@ -843,6 +858,14 @@ export function createTenantAdminDetailContext() {
     }
   }
 
+  function askPasswordReset(member: TenantAdminMembershipBody) {
+    pendingAction.value = {
+      kind: 'password-reset',
+      userPublicId: member.userPublicId,
+      userLabel: userLabel(member),
+    }
+  }
+
   function cancelPendingAction() {
     pendingAction.value = null
   }
@@ -865,6 +888,14 @@ export function createTenantAdminDetailContext() {
         return
       }
 
+      if (action.kind === 'password-reset') {
+        const result = await store.requestPasswordReset(tenant.value.slug, action.userPublicId)
+        message.value = t('tenantAdmin.messages.passwordResetRequested', {
+          channels: (result.channels ?? []).join(', '),
+        })
+        return
+      }
+
       await store.revokeRole(tenant.value.slug, action.userPublicId, action.roleCode)
       message.value = t('tenantAdmin.messages.localRoleRevoked')
     } catch (error) {
@@ -876,6 +907,7 @@ export function createTenantAdminDetailContext() {
     active,
     approveDriveInvitation,
     askDeactivate,
+    askPasswordReset,
     askRevoke,
     browserRateLimit,
     canGrantRole,

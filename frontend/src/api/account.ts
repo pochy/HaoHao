@@ -1,4 +1,5 @@
 import type { SessionBody, UserResponse } from './generated/types.gen'
+import { completeAccountPasswordReset } from './generated/sdk.gen'
 import { apiErrorFromResponse, readCookie } from './client'
 import { randomID } from '../utils/id'
 
@@ -56,6 +57,17 @@ export async function requestPasswordReset(email: string): Promise<void> {
     method: 'POST',
     body: JSON.stringify({ email }),
   }, 'Failed to request password reset')
+}
+
+export async function completePasswordReset(token: string, newPassword: string): Promise<void> {
+  await completeAccountPasswordReset({
+    body: {
+      token,
+      newPassword,
+    },
+    responseStyle: 'data',
+    throwOnError: true,
+  })
 }
 
 export async function updateAccountProfile(displayName: string): Promise<SessionBody> {

@@ -431,6 +431,73 @@ func (q *Queries) ListProvisionedUsers(ctx context.Context, arg ListProvisionedU
 	return items, nil
 }
 
+const listUserIdentitiesByUserID = `-- name: ListUserIdentitiesByUserID :many
+SELECT
+    id,
+    user_id,
+    provider,
+    subject,
+    email,
+    email_verified,
+    external_id,
+    provisioning_source,
+    created_at,
+    updated_at
+FROM user_identities
+WHERE user_id = $1
+ORDER BY
+    CASE provider
+        WHEN 'zitadel' THEN 0
+        WHEN 'scim' THEN 1
+        ELSE 2
+    END,
+    id
+`
+
+type ListUserIdentitiesByUserIDRow struct {
+	ID                 int64              `json:"id"`
+	UserID             int64              `json:"user_id"`
+	Provider           string             `json:"provider"`
+	Subject            string             `json:"subject"`
+	Email              string             `json:"email"`
+	EmailVerified      bool               `json:"email_verified"`
+	ExternalID         pgtype.Text        `json:"external_id"`
+	ProvisioningSource pgtype.Text        `json:"provisioning_source"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ListUserIdentitiesByUserID(ctx context.Context, userID int64) ([]ListUserIdentitiesByUserIDRow, error) {
+	rows, err := q.db.Query(ctx, listUserIdentitiesByUserID, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUserIdentitiesByUserIDRow
+	for rows.Next() {
+		var i ListUserIdentitiesByUserIDRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Provider,
+			&i.Subject,
+			&i.Email,
+			&i.EmailVerified,
+			&i.ExternalID,
+			&i.ProvisioningSource,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateUserIdentityProfile = `-- name: UpdateUserIdentityProfile :exec
 UPDATE user_identities
 SET email = $3,

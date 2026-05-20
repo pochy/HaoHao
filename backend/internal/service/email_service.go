@@ -39,6 +39,7 @@ func (s *LogEmailSender) SendEmail(ctx context.Context, message EmailMessage) er
 		"from", s.from,
 		"to_user_id", message.ToUserID,
 		"subject", message.Subject,
+		"body", message.Body,
 	)
 	return nil
 }

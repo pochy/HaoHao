@@ -94,6 +94,12 @@ SET password_hash = crypt($2, gen_salt('bf')),
     updated_at = now()
 WHERE id = $1;
 
+-- name: UserHasLocalPassword :one
+SELECT (password_hash IS NOT NULL)::boolean AS has_local_password
+FROM users
+WHERE id = $1
+LIMIT 1;
+
 -- name: UpdateUserPasswordWithCurrentPassword :execrows
 UPDATE users
 SET password_hash = crypt($3, gen_salt('bf')),

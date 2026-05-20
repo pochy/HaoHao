@@ -65,6 +65,15 @@ export type ChangeAccountPasswordInputBody = {
     newPassword: string;
 };
 
+export type CompletePasswordResetInputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    newPassword: string;
+    token: string;
+};
+
 export type Cookie = {
     Domain: string;
     Expires: string;
@@ -4624,6 +4633,14 @@ export type TenantAdminMembershipRequestBody = {
     userEmail: string;
 };
 
+export type TenantAdminPasswordResetOutputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    channels: Array<string> | null;
+};
+
 export type TenantAdminRoleBindingBody = {
     active: boolean;
     /**
@@ -5210,6 +5227,11 @@ export type AuthSettingsBodyWritable = {
 export type ChangeAccountPasswordInputBodyWritable = {
     currentPassword: string;
     newPassword: string;
+};
+
+export type CompletePasswordResetInputBodyWritable = {
+    newPassword: string;
+    token: string;
 };
 
 export type CreateCustomerSignalBodyWritable = {
@@ -7773,6 +7795,10 @@ export type TenantAdminMembershipRequestBodyWritable = {
     userEmail: string;
 };
 
+export type TenantAdminPasswordResetOutputBodyWritable = {
+    channels: Array<string> | null;
+};
+
 export type TenantAdminSchemaMappingExampleListOutputBodyWritable = {
     items: Array<TenantAdminSchemaMappingExampleListItemBody> | null;
 };
@@ -8320,6 +8346,34 @@ export type VerifyAccountEmailResponses = {
 };
 
 export type VerifyAccountEmailResponse = VerifyAccountEmailResponses[keyof VerifyAccountEmailResponses];
+
+export type CompleteAccountPasswordResetData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: CompletePasswordResetInputBodyWritable;
+    path?: never;
+    query?: never;
+    url: '/api/v1/account/password-reset/complete';
+};
+
+export type CompleteAccountPasswordResetErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type CompleteAccountPasswordResetError = CompleteAccountPasswordResetErrors[keyof CompleteAccountPasswordResetErrors];
+
+export type CompleteAccountPasswordResetResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type CompleteAccountPasswordResetResponse = CompleteAccountPasswordResetResponses[keyof CompleteAccountPasswordResetResponses];
 
 export type RequestAccountPasswordResetData = {
     /**
@@ -11299,6 +11353,46 @@ export type GrantTenantAdminRoleResponses = {
 };
 
 export type GrantTenantAdminRoleResponse = GrantTenantAdminRoleResponses[keyof GrantTenantAdminRoleResponses];
+
+export type RequestTenantAdminMemberPasswordResetData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `userPublicId` を指定します。
+         */
+        userPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/memberships/{userPublicId}/password-reset';
+};
+
+export type RequestTenantAdminMemberPasswordResetErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type RequestTenantAdminMemberPasswordResetError = RequestTenantAdminMemberPasswordResetErrors[keyof RequestTenantAdminMemberPasswordResetErrors];
+
+export type RequestTenantAdminMemberPasswordResetResponses = {
+    /**
+     * request を受け付けました。処理結果は job/status API で確認します。
+     */
+    202: TenantAdminPasswordResetOutputBody;
+};
+
+export type RequestTenantAdminMemberPasswordResetResponse = RequestTenantAdminMemberPasswordResetResponses[keyof RequestTenantAdminMemberPasswordResetResponses];
 
 export type RevokeTenantAdminRoleData = {
     body?: never;

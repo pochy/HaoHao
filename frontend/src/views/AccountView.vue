@@ -184,6 +184,7 @@ async function verifyEmail() {
             <span class="field-label">{{ t('account.confirmPassword') }}</span>
             <input v-model="confirmPassword" class="field-input" autocomplete="new-password" type="password" minlength="8" :disabled="busy || !account.capabilities.canChangePassword" required>
           </label>
+          <p class="form-hint">{{ t('account.passwordPolicyHint') }}</p>
           <p v-if="confirmPassword && newPassword !== confirmPassword" class="error-message">{{ t('account.passwordMismatch') }}</p>
           <button class="primary-button" type="submit" :disabled="busy || !account.capabilities.canChangePassword || !passwordReady">
             {{ t('account.changePassword') }}

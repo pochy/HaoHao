@@ -121,6 +121,89 @@ func (q *Queries) DeactivateTenantAdminTenant(ctx context.Context, slug string) 
 	return i, err
 }
 
+const getTenantAdminPasswordResetTarget = `-- name: GetTenantAdminPasswordResetTarget :one
+SELECT
+    u.id AS user_id,
+    u.public_id AS user_public_id,
+    u.email,
+    u.display_name,
+    u.deactivated_at,
+    t.id AS tenant_id,
+    t.slug AS tenant_slug,
+    EXISTS (
+        SELECT 1
+        FROM tenant_memberships active_tm
+        WHERE active_tm.user_id = u.id
+          AND active_tm.tenant_id = t.id
+          AND active_tm.active = true
+    ) AS active_member,
+    EXISTS (
+        SELECT 1
+        FROM user_identities scim_ui
+        WHERE scim_ui.user_id = u.id
+          AND (
+              scim_ui.provider = 'scim'
+              OR scim_ui.provisioning_source = 'scim'
+          )
+    ) AS scim_managed,
+    EXISTS (
+        SELECT 1
+        FROM user_identities zitadel_ui
+        WHERE zitadel_ui.user_id = u.id
+          AND zitadel_ui.provider = 'zitadel'
+          AND btrim(zitadel_ui.subject) <> ''
+    ) AS has_zitadel_identity,
+    (u.password_hash IS NOT NULL)::boolean AS has_local_password
+FROM users u
+JOIN tenants t ON t.slug = $1
+WHERE u.public_id = $2
+  AND EXISTS (
+      SELECT 1
+      FROM tenant_memberships tm
+      WHERE tm.user_id = u.id
+        AND tm.tenant_id = t.id
+  )
+LIMIT 1
+`
+
+type GetTenantAdminPasswordResetTargetParams struct {
+	Slug     string    `json:"slug"`
+	PublicID uuid.UUID `json:"public_id"`
+}
+
+type GetTenantAdminPasswordResetTargetRow struct {
+	UserID             int64              `json:"user_id"`
+	UserPublicID       uuid.UUID          `json:"user_public_id"`
+	Email              string             `json:"email"`
+	DisplayName        string             `json:"display_name"`
+	DeactivatedAt      pgtype.Timestamptz `json:"deactivated_at"`
+	TenantID           int64              `json:"tenant_id"`
+	TenantSlug         string             `json:"tenant_slug"`
+	ActiveMember       bool               `json:"active_member"`
+	ScimManaged        bool               `json:"scim_managed"`
+	HasZitadelIdentity bool               `json:"has_zitadel_identity"`
+	HasLocalPassword   bool               `json:"has_local_password"`
+}
+
+func (q *Queries) GetTenantAdminPasswordResetTarget(ctx context.Context, arg GetTenantAdminPasswordResetTargetParams) (GetTenantAdminPasswordResetTargetRow, error) {
+	row := q.db.QueryRow(ctx, getTenantAdminPasswordResetTarget, arg.Slug, arg.PublicID)
+	var i GetTenantAdminPasswordResetTargetRow
+	err := row.Scan(
+		&i.UserID,
+		&i.UserPublicID,
+		&i.Email,
+		&i.DisplayName,
+		&i.DeactivatedAt,
+		&i.TenantID,
+		&i.TenantSlug,
+		&i.ActiveMember,
+		&i.ScimManaged,
+		&i.HasZitadelIdentity,
+		&i.HasLocalPassword,
+	)
+	return i, err
+}
+
 const getTenantAdminTenant = `-- name: GetTenantAdminTenant :one
 SELECT
     t.id,

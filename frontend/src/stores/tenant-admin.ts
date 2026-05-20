@@ -34,6 +34,7 @@ import {
   grantTenantRole,
   rejectTenantAdminDriveApproval,
   repairTenantAdminDriveSync,
+  requestTenantAdminPasswordReset,
   revokeTenantRole,
   updateTenantFromForm,
 } from '../api/tenant-admin'
@@ -240,6 +241,22 @@ export const useTenantAdminStore = defineStore('tenantAdmin', {
       try {
         await revokeTenantRole(tenantSlug, userPublicId, roleCode)
         await this.loadOne(tenantSlug)
+      } catch (error) {
+        if (isApiForbidden(error)) {
+          this.status = 'forbidden'
+        }
+        this.errorMessage = toApiErrorMessage(error)
+        throw error
+      } finally {
+        this.saving = false
+      }
+    },
+
+    async requestPasswordReset(tenantSlug: string, userPublicId: string) {
+      this.saving = true
+      this.errorMessage = ''
+      try {
+        return await requestTenantAdminPasswordReset(tenantSlug, userPublicId)
       } catch (error) {
         if (isApiForbidden(error)) {
           this.status = 'forbidden'

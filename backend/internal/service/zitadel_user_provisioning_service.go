@@ -18,6 +18,35 @@ var (
 	ErrIdentityProvisioningFailed      = errors.New("identity provisioning failed")
 )
 
+type IdentityProviderError struct {
+	Provider   string
+	Operation  string
+	StatusCode int
+	Detail     string
+	Err        error
+}
+
+func (e *IdentityProviderError) Error() string {
+	if e == nil {
+		return ""
+	}
+	detail := strings.TrimSpace(e.Detail)
+	if detail == "" {
+		detail = "identity provider request failed"
+	}
+	if e.StatusCode > 0 {
+		return fmt.Sprintf("%s %s returned %d: %s", e.Provider, e.Operation, e.StatusCode, detail)
+	}
+	return fmt.Sprintf("%s %s failed: %s", e.Provider, e.Operation, detail)
+}
+
+func (e *IdentityProviderError) Unwrap() error {
+	if e == nil || e.Err == nil {
+		return ErrIdentityProvisioningFailed
+	}
+	return e.Err
+}
+
 type TenantInvitationIdentityProvisioner interface {
 	EnsureHumanUser(ctx context.Context, email string) (IdentityProvisioningResult, error)
 	CreateHumanUserWithPassword(ctx context.Context, input IdentityRegistrationInput) (IdentityRegistrationResult, error)
@@ -316,9 +345,25 @@ func (s *ZitadelUserProvisioningService) RequestHumanPasswordReset(ctx context.C
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("%w: zitadel password reset link returned %d: %s", ErrIdentityProvisioningFailed, resp.StatusCode, strings.TrimSpace(string(body)))
+		return zitadelProviderHTTPError("password reset link", resp.StatusCode, body)
 	}
 	return nil
+}
+
+func (s *ZitadelUserProvisioningService) ResetHumanPassword(ctx context.Context, userID, newPassword string) error {
+	if s == nil || s.baseURL == "" || s.token == "" {
+		return ErrIdentityProvisioningUnavailable
+	}
+	userID = strings.TrimSpace(userID)
+	newPassword = strings.TrimSpace(newPassword)
+	if userID == "" || len([]rune(newPassword)) < 8 {
+		return fmt.Errorf("%w: user id and password are required", ErrInvalidAccountInput)
+	}
+	organizationID, err := s.resolveOrganizationID(ctx)
+	if err != nil {
+		return err
+	}
+	return s.resetHumanPassword(ctx, userID, newPassword, organizationID)
 }
 
 func (s *ZitadelUserProvisioningService) ChangeHumanPassword(ctx context.Context, userID, currentPassword, newPassword string) error {
@@ -534,7 +579,7 @@ func (s *ZitadelUserProvisioningService) resetHumanPassword(ctx context.Context,
 	defer resetResp.Body.Close()
 	resetBody, _ := io.ReadAll(io.LimitReader(resetResp.Body, 8192))
 	if resetResp.StatusCode < 200 || resetResp.StatusCode >= 300 {
-		return fmt.Errorf("%w: zitadel password reset returned %d: %s", ErrIdentityProvisioningFailed, resetResp.StatusCode, strings.TrimSpace(string(resetBody)))
+		return zitadelProviderHTTPError("password reset", resetResp.StatusCode, resetBody)
 	}
 	var resetOut struct {
 		VerificationCode string `json:"verificationCode"`
@@ -566,9 +611,75 @@ func (s *ZitadelUserProvisioningService) resetHumanPassword(ctx context.Context,
 	defer setResp.Body.Close()
 	setBody, _ := io.ReadAll(io.LimitReader(setResp.Body, 8192))
 	if setResp.StatusCode < 200 || setResp.StatusCode >= 300 {
-		return fmt.Errorf("%w: zitadel set password returned %d: %s", ErrIdentityProvisioningFailed, setResp.StatusCode, strings.TrimSpace(string(setBody)))
+		return zitadelProviderHTTPError("set password", setResp.StatusCode, setBody)
 	}
 	return nil
+}
+
+func zitadelProviderHTTPError(operation string, statusCode int, body []byte) error {
+	return &IdentityProviderError{
+		Provider:   "Zitadel",
+		Operation:  strings.TrimSpace(operation),
+		StatusCode: statusCode,
+		Detail:     identityProviderErrorDetail(body),
+		Err:        ErrIdentityProvisioningFailed,
+	}
+}
+
+func identityProviderErrorDetail(body []byte) string {
+	raw := strings.TrimSpace(string(body))
+	if raw == "" {
+		return "identity provider rejected the request"
+	}
+	var parsed any
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return raw
+	}
+	messages := collectProviderMessages(parsed, nil)
+	if len(messages) == 0 {
+		return raw
+	}
+	return strings.Join(messages, "; ")
+}
+
+func collectProviderMessages(value any, messages []string) []string {
+	switch typed := value.(type) {
+	case map[string]any:
+		for _, key := range []string{"message", "detail", "title", "reason", "error", "description"} {
+			if raw, ok := typed[key].(string); ok {
+				trimmed := strings.TrimSpace(raw)
+				if trimmed != "" {
+					messages = append(messages, trimmed)
+				}
+			}
+		}
+		for _, key := range []string{"details", "violations", "errors"} {
+			if nested, ok := typed[key]; ok {
+				messages = collectProviderMessages(nested, messages)
+			}
+		}
+	case []any:
+		for _, item := range typed {
+			messages = collectProviderMessages(item, messages)
+		}
+	}
+	return dedupeStrings(messages)
+}
+
+func dedupeStrings(values []string) []string {
+	if len(values) < 2 {
+		return values
+	}
+	seen := map[string]struct{}{}
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
+		out = append(out, value)
+	}
+	return out
 }
 
 func zitadelCreateHumanUserRequest(email, organizationID, defaultLanguage, deliveryMode string) map[string]any {

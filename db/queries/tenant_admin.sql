@@ -140,3 +140,47 @@ JOIN roles r ON r.id = tm.role_id
 WHERE tm.tenant_id = $1
   AND r.code = 'tenant_admin'
   AND tm.active = true;
+
+-- name: GetTenantAdminPasswordResetTarget :one
+SELECT
+    u.id AS user_id,
+    u.public_id AS user_public_id,
+    u.email,
+    u.display_name,
+    u.deactivated_at,
+    t.id AS tenant_id,
+    t.slug AS tenant_slug,
+    EXISTS (
+        SELECT 1
+        FROM tenant_memberships active_tm
+        WHERE active_tm.user_id = u.id
+          AND active_tm.tenant_id = t.id
+          AND active_tm.active = true
+    ) AS active_member,
+    EXISTS (
+        SELECT 1
+        FROM user_identities scim_ui
+        WHERE scim_ui.user_id = u.id
+          AND (
+              scim_ui.provider = 'scim'
+              OR scim_ui.provisioning_source = 'scim'
+          )
+    ) AS scim_managed,
+    EXISTS (
+        SELECT 1
+        FROM user_identities zitadel_ui
+        WHERE zitadel_ui.user_id = u.id
+          AND zitadel_ui.provider = 'zitadel'
+          AND btrim(zitadel_ui.subject) <> ''
+    ) AS has_zitadel_identity,
+    (u.password_hash IS NOT NULL)::boolean AS has_local_password
+FROM users u
+JOIN tenants t ON t.slug = $1
+WHERE u.public_id = $2
+  AND EXISTS (
+      SELECT 1
+      FROM tenant_memberships tm
+      WHERE tm.user_id = u.id
+        AND tm.tenant_id = t.id
+  )
+LIMIT 1;

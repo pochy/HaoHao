@@ -158,6 +158,30 @@ components:
         - currentPassword
         - newPassword
       type: object
+    CompletePasswordResetInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CompletePasswordResetInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        newPassword:
+          examples:
+            - share-demo-passphrase
+          minLength: 8
+          type: string
+        token:
+          examples:
+            - token_demo_1234567890
+          minLength: 1
+          type: string
+      required:
+        - token
+        - newPassword
+      type: object
     Cookie:
       additionalProperties: false
       properties:
@@ -11578,6 +11602,27 @@ components:
         - userEmail
         - roleCode
       type: object
+    TenantAdminPasswordResetOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/TenantAdminPasswordResetOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        channels:
+          examples:
+            - - example
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - channels
+      type: object
     TenantAdminRoleBindingBody:
       additionalProperties: false
       properties:
@@ -13396,6 +13441,56 @@ paths:
       security:
         - cookieAuth: []
       summary: 現在のユーザーのメールアドレス変更を検証する
+      tags:
+        - Auth & Session
+  /api/v1/account/password-reset/complete:
+    post:
+      description: |-
+        パスワード再設定 token で local password を更新する。
+
+        login、session refresh、CSRF token 取得、認証設定確認に使う endpoint です。
+
+        ### 使い方
+
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: completeAccountPasswordReset
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  newPassword: share-demo-passphrase
+                  token: token_demo_1234567890
+            schema:
+              $ref: "#/components/schemas/CompletePasswordResetInputBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "204":
+          description: 操作に成功しました。response body はありません。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      summary: パスワード再設定 token で local password を更新する
       tags:
         - Auth & Session
   /api/v1/account/password-reset/request:
@@ -20043,6 +20138,86 @@ paths:
       security:
         - cookieAuth: []
       summary: tenant local role を付与する
+      tags:
+        - Tenant Administration
+  /api/v1/admin/tenants/{tenantSlug}/memberships/{userPublicId}/password-reset:
+    post:
+      description: |-
+        tenant member のパスワード再設定を開始する。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: requestTenantAdminMemberPasswordReset
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            maxLength: 64
+            minLength: 3
+            type: string
+        - description: path 内の `userPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: userPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "202":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    channels:
+                      - example
+              schema:
+                $ref: "#/components/schemas/TenantAdminPasswordResetOutputBody"
+          description: request を受け付けました。処理結果は job/status API で確認します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: tenant member のパスワード再設定を開始する
       tags:
         - Tenant Administration
   /api/v1/admin/tenants/{tenantSlug}/memberships/{userPublicId}/roles/{roleCode}:

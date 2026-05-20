@@ -63,6 +63,15 @@ type ChangeAccountPasswordInput struct {
 
 type ChangeAccountPasswordOutput struct{}
 
+type CompletePasswordResetInput struct {
+	Body struct {
+		Token       string `json:"token" minLength:"1"`
+		NewPassword string `json:"newPassword" minLength:"8"`
+	}
+}
+
+type CompletePasswordResetOutput struct{}
+
 type StartAccountEmailChangeInput struct {
 	SessionCookie http.Cookie `cookie:"SESSION_ID"`
 	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
@@ -126,6 +135,23 @@ func registerAccountRoutes(api huma.API, deps Dependencies) {
 			return nil, toAccountHTTPError(ctx, deps, "requestAccountPasswordReset", err)
 		}
 		return &PasswordResetRequestOutput{}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "completeAccountPasswordReset",
+		Method:        http.MethodPost,
+		Path:          "/api/v1/account/password-reset/complete",
+		Summary:       "パスワード再設定 token で local password を更新する",
+		Tags:          []string{DocTagAuthSession},
+		DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, input *CompletePasswordResetInput) (*CompletePasswordResetOutput, error) {
+		if deps.AccountService == nil {
+			return nil, huma.Error501NotImplemented("account settings are not configured")
+		}
+		if err := deps.AccountService.CompletePasswordReset(ctx, input.Body.Token, input.Body.NewPassword, auditRequest(ctx)); err != nil {
+			return nil, toAccountHTTPError(ctx, deps, "completeAccountPasswordReset", err)
+		}
+		return &CompletePasswordResetOutput{}, nil
 	})
 
 	huma.Register(api, huma.Operation{
@@ -225,6 +251,7 @@ func toAccountBody(account service.AccountInfo) AccountBody {
 }
 
 func toAccountHTTPError(ctx context.Context, deps Dependencies, operation string, err error) error {
+	var providerErr *service.IdentityProviderError
 	switch {
 	case errors.Is(err, service.ErrInvalidAccountInput):
 		return huma.Error400BadRequest("invalid account input")
@@ -232,8 +259,19 @@ func toAccountHTTPError(ctx context.Context, deps Dependencies, operation string
 		return huma.Error403Forbidden("account operation is managed by identity provider")
 	case errors.Is(err, service.ErrAccountIdentityUnavailable):
 		return huma.Error501NotImplemented("account identity management is not configured")
+	case errors.Is(err, service.ErrPasswordResetTokenInvalid):
+		return huma.Error400BadRequest("invalid or expired password reset token")
 	case errors.Is(err, service.ErrIdentityProvisioningUnavailable):
 		return huma.Error501NotImplemented("identity provisioning is not configured")
+	case errors.As(err, &providerErr):
+		detail := providerErr.Detail
+		if detail == "" {
+			detail = "identity provider rejected the request"
+		}
+		if providerErr.StatusCode >= 400 && providerErr.StatusCode < 500 {
+			return huma.Error400BadRequest(detail)
+		}
+		return huma.Error503ServiceUnavailable(detail)
 	case errors.Is(err, service.ErrInvalidCredentials):
 		return huma.Error401Unauthorized("invalid credentials")
 	default:
