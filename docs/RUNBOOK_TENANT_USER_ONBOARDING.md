@@ -60,8 +60,9 @@ Tenant Admin UI では、対象 tenant detail の **Invitations** 画面から�
 2. **Invitations** へ移動する。
 3. 招待先 email と role を入力する。
 4. **Invite** を実行する。
-5. 返された HaoHao accept URL を招待先ユーザーに渡す。
-6. 招待先ユーザーは accept URL から登録またはログインし、招待を承諾する。
+5. ローカル SMTP / provider SMTP が有効な環境では、HaoHao accept URL 入りメールが招待先 email に送られる。
+6. メール配送を使わない場合は、返された HaoHao accept URL を招待先ユーザーに手動で渡す。
+7. 招待先ユーザーは accept URL から登録またはログインし、招待を承諾する。
 
 通常の UX では、招待先ユーザーに渡す URL は **HaoHao の accept URL 1 つだけ**にする。Zitadel の初期化 URL、verification code、内部 API 用 token はユーザーに見せない。
 
@@ -77,6 +78,8 @@ curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
 ```
 
 response には `token` と `acceptUrl` が含まれる。平文 token は作成 response でだけ返り、DB には `token_hash` が保存される。
+
+backend は `tenant_invitation.created` outbox event に作成時の token を含め、outbox worker が pending / 未期限切れ / token hash 一致を確認してから plain text の招待メールを送る。token はメール本文の accept URL にだけ使い、log delivery では本文を出さない。
 
 role を省略した場合、backend は `todo_user` を使う。
 
@@ -118,6 +121,45 @@ register 時の挙動:
 - ローカル `SESSION_ID` と `XSRF-TOKEN` を発行する。
 
 この経路では、invitation 作成時点では Zitadel user を事前作成しない。Zitadel 連携は登録時に行う。
+
+## 開発用: Mailpit で招待メールを確認する
+
+ローカルでは Mailpit を使うと、Gmail や SendGrid / SES へ実配送せずに SMTP 送信とメール本文を確認できる。
+
+`make up` で Mailpit container `haohao-mailpit` が起動する。
+
+```text
+SMTP:   127.0.0.1:1025
+Web UI: http://127.0.0.1:8025
+```
+
+招待メールを Mailpit に送る場合は `.env` を次に切り替え、backend を再起動する。
+
+```dotenv
+EMAIL_DELIVERY_MODE=smtp
+EMAIL_FROM=no-reply@haohao.local
+SMTP_HOST=127.0.0.1
+SMTP_PORT=1025
+SMTP_USERNAME=
+SMTP_PASSWORD=
+SMTP_STARTTLS=false
+```
+
+確認手順:
+
+1. `make up` で Mailpit を起動する。
+2. backend を上記 SMTP 設定で起動する。
+3. `http://haohao.local/tenant-admin/acme/invitations` で招待を作成する。
+4. `http://127.0.0.1:8025` を開く。
+5. 件名 `HaoHao tenant invitation` のメールが届き、本文に `http://haohao.local/invitations/accept?token=...` が含まれることを確認する。
+
+API だけで確認する場合は Mailpit API も使える。
+
+```bash
+curl -sS 'http://127.0.0.1:8025/api/v1/messages'
+```
+
+2026-05-21 の実地確認では、一時 backend を `HTTP_PORT=18085`、`EMAIL_DELIVERY_MODE=smtp`、`SMTP_HOST=127.0.0.1`、`SMTP_PORT=1025` で起動し、`mailpit-1779306215-1005646@example.com` 宛の招待メールが Mailpit に届くことを確認した。Mailpit message ID は `0KczVHMR4e9Q4GOxsimLf2`。本文には `http://haohao.local/invitations/accept?token=...` が含まれていた。
 
 ### 既存ユーザーが招待を承諾する
 
@@ -360,10 +402,15 @@ Zitadel の password policy に違反している。表示された provider det
 
 `acceptUrl` は `FRONTEND_BASE_URL` から組み立てられる。embedded frontend では app base URL、dev server 分離時は frontend dev server URL になる。
 
+### Mailpit に招待メールが届かない
+
+まず `docker compose ps mailpit` で `haohao-mailpit` が起動していることを確認する。次に backend が `EMAIL_DELIVERY_MODE=smtp`、`SMTP_HOST=127.0.0.1`、`SMTP_PORT=1025` で再起動済みか確認する。outbox worker が無効な場合は `tenant_invitation.created` が処理されないため、`OUTBOX_WORKER_ENABLED=true` にする。Mailpit UI は `http://127.0.0.1:8025`。
+
 ## 関連ファイル
 
 - `backend/internal/api/tenant_invitations.go`
 - `backend/internal/service/tenant_invitation_service.go`
+- `backend/internal/service/email_service.go`
 - `backend/internal/service/zitadel_user_provisioning_service.go`
 - `backend/internal/api/tenant_admin.go`
 - `backend/internal/service/tenant_admin_service.go`

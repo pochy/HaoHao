@@ -82,6 +82,11 @@ type Config struct {
 	IdempotencyTTL                       time.Duration
 	EmailDeliveryMode                    string
 	EmailFrom                            string
+	SMTPHost                             string
+	SMTPPort                             int
+	SMTPUsername                         string
+	SMTPPassword                         string
+	SMTPStartTLS                         bool
 	PasswordResetTTL                     time.Duration
 	InvitationTTL                        time.Duration
 	FileStorageDriver                    string
@@ -282,6 +287,15 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	emailDeliveryMode, err := normalizeEmailDeliveryMode(getEnv("EMAIL_DELIVERY_MODE", "log"))
+	if err != nil {
+		return Config{}, err
+	}
+	smtpHost := strings.TrimSpace(getEnv("SMTP_HOST", "127.0.0.1"))
+	smtpPort := positiveInt(getEnvInt("SMTP_PORT", 1025), 1025)
+	if emailDeliveryMode == "smtp" && smtpHost == "" {
+		return Config{}, fmt.Errorf("SMTP_HOST is required when EMAIL_DELIVERY_MODE=smtp")
+	}
 	openFGAConfig := OpenFGAConfig{
 		Enabled:              getEnvBool("OPENFGA_ENABLED", false),
 		APIURL:               strings.TrimRight(strings.TrimSpace(getEnv("OPENFGA_API_URL", "http://127.0.0.1:8088")), "/"),
@@ -375,8 +389,13 @@ func Load() (Config, error) {
 		DataPipelineSchedulerBatchSize:       positiveInt(getEnvInt("DATA_PIPELINE_SCHEDULER_BATCH_SIZE", 20), 20),
 		DataPipelineSchedulerRunOnStartup:    getEnvBool("DATA_PIPELINE_SCHEDULER_RUN_ON_STARTUP", true),
 		IdempotencyTTL:                       idempotencyTTL,
-		EmailDeliveryMode:                    strings.ToLower(strings.TrimSpace(getEnv("EMAIL_DELIVERY_MODE", "log"))),
+		EmailDeliveryMode:                    emailDeliveryMode,
 		EmailFrom:                            getEnv("EMAIL_FROM", "no-reply@example.com"),
+		SMTPHost:                             smtpHost,
+		SMTPPort:                             smtpPort,
+		SMTPUsername:                         strings.TrimSpace(getEnv("SMTP_USERNAME", "")),
+		SMTPPassword:                         getEnv("SMTP_PASSWORD", ""),
+		SMTPStartTLS:                         getEnvBool("SMTP_STARTTLS", false),
 		PasswordResetTTL:                     passwordResetTTL,
 		InvitationTTL:                        invitationTTL,
 		FileStorageDriver:                    fileStorageDriver,
@@ -490,6 +509,19 @@ func normalizeDBMigrationCheckMode(value string) (string, error) {
 		return mode, nil
 	default:
 		return "", fmt.Errorf("DB_MIGRATION_CHECK_MODE must be warn, fail, or off")
+	}
+}
+
+func normalizeEmailDeliveryMode(value string) (string, error) {
+	mode := strings.ToLower(strings.TrimSpace(value))
+	if mode == "" {
+		mode = "log"
+	}
+	switch mode {
+	case "log", "smtp":
+		return mode, nil
+	default:
+		return "", fmt.Errorf("EMAIL_DELIVERY_MODE must be log or smtp")
 	}
 }
 

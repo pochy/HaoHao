@@ -58,6 +58,7 @@ func (h *DefaultOutboxHandler) HandleOutboxEvent(ctx context.Context, event db.O
 	case "notification.email_requested":
 		var payload struct {
 			RecipientUserID int64  `json:"recipientUserId"`
+			RecipientEmail  string `json:"recipientEmail"`
 			Subject         string `json:"subject"`
 			Body            string `json:"body"`
 		}
@@ -69,12 +70,14 @@ func (h *DefaultOutboxHandler) HandleOutboxEvent(ctx context.Context, event db.O
 		}
 		return h.emailSender.SendEmail(ctx, EmailMessage{
 			ToUserID: payload.RecipientUserID,
+			ToEmail:  payload.RecipientEmail,
 			Subject:  payload.Subject,
 			Body:     payload.Body,
 		})
 	case "tenant_invitation.created":
 		var payload struct {
-			InvitationID int64 `json:"invitationId"`
+			InvitationID int64  `json:"invitationId"`
+			Token        string `json:"token"`
 		}
 		if err := json.Unmarshal(event.Payload, &payload); err != nil {
 			return err
@@ -82,7 +85,7 @@ func (h *DefaultOutboxHandler) HandleOutboxEvent(ctx context.Context, event db.O
 		if h.invitations == nil {
 			return nil
 		}
-		return h.invitations.HandleInvitationCreated(ctx, payload.InvitationID)
+		return h.invitations.HandleInvitationCreated(ctx, payload.InvitationID, payload.Token)
 	case "tenant_data_export.requested":
 		var payload struct {
 			ExportID int64 `json:"exportId"`

@@ -99,6 +99,49 @@ func TestLoadObservabilityConfig(t *testing.T) {
 	}
 }
 
+func TestLoadSMTPEmailConfig(t *testing.T) {
+	restoreEnv(t,
+		"EMAIL_DELIVERY_MODE",
+		"EMAIL_FROM",
+		"SMTP_HOST",
+		"SMTP_PORT",
+		"SMTP_USERNAME",
+		"SMTP_PASSWORD",
+		"SMTP_STARTTLS",
+	)
+	t.Setenv("EMAIL_DELIVERY_MODE", "smtp")
+	t.Setenv("EMAIL_FROM", "no-reply@haohao.local")
+	t.Setenv("SMTP_HOST", "127.0.0.1")
+	t.Setenv("SMTP_PORT", "1025")
+	t.Setenv("SMTP_USERNAME", "smtp-user")
+	t.Setenv("SMTP_PASSWORD", "smtp-password")
+	t.Setenv("SMTP_STARTTLS", "true")
+
+	dir := t.TempDir()
+	chdir(t, dir)
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+
+	if cfg.EmailDeliveryMode != "smtp" {
+		t.Fatalf("EmailDeliveryMode = %q", cfg.EmailDeliveryMode)
+	}
+	if cfg.EmailFrom != "no-reply@haohao.local" {
+		t.Fatalf("EmailFrom = %q", cfg.EmailFrom)
+	}
+	if cfg.SMTPHost != "127.0.0.1" || cfg.SMTPPort != 1025 {
+		t.Fatalf("SMTP address = %s:%d", cfg.SMTPHost, cfg.SMTPPort)
+	}
+	if cfg.SMTPUsername != "smtp-user" || cfg.SMTPPassword != "smtp-password" {
+		t.Fatalf("SMTP credentials not loaded")
+	}
+	if !cfg.SMTPStartTLS {
+		t.Fatal("SMTPStartTLS = false")
+	}
+}
+
 func TestParseDotEnvLine(t *testing.T) {
 	tests := []struct {
 		name      string

@@ -50,6 +50,7 @@ scripts/setup-dev-env.sh --no-install  # 依存ツールと npm install をス�
 - Frontend: `http://127.0.0.1:5173/`
 - Backend: `http://127.0.0.1:8080`
 - Readiness: `http://127.0.0.1:8080/readyz`
+- Mailpit: `http://127.0.0.1:8025`
 - OpenFGA: `http://127.0.0.1:8088`
 - SeaweedFS Master UI: `http://127.0.0.1:9333`
 - SeaweedFS Filer UI: `http://127.0.0.1:8888`
@@ -99,6 +100,18 @@ make up
 make db-up
 make seed-demo-user
 ```
+
+`make up` は Mailpit も起動します。ローカルで招待メールや password reset メールを実配送せずに確認する場合は、`.env` を次のように切り替えて backend を再起動します。
+
+```dotenv
+EMAIL_DELIVERY_MODE=smtp
+EMAIL_FROM=no-reply@haohao.local
+SMTP_HOST=127.0.0.1
+SMTP_PORT=1025
+SMTP_STARTTLS=false
+```
+
+受信メールは `http://127.0.0.1:8025` で確認できます。通常の開発初期値は `EMAIL_DELIVERY_MODE=log` のままです。
 
 4. 生成物を更新します。
 

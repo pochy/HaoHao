@@ -211,7 +211,11 @@ func main() {
 	datasetService.SetRealtimeService(realtimeService)
 	customerSignalSavedFilterService := service.NewCustomerSignalSavedFilterService(queries, entitlementService, auditService)
 	supportAccessService := service.NewSupportAccessService(queries, sessionService, entitlementService, auditService, cfg.SupportAccessMaxDuration)
-	emailSender := service.NewLogEmailSender(logger, cfg.EmailFrom)
+	emailSender, err := newEmailSender(cfg, logger)
+	if err != nil {
+		fatal(logger, "create email sender", err)
+	}
+	tenantInvitationService.SetEmailSender(emailSender)
 	outboxHandler := service.NewOutboxHandler(emailSender, notificationService, tenantInvitationService, tenantDataExportService, webhookService, customerSignalImportService, driveOCRService, datasetService, dataPipelineService, localSearchService)
 
 	var oidcLoginService *service.OIDCLoginService
@@ -385,4 +389,18 @@ func fatal(logger *slog.Logger, message string, err error) {
 		logger.Error(message)
 	}
 	os.Exit(1)
+}
+
+func newEmailSender(cfg config.Config, logger *slog.Logger) (service.EmailSender, error) {
+	if cfg.EmailDeliveryMode != "smtp" {
+		return service.NewLogEmailSender(logger, cfg.EmailFrom), nil
+	}
+	return service.NewSMTPEmailSender(service.SMTPEmailSenderConfig{
+		Host:     cfg.SMTPHost,
+		Port:     cfg.SMTPPort,
+		Username: cfg.SMTPUsername,
+		Password: cfg.SMTPPassword,
+		From:     cfg.EmailFrom,
+		StartTLS: cfg.SMTPStartTLS,
+	})
 }

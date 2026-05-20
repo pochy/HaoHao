@@ -9,7 +9,8 @@ P7 keeps the single binary / PostgreSQL / Redis shape.
 - Set `TRUSTED_PROXY_CIDRS` to the reverse proxy CIDR, not arbitrary client networks.
 - Persist `FILE_LOCAL_DIR` on a backed-up volume.
 - Keep `OUTBOX_WORKER_ENABLED=true` for one process per environment until worker coordination is explicit.
-- Keep `EMAIL_DELIVERY_MODE=log` outside staging / production SMTP configuration.
+- Keep `EMAIL_DELIVERY_MODE=log` outside local / staging / production SMTP configuration.
+- Use Mailpit only for local development SMTP capture. For staging / production, point `EMAIL_DELIVERY_MODE=smtp` at a managed provider such as SendGrid / SES SMTP, or replace `EmailSender` with a provider-specific implementation.
 
 ## Retention
 

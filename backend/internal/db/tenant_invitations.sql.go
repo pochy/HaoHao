@@ -187,6 +187,35 @@ func (q *Queries) GetPendingTenantInvitationByTokenHash(ctx context.Context, tok
 	return i, err
 }
 
+const getTenantInvitationByID = `-- name: GetTenantInvitationByID :one
+SELECT id, public_id, tenant_id, invited_by_user_id, accepted_by_user_id, invitee_email_normalized, role_codes, token_hash, status, expires_at, accepted_at, revoked_at, created_at, updated_at
+FROM tenant_invitations
+WHERE id = $1
+LIMIT 1
+`
+
+func (q *Queries) GetTenantInvitationByID(ctx context.Context, id int64) (TenantInvitation, error) {
+	row := q.db.QueryRow(ctx, getTenantInvitationByID, id)
+	var i TenantInvitation
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.TenantID,
+		&i.InvitedByUserID,
+		&i.AcceptedByUserID,
+		&i.InviteeEmailNormalized,
+		&i.RoleCodes,
+		&i.TokenHash,
+		&i.Status,
+		&i.ExpiresAt,
+		&i.AcceptedAt,
+		&i.RevokedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getTenantInvitationByPublicIDForTenant = `-- name: GetTenantInvitationByPublicIDForTenant :one
 SELECT id, public_id, tenant_id, invited_by_user_id, accepted_by_user_id, invitee_email_normalized, role_codes, token_hash, status, expires_at, accepted_at, revoked_at, created_at, updated_at
 FROM tenant_invitations

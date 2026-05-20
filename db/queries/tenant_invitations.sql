@@ -18,6 +18,12 @@ WHERE tenant_id = $1
 ORDER BY created_at DESC, id DESC
 LIMIT $2;
 
+-- name: GetTenantInvitationByID :one
+SELECT *
+FROM tenant_invitations
+WHERE id = $1
+LIMIT 1;
+
 -- name: GetTenantInvitationByPublicIDForTenant :one
 SELECT *
 FROM tenant_invitations

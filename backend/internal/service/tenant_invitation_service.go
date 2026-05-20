@@ -80,6 +80,7 @@ type TenantInvitationService struct {
 	frontendBaseURL string
 	realtime        RealtimePublisher
 	provisioner     TenantInvitationIdentityProvisioner
+	emailSender     EmailSender
 }
 
 func NewTenantInvitationService(pool *pgxpool.Pool, queries *db.Queries, outbox *OutboxService, audit AuditRecorder, ttl time.Duration, frontendBaseURL string) *TenantInvitationService {
@@ -105,6 +106,12 @@ func (s *TenantInvitationService) SetRealtimeService(realtime RealtimePublisher)
 func (s *TenantInvitationService) SetIdentityProvisioner(provisioner TenantInvitationIdentityProvisioner) {
 	if s != nil {
 		s.provisioner = provisioner
+	}
+}
+
+func (s *TenantInvitationService) SetEmailSender(sender EmailSender) {
+	if s != nil {
+		s.emailSender = sender
 	}
 }
 
@@ -156,6 +163,7 @@ func (s *TenantInvitationService) Create(ctx context.Context, input TenantInvita
 			Payload: map[string]any{
 				"invitationId": row.ID,
 				"tenantId":     row.TenantID,
+				"token":        token,
 			},
 		}); err != nil {
 			return TenantInvitation{}, err
@@ -180,21 +188,6 @@ func (s *TenantInvitationService) Create(ctx context.Context, input TenantInvita
 		}
 		directNotification = &notification
 		directNotificationRecipientID = invitee.ID
-		if s.outbox != nil {
-			if _, err := s.outbox.EnqueueWithQueries(ctx, qtx, OutboxEventInput{
-				TenantID:      &normalized.TenantID,
-				AggregateType: "tenant_invitation",
-				AggregateID:   row.PublicID.String(),
-				EventType:     "notification.email_requested",
-				Payload: map[string]any{
-					"recipientUserId": invitee.ID,
-					"subject":         "Tenant invitation",
-					"body":            "You have a new tenant invitation.",
-				},
-			}); err != nil {
-				return TenantInvitation{}, err
-			}
-		}
 	} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return TenantInvitation{}, fmt.Errorf("lookup invitee user: %w", err)
 	}
@@ -606,13 +599,48 @@ func (s *TenantInvitationService) acceptInvitationWithQueries(ctx context.Contex
 	return accepted, roleCodes, nil
 }
 
-func (s *TenantInvitationService) HandleInvitationCreated(ctx context.Context, invitationID int64) error {
-	if s == nil || s.queries == nil {
+func (s *TenantInvitationService) HandleInvitationCreated(ctx context.Context, invitationID int64, token string) error {
+	if s == nil || s.queries == nil || s.emailSender == nil || strings.TrimSpace(token) == "" {
 		return nil
 	}
-	// Log delivery is handled from the outbox worker. If the invitee already exists,
-	// create a short in-app notification without copying the token.
-	return nil
+	row, err := s.queries.GetTenantInvitationByID(ctx, invitationID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("get tenant invitation for email: %w", err)
+	}
+	if row.Status != "pending" || !row.ExpiresAt.Valid || !row.ExpiresAt.Time.After(time.Now()) {
+		return nil
+	}
+	token = strings.TrimSpace(token)
+	if row.TokenHash != invitationTokenHash(token) {
+		return nil
+	}
+	acceptURL := s.acceptURL(token)
+	if acceptURL == "" {
+		return nil
+	}
+	subject, body := tenantInvitationEmailContent(acceptURL, row.ExpiresAt.Time)
+	return s.emailSender.SendEmail(ctx, EmailMessage{
+		ToEmail: row.InviteeEmailNormalized,
+		Subject: subject,
+		Body:    body,
+	})
+}
+
+func tenantInvitationEmailContent(acceptURL string, expiresAt time.Time) (string, string) {
+	subject := "HaoHao tenant invitation"
+	body := strings.Join([]string{
+		"You have been invited to HaoHao.",
+		"",
+		"Open this invitation URL to join the tenant:",
+		"",
+		acceptURL,
+		"",
+		"This invitation expires at " + expiresAt.UTC().Format(time.RFC3339) + ".",
+	}, "\n")
+	return subject, body
 }
 
 func (s *TenantInvitationService) ensureInviteeIdentity(ctx context.Context, email string) (IdentityProvisioningResult, error) {

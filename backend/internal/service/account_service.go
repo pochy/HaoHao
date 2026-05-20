@@ -312,6 +312,10 @@ func (s *AccountService) createLocalPasswordReset(ctx context.Context, userID in
 	if s.outbox == nil || s.frontendBaseURL == "" {
 		return ErrAccountIdentityUnavailable
 	}
+	user, err := s.queries.GetUserByID(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("get password reset recipient: %w", err)
+	}
 	token, err := newPasswordResetToken()
 	if err != nil {
 		return err
@@ -335,6 +339,7 @@ func (s *AccountService) createLocalPasswordReset(ctx context.Context, userID in
 		EventType:     "notification.email_requested",
 		Payload: map[string]any{
 			"recipientUserId": userID,
+			"recipientEmail":  user.Email,
 			"subject":         "Password reset",
 			"body":            "Use this link to reset your password: " + resetURL,
 		},
