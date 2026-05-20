@@ -95,3 +95,22 @@ export async function acceptTenantInvitationItem(token: string): Promise<TenantI
     throwOnError: true,
   }) as unknown as Promise<TenantInvitationBody>
 }
+
+export async function registerTenantInvitationItem(body: {
+  token: string
+  password: string
+  displayName?: string
+}): Promise<{ invitation: TenantInvitationBody }> {
+  const response = await fetch('/api/v1/invitations/register', {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) {
+    throw await apiErrorFromResponse(response, 'Invitation registration failed')
+  }
+  return response.json() as Promise<{ invitation: TenantInvitationBody }>
+}

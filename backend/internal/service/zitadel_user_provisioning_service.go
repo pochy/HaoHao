@@ -20,6 +20,7 @@ var (
 
 type TenantInvitationIdentityProvisioner interface {
 	EnsureHumanUser(ctx context.Context, email string) (IdentityProvisioningResult, error)
+	CreateHumanUserWithPassword(ctx context.Context, input IdentityRegistrationInput) (IdentityRegistrationResult, error)
 }
 
 type IdentityProvisioningResult struct {
@@ -28,6 +29,20 @@ type IdentityProvisioningResult struct {
 	InviteCode            string
 	LoginURL              string
 	EmailVerificationCode string
+}
+
+type IdentityRegistrationInput struct {
+	Email       string
+	DisplayName string
+	Password    string
+}
+
+type IdentityRegistrationResult struct {
+	UserID            string
+	Email             string
+	DisplayName       string
+	AlreadyExist      bool
+	RecoveredExisting bool
 }
 
 type UnavailableIdentityProvisioner struct {
@@ -43,6 +58,13 @@ func (p UnavailableIdentityProvisioner) EnsureHumanUser(ctx context.Context, ema
 		return IdentityProvisioningResult{}, ErrIdentityProvisioningUnavailable
 	}
 	return IdentityProvisioningResult{}, fmt.Errorf("%w: %s", ErrIdentityProvisioningUnavailable, p.reason)
+}
+
+func (p UnavailableIdentityProvisioner) CreateHumanUserWithPassword(ctx context.Context, input IdentityRegistrationInput) (IdentityRegistrationResult, error) {
+	if p.reason == "" {
+		return IdentityRegistrationResult{}, ErrIdentityProvisioningUnavailable
+	}
+	return IdentityRegistrationResult{}, fmt.Errorf("%w: %s", ErrIdentityProvisioningUnavailable, p.reason)
 }
 
 type ZitadelUserProvisioningConfig struct {
@@ -65,6 +87,7 @@ type ZitadelUserProvisioningService struct {
 
 type zitadelCreateUserResponse struct {
 	ID        string `json:"id"`
+	UserID    string `json:"userId"`
 	EmailCode string `json:"emailCode"`
 }
 
@@ -159,6 +182,137 @@ func (s *ZitadelUserProvisioningService) EnsureHumanUser(ctx context.Context, em
 	return IdentityProvisioningResult{}, fmt.Errorf("%w: zitadel returned %d: %s", ErrIdentityProvisioningFailed, resp.StatusCode, strings.TrimSpace(string(responseBody)))
 }
 
+func (s *ZitadelUserProvisioningService) CreateHumanUserWithPassword(ctx context.Context, input IdentityRegistrationInput) (IdentityRegistrationResult, error) {
+	if s == nil || s.baseURL == "" || s.token == "" {
+		return IdentityRegistrationResult{}, ErrIdentityProvisioningUnavailable
+	}
+	email := normalizeEmail(input.Email)
+	password := strings.TrimSpace(input.Password)
+	displayName := strings.TrimSpace(input.DisplayName)
+	if email == "" || password == "" {
+		return IdentityRegistrationResult{}, fmt.Errorf("%w: email and password are required", ErrInvalidTenantInvitation)
+	}
+	if displayName == "" {
+		displayName = fallbackDisplayName(email, "")
+	}
+
+	organizationID, err := s.resolveOrganizationID(ctx)
+	if err != nil {
+		return IdentityRegistrationResult{}, err
+	}
+
+	body, err := json.Marshal(zitadelHumanUserPasswordRequest(email, displayName, password, s.defaultLanguage))
+	if err != nil {
+		return IdentityRegistrationResult{}, fmt.Errorf("%w: encode password registration request: %v", ErrIdentityProvisioningFailed, err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.baseURL+"/v2/users/human", bytes.NewReader(body))
+	if err != nil {
+		return IdentityRegistrationResult{}, fmt.Errorf("%w: build password registration request: %v", ErrIdentityProvisioningFailed, err)
+	}
+	s.setHeaders(req, organizationID)
+
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return IdentityRegistrationResult{}, fmt.Errorf("%w: call zitadel password registration: %v", ErrIdentityProvisioningFailed, err)
+	}
+	defer resp.Body.Close()
+
+	responseBody, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
+	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		var created zitadelCreateUserResponse
+		_ = json.Unmarshal(responseBody, &created)
+		userID := created.UserID
+		if userID == "" {
+			userID = created.ID
+		}
+		if userID == "" {
+			return IdentityRegistrationResult{}, fmt.Errorf("%w: zitadel password registration response did not include user id", ErrIdentityProvisioningFailed)
+		}
+		return IdentityRegistrationResult{
+			UserID:      userID,
+			Email:       email,
+			DisplayName: displayName,
+		}, nil
+	}
+	if zitadelConflictMeansAlreadyExists(resp.StatusCode, responseBody) {
+		existing, hasPassword, err := s.findHumanUser(ctx, email, organizationID)
+		if err != nil {
+			return IdentityRegistrationResult{}, err
+		}
+		if existing == "" {
+			return IdentityRegistrationResult{}, fmt.Errorf("%w: zitadel user already exists but could not be found", ErrIdentityProvisioningFailed)
+		}
+		if !hasPassword {
+			if err := s.resetHumanPassword(ctx, existing, password, organizationID); err != nil {
+				return IdentityRegistrationResult{}, err
+			}
+			return IdentityRegistrationResult{
+				UserID:            existing,
+				Email:             email,
+				DisplayName:       displayName,
+				RecoveredExisting: true,
+			}, nil
+		}
+		return IdentityRegistrationResult{
+			UserID:       existing,
+			Email:        email,
+			DisplayName:  displayName,
+			AlreadyExist: true,
+		}, nil
+	}
+	return IdentityRegistrationResult{}, fmt.Errorf("%w: zitadel password registration returned %d: %s", ErrIdentityProvisioningFailed, resp.StatusCode, strings.TrimSpace(string(responseBody)))
+}
+
+func (s *ZitadelUserProvisioningService) resetHumanPassword(ctx context.Context, userID, password, organizationID string) error {
+	resetReq, err := http.NewRequestWithContext(ctx, http.MethodPost, s.baseURL+"/v2/users/"+userID+"/password_reset", strings.NewReader(`{"returnCode":{}}`))
+	if err != nil {
+		return fmt.Errorf("%w: build password reset request: %v", ErrIdentityProvisioningFailed, err)
+	}
+	s.setHeaders(resetReq, organizationID)
+	resetResp, err := s.client.Do(resetReq)
+	if err != nil {
+		return fmt.Errorf("%w: call zitadel password reset: %v", ErrIdentityProvisioningFailed, err)
+	}
+	defer resetResp.Body.Close()
+	resetBody, _ := io.ReadAll(io.LimitReader(resetResp.Body, 8192))
+	if resetResp.StatusCode < 200 || resetResp.StatusCode >= 300 {
+		return fmt.Errorf("%w: zitadel password reset returned %d: %s", ErrIdentityProvisioningFailed, resetResp.StatusCode, strings.TrimSpace(string(resetBody)))
+	}
+	var resetOut struct {
+		VerificationCode string `json:"verificationCode"`
+	}
+	_ = json.Unmarshal(resetBody, &resetOut)
+	if resetOut.VerificationCode == "" {
+		return fmt.Errorf("%w: password reset response did not include verification code", ErrIdentityProvisioningFailed)
+	}
+
+	body, err := json.Marshal(map[string]any{
+		"newPassword": map[string]any{
+			"password":       password,
+			"changeRequired": false,
+		},
+		"verificationCode": resetOut.VerificationCode,
+	})
+	if err != nil {
+		return fmt.Errorf("%w: encode set password request: %v", ErrIdentityProvisioningFailed, err)
+	}
+	setReq, err := http.NewRequestWithContext(ctx, http.MethodPost, s.baseURL+"/v2/users/"+userID+"/password", bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("%w: build set password request: %v", ErrIdentityProvisioningFailed, err)
+	}
+	s.setHeaders(setReq, organizationID)
+	setResp, err := s.client.Do(setReq)
+	if err != nil {
+		return fmt.Errorf("%w: call zitadel set password: %v", ErrIdentityProvisioningFailed, err)
+	}
+	defer setResp.Body.Close()
+	setBody, _ := io.ReadAll(io.LimitReader(setResp.Body, 8192))
+	if setResp.StatusCode < 200 || setResp.StatusCode >= 300 {
+		return fmt.Errorf("%w: zitadel set password returned %d: %s", ErrIdentityProvisioningFailed, setResp.StatusCode, strings.TrimSpace(string(setBody)))
+	}
+	return nil
+}
+
 func zitadelCreateHumanUserRequest(email, organizationID, defaultLanguage, deliveryMode string) map[string]any {
 	localPart := email
 	if at := strings.IndexByte(email, '@'); at > 0 {
@@ -178,6 +332,38 @@ func zitadelCreateHumanUserRequest(email, organizationID, defaultLanguage, deliv
 		},
 	}
 	return request
+}
+
+func zitadelHumanUserPasswordRequest(email, displayName, password, defaultLanguage string) map[string]any {
+	givenName, familyName := splitDisplayName(displayName)
+	return map[string]any{
+		"username": email,
+		"profile": map[string]any{
+			"givenName":         givenName,
+			"familyName":        familyName,
+			"displayName":       displayName,
+			"preferredLanguage": defaultLanguage,
+		},
+		"email": map[string]any{
+			"email":      email,
+			"isVerified": true,
+		},
+		"password": map[string]any{
+			"password":       password,
+			"changeRequired": false,
+		},
+	}
+}
+
+func splitDisplayName(displayName string) (string, string) {
+	fields := strings.Fields(strings.TrimSpace(displayName))
+	if len(fields) == 0 {
+		return "HaoHao", "User"
+	}
+	if len(fields) == 1 {
+		return fields[0], "User"
+	}
+	return fields[0], strings.Join(fields[1:], " ")
 }
 
 func zitadelCodeDeliveryRequest(email, deliveryMode string) map[string]any {

@@ -182,3 +182,171 @@ func TestZitadelUserProvisioningServiceEnsureHumanUserReturnCode(t *testing.T) {
 		t.Fatalf("login url = %q, want %q", result.LoginURL, expectedLoginURL)
 	}
 }
+
+func TestZitadelUserProvisioningServiceCreateHumanUserWithPassword(t *testing.T) {
+	var gotPayload map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v2/users/human" {
+			t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+		if err := json.NewDecoder(r.Body).Decode(&gotPayload); err != nil {
+			t.Fatalf("decode request: %v", err)
+		}
+		_, _ = w.Write([]byte(`{"userId":"created-user"}`))
+	}))
+	defer server.Close()
+
+	svc := NewZitadelUserProvisioningService(ZitadelUserProvisioningConfig{
+		Issuer:          server.URL,
+		ManagementToken: "token",
+		OrganizationID:  "org-1",
+		DefaultLanguage: "ja",
+	})
+
+	result, err := svc.CreateHumanUserWithPassword(context.Background(), IdentityRegistrationInput{
+		Email:       " Invitee@Nobori.Example ",
+		DisplayName: "Invitee User",
+		Password:    "Password1!",
+	})
+	if err != nil {
+		t.Fatalf("CreateHumanUserWithPassword returned error: %v", err)
+	}
+	if result.UserID != "created-user" || result.Email != "invitee@nobori.example" || result.AlreadyExist {
+		t.Fatalf("unexpected result: %#v", result)
+	}
+	if gotPayload["username"] != "invitee@nobori.example" {
+		t.Fatalf("username = %#v", gotPayload["username"])
+	}
+	email, ok := gotPayload["email"].(map[string]any)
+	if !ok || email["email"] != "invitee@nobori.example" || email["isVerified"] != true {
+		t.Fatalf("email payload = %#v", gotPayload["email"])
+	}
+	password, ok := gotPayload["password"].(map[string]any)
+	if !ok || password["password"] != "Password1!" || password["changeRequired"] != false {
+		t.Fatalf("password payload = %#v", gotPayload["password"])
+	}
+	profile, ok := gotPayload["profile"].(map[string]any)
+	if !ok || profile["displayName"] != "Invitee User" || profile["preferredLanguage"] != "ja" {
+		t.Fatalf("profile payload = %#v", gotPayload["profile"])
+	}
+}
+
+func TestZitadelUserProvisioningServiceCreateHumanUserWithPasswordConflict(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/v2/users/human":
+			http.Error(w, `{"message":"user already exists"}`, http.StatusConflict)
+		case r.Method == http.MethodPost && r.URL.Path == "/v2/users":
+			_, _ = w.Write([]byte(`{"result":[{"userId":"existing-user","username":"invitee@nobori.example","loginNames":["invitee@nobori.example"],"human":{"email":{"email":"invitee@nobori.example"},"passwordChanged":"2026-05-20T00:00:00Z"}}]}`))
+		default:
+			t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer server.Close()
+
+	svc := NewZitadelUserProvisioningService(ZitadelUserProvisioningConfig{
+		Issuer:          server.URL,
+		ManagementToken: "token",
+		OrganizationID:  "org-1",
+	})
+
+	result, err := svc.CreateHumanUserWithPassword(context.Background(), IdentityRegistrationInput{
+		Email:       "invitee@nobori.example",
+		DisplayName: "Invitee User",
+		Password:    "Password1!",
+	})
+	if err != nil {
+		t.Fatalf("CreateHumanUserWithPassword returned error: %v", err)
+	}
+	if result.UserID != "existing-user" || !result.AlreadyExist {
+		t.Fatalf("unexpected result: %#v", result)
+	}
+}
+
+func TestZitadelUserProvisioningServiceCreateHumanUserWithPasswordRecoversUninitializedUser(t *testing.T) {
+	var gotResetPayload map[string]any
+	var gotPasswordPayload map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/v2/users/human":
+			http.Error(w, `{"message":"user already exists"}`, http.StatusConflict)
+		case r.Method == http.MethodPost && r.URL.Path == "/v2/users":
+			_, _ = w.Write([]byte(`{"result":[{"userId":"existing-user","username":"invitee@nobori.example","loginNames":["invitee@nobori.example"],"human":{"email":{"email":"invitee@nobori.example"}}}]}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/v2/users/existing-user/password_reset":
+			if err := json.NewDecoder(r.Body).Decode(&gotResetPayload); err != nil {
+				t.Fatalf("decode reset request: %v", err)
+			}
+			_, _ = w.Write([]byte(`{"verificationCode":"RESET1"}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/v2/users/existing-user/password":
+			if err := json.NewDecoder(r.Body).Decode(&gotPasswordPayload); err != nil {
+				t.Fatalf("decode password request: %v", err)
+			}
+			_, _ = w.Write([]byte(`{}`))
+		default:
+			t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer server.Close()
+
+	svc := NewZitadelUserProvisioningService(ZitadelUserProvisioningConfig{
+		Issuer:          server.URL,
+		ManagementToken: "token",
+		OrganizationID:  "org-1",
+	})
+
+	result, err := svc.CreateHumanUserWithPassword(context.Background(), IdentityRegistrationInput{
+		Email:       "invitee@nobori.example",
+		DisplayName: "Invitee User",
+		Password:    "Password1!",
+	})
+	if err != nil {
+		t.Fatalf("CreateHumanUserWithPassword returned error: %v", err)
+	}
+	if result.UserID != "existing-user" || !result.RecoveredExisting || result.AlreadyExist {
+		t.Fatalf("unexpected result: %#v", result)
+	}
+	if gotResetPayload["returnCode"] == nil {
+		t.Fatalf("reset payload = %#v", gotResetPayload)
+	}
+	if gotPasswordPayload["verificationCode"] != "RESET1" {
+		t.Fatalf("password payload verificationCode = %#v", gotPasswordPayload["verificationCode"])
+	}
+	newPassword, ok := gotPasswordPayload["newPassword"].(map[string]any)
+	if !ok || newPassword["password"] != "Password1!" || newPassword["changeRequired"] != false {
+		t.Fatalf("newPassword payload = %#v", gotPasswordPayload["newPassword"])
+	}
+}
+
+func TestZitadelUserProvisioningServiceCreateHumanUserWithPasswordResetFailure(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/v2/users/human":
+			http.Error(w, `{"message":"user already exists"}`, http.StatusConflict)
+		case r.Method == http.MethodPost && r.URL.Path == "/v2/users":
+			_, _ = w.Write([]byte(`{"result":[{"userId":"existing-user","username":"invitee@nobori.example","loginNames":["invitee@nobori.example"],"human":{"email":{"email":"invitee@nobori.example"}}}]}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/v2/users/existing-user/password_reset":
+			http.Error(w, `{"message":"down"}`, http.StatusServiceUnavailable)
+		default:
+			t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer server.Close()
+
+	svc := NewZitadelUserProvisioningService(ZitadelUserProvisioningConfig{
+		Issuer:          server.URL,
+		ManagementToken: "token",
+		OrganizationID:  "org-1",
+	})
+
+	_, err := svc.CreateHumanUserWithPassword(context.Background(), IdentityRegistrationInput{
+		Email:       "invitee@nobori.example",
+		DisplayName: "Invitee User",
+		Password:    "Password1!",
+	})
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if !errors.Is(err, ErrIdentityProvisioningFailed) {
+		t.Fatalf("expected provisioning failed error, got %v", err)
+	}
+}

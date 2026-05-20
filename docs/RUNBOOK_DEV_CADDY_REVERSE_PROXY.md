@@ -66,6 +66,8 @@ IP は実際の開発機に合わせる。Linux / macOS は `/etc/hosts`、Windo
 scripts/configure-dev-caddy-env.sh
 ```
 
+Zitadel が起動済みの場合、この script は dev bootstrap PAT を `.env` の `ZITADEL_MANAGEMENT_API_TOKEN` にも反映する。これにより招待 URL からの登録時に、Zitadel Human User の作成と未初期化ユーザーの復旧を行える。
+
 host 名を変えたい場合は env で上書きする。
 
 ```bash
@@ -166,6 +168,14 @@ curl -sS -D - -o /dev/null http://haohao.local/api/v1/auth/login
 - `Location` が `http://zitadel.haohao.local/oauth/v2/authorize...` になる。
 - query の `redirect_uri` が `http://haohao.local/api/v1/auth/callback` になる。
 
+別 PC からの browser smoke では次を確認する。
+
+1. `http://haohao.local/login` を開ける。
+2. **Sign in with Zitadel** が `http://zitadel.haohao.local/oauth/v2/authorize...` へ遷移する。
+3. Tenant Admin の Invitations で作成した招待は、`http://haohao.local/invitations/accept?token=...` の HaoHao URL だけをユーザーに見せる。
+4. 招待 URL から登録し、HaoHao の session が発行される。
+5. logout 後に HaoHao session が消え、再度 Sign in with Zitadel した時に `localhost` や LAN IP ではなく `zitadel.haohao.local` を使う。
+
 ## トラブルシューティング
 
 ### `haohao.local` が開けない
@@ -188,6 +198,17 @@ ZITADEL_POST_LOGOUT_REDIRECT_URI=http://haohao.local:8082/login
 ### Zitadel が `redirect_uri is missing in the client configuration` を返す
 
 Zitadel application に `http://haohao.local/api/v1/auth/callback` が登録されていない。Console で redirect URI を追加する。
+
+### Invitation 登録で `Zitadel identity provisioning is not configured` が出る
+
+backend が `ZITADEL_MANAGEMENT_API_TOKEN` なしで起動している。Zitadel 起動後に次を実行し、backend を再起動する。
+
+```bash
+scripts/configure-dev-caddy-env.sh
+make backend-dev
+```
+
+現在の招待 UX では、invitation 作成時点では Zitadel user を作らない。Zitadel Management API token が必要になるのは、ユーザーが HaoHao の招待 URL から登録し、backend が Zitadel Human User を作成または復旧する時である。
 
 ### Zitadel login 画面への redirect が `localhost` のまま
 

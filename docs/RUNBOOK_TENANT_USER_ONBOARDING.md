@@ -59,8 +59,10 @@ Tenant Admin UI では、対象 tenant detail の **Invitations** 画面から�
 2. **Invitations** へ移動する。
 3. 招待先 email と role を入力する。
 4. **Invite** を実行する。
-5. 返された accept URL、または配送された招待導線を招待先ユーザーに渡す。
-6. 招待先ユーザーがログイン後、招待を accept する。
+5. 返された HaoHao accept URL を招待先ユーザーに渡す。
+6. 招待先ユーザーは accept URL から登録またはログインし、招待を承諾する。
+
+通常の UX では、招待先ユーザーに渡す URL は **HaoHao の accept URL 1 つだけ**にする。Zitadel の初期化 URL、verification code、内部 API 用 token はユーザーに見せない。
 
 API で作成する場合は次を使う。
 
@@ -83,7 +85,42 @@ role を省略した場合、backend は `todo_user` を使う。
 }
 ```
 
-招待先ユーザーが accept する API は次。
+### 招待 URL から新規登録する
+
+招待先ユーザーは `acceptUrl` を開く。
+
+```text
+http://haohao.local/invitations/accept?token=<invitation-token>
+```
+
+未登録ユーザーの場合、画面には invitation の email が read-only で表示され、display name、password、password confirmation を入力して登録する。email は request body から受け取らず、invitation token から確定する。
+
+frontend は次の API を呼ぶ。
+
+```bash
+curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
+  -H 'Content-Type: application/json' \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"token":"<invitation-token>","displayName":"New User","password":"Password1!"}' \
+  "$BASE_URL/api/v1/invitations/register"
+```
+
+register 時の挙動:
+
+- invitation が pending かつ未期限切れであることを検証する。
+- Zitadel に同じ email の Human User が存在しない場合は作成し、指定 password を設定する。
+- Zitadel に同じ email の未初期化 Human User が既に存在する場合は、backend が password reset code を取得して password を設定する。
+- Zitadel に同じ email の初期化済み Human User が既に存在する場合は、password を上書きせず、通常ログインへ誘導する。
+- local `users` と `user_identities(provider = 'zitadel')` を作成または更新する。
+- invitation の `roleCodes` を `tenant_memberships` に `source = 'local_override'` で upsert する。
+- invitation を accepted にし、audit event `tenant_invitation.accept` を記録する。
+- ローカル `SESSION_ID` と `XSRF-TOKEN` を発行する。
+
+この経路では、invitation 作成時点では Zitadel user を事前作成しない。Zitadel 連携は登録時に行う。
+
+### 既存ユーザーが招待を承諾する
+
+既に HaoHao / Zitadel のアカウントが初期化済みのユーザーは、Sign in with Zitadel でログインした後に同じ accept URL を開く。ログイン中ユーザーの email が invitation の email と一致する場合、frontend は次の API で承諾する。
 
 ```bash
 curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
@@ -159,6 +196,14 @@ tenant:acme:docs_reader
 
 UI では、Tenant Admin の Members で対象ユーザーと role を確認する。
 
+開発用の end-to-end 確認では、次の流れを見る。
+
+1. Tenant Admin の Invitations で `login_only5@example.com` の invitation を作る。
+2. 発行された `http://haohao.local/invitations/accept?token=...` だけを開く。
+3. display name と password を入力し、`Invitation accepted for Acme.` が表示されることを確認する。
+4. 別 session で `/login` から Sign in with Zitadel を実行し、同じ email / password でログインできることを確認する。
+5. logout 後に HaoHao session が消え、再ログイン時に Zitadel が login name 入力へ戻ることを確認する。
+
 API では tenant detail を取得する。
 
 ```bash
@@ -223,9 +268,28 @@ ORDER BY i.created_at DESC;
 
 membership grant は既存 `users` にだけ使える。未登録ユーザーやまだログインしていないユーザーには invitation を使う。
 
+### 招待登録で `Zitadel identity provisioning is not configured` になる
+
+backend が `ZITADEL_MANAGEMENT_API_TOKEN` なしで起動している。Zitadel 起動後に dev bootstrap PAT を `.env` へ反映し、backend を再起動する。
+
+```bash
+scripts/configure-dev-caddy-env.sh
+make backend-dev
+```
+
+このエラーは invitation 作成ではなく、招待 URL から新規登録して Zitadel user を作成または復旧する時に発生する。
+
 ### 招待 accept で email mismatch になる
 
 accept 操作をしているログインユーザーの email と invitation の normalized email が一致していない。正しいユーザーでログインし直すか、誤った invitation を revoke して作り直す。
+
+### 招待登録後に通常ログインへ誘導される
+
+同じ email の Zitadel Human User が既に初期化済みで存在する。HaoHao は既存ユーザーの password を上書きしないため、Sign in with Zitadel でログインしてから招待を承諾する。
+
+### 旧フローで作られた未初期化ユーザーが登録できない
+
+現在の register 経路は、Zitadel 上に `passwordChanged` がない未初期化 Human User を検出し、password reset code を使って復旧する。失敗する場合は `ZITADEL_MANAGEMENT_API_TOKEN`、Zitadel Management / User API の応答、対象 email の Zitadel user 状態を確認する。
 
 ### 招待が期限切れになる
 
@@ -239,8 +303,10 @@ accept 操作をしているログインユーザーの email と invitation の
 
 - `backend/internal/api/tenant_invitations.go`
 - `backend/internal/service/tenant_invitation_service.go`
+- `backend/internal/service/zitadel_user_provisioning_service.go`
 - `backend/internal/api/tenant_admin.go`
 - `backend/internal/service/tenant_admin_service.go`
+- `frontend/src/views/InvitationAcceptView.vue`
 - `frontend/src/views/tenant-admin/TenantAdminTenantInvitationsView.vue`
 - `frontend/src/views/tenant-admin/TenantAdminTenantMembersView.vue`
 - `db/queries/tenant_invitations.sql`

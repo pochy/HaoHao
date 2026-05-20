@@ -522,10 +522,9 @@ export function createTenantAdminDetailContext() {
         roleCodes: [invitationRoleCode.value],
       })
       invitationEmail.value = ''
-      const setupCodeMessage = identitySetupCodeMessage(created)
-      message.value = setupCodeMessage || (created.acceptUrl
-        ? t('tenantAdmin.messages.invitationCreatedWithSetupEmailAndUrl', { url: created.acceptUrl })
-        : t('tenantAdmin.messages.invitationCreatedWithSetupEmail'))
+      message.value = created.acceptUrl
+        ? t('tenantAdmin.messages.invitationCreatedWithUrl', { url: created.acceptUrl })
+        : t('tenantAdmin.messages.invitationCreated')
     } catch (error) {
       errorMessage.value = toApiErrorMessage(error)
     }
@@ -556,33 +555,11 @@ export function createTenantAdminDetailContext() {
     errorMessage.value = ''
 
     try {
-      const updated = await commonStore.provisionInvitationIdentity(tenant.value.slug, publicId)
-      message.value = identitySetupCodeMessage(updated) || t('tenantAdmin.messages.identitySetupEmailSent')
+      await commonStore.provisionInvitationIdentity(tenant.value.slug, publicId)
+      message.value = t('tenantAdmin.messages.identitySetupEmailSent')
     } catch (error) {
       errorMessage.value = toApiErrorMessage(error)
     }
-  }
-
-  function identitySetupCodeMessage(invitation?: {
-    acceptUrl?: string | null
-    identitySetupEmailCode?: string | null
-    identitySetupInviteCode?: string | null
-    identitySetupLoginUrl?: string | null
-  } | null) {
-    if (!invitation?.identitySetupInviteCode && !invitation?.identitySetupLoginUrl && !invitation?.acceptUrl) {
-      return ''
-    }
-    const parts = []
-    if (invitation.identitySetupInviteCode) {
-      parts.push(t('tenantAdmin.messages.identitySetupInviteCode', { code: invitation.identitySetupInviteCode }))
-    }
-    if (invitation.identitySetupLoginUrl) {
-      parts.push(t('tenantAdmin.messages.identitySetupLoginUrl', { url: invitation.identitySetupLoginUrl }))
-    }
-    if (invitation.acceptUrl) {
-      parts.push(t('tenantAdmin.messages.invitationAcceptUrl', { url: invitation.acceptUrl }))
-    }
-    return parts.join(' ')
   }
 
   async function saveCommonSettings() {

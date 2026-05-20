@@ -28,6 +28,7 @@ var (
 	ErrTenantInvitationNotFound      = errors.New("tenant invitation not found")
 	ErrTenantInvitationEmailMismatch = errors.New("tenant invitation email mismatch")
 	ErrTenantInvitationNotPending    = errors.New("tenant invitation is not pending")
+	ErrTenantInvitationAccountExists = errors.New("tenant invitation account already exists")
 )
 
 type TenantInvitation struct {
@@ -46,6 +47,7 @@ type TenantInvitation struct {
 	IdentitySetupInviteCode   string
 	IdentitySetupLoginURL     string
 	IdentitySetupEmailCode    string
+	IdentityStatus            string
 	ExpiresAt                 time.Time
 	CreatedAt                 time.Time
 	UpdatedAt                 time.Time
@@ -56,6 +58,17 @@ type TenantInvitationInput struct {
 	ActorID   int64
 	Email     string
 	RoleCodes []string
+}
+
+type TenantInvitationRegistrationInput struct {
+	Token       string
+	Password    string
+	DisplayName string
+}
+
+type TenantInvitationRegistrationResult struct {
+	Invitation TenantInvitation
+	User       User
 }
 
 type TenantInvitationService struct {
@@ -100,10 +113,6 @@ func (s *TenantInvitationService) Create(ctx context.Context, input TenantInvita
 		return TenantInvitation{}, fmt.Errorf("tenant invitation service is not configured")
 	}
 	normalized, err := normalizeTenantInvitationInput(input)
-	if err != nil {
-		return TenantInvitation{}, err
-	}
-	identityResult, err := s.ensureInviteeIdentity(ctx, normalized.Email)
 	if err != nil {
 		return TenantInvitation{}, err
 	}
@@ -208,7 +217,7 @@ func (s *TenantInvitationService) Create(ctx context.Context, input TenantInvita
 	item := tenantInvitationFromDB(row)
 	item.Token = token
 	item.AcceptURL = s.acceptURL(token)
-	applyIdentityProvisioningResult(&item, identityResult)
+	item.IdentityStatus = TenantInvitationIdentityStatusNeedsRegistration
 	if directNotification != nil && s.realtime != nil {
 		notification := notificationFromDB(*directNotification)
 		_, _ = s.realtime.Publish(ctx, RealtimeEventInput{
@@ -335,7 +344,25 @@ func (s *TenantInvitationService) Resolve(ctx context.Context, token string) (Te
 	if err != nil {
 		return TenantInvitation{}, fmt.Errorf("resolve tenant invitation: %w", err)
 	}
-	return tenantInvitationFromResolveRow(row), nil
+	item := tenantInvitationFromResolveRow(row)
+	item.IdentityStatus = TenantInvitationIdentityStatusNeedsRegistration
+	if item.Status != "pending" {
+		item.IdentityStatus = TenantInvitationIdentityStatusAccepted
+		return item, nil
+	}
+	if !item.ExpiresAt.After(time.Now()) {
+		item.IdentityStatus = TenantInvitationIdentityStatusAccepted
+		return item, nil
+	}
+	user, err := s.queries.GetUserByEmail(ctx, item.InviteeEmailNormalized)
+	if err == nil && !user.DeactivatedAt.Valid {
+		item.IdentityStatus = TenantInvitationIdentityStatusNeedsSignIn
+		return item, nil
+	}
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return TenantInvitation{}, fmt.Errorf("lookup invitee user: %w", err)
+	}
+	return item, nil
 }
 
 func (s *TenantInvitationService) Revoke(ctx context.Context, tenantID int64, publicID string, auditCtx AuditContext) error {
@@ -400,43 +427,9 @@ func (s *TenantInvitationService) Accept(ctx context.Context, user User, token s
 		return TenantInvitation{}, ErrTenantInvitationEmailMismatch
 	}
 
-	roleCodes := rowRoleCodes(row)
-	roles, err := qtx.GetRolesByCode(ctx, roleCodes)
+	accepted, roleCodes, err := s.acceptInvitationWithQueries(ctx, qtx, row, user.ID, user.DefaultTenantID)
 	if err != nil {
-		return TenantInvitation{}, fmt.Errorf("load invitation roles: %w", err)
-	}
-	roleIDByCode := make(map[string]int64, len(roles))
-	for _, role := range roles {
-		roleIDByCode[role.Code] = role.ID
-	}
-	for _, roleCode := range roleCodes {
-		roleID, ok := roleIDByCode[roleCode]
-		if !ok {
-			return TenantInvitation{}, fmt.Errorf("%w: unsupported role", ErrInvalidTenantInvitation)
-		}
-		if err := qtx.UpsertTenantMembership(ctx, db.UpsertTenantMembershipParams{
-			UserID:   user.ID,
-			TenantID: row.TenantID,
-			RoleID:   roleID,
-			Source:   "local_override",
-		}); err != nil {
-			return TenantInvitation{}, fmt.Errorf("upsert invitation membership: %w", err)
-		}
-	}
-	accepted, err := qtx.AcceptTenantInvitation(ctx, db.AcceptTenantInvitationParams{
-		ID:               row.ID,
-		AcceptedByUserID: pgtype.Int8{Int64: user.ID, Valid: true},
-	})
-	if err != nil {
-		return TenantInvitation{}, fmt.Errorf("accept invitation: %w", err)
-	}
-	if user.DefaultTenantID == nil {
-		if _, err := qtx.SetUserDefaultTenant(ctx, db.SetUserDefaultTenantParams{
-			ID:              user.ID,
-			DefaultTenantID: pgtype.Int8{Int64: row.TenantID, Valid: true},
-		}); err != nil {
-			return TenantInvitation{}, fmt.Errorf("set default tenant after invitation: %w", err)
-		}
+		return TenantInvitation{}, err
 	}
 	if s.audit != nil {
 		if err := s.audit.RecordWithQueries(ctx, qtx, AuditEventInput{
@@ -455,6 +448,162 @@ func (s *TenantInvitationService) Accept(ctx context.Context, user User, token s
 		return TenantInvitation{}, fmt.Errorf("commit accept invitation transaction: %w", err)
 	}
 	return tenantInvitationFromDB(accepted), nil
+}
+
+const (
+	TenantInvitationIdentityStatusNeedsRegistration = "needs_registration"
+	TenantInvitationIdentityStatusNeedsSignIn       = "needs_sign_in"
+	TenantInvitationIdentityStatusAccepted          = "accepted"
+)
+
+func (s *TenantInvitationService) Register(ctx context.Context, input TenantInvitationRegistrationInput, auditReq AuditRequest) (TenantInvitationRegistrationResult, error) {
+	if s == nil || s.pool == nil || s.queries == nil {
+		return TenantInvitationRegistrationResult{}, fmt.Errorf("tenant invitation service is not configured")
+	}
+	if s.provisioner == nil {
+		return TenantInvitationRegistrationResult{}, ErrIdentityProvisioningUnavailable
+	}
+	token := strings.TrimSpace(input.Token)
+	password := strings.TrimSpace(input.Password)
+	if token == "" {
+		return TenantInvitationRegistrationResult{}, ErrTenantInvitationNotFound
+	}
+	if len(password) < 8 {
+		return TenantInvitationRegistrationResult{}, fmt.Errorf("%w: password must be at least 8 characters", ErrInvalidTenantInvitation)
+	}
+
+	row, err := s.queries.GetPendingTenantInvitationByTokenHash(ctx, invitationTokenHash(token))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return TenantInvitationRegistrationResult{}, ErrTenantInvitationNotFound
+	}
+	if err != nil {
+		return TenantInvitationRegistrationResult{}, fmt.Errorf("get pending invitation: %w", err)
+	}
+
+	email := row.InviteeEmailNormalized
+	displayName := strings.TrimSpace(input.DisplayName)
+	if displayName == "" {
+		displayName = fallbackDisplayName(email, "")
+	}
+	if existing, err := s.queries.GetUserByEmail(ctx, email); err == nil {
+		if existing.DeactivatedAt.Valid {
+			return TenantInvitationRegistrationResult{}, ErrUnauthorized
+		}
+		return TenantInvitationRegistrationResult{}, ErrTenantInvitationAccountExists
+	} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return TenantInvitationRegistrationResult{}, fmt.Errorf("lookup invitee user: %w", err)
+	}
+
+	identity, err := s.provisioner.CreateHumanUserWithPassword(ctx, IdentityRegistrationInput{
+		Email:       email,
+		DisplayName: displayName,
+		Password:    password,
+	})
+	if err != nil {
+		return TenantInvitationRegistrationResult{}, err
+	}
+	if identity.AlreadyExist {
+		return TenantInvitationRegistrationResult{}, ErrTenantInvitationAccountExists
+	}
+	if identity.UserID == "" {
+		return TenantInvitationRegistrationResult{}, fmt.Errorf("%w: identity user id is required", ErrIdentityProvisioningFailed)
+	}
+
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return TenantInvitationRegistrationResult{}, fmt.Errorf("begin invitation registration transaction: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(context.Background())
+	}()
+	qtx := s.queries.WithTx(tx)
+
+	created, err := qtx.CreateOIDCUser(ctx, db.CreateOIDCUserParams{
+		Email:       email,
+		DisplayName: displayName,
+	})
+	if err != nil {
+		return TenantInvitationRegistrationResult{}, fmt.Errorf("create invited user: %w", err)
+	}
+	user := dbUser(created.ID, created.PublicID.String(), created.Email, created.DisplayName, created.DeactivatedAt, created.DefaultTenantID)
+
+	if err := qtx.CreateUserIdentity(ctx, db.CreateUserIdentityParams{
+		UserID:        user.ID,
+		Provider:      "zitadel",
+		Subject:       identity.UserID,
+		Email:         email,
+		EmailVerified: true,
+	}); err != nil {
+		return TenantInvitationRegistrationResult{}, fmt.Errorf("link invited identity: %w", err)
+	}
+
+	accepted, roleCodes, err := s.acceptInvitationWithQueries(ctx, qtx, row, user.ID, user.DefaultTenantID)
+	if err != nil {
+		return TenantInvitationRegistrationResult{}, err
+	}
+	if s.audit != nil {
+		if err := s.audit.RecordWithQueries(ctx, qtx, AuditEventInput{
+			AuditContext: UserAuditContext(user.ID, &row.TenantID, auditReq),
+			Action:       "tenant_invitation.register_accept",
+			TargetType:   "tenant_invitation",
+			TargetID:     accepted.PublicID.String(),
+			Metadata: map[string]any{
+				"roleCodes": roleCodes,
+			},
+		}); err != nil {
+			return TenantInvitationRegistrationResult{}, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return TenantInvitationRegistrationResult{}, fmt.Errorf("commit invitation registration transaction: %w", err)
+	}
+
+	invitation := tenantInvitationFromDB(accepted)
+	invitation.IdentityStatus = TenantInvitationIdentityStatusAccepted
+	user.DefaultTenantID = &row.TenantID
+	return TenantInvitationRegistrationResult{Invitation: invitation, User: user}, nil
+}
+
+func (s *TenantInvitationService) acceptInvitationWithQueries(ctx context.Context, qtx *db.Queries, row db.TenantInvitation, userID int64, defaultTenantID *int64) (db.TenantInvitation, []string, error) {
+	roleCodes := rowRoleCodes(row)
+	roles, err := qtx.GetRolesByCode(ctx, roleCodes)
+	if err != nil {
+		return db.TenantInvitation{}, nil, fmt.Errorf("load invitation roles: %w", err)
+	}
+	roleIDByCode := make(map[string]int64, len(roles))
+	for _, role := range roles {
+		roleIDByCode[role.Code] = role.ID
+	}
+	for _, roleCode := range roleCodes {
+		roleID, ok := roleIDByCode[roleCode]
+		if !ok {
+			return db.TenantInvitation{}, nil, fmt.Errorf("%w: unsupported role", ErrInvalidTenantInvitation)
+		}
+		if err := qtx.UpsertTenantMembership(ctx, db.UpsertTenantMembershipParams{
+			UserID:   userID,
+			TenantID: row.TenantID,
+			RoleID:   roleID,
+			Source:   "local_override",
+		}); err != nil {
+			return db.TenantInvitation{}, nil, fmt.Errorf("upsert invitation membership: %w", err)
+		}
+	}
+	accepted, err := qtx.AcceptTenantInvitation(ctx, db.AcceptTenantInvitationParams{
+		ID:               row.ID,
+		AcceptedByUserID: pgtype.Int8{Int64: userID, Valid: true},
+	})
+	if err != nil {
+		return db.TenantInvitation{}, nil, fmt.Errorf("accept invitation: %w", err)
+	}
+	if defaultTenantID == nil {
+		if _, err := qtx.SetUserDefaultTenant(ctx, db.SetUserDefaultTenantParams{
+			ID:              userID,
+			DefaultTenantID: pgtype.Int8{Int64: row.TenantID, Valid: true},
+		}); err != nil {
+			return db.TenantInvitation{}, nil, fmt.Errorf("set default tenant after invitation: %w", err)
+		}
+	}
+	return accepted, roleCodes, nil
 }
 
 func (s *TenantInvitationService) HandleInvitationCreated(ctx context.Context, invitationID int64) error {

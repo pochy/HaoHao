@@ -3,30 +3,45 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { toApiErrorMessage, toApiErrorStatus } from '../api/client'
-import { acceptTenantInvitationItem, resolveTenantInvitationItem, setupTenantInvitationIdentityItem } from '../api/tenant-invitations'
+import { acceptTenantInvitationItem, registerTenantInvitationItem, resolveTenantInvitationItem } from '../api/tenant-invitations'
 import type { TenantInvitationBody } from '../api/generated/types.gen'
 import { clearPendingTenantInvitationToken, readPendingTenantInvitationToken, savePendingTenantInvitationToken } from '../invitations/pending-token'
 import { useSessionStore } from '../stores/session'
+
+type ResolvedTenantInvitation = TenantInvitationBody & {
+  identityStatus?: 'needs_registration' | 'needs_sign_in' | 'accepted'
+}
 
 const route = useRoute()
 const router = useRouter()
 const sessionStore = useSessionStore()
 const token = ref(String(route.query.token ?? ''))
 const accepting = ref(false)
-const setupLoading = ref(false)
+const registering = ref(false)
 const loading = ref(true)
 const message = ref('')
 const errorMessage = ref('')
-const setupMessage = ref('')
-const invitation = ref<TenantInvitationBody | null>(null)
-const identitySetupInvitation = ref<TenantInvitationBody | null>(null)
-const identityReady = ref(false)
+const invitation = ref<ResolvedTenantInvitation | null>(null)
+const displayName = ref('')
+const password = ref('')
+const passwordConfirm = ref('')
 
 const canAccept = computed(() => token.value.trim() !== '' && !accepting.value)
 const isAuthenticated = computed(() => sessionStore.status === 'authenticated')
 const tenantLabel = computed(() => invitation.value?.tenantDisplayName || invitation.value?.tenantSlug || String(invitation.value?.tenantId ?? ''))
-const latestIdentitySetup = computed(() => identitySetupInvitation.value ?? invitation.value)
-const hasIdentitySetupDetails = computed(() => Boolean(latestIdentitySetup.value?.identitySetupInviteCode || latestIdentitySetup.value?.identitySetupLoginUrl))
+const invitedEmail = computed(() => invitation.value?.inviteeEmailNormalized ?? '')
+const currentEmail = computed(() => sessionStore.user?.email?.toLowerCase() ?? '')
+const isMatchingAuthenticatedUser = computed(() => isAuthenticated.value && currentEmail.value === invitedEmail.value)
+const isWrongAuthenticatedUser = computed(() => isAuthenticated.value && invitedEmail.value !== '' && currentEmail.value !== invitedEmail.value)
+const needsSignIn = computed(() => invitation.value?.identityStatus === 'needs_sign_in')
+const canRegister = computed(() => (
+  Boolean(invitation.value?.status === 'pending') &&
+  !isAuthenticated.value &&
+  !needsSignIn.value &&
+  password.value.length >= 8 &&
+  password.value === passwordConfirm.value &&
+  !registering.value
+))
 
 onMounted(async () => {
   if (!token.value.trim()) {
@@ -34,7 +49,7 @@ onMounted(async () => {
   }
   await sessionStore.bootstrap()
   await loadInvitation()
-  if (isAuthenticated.value && canAccept.value && invitation.value?.status === 'pending') {
+  if (isMatchingAuthenticatedUser.value && canAccept.value && invitation.value?.status === 'pending') {
     await acceptInvitation()
   }
 })
@@ -47,7 +62,10 @@ async function loadInvitation() {
   loading.value = true
   errorMessage.value = ''
   try {
-    invitation.value = await resolveTenantInvitationItem(token.value.trim())
+    invitation.value = await resolveTenantInvitationItem(token.value.trim()) as ResolvedTenantInvitation
+    if (!displayName.value.trim() && invitation.value.inviteeEmailNormalized) {
+      displayName.value = invitation.value.inviteeEmailNormalized.split('@')[0] ?? ''
+    }
   } catch (error) {
     errorMessage.value = toApiErrorMessage(error)
   } finally {
@@ -65,32 +83,40 @@ function signInToAccept() {
   window.location.href = `/api/v1/auth/login?${params.toString()}`
 }
 
-async function beginIdentitySetup() {
-  if (!token.value.trim() || !invitation.value?.publicId) {
+async function registerAndAccept() {
+  if (!canRegister.value) {
     return
   }
-  setupLoading.value = true
-  setupMessage.value = ''
+  registering.value = true
+  message.value = ''
   errorMessage.value = ''
   savePendingTenantInvitationToken(token.value)
   try {
-    const updated = await setupTenantInvitationIdentityItem(invitation.value.publicId, token.value.trim())
-    identitySetupInvitation.value = {
+    const result = await registerTenantInvitationItem({
+      token: token.value.trim(),
+      password: password.value,
+      displayName: displayName.value.trim() || undefined,
+    })
+    invitation.value = {
       ...invitation.value,
-      ...updated,
-      tenantSlug: invitation.value.tenantSlug || updated.tenantSlug,
-      tenantDisplayName: invitation.value.tenantDisplayName || updated.tenantDisplayName,
+      ...result.invitation,
+      tenantSlug: invitation.value?.tenantSlug || result.invitation.tenantSlug,
+      tenantDisplayName: invitation.value?.tenantDisplayName || result.invitation.tenantDisplayName,
+      identityStatus: 'accepted',
     }
-    if (updated.identitySetupInviteCode || updated.identitySetupLoginUrl) {
-      setupMessage.value = '最新の Zitadel 初期設定コードを発行しました。Zitadel 画面では下の最新コードを入力してください。'
-    } else {
-      identityReady.value = true
-      setupMessage.value = 'Zitadel アカウントは初期設定済みです。HaoHao にサインインして招待を承諾してください。'
-    }
+    message.value = `Invitation accepted for ${tenantLabel.value}.`
+    clearPendingTenantInvitationToken()
+    sessionStore.status = 'idle'
+    await sessionStore.bootstrap()
   } catch (error) {
+    if (toApiErrorStatus(error) === 409) {
+      invitation.value = invitation.value ? { ...invitation.value, identityStatus: 'needs_sign_in' } : invitation.value
+      errorMessage.value = 'このメールアドレスのアカウントは既に存在します。サインインして招待を承諾してください。'
+      return
+    }
     errorMessage.value = toApiErrorMessage(error)
   } finally {
-    setupLoading.value = false
+    registering.value = false
   }
 }
 
@@ -143,9 +169,6 @@ async function acceptInvitation() {
     <p v-if="message" class="notice-message">
       {{ message }}
     </p>
-    <p v-if="setupMessage" class="notice-message">
-      {{ setupMessage }}
-    </p>
 
     <div v-if="invitation" class="detail-list">
       <div>
@@ -166,53 +189,47 @@ async function acceptInvitation() {
       </div>
     </div>
 
-    <form v-if="!message" class="admin-form" @submit.prevent="acceptInvitation">
-      <p v-if="!isAuthenticated && invitation?.status === 'pending'" class="cell-subtle form-span">
-        初回は HaoHao から Zitadel アカウント初期設定を開始してください。Zitadel 側の Resend code は使わず、HaoHao が表示する最新コードを Zitadel の画面で入力します。
+    <form v-if="!message && invitation?.status === 'pending'" class="admin-form" @submit.prevent="isAuthenticated ? acceptInvitation() : registerAndAccept()">
+      <p v-if="isWrongAuthenticatedUser" class="error-message form-span">
+        This invitation is for {{ invitedEmail }}. Sign out and switch accounts to accept it.
       </p>
 
-      <div v-if="!isAuthenticated && invitation?.status === 'pending'" class="form-span stack">
-        <p v-if="latestIdentitySetup?.identitySetupInviteCode" class="cell-subtle">
-          Step 1 Zitadel アカウント初期設定コード: <strong>{{ latestIdentitySetup.identitySetupInviteCode }}</strong>
-        </p>
-        <a
-          v-if="latestIdentitySetup?.identitySetupLoginUrl"
-          class="primary-button"
-          :href="latestIdentitySetup.identitySetupLoginUrl"
-          @click="savePendingTenantInvitationToken(token)"
-        >
-          Zitadel アカウント初期設定を開く
-        </a>
-        <button
-          v-else-if="!identityReady"
-          class="primary-button"
-          type="button"
-          :disabled="setupLoading || !canAccept"
-          @click="beginIdentitySetup"
-        >
-          {{ setupLoading ? '準備中...' : 'Zitadel アカウント初期設定を開始' }}
-        </button>
-        <p v-if="hasIdentitySetupDetails" class="cell-subtle">
-          Step 2 初期設定が完了したら HaoHao に戻り、サインインしてこの招待を承諾します。
+      <div v-if="!isAuthenticated && !needsSignIn" class="form-span stack">
+        <label class="field">
+          <span class="field-label">Email</span>
+          <input :value="invitedEmail" class="field-input" autocomplete="email" type="email" readonly>
+        </label>
+        <label class="field">
+          <span class="field-label">Display name</span>
+          <input v-model="displayName" class="field-input" autocomplete="name">
+        </label>
+        <label class="field">
+          <span class="field-label">Password</span>
+          <input v-model="password" class="field-input" autocomplete="new-password" type="password" minlength="8" required>
+        </label>
+        <label class="field">
+          <span class="field-label">Confirm password</span>
+          <input v-model="passwordConfirm" class="field-input" autocomplete="new-password" type="password" minlength="8" required>
+        </label>
+        <p v-if="passwordConfirm && password !== passwordConfirm" class="error-message">
+          Passwords do not match.
         </p>
       </div>
 
-      <details v-if="token" class="form-span token-details">
-        <summary>Invitation token</summary>
-        <input :value="token" class="field-input" autocomplete="off" readonly>
-      </details>
-
-      <label v-else class="field form-span">
+      <label v-if="!token" class="field form-span">
         <span class="field-label">Invitation token</span>
         <input v-model="token" class="field-input" autocomplete="off" required>
       </label>
 
       <div class="action-row form-span">
-        <button v-if="isAuthenticated" class="primary-button" type="submit" :disabled="!canAccept">
+        <button v-if="isMatchingAuthenticatedUser" class="primary-button" type="submit" :disabled="!canAccept">
           {{ accepting ? 'Accepting...' : 'Accept' }}
         </button>
-        <button v-else-if="identityReady || hasIdentitySetupDetails" class="primary-button" type="button" :disabled="!canAccept" @click="signInToAccept">
+        <button v-else-if="!isAuthenticated && needsSignIn" class="primary-button" type="button" :disabled="!canAccept" @click="signInToAccept">
           Sign in to accept
+        </button>
+        <button v-else-if="!isAuthenticated" class="primary-button" type="submit" :disabled="!canRegister">
+          {{ registering ? 'Creating...' : 'Create account and accept' }}
         </button>
       </div>
     </form>

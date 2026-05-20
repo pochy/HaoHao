@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"example.com/haohao/backend/internal/auth"
 	"example.com/haohao/backend/internal/service"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -26,6 +27,7 @@ type TenantInvitationBody struct {
 	IdentitySetupInviteCode   string    `json:"identitySetupInviteCode,omitempty"`
 	IdentitySetupLoginURL     string    `json:"identitySetupLoginUrl,omitempty" format:"uri"`
 	IdentitySetupEmailCode    string    `json:"identitySetupEmailCode,omitempty"`
+	IdentityStatus            string    `json:"identityStatus,omitempty" example:"needs_registration"`
 	ExpiresAt                 time.Time `json:"expiresAt" format:"date-time"`
 	CreatedAt                 time.Time `json:"createdAt" format:"date-time"`
 	UpdatedAt                 time.Time `json:"updatedAt" format:"date-time"`
@@ -82,6 +84,12 @@ type AcceptTenantInvitationRequestBody struct {
 	Token string `json:"token"`
 }
 
+type RegisterTenantInvitationRequestBody struct {
+	Token       string `json:"token"`
+	Password    string `json:"password" minLength:"8"`
+	DisplayName string `json:"displayName,omitempty" maxLength:"200"`
+}
+
 type ResolveTenantInvitationInput struct {
 	Token string `query:"token" required:"true"`
 }
@@ -93,8 +101,21 @@ type AcceptTenantInvitationInput struct {
 	Body           AcceptTenantInvitationRequestBody
 }
 
+type RegisterTenantInvitationInput struct {
+	IdempotencyKey string `header:"Idempotency-Key"`
+	Body           RegisterTenantInvitationRequestBody
+}
+
 type TenantInvitationOutput struct {
 	Body TenantInvitationBody
+}
+
+type RegisterTenantInvitationOutput struct {
+	SetCookie []http.Cookie `header:"Set-Cookie"`
+	Body      struct {
+		Invitation TenantInvitationBody `json:"invitation"`
+		User       UserResponse         `json:"user"`
+	}
 }
 
 func registerTenantInvitationRoutes(api huma.API, deps Dependencies) {
@@ -285,6 +306,42 @@ func registerTenantInvitationRoutes(api huma.API, deps Dependencies) {
 		}
 		return &TenantInvitationOutput{Body: body}, nil
 	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "registerTenantInvitation",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/invitations/register",
+		Summary:     "tenant invitation からアカウントを作成して accept する",
+		Tags:        []string{DocTagTenantWorkspace},
+	}, func(ctx context.Context, input *RegisterTenantInvitationInput) (*RegisterTenantInvitationOutput, error) {
+		if deps.TenantInvitationService == nil {
+			return nil, huma.Error503ServiceUnavailable("tenant invitation service is not configured")
+		}
+		if deps.SessionService == nil {
+			return nil, huma.Error503ServiceUnavailable("session service is not configured")
+		}
+		result, err := deps.TenantInvitationService.Register(ctx, service.TenantInvitationRegistrationInput{
+			Token:       input.Body.Token,
+			Password:    input.Body.Password,
+			DisplayName: input.Body.DisplayName,
+		}, auditRequest(ctx))
+		if err != nil {
+			return nil, toTenantInvitationHTTPError(err)
+		}
+		sessionID, csrfToken, err := deps.SessionService.IssueSession(ctx, result.User.ID)
+		if err != nil {
+			return nil, toHTTPErrorWithLog(ctx, deps, "", err)
+		}
+		out := &RegisterTenantInvitationOutput{
+			SetCookie: []http.Cookie{
+				auth.NewSessionCookie(sessionID, deps.CookieSecure, deps.SessionTTL),
+				auth.NewXSRFCookie(csrfToken, deps.CookieSecure, deps.SessionTTL),
+			},
+		}
+		out.Body.Invitation = toTenantInvitationBody(result.Invitation, false)
+		out.Body.User = toUserResponse(result.User)
+		return out, nil
+	})
 }
 
 func toTenantInvitationBody(item service.TenantInvitation, includeToken bool) TenantInvitationBody {
@@ -302,6 +359,7 @@ func toTenantInvitationBody(item service.TenantInvitation, includeToken bool) Te
 		IdentitySetupInviteCode:   item.IdentitySetupInviteCode,
 		IdentitySetupLoginURL:     item.IdentitySetupLoginURL,
 		IdentitySetupEmailCode:    item.IdentitySetupEmailCode,
+		IdentityStatus:            item.IdentityStatus,
 		ExpiresAt:                 item.ExpiresAt,
 		CreatedAt:                 item.CreatedAt,
 		UpdatedAt:                 item.UpdatedAt,
@@ -322,6 +380,8 @@ func toTenantInvitationHTTPError(err error) error {
 		return huma.Error403Forbidden("tenant invitation email mismatch")
 	case errors.Is(err, service.ErrTenantInvitationNotPending):
 		return huma.Error409Conflict("tenant invitation is not pending")
+	case errors.Is(err, service.ErrTenantInvitationAccountExists):
+		return huma.Error409Conflict("tenant invitation account already exists")
 	case errors.Is(err, service.ErrIdentityProvisioningUnavailable):
 		return huma.Error503ServiceUnavailable("Zitadel identity provisioning is not configured")
 	case errors.Is(err, service.ErrIdentityProvisioningFailed):

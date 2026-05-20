@@ -75,7 +75,7 @@ Zitadel は Identity Provider (IdP) として使われる。HaoHao アプリ内�
 - JWT 署名検証（`BearerVerifier`）
 - IdP 側 group / Zitadel project role claim の提供 — `external_api_user` や `tenant:acme:todo_user` など
 - SCIM user provisioning
-- 招待時の Zitadel Management API 連携（設定時）
+- 招待登録時の Zitadel Human User 作成と未初期化ユーザー復旧（設定時）
 
 担当しない:
 
@@ -379,6 +379,8 @@ Zitadel mode では、`/api/v1/auth/login` から OIDC login を開始し、`/ap
 7. ローカル `SESSION_ID` と `XSRF-TOKEN` を発行する。
 
 OIDC callback が失敗した場合は、詳細を返さず frontend の `/login?error=oidc_callback_failed` へ redirect する。
+
+Tenant invitation の新規登録では、`POST /api/v1/invitations/register` が invitation token と password を受け取り、Zitadel Human User と local `users` / `user_identities` を作成または復旧してから HaoHao session を発行する。通常ログインの OIDC flow は引き続き上記の `/api/v1/auth/login` / callback を使う。
 
 ### Auth mode
 

@@ -11,6 +11,7 @@ cd "$ROOT_DIR"
 HAOHAO_HOST="${CADDY_HAOHAO_HOST:-haohao.local}"
 ZITADEL_HOST="${CADDY_ZITADEL_HOST:-zitadel.haohao.local}"
 CADDY_HTTP_PORT="${CADDY_HTTP_PORT:-80}"
+ZITADEL_LOGIN_CONTAINER="${ZITADEL_LOGIN_CONTAINER:-zitadel-zitadel-login-1}"
 
 usage() {
   cat <<'USAGE'
@@ -57,6 +58,7 @@ set_env_value .env FRONTEND_BASE_URL "$HAOHAO_URL"
 set_env_value .env ZITADEL_ISSUER "$ZITADEL_URL"
 set_env_value .env ZITADEL_REDIRECT_URI "$HAOHAO_URL/api/v1/auth/callback"
 set_env_value .env ZITADEL_POST_LOGOUT_REDIRECT_URI "$HAOHAO_URL/login"
+set_env_value .env ZITADEL_INVITE_DELIVERY_MODE return_code
 set_env_value .env CADDY_HTTP_PORT "$CADDY_HTTP_PORT"
 set_env_value .env CADDY_HAOHAO_HOST "$HAOHAO_HOST"
 set_env_value .env CADDY_ZITADEL_HOST "$ZITADEL_HOST"
@@ -66,6 +68,13 @@ set_env_value dev/zitadel/.env ZITADEL_EXTERNALPORT "$CADDY_HTTP_PORT"
 set_env_value dev/zitadel/.env ZITADEL_EXTERNALSECURE false
 set_env_value dev/zitadel/.env ZITADEL_PUBLIC_SCHEME http
 set_env_value dev/zitadel/.env ZITADEL_DEFAULT_REDIRECT_URI "$HAOHAO_URL/api/v1/auth/callback"
+
+if command -v docker >/dev/null 2>&1 && docker inspect "$ZITADEL_LOGIN_CONTAINER" >/dev/null 2>&1; then
+  token="$(docker exec "$ZITADEL_LOGIN_CONTAINER" sh -c 'tr -d "\r\n" < /zitadel/bootstrap/login-client.pat' 2>/dev/null || true)"
+  if [[ -n "$token" ]]; then
+    set_env_value .env ZITADEL_MANAGEMENT_API_TOKEN "$token"
+  fi
+fi
 
 cat <<EOF
 Configured Caddy development URLs:
