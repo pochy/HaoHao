@@ -57,6 +57,16 @@ scripts/setup-dev-env.sh --no-install  # 依存ツールと npm install をス�
 - SeaweedFS S3 endpoint: `http://127.0.0.1:8333`
 - Zitadel Console: `http://localhost:8081/ui/console?login_hint=zitadel-admin@zitadel.localhost`
 
+Caddy 経由で `http://haohao.local` や補助 UI の `*.haohao.local` を使う場合は、開発機または接続元 PC の hosts に名前解決を追加してください。開発機自身から使うだけなら `127.0.0.1`、別 PC から使う場合は開発機の LAN IP に向けます。
+
+```text
+127.0.0.1 haohao.local zitadel.haohao.local postgres.haohao.local redis.haohao.local mailpit.haohao.local clickhouse.haohao.local seaweedfs.haohao.local seaweedfs-filer.haohao.local
+```
+
+詳細は [Development Caddy Reverse Proxy Runbook](docs/RUNBOOK_DEV_CADDY_REVERSE_PROXY.md) を参照してください。
+
+Bruno で Caddy 経由の API を確認する場合は、Bruno app で `bruno/haohao` を collection として開き、environment に `local-caddy` を選びます。非認証 smoke request はそのまま実行でき、CLI がある環境では `cd bruno/haohao && bru run --env local-caddy --tags smoke` で確認できます。OpenAPI から全量 import したい場合は、Bruno の OpenAPI import で `http://haohao.local/docs/openapi.yaml` を指定してください。認証付き request は、先に `http://haohao.local/login` でログインし、ブラウザ DevTools の Cookie から `SESSION_ID` と `XSRF-TOKEN` を `local-caddy` environment に貼り付けます。
+
 開発用ログイン情報:
 
 ```text

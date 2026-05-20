@@ -10,6 +10,12 @@ cd "$ROOT_DIR"
 
 HAOHAO_HOST="${CADDY_HAOHAO_HOST:-haohao.local}"
 ZITADEL_HOST="${CADDY_ZITADEL_HOST:-zitadel.haohao.local}"
+POSTGRES_HOST="${CADDY_POSTGRES_HOST:-postgres.haohao.local}"
+REDIS_HOST="${CADDY_REDIS_HOST:-redis.haohao.local}"
+MAILPIT_HOST="${CADDY_MAILPIT_HOST:-mailpit.haohao.local}"
+CLICKHOUSE_HOST="${CADDY_CLICKHOUSE_HOST:-clickhouse.haohao.local}"
+SEAWEEDFS_MASTER_HOST="${CADDY_SEAWEEDFS_MASTER_HOST:-seaweedfs.haohao.local}"
+SEAWEEDFS_FILER_HOST="${CADDY_SEAWEEDFS_FILER_HOST:-seaweedfs-filer.haohao.local}"
 CADDY_HTTP_PORT="${CADDY_HTTP_PORT:-80}"
 ZITADEL_LOGIN_CONTAINER="${ZITADEL_LOGIN_CONTAINER:-zitadel-zitadel-login-1}"
 
@@ -18,7 +24,7 @@ usage() {
 Usage: scripts/configure-dev-caddy-env.sh
 
 Configures local .env files for the Caddy development reverse proxy.
-Override hosts with CADDY_HAOHAO_HOST, CADDY_ZITADEL_HOST, or CADDY_HTTP_PORT.
+Override hosts with CADDY_*_HOST variables or CADDY_HTTP_PORT.
 USAGE
 }
 
@@ -62,6 +68,12 @@ set_env_value .env ZITADEL_INVITE_DELIVERY_MODE return_code
 set_env_value .env CADDY_HTTP_PORT "$CADDY_HTTP_PORT"
 set_env_value .env CADDY_HAOHAO_HOST "$HAOHAO_HOST"
 set_env_value .env CADDY_ZITADEL_HOST "$ZITADEL_HOST"
+set_env_value .env CADDY_POSTGRES_HOST "$POSTGRES_HOST"
+set_env_value .env CADDY_REDIS_HOST "$REDIS_HOST"
+set_env_value .env CADDY_MAILPIT_HOST "$MAILPIT_HOST"
+set_env_value .env CADDY_CLICKHOUSE_HOST "$CLICKHOUSE_HOST"
+set_env_value .env CADDY_SEAWEEDFS_MASTER_HOST "$SEAWEEDFS_MASTER_HOST"
+set_env_value .env CADDY_SEAWEEDFS_FILER_HOST "$SEAWEEDFS_FILER_HOST"
 
 set_env_value dev/zitadel/.env ZITADEL_DOMAIN "$ZITADEL_HOST"
 set_env_value dev/zitadel/.env ZITADEL_EXTERNALPORT "$CADDY_HTTP_PORT"
@@ -78,11 +90,17 @@ fi
 
 cat <<EOF
 Configured Caddy development URLs:
-  HaoHao:  $HAOHAO_URL
-  Zitadel: $ZITADEL_URL
+  HaoHao:             $HAOHAO_URL
+  Zitadel:            $ZITADEL_URL
+  Postgres UI:        $(url_for_host "$POSTGRES_HOST")
+  Redis UI:           $(url_for_host "$REDIS_HOST")
+  Mailpit UI:         $(url_for_host "$MAILPIT_HOST")
+  ClickHouse HTTP:    $(url_for_host "$CLICKHOUSE_HOST")
+  SeaweedFS Master:   $(url_for_host "$SEAWEEDFS_MASTER_HOST")
+  SeaweedFS Filer:    $(url_for_host "$SEAWEEDFS_FILER_HOST")
 
 Add this hosts entry on this machine and any client PC:
-  <dev-machine-ip> $HAOHAO_HOST $ZITADEL_HOST
+  <dev-machine-ip> $HAOHAO_HOST $ZITADEL_HOST $POSTGRES_HOST $REDIS_HOST $MAILPIT_HOST $CLICKHOUSE_HOST $SEAWEEDFS_MASTER_HOST $SEAWEEDFS_FILER_HOST
 
 Then run:
   make zitadel-up

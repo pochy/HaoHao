@@ -8,9 +8,30 @@ services:
     environment:
       CADDY_HAOHAO_HOST: ${CADDY_HAOHAO_HOST:-haohao.local}
       CADDY_ZITADEL_HOST: ${CADDY_ZITADEL_HOST:-zitadel.haohao.local}
+      CADDY_POSTGRES_HOST: ${CADDY_POSTGRES_HOST:-postgres.haohao.local}
+      CADDY_REDIS_HOST: ${CADDY_REDIS_HOST:-redis.haohao.local}
+      CADDY_MAILPIT_HOST: ${CADDY_MAILPIT_HOST:-mailpit.haohao.local}
+      CADDY_CLICKHOUSE_HOST: ${CADDY_CLICKHOUSE_HOST:-clickhouse.haohao.local}
+      CADDY_SEAWEEDFS_MASTER_HOST: ${CADDY_SEAWEEDFS_MASTER_HOST:-seaweedfs.haohao.local}
+      CADDY_SEAWEEDFS_FILER_HOST: ${CADDY_SEAWEEDFS_FILER_HOST:-seaweedfs-filer.haohao.local}
       CADDY_BACKEND_UPSTREAM: ${CADDY_BACKEND_UPSTREAM:-host.docker.internal:8080}
       CADDY_FRONTEND_UPSTREAM: ${CADDY_FRONTEND_UPSTREAM:-host.docker.internal:5173}
       CADDY_ZITADEL_UPSTREAM: ${CADDY_ZITADEL_UPSTREAM:-host.docker.internal:8081}
+      CADDY_POSTGRES_UPSTREAM: ${CADDY_POSTGRES_UPSTREAM:-postgres-ui:8081}
+      CADDY_REDIS_UPSTREAM: ${CADDY_REDIS_UPSTREAM:-redis-ui:8081}
+      CADDY_MAILPIT_UPSTREAM: ${CADDY_MAILPIT_UPSTREAM:-mailpit:8025}
+      CADDY_CLICKHOUSE_UPSTREAM: ${CADDY_CLICKHOUSE_UPSTREAM:-clickhouse:8123}
+      CADDY_SEAWEEDFS_MASTER_UPSTREAM: ${CADDY_SEAWEEDFS_MASTER_UPSTREAM:-seaweedfs:9333}
+      CADDY_SEAWEEDFS_FILER_UPSTREAM: ${CADDY_SEAWEEDFS_FILER_UPSTREAM:-seaweedfs:8888}
+    depends_on:
+      postgres-ui:
+        condition: service_started
+      redis-ui:
+        condition: service_started
+      mailpit:
+        condition: service_started
+      clickhouse:
+        condition: service_healthy
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -37,6 +58,18 @@ services:
       timeout: 5s
       retries: 10
 
+  postgres-ui:
+    image: sosedoff/pgweb
+    container_name: haohao-postgres-ui
+    profiles:
+      - caddy
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command:
+      - --url=postgres://haohao:haohao@postgres:5432/haohao?sslmode=disable
+
   redis:
     image: redis:7.4
     container_name: haohao-redis
@@ -44,6 +77,17 @@ services:
       - "6379:6379"
     volumes:
       - redis-data:/data
+
+  redis-ui:
+    image: rediscommander/redis-commander
+    container_name: haohao-redis-ui
+    profiles:
+      - caddy
+    restart: unless-stopped
+    depends_on:
+      - redis
+    environment:
+      REDIS_HOSTS: local:redis:6379
 
   mailpit:
     image: axllent/mailpit

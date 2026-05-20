@@ -1,0 +1,19 @@
+meta {
+  name: OpenAPI YAML
+  type: http
+  seq: 3
+  tags: [
+    smoke
+    caddy
+  ]
+}
+
+get {
+  url: {{baseUrl}}/docs/openapi.yaml
+  body: none
+  auth: none
+}
+
+headers {
+  accept: application/openapi+yaml, application/yaml, text/yaml, */*
+}

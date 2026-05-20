@@ -1,0 +1,19 @@
+meta {
+  name: Readiness
+  type: http
+  seq: 1
+  tags: [
+    smoke
+    caddy
+  ]
+}
+
+get {
+  url: {{baseUrl}}/readyz
+  body: none
+  auth: none
+}
+
+headers {
+  accept: application/json
+}

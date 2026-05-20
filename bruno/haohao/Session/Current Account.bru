@@ -1,0 +1,24 @@
+meta {
+  name: Current Account
+  type: http
+  seq: 1
+  tags: [
+    auth-manual
+    caddy
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v1/account
+  body: none
+  auth: none
+}
+
+headers {
+  accept: application/json
+  Cookie: SESSION_ID={{sessionId}}; XSRF-TOKEN={{csrfToken}}
+}
+
+docs {
+  Log in at {{baseUrl}}/login, then copy SESSION_ID and XSRF-TOKEN from browser DevTools into the local-caddy environment before sending this request.
+}

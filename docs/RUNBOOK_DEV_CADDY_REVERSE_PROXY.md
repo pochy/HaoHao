@@ -29,6 +29,12 @@ Caddy を開発用 edge proxy として置き、browser から見える URL を�
 | --- | --- |
 | `http://haohao.local` | Vite frontend + Go backend API |
 | `http://zitadel.haohao.local` | Zitadel dev stack |
+| `http://postgres.haohao.local` | pgweb for local PostgreSQL |
+| `http://redis.haohao.local` | redis-commander for local Redis |
+| `http://mailpit.haohao.local` | Mailpit UI |
+| `http://clickhouse.haohao.local` | ClickHouse HTTP interface |
+| `http://seaweedfs.haohao.local` | SeaweedFS master UI |
+| `http://seaweedfs-filer.haohao.local` | SeaweedFS filer UI |
 
 host を分けることで、Zitadel issuer を path proxy ではなく専用 origin として扱う。OIDC の設定は次の形に揃える。
 
@@ -47,6 +53,12 @@ Caddy は `compose.yaml` の `caddy` profile で起動する。既定の `make u
 - `haohao.local` の `/api*`, `/schemas*`, `/openapi*`, `/docs*`, `/_docs*`, `/readyz`, `/healthz`, `/metrics` は backend へ転送する。
 - それ以外の `haohao.local` request は Vite frontend へ転送する。
 - `zitadel.haohao.local` は既存の Zitadel Traefik (`8081`) へ転送する。
+- `postgres.haohao.local` は Caddy profile で起動する pgweb へ転送する。標準 Caddy は PostgreSQL の raw TCP protocol を proxy しないため、DB 接続そのものは従来どおり `DATABASE_URL` / `make psql` を使う。
+- `redis.haohao.local` は Caddy profile で起動する redis-commander へ転送する。Redis の raw TCP protocol は Caddy 経由では扱わない。
+- `mailpit.haohao.local` は Mailpit UI (`8025`) へ転送する。
+- `clickhouse.haohao.local` は ClickHouse HTTP interface (`8123`) へ転送する。
+- `seaweedfs.haohao.local` は SeaweedFS master UI (`9333`) へ転送する。
+- `seaweedfs-filer.haohao.local` は SeaweedFS filer UI (`8888`) へ転送する。SeaweedFS は `seaweedfs` profile のため、必要な場合は `make seaweedfs-up` で起動する。
 - Caddy container から host process へは `host.docker.internal` を使う。
 - 開発用途なので HTTP 固定。HTTPS はこの runbook では扱わない。
 
@@ -55,7 +67,7 @@ Caddy は `compose.yaml` の `caddy` profile で起動する。既定の `make u
 開発機と別 PC の hosts に、開発機の LAN IP を登録する。
 
 ```text
-192.168.1.28 haohao.local zitadel.haohao.local
+192.168.1.28 haohao.local zitadel.haohao.local postgres.haohao.local redis.haohao.local mailpit.haohao.local clickhouse.haohao.local seaweedfs.haohao.local seaweedfs-filer.haohao.local
 ```
 
 IP は実際の開発機に合わせる。Linux / macOS は `/etc/hosts`、Windows は `C:\Windows\System32\drivers\etc\hosts` を編集する。
@@ -73,6 +85,12 @@ host 名を変えたい場合は env で上書きする。
 ```bash
 CADDY_HAOHAO_HOST=haohao.test \
 CADDY_ZITADEL_HOST=zitadel.haohao.test \
+CADDY_POSTGRES_HOST=postgres.haohao.test \
+CADDY_REDIS_HOST=redis.haohao.test \
+CADDY_MAILPIT_HOST=mailpit.haohao.test \
+CADDY_CLICKHOUSE_HOST=clickhouse.haohao.test \
+CADDY_SEAWEEDFS_MASTER_HOST=seaweedfs.haohao.test \
+CADDY_SEAWEEDFS_FILER_HOST=seaweedfs-filer.haohao.test \
 scripts/configure-dev-caddy-env.sh
 ```
 
@@ -97,6 +115,13 @@ Caddy を起動する。
 make caddy-up
 ```
 
+`make caddy-up` は Caddy profile の補助 UI として pgweb と redis-commander も起動する。SeaweedFS UI も Caddy 経由で使う場合は、別途 SeaweedFS を起動する。
+
+```bash
+make seaweedfs-up
+make caddy-up
+```
+
 ログを見る場合:
 
 ```bash
@@ -108,6 +133,56 @@ make caddy-logs
 ```bash
 make caddy-down
 ```
+
+## Bruno で API を確認する
+
+Bruno は desktop API client なので、Caddy の upstream service としては追加しない。HaoHao API へは既存の `http://haohao.local` を使う。
+
+repo には Caddy 開発用の Bruno collection を置く。
+
+```text
+bruno/haohao
+```
+
+Bruno app でこの directory を collection として開き、environment に `local-caddy` を選ぶ。初期変数は次のとおり。
+
+```text
+baseUrl=http://haohao.local
+tenantSlug=acme
+sessionId=
+csrfToken=
+```
+
+非認証 smoke request は、Caddy と backend が起動していればそのまま実行できる。
+
+- `System / Readiness`: `GET {{baseUrl}}/readyz`
+- `System / Auth Settings`: `GET {{baseUrl}}/api/v1/auth/settings`
+- `System / OpenAPI YAML`: `GET {{baseUrl}}/docs/openapi.yaml`
+
+認証付き request は、先に browser で `http://haohao.local/login` にログインする。DevTools の Application / Storage で `SESSION_ID` と `XSRF-TOKEN` Cookie を確認し、Bruno の `local-caddy` environment の `sessionId` と `csrfToken` に貼り付ける。
+
+OpenAPI から Bruno 側へ全量 import したい場合は、Bruno の OpenAPI import で次の URL を指定する。
+
+```text
+http://haohao.local/docs/openapi.yaml
+```
+
+CLI を使う場合、`bru` が入っていれば非認証 smoke request だけを実行できる。
+
+```bash
+cd bruno/haohao
+bru run --env local-caddy --tags smoke
+```
+
+2026-05-21 の実地確認では、sandbox 内の通常権限では `haohao.local:80` への接続が `EPERM` になったが、Docker/Caddy と同じローカルネットワークへ接続できる権限で実行すると次の 3 request がすべて `200 OK` になった。
+
+```text
+System/Readiness
+System/Auth Settings
+System/OpenAPI YAML
+```
+
+Bruno collection には secret や実 Cookie 値を commit しない。`local-caddy` environment の `sessionId` と `csrfToken` は空のまま commit し、必要な開発者が自分の browser session から一時的に貼り付ける。
 
 ## Zitadel application 設定
 
@@ -155,6 +230,44 @@ Caddy 起動後、host header 経由で転送先を確認する。
 curl -I -H 'Host: haohao.local' http://127.0.0.1/login
 curl -I -H 'Host: haohao.local' http://127.0.0.1/api/v1/auth/settings
 curl -I -H 'Host: zitadel.haohao.local' http://127.0.0.1/.well-known/openid-configuration
+curl -I -H 'Host: redis.haohao.local' http://127.0.0.1/
+curl -I -H 'Host: mailpit.haohao.local' http://127.0.0.1/
+curl -I -H 'Host: clickhouse.haohao.local' http://127.0.0.1/
+curl -I -H 'Host: seaweedfs.haohao.local' http://127.0.0.1/
+curl -I -H 'Host: seaweedfs-filer.haohao.local' http://127.0.0.1/
+curl -I http://haohao.local/docs/openapi.yaml
+```
+
+pgweb は `HEAD /` に `404` を返す場合があるため、PostgreSQL UI は `GET` で確認する。
+
+```bash
+curl -fsS -o /tmp/haohao-postgres-ui.html -w 'postgres %{http_code}\n' -H 'Host: postgres.haohao.local' http://127.0.0.1/
+```
+
+補助 UI を含めた container の起動状態を確認する。
+
+```bash
+docker compose --profile caddy ps
+```
+
+期待値:
+
+- `haohao-caddy` が `Up`。
+- `haohao-postgres-ui` が `Up`。
+- `haohao-redis-ui` が `Up` または `healthy`。
+- `haohao-mailpit` が `Up` または `healthy`。
+- `haohao-clickhouse` が `healthy`。
+- SeaweedFS UI も使う場合は、`haohao-seaweedfs` が `Up`。起動していなければ `make seaweedfs-up` を実行する。
+
+2026-05-21 の実地確認では、`make caddy-up` 後に `haohao-caddy`、`haohao-postgres-ui`、`haohao-redis-ui`、`haohao-mailpit`、`haohao-clickhouse`、`haohao-seaweedfs` が起動していることを `docker compose --profile caddy ps` で確認した。さらに Caddy 経由で次の応答を確認した。
+
+```text
+postgres.haohao.local        GET  / -> 200
+redis.haohao.local           HEAD / -> 200
+mailpit.haohao.local         HEAD / -> 200
+clickhouse.haohao.local      HEAD / -> 200
+seaweedfs.haohao.local       HEAD / -> 200
+seaweedfs-filer.haohao.local HEAD / -> 200
 ```
 
 login redirect を確認する。
@@ -203,6 +316,33 @@ FRONTEND_BASE_URL=http://haohao.local:8082
 ZITADEL_ISSUER=http://zitadel.haohao.local:8082
 ZITADEL_REDIRECT_URI=http://haohao.local:8082/api/v1/auth/callback
 ZITADEL_POST_LOGOUT_REDIRECT_URI=http://haohao.local:8082/login
+```
+
+### 補助 UI の container が起動していないように見える
+
+`postgres-ui` と `redis-ui` は `caddy` profile の service なので、通常の `docker compose ps` だけでは意図した起動対象を見落とすことがある。まず次を使う。
+
+```bash
+docker compose --profile caddy ps
+```
+
+`haohao-postgres-ui` や `haohao-redis-ui` がない場合は、Caddy profile を起動する。
+
+```bash
+make caddy-up
+```
+
+SeaweedFS は `seaweedfs` profile の service なので、Caddy profile だけでは新規起動されない。SeaweedFS の master / filer UI を使う場合は次を実行する。
+
+```bash
+make seaweedfs-up
+make caddy-up
+```
+
+container は起動しているが browser で `*.haohao.local` が開けない場合は、Caddy ではなく OS の名前解決を疑う。開発機で使うなら `127.0.0.1`、別 PC から使うなら開発機の LAN IP を hosts に登録する。
+
+```text
+127.0.0.1 haohao.local zitadel.haohao.local postgres.haohao.local redis.haohao.local mailpit.haohao.local clickhouse.haohao.local seaweedfs.haohao.local seaweedfs-filer.haohao.local
 ```
 
 ### Zitadel が `redirect_uri is missing in the client configuration` を返す

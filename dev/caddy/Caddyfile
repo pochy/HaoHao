@@ -17,3 +17,27 @@ http://{$CADDY_HAOHAO_HOST:haohao.local} {
 http://{$CADDY_ZITADEL_HOST:zitadel.haohao.local} {
 	reverse_proxy {$CADDY_ZITADEL_UPSTREAM:host.docker.internal:8081}
 }
+
+http://{$CADDY_POSTGRES_HOST:postgres.haohao.local} {
+	reverse_proxy {$CADDY_POSTGRES_UPSTREAM:postgres-ui:8081}
+}
+
+http://{$CADDY_REDIS_HOST:redis.haohao.local} {
+	reverse_proxy {$CADDY_REDIS_UPSTREAM:redis-ui:8081}
+}
+
+http://{$CADDY_MAILPIT_HOST:mailpit.haohao.local} {
+	reverse_proxy {$CADDY_MAILPIT_UPSTREAM:mailpit:8025}
+}
+
+http://{$CADDY_CLICKHOUSE_HOST:clickhouse.haohao.local} {
+	reverse_proxy {$CADDY_CLICKHOUSE_UPSTREAM:clickhouse:8123}
+}
+
+http://{$CADDY_SEAWEEDFS_MASTER_HOST:seaweedfs.haohao.local} {
+	reverse_proxy {$CADDY_SEAWEEDFS_MASTER_UPSTREAM:seaweedfs:9333}
+}
+
+http://{$CADDY_SEAWEEDFS_FILER_HOST:seaweedfs-filer.haohao.local} {
+	reverse_proxy {$CADDY_SEAWEEDFS_FILER_UPSTREAM:seaweedfs:8888}
+}
