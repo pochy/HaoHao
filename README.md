@@ -8,6 +8,7 @@ OpenAPI 3.1 優先 + Monorepo + 単一バイナリ配信を基本方針とした
 - [実装状況](IMPL.md)
 - [調査レポート](deep-research-report.md)
 - [データ依存グラフ / Lineage](docs/DATA_LINEAGE_DEPENDENCY_GRAPH.md)
+- [Enterprise IAM Gap Analysis](docs/ENTERPRISE_IAM_GAP_ANALYSIS.md)
 
 ## チュートリアル手順
 
