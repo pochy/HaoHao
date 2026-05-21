@@ -15,6 +15,12 @@ BINARY_PACKAGE_GZIP := ./bin/$(BINARY_PACKAGE_BASENAME).tar.gz
 BINARY_PACKAGE_ZSTD := ./bin/$(BINARY_PACKAGE_BASENAME).tar.zst
 BINARY_MAX_BYTES ?= 57671680
 BINARY_GZIP_MAX_BYTES ?= 20971520
+DEV_PID_DIR := .dev/pids
+BACKEND_PID_FILE := $(DEV_PID_DIR)/backend.pid
+FRONTEND_PID_FILE := $(DEV_PID_DIR)/frontend.pid
+BACKEND_PORT ?= 8080
+FRONTEND_PORT ?= 5173
+FRONTEND_RESTART_SENTINEL := frontend/vite.config.ts
 GO_BINARY_TAGS := embed_frontend nomsgpack
 GO_BINARY_LDFLAGS := -s -w -buildid=
 GO_BINARY_BASE_FLAGS := -buildvcs=false -trimpath -tags "$(GO_BINARY_TAGS)" -ldflags "$(GO_BINARY_LDFLAGS)"
@@ -108,7 +114,7 @@ db-down:
 # Prefer Homebrew postgresql@18's psql-18 when on PATH; override with make psql PSQL=psql
 PSQL ?= $(shell command -v psql-18 2>/dev/null || command -v psql 2>/dev/null || echo psql)
 
-.PHONY: caddy-up caddy-down caddy-logs caddy-config psql sql seed-schema-mapping-columns validate-vector-rag-eval eval-vector-rag-retrieval smoke-data-pipeline smoke-data-pipeline-json smoke-data-pipeline-typed-output smoke-data-pipeline-partition smoke-data-pipeline-watermark-previous smoke-data-pipeline-snapshot-scd2 smoke-data-pipeline-snapshot-append smoke-data-pipeline-snapshot-merge smoke-data-pipeline-snapshot-merge-delete smoke-data-pipeline-snapshot-merge-conflict smoke-data-pipeline-snapshot-merge-composite smoke-data-pipeline-snapshot-merge-backfill smoke-data-pipeline-union smoke-data-pipeline-excel smoke-data-pipeline-text smoke-data-pipeline-quarantine smoke-data-pipeline-route smoke-data-pipeline-review smoke-data-pipeline-field-review smoke-data-pipeline-table-review smoke-data-pipeline-schema-mapping-review smoke-data-pipeline-product-review smoke-data-pipeline-llm-extract-fields smoke-data-pipeline-validation smoke-data-pipeline-suite smoke-lmstudio-vector-api smoke-lmstudio-drive-rag air-check backend-dev backend-run binary binary-fast binary-package binary-package-zstd binary-size-report binary-size-check clickhouse-wait
+.PHONY: caddy-up caddy-down caddy-logs caddy-config psql sql seed-schema-mapping-columns validate-vector-rag-eval eval-vector-rag-retrieval smoke-data-pipeline smoke-data-pipeline-json smoke-data-pipeline-typed-output smoke-data-pipeline-partition smoke-data-pipeline-watermark-previous smoke-data-pipeline-snapshot-scd2 smoke-data-pipeline-snapshot-append smoke-data-pipeline-snapshot-merge smoke-data-pipeline-snapshot-merge-delete smoke-data-pipeline-snapshot-merge-conflict smoke-data-pipeline-snapshot-merge-composite smoke-data-pipeline-snapshot-merge-backfill smoke-data-pipeline-union smoke-data-pipeline-excel smoke-data-pipeline-text smoke-data-pipeline-quarantine smoke-data-pipeline-route smoke-data-pipeline-review smoke-data-pipeline-field-review smoke-data-pipeline-table-review smoke-data-pipeline-schema-mapping-review smoke-data-pipeline-product-review smoke-data-pipeline-llm-extract-fields smoke-data-pipeline-validation smoke-data-pipeline-suite smoke-lmstudio-vector-api smoke-lmstudio-drive-rag air-check backend-dev backend-run backend-stop backend-restart frontend-dev frontend-stop frontend-restart binary binary-fast binary-package binary-package-zstd binary-size-report binary-size-check clickhouse-wait
 psql:
 	$(export-env) && $(PSQL) "$$DATABASE_URL" $(ARGS)
 
@@ -238,8 +244,59 @@ backend-dev: air-check db-up clickhouse-wait
 backend-run: db-up clickhouse-wait
 	$(export-env) && go run ./backend/cmd/main
 
+backend-stop:
+	@if test -f $(BACKEND_PID_FILE); then \
+		pid=$$(cat $(BACKEND_PID_FILE)); \
+		if kill -0 "$$pid" >/dev/null 2>&1; then \
+			echo "Stopping backend pid $$pid"; \
+			kill "$$pid"; \
+		fi; \
+		rm -f $(BACKEND_PID_FILE); \
+	fi
+	@if command -v lsof >/dev/null 2>&1; then \
+		pids=$$(lsof -ti tcp:$(BACKEND_PORT) -sTCP:LISTEN 2>/dev/null || true); \
+		if test -n "$$pids"; then \
+			echo "Stopping backend listener(s) on port $(BACKEND_PORT): $$pids"; \
+			kill $$pids; \
+		fi; \
+	fi
+
+backend-restart:
+	@if ! command -v lsof >/dev/null 2>&1; then \
+		echo "lsof is required to find the backend listener on port $(BACKEND_PORT)" >&2; \
+		exit 1; \
+	fi
+	@pids=$$(lsof -ti tcp:$(BACKEND_PORT) -sTCP:LISTEN 2>/dev/null || true); \
+	if test -z "$$pids"; then \
+		echo "No backend listener found on port $(BACKEND_PORT)"; \
+		exit 1; \
+	fi; \
+	echo "Sending SIGHUP to backend listener(s) on port $(BACKEND_PORT): $$pids"; \
+	kill -HUP $$pids
+
 frontend-dev:
 	cd frontend && npm run dev
+
+frontend-stop:
+	@if test -f $(FRONTEND_PID_FILE); then \
+		pid=$$(cat $(FRONTEND_PID_FILE)); \
+		if kill -0 "$$pid" >/dev/null 2>&1; then \
+			echo "Stopping frontend pid $$pid"; \
+			kill "$$pid"; \
+		fi; \
+		rm -f $(FRONTEND_PID_FILE); \
+	fi
+	@if command -v lsof >/dev/null 2>&1; then \
+		pids=$$(lsof -ti tcp:$(FRONTEND_PORT) -sTCP:LISTEN 2>/dev/null || true); \
+		if test -n "$$pids"; then \
+			echo "Stopping frontend listener(s) on port $(FRONTEND_PORT): $$pids"; \
+			kill $$pids; \
+		fi; \
+	fi
+
+frontend-restart:
+	@touch $(FRONTEND_RESTART_SENTINEL)
+	@echo "Requested frontend restart via Vite watcher: $(FRONTEND_RESTART_SENTINEL)"
 
 frontend-build:
 	cd frontend && npm run build

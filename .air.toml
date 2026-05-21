@@ -29,8 +29,8 @@ poll = false
 delay = 1000
 stop_on_error = true
 send_interrupt = true
-kill_delay = 1000
-rerun = false
+kill_delay = "2s"
+rerun = true
 rerun_delay = 500
 
 [log]
