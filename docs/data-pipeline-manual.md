@@ -6,7 +6,7 @@
 
 - `/data-pipelines` で pipeline を作成し、DAG として編集する流れ。
 - Palette、canvas、Inspector、Preview / Runs / Schedules panel の役割。
-- 各 node の用途、主要 config、JSON 例。
+- Block Library にある全 37 種類の node の用途、カテゴリ、主要 config、JSON 例。
 - Preview、Draft Run Preview、Run、Schedule の違いと使い分け。
 - よくあるエラーの原因と、利用者が最初に確認すべき場所。
 
@@ -97,7 +97,7 @@ Input -> Profile -> Join
 
 | 領域 | 用途 |
 | --- | --- |
-| Palette dialog | `+` button から開く block library。Input / Output、Extraction、Transform、Quality、Schema のカテゴリから node を追加する |
+| Palette dialog | `+` button から開く Block Library。5 カテゴリ・計 37 種類の node を追加する。左ナビはカテゴリへのジャンプ、右側は全 node の縦スクロール一覧 |
 | 中央 canvas | Vue Flow による DAG builder。node の追加、配置、接続、選択、ドラッグ配置を行う |
 | Canvas controls | palette を開く、Auto arrange で node を自動整列する |
 | 右 Inspector | 選択 node の label と config を編集する |
@@ -174,39 +174,124 @@ flowchart TD
 
 ### Node の追加
 
-canvas 左下の `+` button から `Block Library` を開き、追加したい node を選びます。Palette はカテゴリ別に分かれ、検索欄で node 名や説明から絞り込めます。
+canvas 左下の `+` button から `Block Library` を開き、追加したい node を選びます。
 
-現行の node catalog:
+Block Library の挙動:
 
-| カテゴリ | Node | 用途 |
+- 左側ナビは `入力 / 出力`、`抽出`、`変換`、`品質`、`スキーマ` へのジャンプリンクです。カテゴリを切り替えて表示を絞る UI ではありません。
+- 右側は全カテゴリの node を縦に並べた一覧です。初期表示では上部の `入力` / `出力` と `抽出` だけが見え、下にスクロールすると `変換`、`品質`、`スキーマ` の node が続きます。
+- 検索欄では node の表示名、短い説明、ホバー時の詳細説明を横断して絞り込めます。
+- 画面上の node 名と説明は API `GET /api/v1/data-pipelines/step-catalog` の catalog を正本にしています。backend の `data_pipeline_step_catalog.go` と一致します。
+
+現行の node catalog（全 37 種類）:
+
+#### 入力 / 出力（2）
+
+| Node | step type | 用途 |
 | --- | --- | --- |
-| Input / Output | `Input` | Dataset または managed Work table を読み込む |
-| Input / Output | `Output` | Run の最終結果を managed Work table として書き出す |
-| Extraction | `Extract Text` | Drive OCR でファイルから text row を作る |
-| Extraction | `Classify Document` | キーワード / 正規表現で文書種別を分類する |
-| Extraction | `Extract Fields` | OCR text から構造化 field を抽出する |
-| Extraction | `Extract Table` | 区切り text やレイアウト風 text を行データへ変換する |
-| Quality | `Confidence Gate` | OCR / 抽出の confidence に基づいて注釈または絞り込みを行う |
-| Quality | `Deduplicate` | key 列で重複文書 / レコードを検出する |
-| Quality | `Canonicalize` | 表記揺れを標準値へ揃える |
-| Quality | `Redact PII` | 個人情報や secret-like value をマスクする |
-| Quality | `Detect Language Encoding` | 言語、encoding、文字化けスコア、正規化 text を付与する |
-| Quality | `Human Review` | レビューが必要な行に status / reason を付与する |
-| Quality | `Sample Compare` | 変更前後の列を比較し、差分 JSON を出す |
-| Quality | `Quality Report` | 欠損率や row count などの品質メトリクスを出す |
-| Schema | `Schema Inference` | サンプル行から schema 候補を推定する |
-| Schema | `Schema Mapping` | source column を target schema へ対応付ける |
-| Schema | `Schema Completion` | 不足列を固定値や他列から補完する |
-| Transform | `Profile` | データを変更せず、前段の状態確認に使う |
-| Transform | `Clean` | NULL、重複、外れ値、不正値などを処理する |
-| Transform | `Normalize` | 文字列、数値、日付、カテゴリ値の形式を揃える |
-| Transform | `Validate` | 必須、範囲、regex、許可値などの rule を定義する |
-| Transform | `Join` | 2 つの pipeline branch を key で結合する |
-| Transform | `Enrich Join` | 別 Dataset / Work table を右側 source として結合する |
-| Transform | `Entity Resolution` | 抽出値を inline 辞書へ名寄せする |
-| Transform | `Unit Conversion` | 固定換算率で標準単位へ変換する |
-| Transform | `Relationship Extraction` | text から source / target 関係を抽出する |
-| Transform | `Transform` | select、drop、rename、filter、sort、aggregate を行う |
+| Input | `input` | Dataset、managed Work table、または OCR 系 graph の Drive file を読み込む |
+| Output | `output` | Run の最終結果を設定済みの出力先（managed Work table など）へ書き出す |
+
+#### 抽出（8）
+
+| Node | step type | 用途 |
+| --- | --- | --- |
+| Extract Text | `extract_text` | Drive OCR でファイルから text row を作る |
+| JSON Extract | `json_extract` | 上流行の JSON テキストから列を抽出する |
+| Excel Extract | `excel_extract` | 上流行が参照する Excel ファイルから行と列を抽出する |
+| Classify Document | `classify_document` | キーワード / 正規表現で文書種別を分類する |
+| Extract Fields | `extract_fields` | OCR text から rule based で構造化 field を抽出する |
+| LLM Field Extraction | `llm_extract_fields` | ローカル LLM で field を抽出し、証跡で検証する |
+| Extract Table | `extract_table` | 区切り text やレイアウト風 text を行データへ変換する |
+| Product Extraction | `product_extraction` | Drive の商品抽出結果を信頼度付きの pipeline 行へ展開する |
+
+#### 変換（11）
+
+| Node | step type | 用途 |
+| --- | --- | --- |
+| Profile | `profile` | データを変更せず、前段の行・列の状態を確認する |
+| Union | `union` | 2 本以上の upstream 分岐を列名ベースで縦結合する |
+| Join | `join` | 2 つの pipeline branch を key 列で結合する |
+| Enrich Join | `enrich_join` | 別 Dataset / Work table を右側 source として結合する |
+| Entity Resolution | `entity_resolution` | 抽出値を inline 辞書へ名寄せする |
+| Unit Conversion | `unit_conversion` | 固定換算率で標準単位へ変換する |
+| Relationship Extraction | `relationship_extraction` | text から source / target 関係を抽出する |
+| Transform | `transform` | select、drop、rename、filter、sort、aggregate を行う |
+| Partition Filter | `partition_filter` | 日付範囲またはパーティション範囲で行を絞り込む |
+| Watermark Filter | `watermark_filter` | ウォーターマークより新しい行だけを残す |
+| SCD2 Snapshot | `snapshot_scd2` | キーと更新時刻から SCD Type 2 の有効期間列を付与する |
+
+#### 品質（13）
+
+| Node | step type | 用途 |
+| --- | --- | --- |
+| Detect Language Encoding | `detect_language_encoding` | 言語、encoding、文字化けスコア、正規化 text を付与する |
+| Clean | `clean` | NULL 処理、重複除去、制御文字除去などのクレンジングを行う |
+| Canonicalize | `canonicalize` | 表記揺れを標準値へ揃える |
+| Redact PII | `redact_pii` | 個人情報や secret-like value をマスクする |
+| Deduplicate | `deduplicate` | key 列で重複文書 / レコードを検出する |
+| Normalize | `normalize` | 文字列、数値、日付、カテゴリ値の形式を揃える |
+| Validate | `validate` | 必須、範囲、regex、許可値などの rule を定義する |
+| Confidence Gate | `confidence_gate` | OCR / 抽出の confidence に基づいて注釈または絞り込みを行う |
+| Quarantine | `quarantine` | 低品質または低信頼の行を通常出力から分離する |
+| Route By Condition | `route_by_condition` | 条件からルートキーを付与し、必要に応じて特定ルートだけを通す |
+| Human Review | `human_review` | レビューが必要な行に status / reason を付与する |
+| Sample Compare | `sample_compare` | 変更前後の列を比較し、差分 JSON を出す |
+| Quality Report | `quality_report` | 欠損率や row count などの品質メトリクスを出す |
+
+#### スキーマ（3）
+
+| Node | step type | 用途 |
+| --- | --- | --- |
+| Schema Mapping | `schema_mapping` | source column を target schema へ対応付ける |
+| Schema Completion | `schema_completion` | 不足列を固定値や他列から補完する |
+| Schema Inference | `schema_inference` | サンプル行から schema 候補を推定する |
+
+`Clean`、`Normalize`、`Validate` は処理内容としてはデータ整形に近いですが、Block Library 上のカテゴリは `品質` です。構造化データ中心の graph では `変換` カテゴリの `Transform` や `Join` と組み合わせて使います。
+
+各 node の詳細（Mermaid 図、Config 一覧、ユースケース 3 例、トラブルシュート）は [`docs/data-pipeline/README.md`](data-pipeline/README.md) のノードリファレンスを参照してください。`step_type` ごとに 1 ファイル（計 37 件）です。
+
+| step type | ドキュメント |
+| --- | --- |
+| `input` | [input.md](data-pipeline/input.md) |
+| `output` | [output.md](data-pipeline/output.md) |
+| `extract_text` | [extract_text.md](data-pipeline/extract_text.md) |
+| `json_extract` | [json_extract.md](data-pipeline/json_extract.md) |
+| `excel_extract` | [excel_extract.md](data-pipeline/excel_extract.md) |
+| `classify_document` | [classify_document.md](data-pipeline/classify_document.md) |
+| `extract_fields` | [extract_fields.md](data-pipeline/extract_fields.md) |
+| `llm_extract_fields` | [llm_extract_fields.md](data-pipeline/llm_extract_fields.md) |
+| `extract_table` | [extract_table.md](data-pipeline/extract_table.md) |
+| `product_extraction` | [product_extraction.md](data-pipeline/product_extraction.md) |
+| `profile` | [profile.md](data-pipeline/profile.md) |
+| `union` | [union.md](data-pipeline/union.md) |
+| `join` | [join.md](data-pipeline/join.md) |
+| `enrich_join` | [enrich_join.md](data-pipeline/enrich_join.md) |
+| `entity_resolution` | [entity_resolution.md](data-pipeline/entity_resolution.md) |
+| `unit_conversion` | [unit_conversion.md](data-pipeline/unit_conversion.md) |
+| `relationship_extraction` | [relationship_extraction.md](data-pipeline/relationship_extraction.md) |
+| `transform` | [transform.md](data-pipeline/transform.md) |
+| `partition_filter` | [partition_filter.md](data-pipeline/partition_filter.md) |
+| `watermark_filter` | [watermark_filter.md](data-pipeline/watermark_filter.md) |
+| `snapshot_scd2` | [snapshot_scd2.md](data-pipeline/snapshot_scd2.md) |
+| `detect_language_encoding` | [detect_language_encoding.md](data-pipeline/detect_language_encoding.md) |
+| `clean` | [clean.md](data-pipeline/clean.md) |
+| `canonicalize` | [canonicalize.md](data-pipeline/canonicalize.md) |
+| `redact_pii` | [redact_pii.md](data-pipeline/redact_pii.md) |
+| `deduplicate` | [deduplicate.md](data-pipeline/deduplicate.md) |
+| `normalize` | [normalize.md](data-pipeline/normalize.md) |
+| `validate` | [validate.md](data-pipeline/validate.md) |
+| `confidence_gate` | [confidence_gate.md](data-pipeline/confidence_gate.md) |
+| `quarantine` | [quarantine.md](data-pipeline/quarantine.md) |
+| `route_by_condition` | [route_by_condition.md](data-pipeline/route_by_condition.md) |
+| `human_review` | [human_review.md](data-pipeline/human_review.md) |
+| `sample_compare` | [sample_compare.md](data-pipeline/sample_compare.md) |
+| `quality_report` | [quality_report.md](data-pipeline/quality_report.md) |
+| `schema_mapping` | [schema_mapping.md](data-pipeline/schema_mapping.md) |
+| `schema_completion` | [schema_completion.md](data-pipeline/schema_completion.md) |
+| `schema_inference` | [schema_inference.md](data-pipeline/schema_inference.md) |
+
+再生成する場合は `python3 scripts/generate_data_pipeline_node_docs.py` を実行します。
 
 node を追加すると、選択中 node の近くに配置されます。配置が見づらい場合は canvas control の `Auto arrange` を押すと、DAG の向きに沿って自動整列します。
 
@@ -345,6 +430,29 @@ JSON 例:
 
 OCR や外部処理を含む graph は、通常の軽量 Preview ではなく `Draft Run Preview` として一時データを materialize する場合があります。画面に Draft Run Preview の notice が表示されたら、通常 Preview より処理が重い前提で実行してください。
 
+### JSON Extract
+
+上流行の JSON 文字列列をパースし、JSON path でネスト値を列として展開します。API レスポンスや `Extract Text` 後の structured payload を flatten したい場合に使います。
+
+主な config:
+
+| 項目 | 説明 |
+| --- | --- |
+| `sourceColumn` | JSON 文字列を持つ列 |
+| `fields` | 出力列名と JSON path の対応 |
+
+### Excel Extract
+
+上流行が参照する Drive Excel ファイルを読み取り、指定シートまたは範囲を行として materialize します。`sourceColumn` に file 参照列がある前提で、スプレッドシートを pipeline 行へ展開します。
+
+主な config:
+
+| 項目 | 説明 |
+| --- | --- |
+| `sourceColumn` | Excel ファイル参照列 |
+| `sheetName` | 読み取るシート名。省略時は先頭シート |
+| `range` | 任意のセル範囲 |
+
 ### Classify Document
 
 OCR text や抽出済み text を使って文書種別を分類します。キーワードや正規表現で `invoice`、`purchase_order`、`contract` などの label を付けたい場合に使います。
@@ -402,6 +510,18 @@ JSON 例:
 }
 ```
 
+### LLM Field Extraction
+
+ローカル LLM を使って設定した field を抽出し、証跡 JSON と型・enum・必須項目の検証から field ごとの confidence を付与します。`Extract Fields` の rule based 抽出では拾いにくい可変レイアウト向けです。テナントで構造化抽出モデルが有効である必要があります。
+
+主な config:
+
+| 項目 | 説明 |
+| --- | --- |
+| `fields` | 抽出 field の name、type、description、enum、required |
+| `textColumn` | 入力テキスト列 |
+| `outputMode` | columns と JSON の出力形式 |
+
 ### Extract Table
 
 text 内の表形式データを行データに変換します。まずは CSV のような区切り文字形式や、OCR 結果から得られる繰り返し行を構造化する用途で使います。
@@ -415,6 +535,17 @@ JSON 例:
   "headerRow": false
 }
 ```
+
+### Product Extraction
+
+Drive の商品抽出結果を読み取り、商品フィールド、信頼度、証跡 JSON を pipeline 行として展開します。カタログ画像や帳票から得た商品候補を後段の `Confidence Gate` や `Human Review` に渡す用途向けです。
+
+主な config:
+
+| 項目 | 説明 |
+| --- | --- |
+| `fileColumn` | 対象 file を識別する列 |
+| `includeEvidence` | 証跡 JSON を出力するか |
 
 ### Deduplicate
 
@@ -595,6 +726,14 @@ JSON 例:
 }
 ```
 
+### Quarantine
+
+低品質または低信頼の行を通常の downstream から分離します。`statusColumn` で行を絞り込み、レビュー候補と通過行を別 output へ書き分けやすくします。
+
+### Route By Condition
+
+ルールを順番に評価し、ルートキー列を付与します。`mode=annotate` では全行を保持し、`mode=filter_route` では選択したルートだけを後続へ渡します。文書種別や gate 結果ごとに branch を分けたい場合に使います。
+
 ### Human Review
 
 レビューが必要な行に status、queue、reason を付けます。永続的な review queue を作成する node ではなく、後続の Work table や BI / 運用画面でレビュー対象を分けるための注釈 node として扱います。
@@ -762,6 +901,18 @@ JSON 例:
 }
 ```
 
+### Union
+
+2 本以上の upstream 分岐を列名ベースで `UNION ALL` します。不足列は空値で補完されます。任意の `sourceLabelColumn` を設定すると、どの upstream から来た行かを保持できます。
+
+JSON 例:
+
+```json
+{
+  "sourceLabelColumn": "source_branch"
+}
+```
+
 ### Entity Resolution
 
 抽出済みの文字列を inline 辞書へ照合し、標準 entity や候補を付与します。取引先名、部署名、商品名などの揺れを辞書ベースで寄せたい場合に使います。
@@ -904,6 +1055,26 @@ JSON 例:
   ]
 }
 ```
+
+### Partition Filter
+
+固定の開始 / 終了範囲と任意のパーティションキーで行を絞り込みます。プレビューや backfill で 1 処理窓だけを対象にしたい場合に使います。
+
+主な config:
+
+| 項目 | 説明 |
+| --- | --- |
+| `dateColumn` | 日付列 |
+| `start` / `end` | 含む範囲の開始・終了 |
+| `partitionKey` / `partitionValue` | 任意のパーティション条件 |
+
+### Watermark Filter
+
+ウォーターマーク列より新しい行だけを残します。`watermarkValue` を固定指定するか、前回成功 run に保存された `nextWatermarkValue` を参照できます。増分取り込み pipeline で使います。
+
+### SCD2 Snapshot
+
+一意キーと更新時刻列から SCD Type 2 向けの `valid_from`、`valid_to`、`is_current`、`change_hash` を付与します。履歴管理用の dimension 行を作る用途向けです。
 
 ### Output
 
@@ -1327,7 +1498,7 @@ validation の主な目的は、DAG として実行可能な形か、そして b
 - すべての node がいずれかの output に到達可能であること。
 - input 以外の node に upstream edge があること。
 
-加えて、SQL compile 時には v1 runtime の制約として、通常の処理 node は upstream edge がちょうど 1 つである必要があります。複数 upstream の DAG merge は v1 では任意には扱いません。Join は `enrich_join` node の config で右側 source を指定する方式です。
+加えて、SQL compile 時には v1 runtime の制約として、通常の処理 node は upstream edge がちょうど 1 つである必要があります。複数 upstream を直接受け取れるのは `join`（2 本）と `union`（2 本以上）です。別 Dataset / Work table を右側に足す場合は `enrich_join` の config で右側 source を指定します。
 
 ### Version の保存と publish
 
@@ -1403,37 +1574,52 @@ LIMIT 100
 
 ### Node ごとの compile
 
-各 node は次のように SQL へ変換されます。
+v1 では graph に応じて次の 2 系統で実行されます。
 
-| node | compile 内容 |
-| --- | --- |
-| `input` | Dataset または managed Work table の ClickHouse table を `SELECT *` |
-| `profile` | v1 では passthrough |
-| `extract_text` | Drive OCR を使い、file / page / text / confidence などを一時 table に materialize |
-| `classify_document` | keyword / regex rule から document type と confidence を付与 |
-| `extract_fields` | pattern rule から field column、evidence JSON、confidence を付与 |
-| `extract_table` | text row を構造化 row へ変換 |
-| `confidence_gate` | confidence 列から status を注釈、または低 confidence 行を filter |
-| `deduplicate` | key column から duplicate group / status を付与、または代表行を残す |
-| `canonicalize` | string operation と mapping で標準化列を作成 |
-| `redact_pii` | PII / secret-like pattern を mask した列を作成 |
-| `detect_language_encoding` | language、mojibake score、normalized text などを付与 |
-| `schema_inference` | sample から schema suggestion JSON を付与 |
-| `entity_resolution` | inline dictionary と照合して entity 候補 JSON を付与 |
-| `unit_conversion` | 固定換算率で標準単位列を作成 |
-| `relationship_extraction` | regex capture から relationship JSON を付与 |
-| `clean` | NULL 除外、NULL 補完、NULL 化、clamp、制御文字除去、dedupe を `SELECT` / `WHERE` / window function に変換 |
-| `normalize` | trim、lower / upper、space 正規化、記号除去、decimal / date 変換、round、scale、値 mapping を expression に変換 |
-| `validate` | v1 では passthrough。将来の品質検査 metadata 用の config を保存 |
-| `schema_mapping` | mapping に従って target column だけを `SELECT expr AS target` |
-| `schema_completion` | literal、copy_column、coalesce、concat などで新しい列を追加 |
-| `join` | 2 つの upstream CTE を key 条件で join |
-| `enrich_join` | 右側 Dataset / Work table を解決し、left join して指定列を追加 |
-| `transform` | select / drop / rename / filter / sort / aggregate を SQL に変換 |
-| `human_review` | review status / queue / reason を注釈列として付与 |
-| `sample_compare` | before / after 列の差分 JSON と変更数を付与 |
-| `quality_report` | 欠損率や summary metrics を JSON として付与 |
-| `output` | v1 では passthrough。Run 時の出力 table 設定として使う |
+- **SQL compiler**（`data_pipeline_compile.go`）: 構造化系 node を ClickHouse CTE に変換する。
+- **Hybrid executor**（`data_pipeline_unstructured.go`）: Drive file input または非構造化 step を含む graph で、OCR / 抽出 / 品質注釈などを materialize する。
+
+catalog に存在する step type はすべて graph validation で許可されますが、path によっては SQL のみ、hybrid のみ、または両方で処理されます。下表は主な変換先です。
+
+| step type | 主な実行経路 | compile / materialize 内容 |
+| --- | --- | --- |
+| `input` | SQL / hybrid | Dataset、managed Work table、または Drive file source を読み込む |
+| `profile` | SQL / hybrid | v1 では passthrough |
+| `extract_text` | hybrid | Drive OCR で file / page / text / confidence などを一時 table に materialize |
+| `json_extract` | hybrid | 上流行 JSON 文字列をパースし、path で列を展開する |
+| `excel_extract` | hybrid | Drive Excel を読み取り、シート / 範囲を行として materialize |
+| `classify_document` | hybrid | keyword / regex rule から document type と confidence を付与 |
+| `extract_fields` | hybrid | pattern rule から field column、evidence JSON、confidence を付与 |
+| `llm_extract_fields` | hybrid | ローカル LLM と証跡検証から field column を付与 |
+| `extract_table` | hybrid | text row を構造化 row へ変換 |
+| `product_extraction` | hybrid | Drive 商品抽出 item を信頼度付き行へ展開 |
+| `detect_language_encoding` | hybrid | language、mojibake score、normalized text などを付与 |
+| `clean` | SQL | NULL 除外、NULL 補完、NULL 化、clamp、制御文字除去、dedupe を `SELECT` / `WHERE` / window function に変換 |
+| `canonicalize` | hybrid | string operation と mapping で標準化列を作成 |
+| `redact_pii` | hybrid | PII / secret-like pattern を mask した列を作成 |
+| `deduplicate` | hybrid | key column から duplicate group / status を付与、または代表行を残す |
+| `normalize` | SQL | trim、lower / upper、space 正規化、記号除去、decimal / date 変換、round、scale、値 mapping を expression に変換 |
+| `validate` | SQL / hybrid | v1 では passthrough。将来の品質検査 metadata 用の config を保存 |
+| `schema_mapping` | SQL | mapping に従って target column だけを `SELECT expr AS target` |
+| `schema_completion` | SQL | literal、copy_column、coalesce、concat などで新しい列を追加 |
+| `schema_inference` | hybrid | sample から schema suggestion JSON を付与 |
+| `union` | SQL | 2 本以上の upstream CTE を列名ベースで `UNION ALL` |
+| `join` | SQL | 2 つの upstream CTE を key 条件で join |
+| `enrich_join` | SQL | 右側 Dataset / Work table を解決し、left join して指定列を追加 |
+| `entity_resolution` | hybrid | inline dictionary と照合して entity 候補 JSON を付与 |
+| `unit_conversion` | hybrid | 固定換算率で標準単位列を作成 |
+| `relationship_extraction` | hybrid | regex capture から relationship JSON を付与 |
+| `transform` | SQL | select / drop / rename / filter / sort / aggregate を SQL に変換 |
+| `partition_filter` | SQL | 日付 / パーティション範囲で `WHERE` を追加 |
+| `watermark_filter` | SQL | watermark 列で増分行だけを残す |
+| `snapshot_scd2` | SQL | キーと更新時刻から valid_from / valid_to / is_current を付与 |
+| `confidence_gate` | hybrid | confidence 列から status を注釈、または低 confidence 行を filter |
+| `quarantine` | hybrid | ステータス列で行を分離し、レビュー候補と通過行を分ける |
+| `route_by_condition` | SQL / hybrid | ルール評価で route key を付与、または選択ルートだけを残す |
+| `human_review` | hybrid | review status / queue / reason を注釈列として付与 |
+| `sample_compare` | hybrid | before / after 列の差分 JSON と変更数を付与 |
+| `quality_report` | hybrid | 欠損率や summary metrics を JSON として付与 |
+| `output` | SQL / hybrid | v1 では passthrough。Run 時の出力 table 設定として使う |
 
 column の存在確認は upstream columns を使って行われます。例えば Schema Mapping で `customer_id` を `id` に変えた後、後続 node で `customer_id` を参照すると `unknown column` になります。
 

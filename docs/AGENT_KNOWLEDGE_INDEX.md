@@ -210,6 +210,8 @@ git diff --cached --check
 
 読む docs:
 
+- `docs/data-pipeline/README.md`（全 37 step type のノード別リファレンス索引。各 `{step_type}.md` にユースケース 3 例）
+- `docs/data-pipeline-manual.md`（利用者向け操作マニュアル）
 - `docs/DATA_PIPELINE_M03_UI_COLUMN_INFERENCE.md`
 - `docs/DATA_PIPELINE_M03_VALIDATION_ENDPOINT_PLAN.md`
 - `docs/DATA_PIPELINE_M01_M03_RETROSPECTIVE_2026-05-16.md`
@@ -238,6 +240,7 @@ git diff --check
 - 新しい node / 出力列を追加したら、runtime 出力、validation endpoint、Inspector fallback、smoke を同時に確認する。
 - `TestInferOutputSchemasCoversEveryCatalogStep` は `dataPipelineStepCatalog` の全 step type が backend `inferOutputSchemas` で non-empty schema を返すことを確認する。step 追加時にこのテストが落ちた場合は、frontend fallback より先に backend schema 推論を更新する。
 - 保存済み Data Pipeline の missing-column warning は validation endpoint を正本にする。validation 未取得時は Inspector の local fallback warning を出さず、列候補生成の fallback だけを残す。
+- ノード別ドキュメントの再生成: `python3 scripts/generate_data_pipeline_node_docs.py`（catalog / `defaultConfig` / `messages.ts` から `docs/data-pipeline/*.md` を出力）
 
 ## SCD2 / Snapshot / Work table を触る場合
 
