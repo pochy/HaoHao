@@ -6,14 +6,15 @@ Draft Run Preview は、Drive OCR などの非構造化データ処理を含む�
 
 通常の構造化データ向けプレビューは SQL の `WITH` と `SELECT ... LIMIT` で完結できる。一方、Drive OCR を含むパイプラインは OCR 実行、抽出結果の保存、後続ノード向けの中間テーブル作成が必要になるため、従来の lightweight preview では扱えなかった。
 
-今回の変更では、Drive OCR パイプラインでもパイプライン Run や Work table を永続化せず、選択ノードまでの中間結果だけを一時テーブルとして作成し、結果返却後に削除する。
+今回の変更では、Drive OCR パイプラインでもパイプライン Run や Work table を永続化せず、選択ノードまでの中間結果だけを preview 用 table として materialize する。高コストな OCR / LLM / ClickHouse 処理を毎回繰り返さないように、同一 actor / graph / source / policy の preview では backend cache を使って node 単位の materialized table を再利用する。
 
 ## 目的
 
 - Drive OCR ノードを含むパイプラインでも、ブラウザ上で選択ノードの出力を確認できるようにする。
 - 「Run を実行しないと結果が見られない」状態を避け、パイプライン設計中の試行錯誤を短くする。
 - プレビュー用データを通常の Work table や本実行の中間テーブルと明確に区別する。
-- プレビュー結果はアドホックな一時データとして扱い、永続化しない。
+- プレビュー結果はアドホックな一時データとして扱い、Work table や Run 成果物としては永続化しない。
+- `3 -> 4 -> 5 -> 6` のような連続 preview で、前段の `llm_extract_fields` や OCR を再実行しない。
 
 ## 対象になるグラフ
 
@@ -42,9 +43,11 @@ Preview パネルの `Draft Run Preview` ボタンは残している。自動プ
 
 通常の構造化データプレビューでは、既存の auto preview 制御を維持している。LLM、API、外部連携などの手動プレビュー対象ノードは、従来どおり自動実行しない。Draft Run Preview 対象グラフだけは、選択ノードごとの出力確認を優先して自動実行する。
 
-Preview パネルには、選択ノードまで一時データを materialize し、結果返却後に削除する旨を表示する。OCR キャッシュは再利用または作成される場合がある。
+Preview パネルには、選択ノードまで preview 用データを materialize する旨を表示する。OCR キャッシュと backend hybrid preview cache は再利用または作成される場合がある。
 
 同じ graph signature と同じ node ID の preview 結果は frontend store でキャッシュする。グラフ構造やノード設定が変わらない限り、同じノードを再選択しても不要な preview API 呼び出しは行わない。
+
+ただし、frontend cache は同一 browser store 内の同一 node にしか効かない。`3. llm_extract_fields` を preview 後に `4. confidence_gate` を preview するような cross-node reuse は backend cache が担う。別タブ、別ユーザー、直接 API call でも LLM / ClickHouse の二重実行を避けるため、expensive preview reuse は backend の責務とする。
 
 ## API
 
@@ -91,14 +94,66 @@ previewGraph
 `previewHybridGraph` は次の順で動く。
 
 1. actor user と limit を検証する。
-2. `runKey = "preview:" + uuid` を作る。
-3. `executeHybridGraph` を選択ノード ID 付きで呼ぶ。
-4. 選択ノードまでの各ノードを ClickHouse の一時テーブルへ materialize する。
-5. 選択ノードの materialized relation に対して `SELECT * ... LIMIT n` を実行する。
-6. 行とカラムを `DataPipelinePreview` として返す。
-7. `defer` で preview 用一時テーブルを削除する。
+2. full graph、tenant、actor、Drive source file fingerprint、OCR / LLM policy hash から preview cache key を作る。
+3. tenant 単位の advisory lock 内で backend cache を確認する。
+4. cache hit した node は既存の ClickHouse table を relation として再利用する。
+5. cache miss した node だけを ClickHouse の preview table へ materialize する。
+6. 選択ノードの materialized relation に対して `SELECT * ... LIMIT n` を実行する。
+7. 行とカラムを `DataPipelinePreview` として返す。
 
 本実行の `executeHybridRun` とは違い、Dataset Work table の作成、Run 成果物としての保存、最終 output table の永続化は行わない。
+
+## Hybrid Preview Cache
+
+Hybrid Preview Cache は、LLM / OCR / ClickHouse materialize の重複実行を避けるための backend cache。
+
+cache key は次の要素から作る。
+
+- tenant ID
+- actor user ID
+- full graph
+- Drive source file public ID と content fingerprint
+- Drive OCR / structured extraction policy hash
+
+selected node までの subgraph ではなく full graph を使う。これにより、`6. output` を preview 済みなら `4. confidence_gate` を後から preview しても同じ cache に当たり、`4` の table を即時返せる。
+
+cache は node 単位で保持する。
+
+```text
+Preview 3:
+  input, extract_text, llm_extract_fields を materialize して cache
+
+Preview 4:
+  input, extract_text, llm_extract_fields を reuse
+  confidence_gate だけ materialize して cache
+
+Preview 5:
+  confidence_gate まで reuse
+  human_review だけ materialize して cache
+
+Preview 6:
+  human_review まで reuse
+  output だけ materialize して cache
+
+Preview 4 after Preview 6:
+  cached confidence_gate table を SELECT して返す
+```
+
+cache TTL は 30 分。使用時に期限を延長する。期限切れ entry は metadata から削除し、対応する `__dp_preview_...` table も cleanup 対象にする。
+
+cache は actor 単位で隔離する。tenant 全体共有にすると、ユーザー権限や draft graph 編集状態をまたいで preview 結果が混ざるため採用しない。
+
+## 実行制御
+
+Data Pipeline run と hybrid preview は、同一 tenant で同時に ClickHouse / LLM runtime へ突入させない。`HandleRunRequested` と preview execution は、どちらも tenant-scoped Postgres advisory lock を使って順番待ちする。
+
+この制御は frontend の pending state だけでは代替できない。別タブ、複数ユーザー、直接 API call、outbox worker が同時に走るため、backend 側で直列化する必要がある。
+
+期待挙動:
+
+- cold cache で `3` と `4` を同時 preview した場合、片方が LLM を実行し、もう片方は待った後に cache を使う。
+- `3 -> 4 -> 5 -> 6` の順で preview した場合、LLM 呼び出しは原則 1 回だけ。
+- `6 -> 4` のように戻る場合も、`4` は cached table を SELECT して返す。
 
 ## 一時テーブルの命名
 
@@ -196,13 +251,13 @@ session temporary table の最大の利点は、session 終了時に自動削除
 
 ## 削除方針
 
-Preview 用の materialized table は `previewHybridGraph` の `defer` で削除する。
+Preview 用の materialized table は、cache を使わない場合は `previewHybridGraph` の `defer` で削除する。cache を使う場合は TTL まで保持し、後続 preview で再利用する。
 
 削除処理は `dropHybridTables` に集約している。対象 tenant の work database を開き、`DROP TABLE IF EXISTS` で preview 実行中に作成されたテーブルを削除する。
 
 選択ノードが存在しない場合や materialize 途中でエラーになった場合も、`executeHybridGraph` 側で作成済みテーブルを削除する。
 
-ただし、プロセス異常終了や ClickHouse 接続断など、`defer` が完走できない障害では一時テーブルが残る可能性がある。その場合は `__dp_preview_%` の prefix で残存確認し、手動削除または将来の cleanup job で回収する。
+ただし、プロセス異常終了や ClickHouse 接続断など、`defer` や TTL cleanup が完走できない障害では preview table が残る可能性がある。その場合は `__dp_preview_%` の prefix で残存確認し、手動削除または将来の cleanup job で回収する。
 
 ## OCR キャッシュ
 

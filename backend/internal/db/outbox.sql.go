@@ -22,23 +22,26 @@ SET
 WHERE id IN (
     SELECT id
     FROM outbox_events
-    WHERE status IN ('pending', 'failed')
-      AND available_at <= now()
+    WHERE (
+        (status IN ('pending', 'failed') AND available_at <= now())
+        OR (status = 'processing' AND outbox_events.locked_at < $2)
+      )
       AND attempts < max_attempts
     ORDER BY available_at, id
-    LIMIT $2
+    LIMIT $3
     FOR UPDATE SKIP LOCKED
 )
 RETURNING id, public_id, tenant_id, aggregate_type, aggregate_id, event_type, payload, status, attempts, max_attempts, available_at, locked_at, locked_by, last_error, created_at, updated_at, processed_at
 `
 
 type ClaimOutboxEventsParams struct {
-	WorkerID  pgtype.Text `json:"worker_id"`
-	BatchSize int32       `json:"batch_size"`
+	WorkerID          pgtype.Text        `json:"worker_id"`
+	StaleLockedBefore pgtype.Timestamptz `json:"stale_locked_before"`
+	BatchSize         int32              `json:"batch_size"`
 }
 
 func (q *Queries) ClaimOutboxEvents(ctx context.Context, arg ClaimOutboxEventsParams) ([]OutboxEvent, error) {
-	rows, err := q.db.Query(ctx, claimOutboxEvents, arg.WorkerID, arg.BatchSize)
+	rows, err := q.db.Query(ctx, claimOutboxEvents, arg.WorkerID, arg.StaleLockedBefore, arg.BatchSize)
 	if err != nil {
 		return nil, err
 	}

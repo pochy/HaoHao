@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -35,6 +36,188 @@ type dataPipelineHybridResult struct {
 	Compiled dataPipelineCompiledSelect
 	Tables   []string
 	Nodes    map[string]dataPipelineRunNodeResult
+}
+
+type dataPipelinePreviewCache struct {
+	mu      sync.Mutex
+	ttl     time.Duration
+	entries map[string]*dataPipelinePreviewCacheEntry
+}
+
+type dataPipelinePreviewCacheEntry struct {
+	Nodes     map[string]dataPipelinePreviewCacheNode
+	ExpiresAt time.Time
+}
+
+type dataPipelinePreviewCacheNode struct {
+	Relation dataPipelineMaterializedRelation
+	RowCount int64
+	Metadata map[string]any
+}
+
+type dataPipelinePreviewCacheSession struct {
+	cache *dataPipelinePreviewCache
+	key   string
+	now   time.Time
+}
+
+func newDataPipelinePreviewCache(ttl time.Duration) *dataPipelinePreviewCache {
+	if ttl <= 0 {
+		ttl = 30 * time.Minute
+	}
+	return &dataPipelinePreviewCache{
+		ttl:     ttl,
+		entries: make(map[string]*dataPipelinePreviewCacheEntry),
+	}
+}
+
+func (c *dataPipelinePreviewCache) begin(key string) *dataPipelinePreviewCacheSession {
+	if c == nil || strings.TrimSpace(key) == "" {
+		return nil
+	}
+	return &dataPipelinePreviewCacheSession{cache: c, key: key, now: time.Now()}
+}
+
+func (c *dataPipelinePreviewCache) expire(now time.Time) []string {
+	if c == nil {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var tables []string
+	for key, entry := range c.entries {
+		if entry == nil || !entry.ExpiresAt.After(now) {
+			for _, node := range entry.Nodes {
+				if node.Relation.Table != "" {
+					tables = append(tables, node.Relation.Table)
+				}
+			}
+			delete(c.entries, key)
+		}
+	}
+	return tables
+}
+
+func (s *dataPipelinePreviewCacheSession) get(nodeID string) (dataPipelinePreviewCacheNode, bool) {
+	if s == nil || s.cache == nil {
+		return dataPipelinePreviewCacheNode{}, false
+	}
+	s.cache.mu.Lock()
+	defer s.cache.mu.Unlock()
+	entry := s.cache.entries[s.key]
+	if entry == nil || !entry.ExpiresAt.After(s.now) {
+		return dataPipelinePreviewCacheNode{}, false
+	}
+	node, ok := entry.Nodes[nodeID]
+	if ok {
+		entry.ExpiresAt = s.now.Add(s.cache.ttl)
+	}
+	return node, ok
+}
+
+func (s *dataPipelinePreviewCacheSession) put(nodeID string, relation dataPipelineMaterializedRelation, rowCount int64, metadata map[string]any) {
+	if s == nil || s.cache == nil || nodeID == "" || relation.Table == "" {
+		return
+	}
+	s.cache.mu.Lock()
+	defer s.cache.mu.Unlock()
+	entry := s.cache.entries[s.key]
+	if entry == nil || !entry.ExpiresAt.After(s.now) {
+		entry = &dataPipelinePreviewCacheEntry{Nodes: make(map[string]dataPipelinePreviewCacheNode)}
+		s.cache.entries[s.key] = entry
+	}
+	entry.ExpiresAt = s.now.Add(s.cache.ttl)
+	entry.Nodes[nodeID] = dataPipelinePreviewCacheNode{Relation: relation, RowCount: rowCount, Metadata: cloneDataPipelineMetadata(metadata)}
+}
+
+func (s *dataPipelinePreviewCacheSession) remove(nodeID string) {
+	if s == nil || s.cache == nil {
+		return
+	}
+	s.cache.mu.Lock()
+	defer s.cache.mu.Unlock()
+	if entry := s.cache.entries[s.key]; entry != nil {
+		delete(entry.Nodes, nodeID)
+	}
+}
+
+func cloneDataPipelineMetadata(metadata map[string]any) map[string]any {
+	if metadata == nil {
+		return nil
+	}
+	payload, err := json.Marshal(metadata)
+	if err != nil {
+		return metadata
+	}
+	var cloned map[string]any
+	if err := json.Unmarshal(payload, &cloned); err != nil {
+		return metadata
+	}
+	return cloned
+}
+
+func (s *DataPipelineService) dataPipelinePreviewCacheKey(ctx context.Context, tenantID, actorUserID int64, graph DataPipelineGraph) string {
+	payload := map[string]any{
+		"tenantID":    tenantID,
+		"actorUserID": actorUserID,
+		"graph":       graph,
+	}
+	if s != nil && s.tenantSettings != nil {
+		if policy, err := s.tenantSettings.GetDrivePolicy(ctx, tenantID); err == nil {
+			payload["ocrPolicyHash"] = driveOCRPipelineConfigHash(policy.OCR)
+		}
+	}
+	if sourceFiles := s.dataPipelinePreviewSourceFileFingerprints(ctx, tenantID, graph); len(sourceFiles) > 0 {
+		payload["sourceFiles"] = sourceFiles
+	}
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		return shortHash(fmt.Sprintf("%d:%d:%v", tenantID, actorUserID, graph))
+	}
+	return shortHash(string(encoded))
+}
+
+func (s *DataPipelineService) dataPipelinePreviewSourceFileFingerprints(ctx context.Context, tenantID int64, graph DataPipelineGraph) []string {
+	if s == nil || s.queries == nil {
+		return nil
+	}
+	seen := map[string]struct{}{}
+	var items []string
+	for _, node := range graph.Nodes {
+		if node.Data.StepType != DataPipelineStepInput || dataPipelineString(node.Data.Config, "sourceKind") != dataPipelineDriveFileSource {
+			continue
+		}
+		for _, publicID := range dataPipelineStringSlice(node.Data.Config, "filePublicIds") {
+			publicID = strings.TrimSpace(publicID)
+			if publicID == "" {
+				continue
+			}
+			if _, ok := seen[publicID]; ok {
+				continue
+			}
+			seen[publicID] = struct{}{}
+			parsed, err := uuid.Parse(publicID)
+			if err != nil {
+				items = append(items, publicID+":invalid")
+				continue
+			}
+			row, err := s.queries.GetDriveFileByPublicIDForTenant(ctx, db.GetDriveFileByPublicIDForTenantParams{TenantID: tenantID, PublicID: parsed})
+			if err != nil {
+				items = append(items, publicID+":missing")
+				continue
+			}
+			revision := strings.TrimSpace(row.Sha256Hex)
+			if revision == "" && row.ContentSha256.Valid {
+				revision = strings.TrimSpace(row.ContentSha256.String)
+			}
+			if revision == "" && row.Etag.Valid {
+				revision = strings.TrimSpace(row.Etag.String)
+			}
+			items = append(items, publicID+":"+revision)
+		}
+	}
+	sort.Strings(items)
+	return items
 }
 
 func dataPipelineGraphNeedsHybrid(graph DataPipelineGraph) bool {
@@ -101,7 +284,7 @@ func (s *DataPipelineService) executeHybridRun(ctx context.Context, tenantID int
 	outputs := dataPipelineOutputNodes(graph)
 	results := make([]dataPipelineRunOutputResult, 0, len(outputs))
 	for _, outputNode := range outputs {
-		hybrid, err := s.executeHybridGraph(ctx, tenantID, graph, run.PublicID.String()+":"+outputNode.ID, actorUserID, outputNode.ID, "data_pipeline")
+		hybrid, err := s.executeHybridGraph(ctx, tenantID, graph, run.PublicID.String()+":"+outputNode.ID, actorUserID, outputNode.ID, "data_pipeline", nil)
 		result := dataPipelineRunOutputResult{Node: outputNode, Compiled: hybrid.Compiled, Err: err, NodeResults: hybrid.Nodes}
 		if err == nil {
 			targetTable := dataPipelineOutputTableName(outputNode, run)
@@ -147,18 +330,29 @@ func (s *DataPipelineService) executeHybridRun(ctx context.Context, tenantID int
 	return results, nil
 }
 
-func (s *DataPipelineService) previewHybridGraph(ctx context.Context, tenantID, actorUserID int64, graph DataPipelineGraph, nodeID string, limit int32) (DataPipelinePreview, error) {
+func (s *DataPipelineService) previewHybridGraph(ctx context.Context, tenantID, actorUserID int64, graph DataPipelineGraph, cacheGraph DataPipelineGraph, nodeID string, limit int32) (DataPipelinePreview, error) {
 	if actorUserID <= 0 {
 		return DataPipelinePreview{}, fmt.Errorf("%w: data pipeline OCR preview requires an actor user", ErrInvalidDataPipelineGraph)
 	}
 	if limit <= 0 || limit > datasetPreviewRowLimit {
 		limit = 100
 	}
-	result, err := s.executeHybridGraph(ctx, tenantID, graph, "preview:"+uuid.NewString(), actorUserID, nodeID, "data_pipeline_preview")
+	cacheKey := s.dataPipelinePreviewCacheKey(ctx, tenantID, actorUserID, cacheGraph)
+	cacheSession := s.previewCache.begin(cacheKey)
+	runKey := "preview:" + uuid.NewString()
+	if cacheSession != nil {
+		runKey = "preview:" + shortHash(cacheKey)
+		for _, table := range s.previewCache.expire(time.Now()) {
+			s.dropHybridTables(ctx, tenantID, []string{table})
+		}
+	}
+	result, err := s.executeHybridGraph(ctx, tenantID, graph, runKey, actorUserID, nodeID, "data_pipeline_preview", cacheSession)
 	if err != nil {
 		return DataPipelinePreview{}, err
 	}
-	defer s.dropHybridTables(context.Background(), tenantID, result.Tables)
+	if cacheSession == nil {
+		defer s.dropHybridTables(context.Background(), tenantID, result.Tables)
+	}
 	if err := s.datasets.ensureTenantSandbox(ctx, tenantID); err != nil {
 		return DataPipelinePreview{}, err
 	}
@@ -201,7 +395,7 @@ func (s *DataPipelineService) dropHybridTables(ctx context.Context, tenantID int
 	}
 }
 
-func (s *DataPipelineService) executeHybridGraph(ctx context.Context, tenantID int64, graph DataPipelineGraph, runKey string, actorUserID int64, selectedNodeID, ocrReason string) (dataPipelineHybridResult, error) {
+func (s *DataPipelineService) executeHybridGraph(ctx context.Context, tenantID int64, graph DataPipelineGraph, runKey string, actorUserID int64, selectedNodeID, ocrReason string, cacheSession *dataPipelinePreviewCacheSession) (dataPipelineHybridResult, error) {
 	if s == nil || s.datasets == nil {
 		return dataPipelineHybridResult{}, fmt.Errorf("data pipeline service is not configured")
 	}
@@ -228,21 +422,36 @@ func (s *DataPipelineService) executeHybridGraph(ctx context.Context, tenantID i
 	queryCtx := clickhouse.Context(ctx, clickhouse.WithSettings(s.datasets.exportQuerySettings()))
 	for _, node := range order {
 		table := prefix + "_" + dataPipelineCTEName(node.ID)
-		_ = conn.Exec(queryCtx, fmt.Sprintf("DROP TABLE IF EXISTS %s.%s", quoteCHIdent(database), quoteCHIdent(table)))
-		relation, err := s.materializeHybridNode(ctx, conn, database, table, node, relations, compiler, tenantID, actorUserID, ocrReason)
-		if err != nil {
-			for _, cleanup := range tables {
-				_ = conn.Exec(queryCtx, fmt.Sprintf("DROP TABLE IF EXISTS %s.%s", quoteCHIdent(database), quoteCHIdent(cleanup)))
+		var relation dataPipelineMaterializedRelation
+		var rowCount int64
+		var queryStats map[string]any
+		cached := false
+		if cachedNode, ok := cacheSession.get(node.ID); ok {
+			relation = cachedNode.Relation
+			rowCount, queryStats, err = countHybridRelationRowsWithStats(ctx, conn, relation, dataPipelineQueryID(runKey, node.ID, "count"))
+			if err == nil {
+				cached = true
+			} else {
+				cacheSession.remove(node.ID)
 			}
-			return dataPipelineHybridResult{}, err
 		}
-		rowCount, queryStats, err := countHybridRelationRowsWithStats(ctx, conn, relation, dataPipelineQueryID(runKey, node.ID, "count"))
-		if err != nil {
+		if !cached {
 			_ = conn.Exec(queryCtx, fmt.Sprintf("DROP TABLE IF EXISTS %s.%s", quoteCHIdent(database), quoteCHIdent(table)))
-			for _, cleanup := range tables {
-				_ = conn.Exec(queryCtx, fmt.Sprintf("DROP TABLE IF EXISTS %s.%s", quoteCHIdent(database), quoteCHIdent(cleanup)))
+			relation, err = s.materializeHybridNode(ctx, conn, database, table, node, relations, compiler, tenantID, actorUserID, ocrReason)
+			if err != nil {
+				for _, cleanup := range tables {
+					_ = conn.Exec(queryCtx, fmt.Sprintf("DROP TABLE IF EXISTS %s.%s", quoteCHIdent(database), quoteCHIdent(cleanup)))
+				}
+				return dataPipelineHybridResult{}, err
 			}
-			return dataPipelineHybridResult{}, err
+			rowCount, queryStats, err = countHybridRelationRowsWithStats(ctx, conn, relation, dataPipelineQueryID(runKey, node.ID, "count"))
+			if err != nil {
+				_ = conn.Exec(queryCtx, fmt.Sprintf("DROP TABLE IF EXISTS %s.%s", quoteCHIdent(database), quoteCHIdent(table)))
+				for _, cleanup := range tables {
+					_ = conn.Exec(queryCtx, fmt.Sprintf("DROP TABLE IF EXISTS %s.%s", quoteCHIdent(database), quoteCHIdent(cleanup)))
+				}
+				return dataPipelineHybridResult{}, err
+			}
 		}
 		metadata := relation.Metadata
 		if metadata == nil {
@@ -296,7 +505,11 @@ func (s *DataPipelineService) executeHybridGraph(ctx context.Context, tenantID i
 			ReviewItems: relation.ReviewItems,
 		}
 		relations[node.ID] = relation
-		tables = append(tables, table)
+		if cacheSession != nil {
+			cacheSession.put(node.ID, relation, rowCount, metadata)
+		} else {
+			tables = append(tables, table)
+		}
 		if selectedNodeID != "" && node.ID == selectedNodeID {
 			return dataPipelineHybridResult{
 				Relation: relation,

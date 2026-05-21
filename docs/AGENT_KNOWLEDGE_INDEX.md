@@ -22,6 +22,7 @@
 - `docs/DATA_PIPELINE_M01_M03_RETROSPECTIVE_2026-05-16.md`
 - `docs/LARGE_UPLOAD_STORAGE_SESSION_RETROSPECTIVE_2026-05-16.md`
 - `docs/DATA_PIPELINE_M01_M03_SESSION_HANDOFF.md`
+- `docs/SESSION_RETROSPECTIVE_2026-05-21_DRIVE_PIPELINE_LLM_PREVIEW.md`
 
 Data Pipeline docs の命名:
 
@@ -101,6 +102,8 @@ GOCACHE=/tmp/haohao-go-build ./scripts/gen.sh
 - `docs/DATA_PIPELINE_M01_M03_IMPLEMENTATION_PLAN.md`
 - `docs/DATA_PIPELINE_M01_M03_RETROSPECTIVE_2026-05-16.md`
 - `docs/DATA_PIPELINE_M03_VALIDATION_ENDPOINT_PLAN.md`
+- `docs/data-pipeline-draft-run-preview.md`
+- `docs/SESSION_RETROSPECTIVE_2026-05-21_DRIVE_PIPELINE_LLM_PREVIEW.md`
 
 見るコード:
 
@@ -127,6 +130,37 @@ make smoke-data-pipeline-suite
 - `data_pipeline_run_outputs.metadata` は output 成果物の summary。
 - ClickHouse の行データ列は後続 node が読む判定や注釈。
 - metadata と行データ列を混同しない。
+- Data Pipeline run と hybrid preview は、ClickHouse / LLM runtime へ同時突入させない。tenant 単位の advisory lock で順番待ちする。
+- hybrid preview は backend cache で前段 node の materialized table を再利用する。`3 -> 4 -> 5 -> 6` の preview で毎回 `llm_extract_fields` を再実行するのは不具合。
+- `outbox_events.status = processing` が古いまま残る場合は、stale reclaim 対象かを確認する。JOB は stuck せず再 claim されるべき。
+
+## Drive / OpenFGA / Tenant Admin を触る場合
+
+読む docs:
+
+- `docs/DRIVE_OPENFGA_PERMISSIONS_SPEC.md`
+- `docs/SESSION_RETROSPECTIVE_2026-05-21_DRIVE_PIPELINE_LLM_PREVIEW.md`
+- `.agents/skills/haohao-drive-debug/SKILL.md`
+
+見るコード:
+
+- `backend/internal/service/drive_authorization_service.go`
+- `backend/internal/service/drive_service.go`
+- `backend/internal/service/drive_item_operations_service.go`
+- `backend/internal/service/drive_types.go`
+- `scripts/create-llm-extract-fields-pipeline-samples.mjs`
+
+検証:
+
+```bash
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api
+```
+
+注意:
+
+- HaoHao の `tenant_admin` は、所属 tenant のすべての機能、ファイル、フォルダ、Data Pipeline、成果物を読み書きできる。OpenFGA の resource tuple が無いことを tenant admin denial の理由にしない。
+- 「DB 的には acme のファイル」でも、対象 user で Drive UI/API に見えなければサンプルとしては失敗。必ず `acme-admin@example.com` など tenant admin 視点でも確認する。
+- sample script は uploader だけに見える状態にしない。同一 tenant の検証対象ユーザーが見える必要がある。
 
 ## 大容量 Upload / Storage 障害を調査する場合
 

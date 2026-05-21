@@ -1080,7 +1080,7 @@ func (s *DriveService) ensureResourceOwner(ctx context.Context, actor DriveActor
 	if err := validateDriveActorResourceForDeleted(actor, resource); err != nil {
 		return err
 	}
-	if actor.PlatformAdmin {
+	if driveActorHasTenantAdminAccess(actor) {
 		return nil
 	}
 	return s.authz.checkResource(ctx, openFGAUser(actor.PublicID), "owner", openFGAResourceObject(resource), string(resource.Type), s.authz.currentTimeContext())

@@ -7,6 +7,8 @@ const lmStudioBaseURL = process.env.HAOHAO_LMSTUDIO_BASE_URL ?? 'http://127.0.0.
 const lmStudioModel = process.env.HAOHAO_LMSTUDIO_MODEL ?? 'qwen/qwen3-4b'
 const configureLMStudio = process.env.HAOHAO_CONFIGURE_LMSTUDIO !== '0'
 const runSamples = process.env.HAOHAO_RUN_SAMPLES !== '0'
+const shareWithTenantMembers = process.env.HAOHAO_SHARE_WITH_TENANT_MEMBERS !== '0'
+const shareWaitAttempts = Number.parseInt(process.env.HAOHAO_SHARE_WAIT_ATTEMPTS ?? '30', 10)
 
 const cookies = new Map()
 
@@ -60,12 +62,13 @@ async function jsonRequest(path, method, body = {}, headers = {}) {
 }
 
 async function login() {
-  await request('/api/v1/login', {
+  const session = await request('/api/v1/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
   })
   await jsonRequest('/api/v1/session/tenant', 'POST', { tenantSlug })
+  return session.user
 }
 
 async function updateTenantPolicy() {
@@ -114,6 +117,66 @@ async function uploadText(workspacePublicId, filename, text) {
     headers: { 'X-CSRF-Token': csrfToken() },
     body: form,
   })
+}
+
+async function waitForFileShareable(filePublicId, initialFile) {
+  if (!shareWithTenantMembers || initialFile?.scanStatus !== 'pending') {
+    return initialFile
+  }
+  const attempts = Number.isFinite(shareWaitAttempts) && shareWaitAttempts > 0 ? shareWaitAttempts : 30
+  let latest = initialFile
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    latest = await request(`/api/v1/drive/files/${encodeURIComponent(filePublicId)}`)
+    if (latest.scanStatus !== 'pending') {
+      return latest
+    }
+  }
+  return latest
+}
+
+async function listTenantMembers() {
+  if (!shareWithTenantMembers) {
+    return []
+  }
+  const detail = await request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}`)
+  return (detail.memberships ?? [])
+    .filter((member) => member?.userPublicId && !member.deactivated && (member.roles ?? []).some((role) => role.active !== false))
+    .map((member) => ({
+      userPublicId: member.userPublicId,
+      email: member.email,
+      displayName: member.displayName,
+    }))
+}
+
+async function shareFileWithTenantMembers(filePublicId, tenantMembers, currentUserPublicId) {
+  if (!shareWithTenantMembers) {
+    return { enabled: false, role: 'viewer', targetCount: 0, shares: [] }
+  }
+  const seen = new Set()
+  const targets = tenantMembers.filter((member) => {
+    if (!member.userPublicId || member.userPublicId === currentUserPublicId || seen.has(member.userPublicId)) {
+      return false
+    }
+    seen.add(member.userPublicId)
+    return true
+  })
+  const shares = []
+  for (const member of targets) {
+    const share = await jsonRequest(`/api/v1/drive/files/${encodeURIComponent(filePublicId)}/shares`, 'POST', {
+      subjectType: 'user',
+      subjectPublicId: member.userPublicId,
+      role: 'viewer',
+    })
+    shares.push({
+      sharePublicId: share.publicId,
+      userPublicId: member.userPublicId,
+      email: member.email,
+      role: share.role,
+      status: share.status,
+    })
+  }
+  return { enabled: true, role: 'viewer', targetCount: targets.length, shares }
 }
 
 function node(id, stepType, label, x, y, config = {}) {
@@ -295,9 +358,11 @@ async function waitForRun(pipelinePublicId, runPublicId) {
   return { publicId: runPublicId, status: 'timeout' }
 }
 
-async function createSample(workspacePublicId, sample) {
+async function createSample(workspacePublicId, sample, tenantMembers, currentUserPublicId) {
   const suffix = `${sample.key}_${Date.now()}`
   const file = await uploadText(workspacePublicId, `${suffix}-${sample.filename}`, sample.text)
+  const shareableFile = await waitForFileShareable(file.publicId, file)
+  const tenantShare = await shareFileWithTenantMembers(file.publicId, tenantMembers, currentUserPublicId)
   const graph = sampleGraph(sample, file.publicId, suffix)
   const pipeline = await jsonRequest('/api/v1/data-pipelines', 'POST', {
     name: sample.name,
@@ -322,6 +387,8 @@ async function createSample(workspacePublicId, sample) {
     pipelinePublicId: pipeline.publicId,
     versionPublicId: published.publicId,
     filePublicId: file.publicId,
+    fileScanStatus: shareableFile?.scanStatus,
+    tenantShare,
     detailUrl: `${appBaseURL}/data-pipelines/${pipeline.publicId}`,
     runPublicId: run?.publicId,
     runStatus: run?.status,
@@ -330,16 +397,19 @@ async function createSample(workspacePublicId, sample) {
 }
 
 async function main() {
-  await login()
+  const user = await login()
   const tenantOCR = await updateTenantPolicy()
+  const tenantMembers = await listTenantMembers()
   const workspacePublicId = await resolveWorkspacePublicID()
   const results = []
   for (const sample of samples) {
-    results.push(await createSample(workspacePublicId, sample))
+    results.push(await createSample(workspacePublicId, sample, tenantMembers, user?.publicId))
   }
   console.log(JSON.stringify({
     tenantSlug,
     workspacePublicId,
+    shareWithTenantMembers,
+    tenantMemberCount: tenantMembers.length,
     lmStudioConfigured: configureLMStudio ? {
       structuredExtractor: tenantOCR?.structuredExtractor,
       structuredExtractionEnabled: tenantOCR?.structuredExtractionEnabled,

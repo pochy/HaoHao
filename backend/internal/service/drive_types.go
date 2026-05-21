@@ -37,6 +37,7 @@ type DriveActor struct {
 	PublicID      string
 	TenantID      int64
 	PlatformAdmin bool
+	TenantAdmin   bool
 }
 
 type DriveResourceRef struct {

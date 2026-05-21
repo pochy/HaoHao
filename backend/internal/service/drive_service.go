@@ -717,77 +717,91 @@ func (s *DriveService) actor(ctx context.Context, tenantID, userID int64) (Drive
 	if tenantID <= 0 || userID <= 0 {
 		return DriveActor{}, ErrDrivePermissionDenied
 	}
-	publicID, platformAdmin, err := s.ensureActorInTenant(ctx, tenantID, userID)
+	publicID, platformAdmin, tenantAdmin, err := s.ensureActorInTenant(ctx, tenantID, userID)
 	if err != nil {
 		return DriveActor{}, err
 	}
-	return DriveActor{UserID: userID, PublicID: publicID, TenantID: tenantID, PlatformAdmin: platformAdmin}, nil
+	return DriveActor{UserID: userID, PublicID: publicID, TenantID: tenantID, PlatformAdmin: platformAdmin, TenantAdmin: tenantAdmin}, nil
 }
 
-func (s *DriveService) ensureActorInTenant(ctx context.Context, tenantID, userID int64) (string, bool, error) {
-	publicID, err := s.ensureUserInTenant(ctx, tenantID, userID)
+func (s *DriveService) ensureActorInTenant(ctx context.Context, tenantID, userID int64) (string, bool, bool, error) {
+	publicID, tenantAdmin, err := s.ensureUserInTenantWithAdmin(ctx, tenantID, userID)
 	if err == nil {
 		roles, roleErr := s.queries.ListRoleCodesByUserID(ctx, userID)
 		if roleErr != nil {
-			return "", false, fmt.Errorf("list user roles: %w", roleErr)
+			return "", false, false, fmt.Errorf("list user roles: %w", roleErr)
 		}
-		return publicID, driveUserIsPlatformTenantAdmin(roles), nil
+		platformAdmin := driveUserIsPlatformTenantAdmin(roles)
+		return publicID, platformAdmin, tenantAdmin || platformAdmin, nil
 	}
 	if !errors.Is(err, ErrDrivePermissionDenied) {
-		return "", false, err
+		return "", false, false, err
 	}
 
 	user, userErr := s.queries.GetUserByID(ctx, userID)
 	if errors.Is(userErr, pgx.ErrNoRows) {
-		return "", false, ErrDrivePermissionDenied
+		return "", false, false, ErrDrivePermissionDenied
 	}
 	if userErr != nil {
-		return "", false, fmt.Errorf("get user: %w", userErr)
+		return "", false, false, fmt.Errorf("get user: %w", userErr)
 	}
 	if user.DeactivatedAt.Valid {
-		return "", false, ErrDrivePermissionDenied
+		return "", false, false, ErrDrivePermissionDenied
 	}
 	roles, roleErr := s.queries.ListRoleCodesByUserID(ctx, userID)
 	if roleErr != nil {
-		return "", false, fmt.Errorf("list user roles: %w", roleErr)
+		return "", false, false, fmt.Errorf("list user roles: %w", roleErr)
 	}
 	if !driveUserIsPlatformTenantAdmin(roles) {
-		return "", false, ErrDrivePermissionDenied
+		return "", false, false, ErrDrivePermissionDenied
 	}
 	tenant, tenantErr := s.queries.GetTenantByID(ctx, tenantID)
 	if errors.Is(tenantErr, pgx.ErrNoRows) {
-		return "", false, ErrDrivePermissionDenied
+		return "", false, false, ErrDrivePermissionDenied
 	}
 	if tenantErr != nil {
-		return "", false, fmt.Errorf("get tenant: %w", tenantErr)
+		return "", false, false, fmt.Errorf("get tenant: %w", tenantErr)
 	}
 	if !tenant.Active {
-		return "", false, ErrDrivePermissionDenied
+		return "", false, false, ErrDrivePermissionDenied
 	}
-	return user.PublicID.String(), true, nil
+	return user.PublicID.String(), true, true, nil
 }
 
 func (s *DriveService) ensureUserInTenant(ctx context.Context, tenantID, userID int64) (string, error) {
+	publicID, _, err := s.ensureUserInTenantWithAdmin(ctx, tenantID, userID)
+	return publicID, err
+}
+
+func (s *DriveService) ensureUserInTenantWithAdmin(ctx context.Context, tenantID, userID int64) (string, bool, error) {
 	user, err := s.queries.GetUserByID(ctx, userID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", ErrDrivePermissionDenied
+		return "", false, ErrDrivePermissionDenied
 	}
 	if err != nil {
-		return "", fmt.Errorf("get user: %w", err)
+		return "", false, fmt.Errorf("get user: %w", err)
 	}
 	if user.DeactivatedAt.Valid {
-		return "", ErrDrivePermissionDenied
+		return "", false, ErrDrivePermissionDenied
 	}
 	memberships, err := s.queries.ListTenantMembershipRowsByUserID(ctx, userID)
 	if err != nil {
-		return "", fmt.Errorf("list tenant memberships: %w", err)
+		return "", false, fmt.Errorf("list tenant memberships: %w", err)
 	}
+	tenantAdmin := false
+	found := false
 	for _, membership := range memberships {
 		if membership.TenantID == tenantID && membership.TenantActive && membership.MembershipActive {
-			return user.PublicID.String(), nil
+			found = true
+			if membership.RoleCode == "tenant_admin" {
+				tenantAdmin = true
+			}
 		}
 	}
-	return "", ErrDrivePermissionDenied
+	if found {
+		return user.PublicID.String(), tenantAdmin, nil
+	}
+	return "", false, ErrDrivePermissionDenied
 }
 
 func driveUserIsPlatformTenantAdmin(roleCodes []string) bool {

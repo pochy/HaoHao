@@ -111,7 +111,28 @@ workspace_id
 リンク共有ポリシー管理
 ```
 
-ただし、組織管理者が全ファイル内容を閲覧できるかどうかは、サービス設計上の重要なポリシーとして明示的に決める。
+HaoHao では、`tenant_admin` は所属 tenant のすべての機能を使え、すべてのファイル、フォルダ、Data Pipeline、Pipeline 成果物を読み書きできる。
+
+これは file / folder に付与された OpenFGA の resource tuple とは別の tenant-level admin bypass として扱う。つまり、あるファイルに uploader owner tuple しか無くても、同じ tenant の `tenant_admin` は閲覧、ダウンロード、編集、削除、復元、共有、一覧表示ができる。
+
+この仕様は運用上の前提であり、`tenant_admin` が `drive permission denied` になる場合は不具合として扱う。
+
+例:
+
+```text
+tenant: acme
+file owner/uploader: demo@example.com
+viewer tuple: なし
+
+demo@example.com:
+  見える
+
+acme-admin@example.com tenant_admin:
+  見える。OpenFGA can_view tuple が無くても tenant admin bypass で許可される。
+
+account-smoke-20260521@example.com tenant_admin:
+  見える。サンプル検証でもこのユーザーから見えることを確認する。
+```
 
 ---
 
@@ -130,6 +151,8 @@ workspace_id
 有効な共有リンクを持っている
 組織管理者として閲覧権限を持つ
 ```
+
+HaoHao の実装では、最後の「組織管理者として閲覧権限を持つ」は `tenant_admin` の tenant-level bypass を意味する。resource-specific OpenFGA check が deny でも、actor が対象 tenant の `tenant_admin` なら閲覧を許可する。
 
 ## 4.2 ファイル編集権限
 
@@ -161,6 +184,8 @@ workspace_id
 削除権限を明示的に持つEditor
 組織ポリシー上、削除を許可された管理者
 ```
+
+HaoHao の `tenant_admin` は tenant 内ファイルの削除、復元、共有変更も可能。ただしリーガルホールド、保持ポリシー、ロックなど、データ保護・監査上の制約は別途適用する。
 
 削除は以下の2種類を区別する。
 

@@ -16,6 +16,8 @@ import (
 
 var ErrInvalidOutboxEvent = errors.New("invalid outbox event")
 
+const outboxClaimStaleProcessingAfter = 15 * time.Minute
+
 type OutboxEventInput struct {
 	TenantID      *int64
 	AggregateType string
@@ -84,8 +86,9 @@ func (s *OutboxService) Claim(ctx context.Context, workerID string, batchSize in
 		batchSize = 20
 	}
 	return s.queries.ClaimOutboxEvents(ctx, db.ClaimOutboxEventsParams{
-		WorkerID:  pgtype.Text{String: strings.TrimSpace(workerID), Valid: strings.TrimSpace(workerID) != ""},
-		BatchSize: int32(batchSize),
+		WorkerID:          pgtype.Text{String: strings.TrimSpace(workerID), Valid: strings.TrimSpace(workerID) != ""},
+		BatchSize:         int32(batchSize),
+		StaleLockedBefore: pgTimestamp(time.Now().Add(-outboxClaimStaleProcessingAfter)),
 	})
 }
 

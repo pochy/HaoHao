@@ -36,6 +36,14 @@ Data Pipeline には、すでに `extract_text`、`extract_fields`、`json_extra
 - 置き換えないもの: 金額計算、join、集計、正規化済み JSON の展開、最終承認、監査上の正本。
 - つなぐもの: `extract_text` で得た text と、`confidence_gate` / `human_review` / `output` の間。
 
+## Runtime と preview の注意
+
+`llm_extract_fields` は local LLM runtime へ request を投げるため、通常の SQL node より高コストで遅い。Data Pipeline run と hybrid preview は、同一 tenant で同時に LLM / ClickHouse へ突入しないように backend 側で順番待ちする。
+
+preview では backend hybrid preview cache を使う。`3. LLM extracts ...` を preview したあとに `4. Gate ...`、`5. Review ...`、`6. Output ...` を preview しても、前段の `llm_extract_fields` を毎回再実行しない。逆に `6` を preview 済みなら、あとから `4` を選んでも cached table を使ってすぐ返る。
+
+この挙動は frontend store の per-node cache だけでは保証しない。別タブ、複数ユーザー、直接 API call でも二重 LLM request を避けるため、backend cache と tenant-scoped advisory lock を正本にする。
+
 ## 何ができるか
 
 `llm_extract_fields` でできることは、主に「意味に基づく field 候補の抽出」です。
@@ -182,6 +190,8 @@ node scripts/create-llm-extract-fields-pipeline-samples.mjs
 ```
 
 既定では LM Studio 設定を tenant policy に反映し、3本の pipeline を作成、publish、manual run まで実行します。既存の tenant policy を変えたくない場合は `HAOHAO_CONFIGURE_LMSTUDIO=0`、run を作らず preview だけ確認したい場合は `HAOHAO_RUN_SAMPLES=0` を指定します。
+
+sample script は既定で生成ファイルを同一 tenant の active member に共有する。`tenant_id = acme` の DB row があるだけではサンプルとして不十分で、`acme-admin@example.com` や smoke 用 tenant admin から Drive UI/API で見える必要がある。`tenant_admin` は所属 tenant のファイルと pipeline を読み書きできるため、OpenFGA の file-level share tuple が無いことを理由に見えない状態にしてはいけない。
 
 締め smoke は次で実行します。
 

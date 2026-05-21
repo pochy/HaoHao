@@ -30,6 +30,8 @@ var (
 	ErrDataPipelineVersionUnpublished = errors.New("data pipeline version is not published")
 )
 
+const dataPipelineRunAdvisoryUnlockTimeout = 5 * time.Second
+
 type DataPipeline struct {
 	ID                    int64
 	PublicID              string
@@ -409,6 +411,7 @@ type DataPipelineService struct {
 	localSearch    *LocalSearchService
 	audit          AuditRecorder
 	llmGenerator   dataPipelineLLMGenerator
+	previewCache   *dataPipelinePreviewCache
 }
 
 func NewDataPipelineService(pool *pgxpool.Pool, queries *db.Queries, outbox *OutboxService, datasets *DatasetService, medallion *MedallionCatalogService, audit AuditRecorder) *DataPipelineService {
@@ -419,6 +422,9 @@ func NewDataPipelineService(pool *pgxpool.Pool, queries *db.Queries, outbox *Out
 		datasets:  datasets,
 		medallion: medallion,
 		audit:     audit,
+		previewCache: newDataPipelinePreviewCache(
+			30 * time.Minute,
+		),
 	}
 }
 
@@ -1351,8 +1357,13 @@ func (s *DataPipelineService) previewGraph(ctx context.Context, tenantID, actorU
 	if err != nil {
 		return DataPipelinePreview{}, err
 	}
+	lock, err := s.acquireRunExecutionLock(ctx, tenantID)
+	if err != nil {
+		return DataPipelinePreview{}, err
+	}
+	defer lock.Release(ctx)
 	if dataPipelineGraphNeedsHybrid(previewGraph) {
-		preview, err := s.previewHybridGraph(ctx, tenantID, actorUserID, previewGraph, selectedNodeID, limit)
+		preview, err := s.previewHybridGraph(ctx, tenantID, actorUserID, previewGraph, graph, selectedNodeID, limit)
 		if err != nil {
 			return DataPipelinePreview{}, err
 		}
@@ -1900,6 +1911,12 @@ LIMIT 1`
 }
 
 func (s *DataPipelineService) HandleRunRequested(ctx context.Context, tenantID, runID, outboxEventID int64) error {
+	lock, err := s.acquireRunExecutionLock(ctx, tenantID)
+	if err != nil {
+		return err
+	}
+	defer lock.Release(ctx)
+
 	run, err := s.queries.MarkDataPipelineRunProcessing(ctx, db.MarkDataPipelineRunProcessingParams{TenantID: tenantID, ID: runID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrDataPipelineRunNotFound
@@ -2037,6 +2054,43 @@ func (s *DataPipelineService) HandleRunRequested(ctx context.Context, tenantID, 
 	}
 	s.recordAudit(ctx, AuditContext{ActorType: "system", TenantID: &tenantID}, "data_pipeline.run.complete", "data_pipeline_run", completed.PublicID.String(), map[string]any{"outboxEventID": outboxEventID})
 	return nil
+}
+
+type dataPipelineRunExecutionLock struct {
+	conn     *pgxpool.Conn
+	key      string
+	released bool
+}
+
+func (s *DataPipelineService) acquireRunExecutionLock(ctx context.Context, tenantID int64) (*dataPipelineRunExecutionLock, error) {
+	if s == nil || s.pool == nil {
+		return nil, fmt.Errorf("data pipeline run execution lock requires postgres pool")
+	}
+	key := fmt.Sprintf("haohao:data_pipeline_run:%d", tenantID)
+	conn, err := s.pool.Acquire(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("acquire data pipeline run execution lock connection: %w", err)
+	}
+	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock(hashtextextended($1::text, 0))`, key); err != nil {
+		conn.Release()
+		return nil, fmt.Errorf("acquire data pipeline run execution lock: %w", err)
+	}
+	return &dataPipelineRunExecutionLock{conn: conn, key: key}, nil
+}
+
+func (l *dataPipelineRunExecutionLock) Release(ctx context.Context) {
+	if l == nil || l.conn == nil || l.released {
+		return
+	}
+	l.released = true
+	unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), dataPipelineRunAdvisoryUnlockTimeout)
+	defer cancel()
+	if _, err := l.conn.Exec(unlockCtx, `SELECT pg_advisory_unlock(hashtextextended($1::text, 0))`, l.key); err != nil {
+		conn := l.conn.Hijack()
+		_ = conn.Close(context.Background())
+		return
+	}
+	l.conn.Release()
 }
 
 func (s *DataPipelineService) RunDueSchedules(ctx context.Context, now time.Time, batchSize int32) (DataPipelineScheduleRunSummary, error) {

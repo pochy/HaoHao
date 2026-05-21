@@ -22,8 +22,10 @@ SET
 WHERE id IN (
     SELECT id
     FROM outbox_events
-    WHERE status IN ('pending', 'failed')
-      AND available_at <= now()
+    WHERE (
+        (status IN ('pending', 'failed') AND available_at <= now())
+        OR (status = 'processing' AND outbox_events.locked_at < sqlc.arg(stale_locked_before))
+      )
       AND attempts < max_attempts
     ORDER BY available_at, id
     LIMIT sqlc.arg(batch_size)
