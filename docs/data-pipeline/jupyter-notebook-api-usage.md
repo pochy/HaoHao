@@ -503,6 +503,815 @@ HaoHao でも同じように、Notebook 上では graph plan を組み立て、�
 
 一方で、最初から decorator DSL に寄せすぎるのは慎重に考えた方がよいです。`@task` や `@node` は気持ちよく書けますが、HaoHao では既存の node config、edge、position、stepType、Graph validation、UI との互換性が重要です。まずは method chain 型 DSL を正本にし、将来的に必要なら decorator 型を薄い別表現として追加するのが安全です。
 
+## Graph DSL の実行モデル
+
+Notebook 用 DSL で組み立てる graph は、一般的には **DAG-based query execution**、**dataflow graph execution**、**logical plan / query plan compilation** に近い設計です。Notebook 上の method chain は処理を即時実行する API ではなく、実行前の logical plan を作る API です。`client.preview(...)` や `client.create_run(...)` が呼ばれた時点で、backend が graph を DAG として解釈し、SQL または中間テーブルを使った実行計画に変換します。
+
+このときの基本単位は「直前のノードの結果 relation を、次のノードが upstream として読む」という関係です。たとえば次のような chain があるとします。
+
+```text
+input
+  → extract_text
+  → transform(sort)
+  → detect_language_encoding
+  → redact_pii
+  → transform(sort)
+  → output
+```
+
+この graph では `transform(sort)` が 2 回登場します。DSL 上は同じ `sort` 操作に見えても、graph としては別々の node ID を持つ 2 つの transform node です。各 node は自身の config を持ち、edge によって前後関係が決まります。
+
+### 実行経路の全体像
+
+HaoHao の Data Pipeline は、同じ graph でも preview / run、SQL-only / hybrid によって実行方法が変わります。UI で node を選んで preview する場合も、まず選択 node までの upstream subgraph を切り出し、その subgraph に hybrid 対象 node が含まれるかを見ます。
+
+| 操作 | 対象範囲 | 実行方法 | 物理中間テーブル |
+| --- | --- | --- | --- |
+| SQL-only preview | 選択 node までの upstream subgraph | CTE 付きの 1 本の `SELECT` | 作らない |
+| Hybrid preview | 選択 node までの upstream subgraph | node ごとに materialize して最後に `SELECT ... LIMIT` | 作る。`__dp_preview_...` prefix |
+| SQL-only run | output node までの graph | output ごとに `CREATE TABLE ... AS <compiled SELECT>` | 基本的に作らない。stage table は作る |
+| Hybrid run | output node までの graph | node ごとに materialize し、stage table 経由で output table へ promote | 作る。`__dp_node_...` prefix |
+
+ここでいう SQL-only は、Dataset / Work table を読み、`clean`、`normalize`、`transform`、`join`、`validate`、`output` などを SQL に compile できる経路です。Drive file input、`extract_text`、JSON / Excel 展開、LLM 抽出、`detect_language_encoding`、`redact_pii`、review / quarantine 系など、SQL だけで完結しにくい node を含む場合は hybrid 経路になります。
+
+「graph の順番で実行されているように見える」という感覚は、どちらの経路にもあります。ただし SQL-only preview では見た目が順番に見えるだけで、DB に渡るのは 1 本の SQL です。一方で hybrid 経路では、backend が実際に node ごとの table を作り、後段 node がその table を upstream として読みます。
+
+### SQL-only preview の場合
+
+SQL だけで表現できる graph の preview では、backend は graph をトポロジカル順にたどり、各 node を CTE（Common Table Expression）として組み立てます。CTE は `WITH ... AS (...)` で名前付きの中間 query を表す SQL の一般的な機能で、ClickHouse に限らず PostgreSQL、MySQL 8+、DuckDB、BigQuery などでも同じ考え方で使えます。
+
+CTE は、SQL 文の中だけで使える名前付きサブクエリです。たとえば `WITH active_customers AS (...) SELECT * FROM active_customers` と書いた場合、`active_customers` という物理テーブルが DB に作られるわけではありません。`active_customers` はその 1 本の SQL の中でだけ参照できる名前です。SQL 文の実行が終わると、その名前は使えなくなります。
+
+たとえば、普通の SQL は次のように書けます。
+
+```sql
+SELECT id, name
+FROM customers
+WHERE status = 'active';
+```
+
+この query に `active_customers` という名前を付けて、後段の `SELECT` から参照できるようにしたものが CTE です。
+
+```sql
+WITH active_customers AS (
+  SELECT id, name
+  FROM customers
+  WHERE status = 'active'
+)
+SELECT *
+FROM active_customers;
+```
+
+ここで重要なのは、`active_customers` という本物の table が DB に作成されるわけではないことです。`CREATE TABLE active_customers ...` を実行していないため、次の SQL を別途実行しても `active_customers` は通常参照できません。
+
+```sql
+SELECT *
+FROM active_customers;
+```
+
+これは多くの DB では「そのような table は存在しない」というエラーになります。CTE の名前は、あくまでその `WITH ... SELECT ...` の 1 文の中だけで有効です。
+
+複数段階の処理も CTE で書けます。次の SQL は、`orders` から paid order だけを選び、顧客別に集計し、最後に合計金額順に並べる例です。
+
+```sql
+WITH
+paid_orders AS (
+  SELECT customer_id, amount, paid_at
+  FROM orders
+  WHERE status = 'paid'
+),
+customer_totals AS (
+  SELECT
+    customer_id,
+    count(*) AS order_count,
+    sum(amount) AS total_amount,
+    max(paid_at) AS last_paid_at
+  FROM paid_orders
+  GROUP BY customer_id
+),
+ranked_customers AS (
+  SELECT *
+  FROM customer_totals
+  ORDER BY total_amount DESC
+)
+SELECT *
+FROM ranked_customers
+LIMIT 100;
+```
+
+この SQL には `paid_orders`、`customer_totals`、`ranked_customers` という 3 つの名前が出てきますが、どれも CTE 名です。物理的な table として永続保存されるわけではありません。Data Pipeline で graph node を SQL に変換するときは、この CTE 名を node の途中結果名として使えます。
+
+この点が、hybrid execution の中間テーブルと大きく違います。CTE は処理計画の中の名前であり、backend が `CREATE TABLE` を実行して保存するものではありません。中間テーブルは DB 上に実体として作られる table ですが、CTE は optimizer が inline 化したり、DB 内部で一時的に評価したりする logical query fragment です。
+
+実装上の SQL-only preview は、概念的には次の順で進みます。
+
+1. UI / API から `node_id` と graph を受け取る
+2. `node_id` までに必要な upstream node だけを subgraph として切り出す
+3. subgraph が hybrid 対象を含まないことを確認する
+4. topological order に沿って各 node を CTE として compile する
+5. 最後に `SELECT * FROM <selected node CTE> LIMIT <preview limit>` を付ける
+6. ClickHouse に 1 本の query として投げ、返ってきた rows を preview rows として返す
+
+この経路では `CREATE TABLE`、`DROP TABLE`、preview cache entry の作成は行いません。DB engine が query 実行中に内部メモリや一時 spill を使うことはありますが、それは HaoHao が管理する中間テーブルではなく、ユーザーや backend が後で参照する object でもありません。
+
+概念的には次のような SQL になります。
+
+```sql
+WITH
+step_input AS (
+  SELECT *
+  FROM source_table
+),
+step_sort_1 AS (
+  SELECT *
+  FROM step_input
+  ORDER BY created_at DESC
+),
+step_filter AS (
+  SELECT *
+  FROM step_sort_1
+  WHERE status = 'active'
+),
+step_sort_2 AS (
+  SELECT *
+  FROM step_filter
+  ORDER BY name ASC
+)
+SELECT *
+FROM step_sort_2
+LIMIT 100;
+```
+
+上の SQL は、次の graph に対応する単純化した形です。
+
+```text
+input
+  → transform(sort: created_at DESC)
+  → transform(filter: status = 'active')
+  → transform(sort: name ASC)
+```
+
+`sort` が 2 回ある場合でも、SQL-only preview では `step_sort_1` と `step_sort_2` のように別々の CTE 名へ compile できます。2 回の sort が別々の SQL 文として発行されるという意味ではなく、1 本の SQL の中に 2 つの CTE がある、という意味です。
+
+preview で途中 node を選択した場合は、最後の `SELECT` が変わります。たとえば 1 回目の sort node を preview するなら、後続の filter や 2 回目の sort は不要なので、概念的には次のようになります。
+
+```sql
+WITH
+step_input AS (
+  SELECT *
+  FROM source_table
+),
+step_sort_1 AS (
+  SELECT *
+  FROM step_input
+  ORDER BY created_at DESC
+)
+SELECT *
+FROM step_sort_1
+LIMIT 100;
+```
+
+一方で 2 回目の sort node を preview するなら、そこに到達するまでの upstream は必要なので、`step_input`、`step_sort_1`、`step_filter`、`step_sort_2` までを含む SQL になります。このため UI では「前の node の結果から順番に SELECT している」ように見えますが、SQL-only preview では backend が upstream subgraph を CTE chain にまとめ、最後に選択 node の CTE を `SELECT` しています。
+
+CTE を使わずに同じことを書くなら、subquery を深く nest する必要があります。
+
+```sql
+SELECT *
+FROM (
+  SELECT *
+  FROM (
+    SELECT *
+    FROM (
+      SELECT *
+      FROM source_table
+    ) AS step_input
+    ORDER BY created_at DESC
+  ) AS step_sort_1
+  WHERE status = 'active'
+) AS step_filter
+ORDER BY name ASC
+LIMIT 100;
+```
+
+この書き方でも近い処理は表現できますが、node ごとの名前が見えにくく、debug や SQL 生成結果の確認が難しくなります。CTE は graph node を SQL に落とすときに、段階ごとの名前を保ったまま 1 本の query として表現できるため扱いやすいです。
+
+この形を見ると、graph の順番どおりに SQL が実行されているように見えます。しかし CTE 版では、DB に渡る SQL は基本的に 1 本です。実際の評価順、CTE の inline 化、不要処理の削除、join や filter の並び替えなどは DB optimizer が決めます。そのため、CTE は「node ごとの処理計画を読みやすく名前付けしたもの」であり、「必ず node ごとに別 query が順番に発行される」という意味ではありません。
+
+### Hybrid execution の場合
+
+`extract_text`、`detect_language_encoding`、`redact_pii`、LLM 抽出、OCR、外部 API 呼び出しなど、SQL だけで表現しにくい node を含む graph では hybrid execution を使います。この場合、backend は graph の依存順に node を処理し、必要に応じて node ごとの結果を中間テーブルとして materialize します。
+
+ここでいう **materialize** は、計算結果を一度実体として保存するという一般的な DB / data engineering 用語です。ClickHouse 固有の概念ではありません。たとえば `WITH step AS (...)` は論理的な中間 query として optimizer に inline 化されることがありますが、次のように一時テーブルや通常テーブルを作れば結果は実体化されます。
+
+```sql
+CREATE TEMP TABLE step AS
+SELECT *
+FROM orders
+WHERE status = 'paid';
+
+SELECT *
+FROM step;
+```
+
+`materialize` は「計算式や query のまま扱う」のではなく、「その時点の結果を table などに固定して保存する」という意味です。普通の言葉としては「実体化する」に近く、DB では materialized view、materialized CTE、temporary table、staging table などの文脈で使われます。
+
+CTE と materialized table の違いを並べると次のようになります。
+
+```sql
+-- CTE: step_paid_orders はこの SQL 文の中だけの名前
+WITH step_paid_orders AS (
+  SELECT *
+  FROM orders
+  WHERE status = 'paid'
+)
+SELECT *
+FROM step_paid_orders;
+```
+
+```sql
+-- materialized table: step_paid_orders という table を実際に作る
+CREATE TABLE step_paid_orders AS
+SELECT *
+FROM orders
+WHERE status = 'paid';
+
+-- 別の SQL 文からも読める
+SELECT *
+FROM step_paid_orders;
+
+-- 不要になったら明示的に消す
+DROP TABLE step_paid_orders;
+```
+
+前者は 1 本の SQL の中の名前で、後者は DB 上の object です。HaoHao の hybrid preview で作られる中間テーブルは後者に近く、preview cache が table 名と有効期限を覚え、期限切れ後に `DROP TABLE` します。
+
+HaoHao の hybrid execution では、SQL で表せる transform node も、前段の materialized table を upstream として読み、次の materialized table を作る形になります。概念的には次のような流れです。
+
+```sql
+CREATE TABLE __dp_preview_abc_step_sort_1 AS
+SELECT *
+FROM __dp_preview_abc_step_extract_text
+ORDER BY created_at DESC;
+
+CREATE TABLE __dp_preview_abc_step_detect_language AS
+SELECT ...
+FROM __dp_preview_abc_step_sort_1;
+
+CREATE TABLE __dp_preview_abc_step_redact_pii AS
+SELECT ...
+FROM __dp_preview_abc_step_detect_language;
+
+CREATE TABLE __dp_preview_abc_step_sort_2 AS
+SELECT *
+FROM __dp_preview_abc_step_redact_pii
+ORDER BY name ASC;
+
+SELECT *
+FROM __dp_preview_abc_step_sort_2
+LIMIT 100;
+```
+
+この場合は、SQL-only preview よりも「graph の順番で node ごとの処理が走る」という理解に近くなります。中間結果を保存するため、debug、preview cache、監査、重い処理の再利用には向いています。一方で、テーブル作成と削除、保存領域、optimizer による全体最適化の制約というコストがあります。
+
+### 中間テーブルとは何か
+
+中間テーブルは、SQL 標準や ClickHouse 固有の特別なオブジェクト名ではなく、**pipeline の途中結果を保持するための役割名**です。DB から見ると普通の物理テーブル、一時テーブル、managed table のどれかとして作られます。違いはテーブル種別そのものではなく、誰に公開するか、どのタイミングで消すか、最終成果物として扱うかどうかです。
+
+HaoHao の hybrid execution でいう中間テーブルは、backend が node 間の受け渡し用に ClickHouse 上へ作る物理テーブルです。たとえば `step_redact_pii` は DB 上では通常の table と同じように `SELECT` できますが、利用者が直接読む正式な output table ではありません。次の node が upstream として読むため、または preview cache、debug、監査用 metadata を取るために使われます。
+
+関連する用語は次のように分けて考えます。
+
+| 用語 | 意味 | 実体化されるか | 主な用途 |
+| --- | --- | --- | --- |
+| CTE | `WITH step AS (...)` の名前付き query | DB optimizer 次第 | 1 本の SQL 内で logical plan を読みやすくする |
+| 中間テーブル | pipeline 途中結果を保存する table | される | node 間の受け渡し、debug、cache、監査 |
+| temporary table | DB の一時 table 機能 | される | session / transaction / job 単位の一時保存 |
+| staging table | 最終 table に昇格する前の置き場 | される | replace / append / merge 前の安全な準備 |
+| output table / work table | 利用者が読む正式な成果物 | される | Notebook 分析、export、BI、後続 pipeline |
+
+したがって「中間テーブルは普通のテーブルと違うのか」という問いには、**DB オブジェクトとしては普通のテーブルであることが多く、pipeline の途中用途で使うから中間テーブルと呼ぶ**、という答えになります。HaoHao では、最終成果物は output table / managed work table として登録し、中間テーブルは backend 内部の実行単位に紐づけて作成・再利用・削除される対象として扱います。
+
+### Hybrid preview cache と削除タイミング
+
+UI から hybrid 対象を含む node を preview すると、選択 node までの中間テーブルが tenant work database に作られます。preview 用の table prefix は `__dp_preview_...` です。
+
+現状の preview cache は ClickHouse table 側の TTL ではなく、Go backend の in-memory cache です。cache entry は「実データそのもの」ではなく、preview で作った table の場所と metadata を覚える管理レコードです。
+
+```text
+preview cache entry
+  key: tenant / user / graph / source file fingerprint
+  expiresAt: now + 30 minutes
+  nodes:
+    input:
+      table: __dp_preview_xxx_step_input
+      columns: [...]
+      rowCount: 100
+      metadata: {...}
+    redact_pii:
+      table: __dp_preview_xxx_step_redact_pii
+      columns: [...]
+      rowCount: 100
+      metadata: {...}
+```
+
+削除タイミングは次のようになります。
+
+1. hybrid preview 実行時に `__dp_preview_...` table 群を作る
+2. cache entry に table 名、columns、row count、metadata、`expiresAt` を保存する
+3. 同じ tenant / user / graph / source file fingerprint の preview なら table を再利用する
+4. 再利用時は `expiresAt` をさらに 30 分先へ延長する
+5. 期限切れ後、次の hybrid preview 開始時に expired entry を見つける
+6. backend が `DROP TABLE IF EXISTS ...` を実行して対応 table を削除する
+
+つまり、TTL は ClickHouse table 自体に設定されているわけではありません。backend が 30 分キャッシュとして table 名を覚えておき、期限切れ後の掃除処理で best effort に `DROP TABLE` します。そのため、TTL が切れた瞬間に table が自動で消えるとは限りません。次の hybrid preview が走るまで残ることがあります。
+
+また、cache は in-memory なので、backend process が再起動すると cache entry は失われます。この場合、ClickHouse 側の `__dp_preview_...` table は残る可能性があります。運用上は tenant work database で `__dp_preview_%` prefix を確認すれば、残存した preview 中間テーブルを探せます。
+
+### `sort` が複数ある場合の考え方
+
+`transform(sort)` が 2 回ある場合、graph 上は 2 つの sort node です。ただし、どちらの sort が最終的に意味を持つかは後続 node と実行モードによって変わります。
+
+- SQL-only preview では、それぞれの sort は CTE 内の `ORDER BY` として表現されます。
+- Hybrid execution では、それぞれの sort は upstream table から `ORDER BY` 付きで次の中間テーブルを作る処理になります。
+- SQL-only run では、正式 output table 作成時の中間 `transform(sort)` は原則として省略されます。Run materialization では最終 table の ordering を `output.orderBy` に寄せるためです。
+- Hybrid run では、node ごとの materialize 経路で `transform(sort)` が中間 table 作成 query に入ることがあります。ただし最終 output table の物理的な ordering はやはり `output.orderBy` が基準です。
+- Run の最終出力順を安定させたい場合は、途中の `transform(sort)` ではなく `output.orderBy` を使うのが基本です。
+- CTE 内や中間 node の `ORDER BY` は、後段の node が再度並び替えたり、DB が実行計画を変えたりすると、最終出力の順序保証にはなりません。
+
+特に、`detect_language_encoding` や `redact_pii` のような行単位処理を挟む場合、前段の sort は後段の処理結果そのものに影響しないことが多いです。人間が preview で確認しやすくするための sort なのか、最終 output table の物理的な ordering を決めたいのかを分けて考えるべきです。
+
+たとえば会話中の例をより具体化すると、次のような graph です。
+
+```text
+input
+  → extract_text
+  → transform(sort: uploaded_at DESC)
+  → detect_language_encoding
+  → redact_pii
+  → transform(sort: customer_name ASC)
+  → output
+```
+
+SQL-only で表せる node だけなら、2 つの sort は 1 本の SQL 内に次のように入ります。
+
+```sql
+WITH
+step_input AS (
+  SELECT *
+  FROM dataset_raw_table
+),
+step_sort_uploaded AS (
+  SELECT *
+  FROM step_input
+  ORDER BY uploaded_at DESC
+),
+step_language AS (
+  SELECT
+    *,
+    'ja' AS detected_language,
+    'utf-8' AS detected_encoding
+  FROM step_sort_uploaded
+),
+step_redact AS (
+  SELECT
+    *,
+    replaceRegexpAll(email, '[^@]+@', '***@') AS email_redacted
+  FROM step_language
+),
+step_sort_customer AS (
+  SELECT *
+  FROM step_redact
+  ORDER BY customer_name ASC
+)
+SELECT *
+FROM step_sort_customer
+LIMIT 100;
+```
+
+ただし、実際の `extract_text`、`detect_language_encoding`、`redact_pii` が SQL だけで表せない実装なら hybrid 経路になります。その場合は、1 本の SQL ではなく、backend が node ごとに結果 table を作りながら進めます。
+
+```sql
+-- extract_text の結果を backend が作る
+CREATE TABLE __dp_preview_abc_extract_text AS
+SELECT
+  file_id,
+  extracted_text,
+  uploaded_at,
+  customer_name,
+  email
+FROM ...;
+
+-- 1 回目の sort
+CREATE TABLE __dp_preview_abc_sort_uploaded AS
+SELECT *
+FROM __dp_preview_abc_extract_text
+ORDER BY uploaded_at DESC;
+
+-- detect_language_encoding の結果
+CREATE TABLE __dp_preview_abc_language AS
+SELECT
+  *,
+  detected_language,
+  detected_encoding
+FROM ...;
+
+-- redact_pii の結果
+CREATE TABLE __dp_preview_abc_redact AS
+SELECT
+  *,
+  email_redacted,
+  pii_detected,
+  pii_types_json
+FROM ...;
+
+-- 2 回目の sort
+CREATE TABLE __dp_preview_abc_sort_customer AS
+SELECT *
+FROM __dp_preview_abc_redact
+ORDER BY customer_name ASC;
+
+-- UI preview は選択 node の table から読む
+SELECT *
+FROM __dp_preview_abc_sort_customer
+LIMIT 100;
+```
+
+このように、同じ graph でも SQL-only なら「CTE の 1 本 SQL」、hybrid なら「node ごとの materialized table 作成 + 最後の SELECT」という実行形になります。
+
+### CSV Dataset と可変スキーマの表現
+
+Drive にアップロードされた CSV は、ファイルごとに行数、列数、列名、内容が違います。HaoHao では、すべての CSV を 1 つの巨大な共通 table や JSON 列に押し込むのではなく、**CSV ごとに Dataset の raw table schema を作る**形で表現します。
+
+Dataset import の基本的な流れは次のとおりです。
+
+1. Drive file を `dataset_source` として登録する
+2. CSV の 1 行目を header として読む
+3. header を ClickHouse identifier として安全な列名へ sanitize する
+4. `dataset_columns` metadata に元の header 名、sanitize 後の列名、ordinal、型を保存する
+5. tenant raw database に、その CSV 専用の ClickHouse table を作る
+6. 2 行目以降を row として insert する
+
+現状の CSV import では、CSV 内の値は原則として文字列として取り込みます。内部列として `__row_number UInt64` を追加し、ユーザー列は `Nullable(String)` で作ります。
+
+たとえば、次の CSV があるとします。
+
+```csv
+name,email,age
+Alice,a@example.com,30
+Bob,b@example.com,42
+```
+
+この Dataset の raw table は概念的には次のようになります。
+
+```sql
+CREATE TABLE hh_t_1_raw.dataset_a (
+  `__row_number` UInt64,
+  `name` Nullable(String),
+  `email` Nullable(String),
+  `age` Nullable(String)
+) ENGINE = MergeTree
+ORDER BY `__row_number`;
+```
+
+別の CSV が次のような内容なら、同じ schema に合わせるのではなく、別 Dataset / 別 raw table として別の列構成になります。
+
+```csv
+sku,price,currency,stock
+A001,1200,JPY,5
+B002,980,JPY,12
+```
+
+```sql
+CREATE TABLE hh_t_1_raw.dataset_b (
+  `__row_number` UInt64,
+  `sku` Nullable(String),
+  `price` Nullable(String),
+  `currency` Nullable(String),
+  `stock` Nullable(String)
+) ENGINE = MergeTree
+ORDER BY `__row_number`;
+```
+
+行数の違いは table の row count の違いとして表現します。列数や列名の違いは、Dataset ごとの table schema と `dataset_columns` metadata の違いとして表現します。CSV の途中行で header と列数が合わない場合、その行に合わせて schema を増減させるのではなく、invalid row として import job の error sample / invalid row count に記録します。
+
+Pipeline の `input` node は、選択された Dataset の `raw_database.raw_table` と `dataset_columns` を解決して、graph 内の最初の列集合を作ります。つまり Notebook DSL や Flow Builder 上で見えている列候補は、CSV ファイルを毎回直接読んで推測しているのではなく、import 済み Dataset metadata と ClickHouse table schema から来ます。
+
+中間テーブルと最終 output table も、同じように「その時点の node 出力列」で schema が決まります。
+
+| Node / 処理 | 列集合の扱い |
+| --- | --- |
+| `input(dataset)` | Dataset の列一覧を upstream columns にする |
+| `transform(select_columns)` | 指定列だけを残す |
+| `transform(drop_columns)` | 指定列を除く |
+| `transform(rename_columns)` | 列名を変更する |
+| `redact_pii` | 上流列に加えて `*_redacted`、`pii_detected`、`pii_types_json` などを追加する |
+| `detect_language_encoding` | 上流列に加えて `language`、`encoding`、normalized text 系の列を追加する |
+| `output` | `columns` 未指定なら上流列をそのまま、指定時は列選択、rename、型変換を行う |
+
+したがって、CSV 由来の Dataset は import 直後はほぼ文字列 table ですが、最終 `output` では必要に応じて `int64`、`float64`、`bool`、`date`、`datetime` などへ cast できます。たとえば `age` や `price` は raw table では `Nullable(String)` ですが、output node の typed columns で `toInt64OrNull(...)` や `toFloat64OrNull(...)` に変換して、最終 Work table の列型を変えられます。
+
+この設計により、CSV ごとの可変 schema を許容しつつ、Pipeline graph 内では各 node が「現在の列集合」を明示的に受け渡します。固定の共通 schema を強制しない代わりに、列名の sanitize、metadata 保存、node ごとの output schema 推論、最終 output の型指定で整合性を取ります。
+
+たとえば CSV raw table では `age` が文字列でも、output node で型を決めると、最終 table 作成 SQL は概念的には次のようになります。
+
+```sql
+CREATE TABLE hh_t_1_work.customer_output
+ENGINE = MergeTree
+ORDER BY `customer_name`
+AS
+SELECT
+  `__row_number` AS source_row_number,
+  `name` AS customer_name,
+  `email` AS email,
+  toInt64OrNull(`age`) AS age
+FROM hh_t_1_raw.dataset_a;
+```
+
+別の CSV から作る output は、列も型も別の table として作れます。
+
+```sql
+CREATE TABLE hh_t_1_work.inventory_output
+ENGINE = MergeTree
+ORDER BY `sku`
+AS
+SELECT
+  `sku`,
+  toFloat64OrNull(`price`) AS price,
+  `currency`,
+  toInt64OrNull(`stock`) AS stock
+FROM hh_t_1_raw.dataset_b;
+```
+
+つまり、中間テーブルや最終テーブルは「全 CSV 共通の万能 schema」ではありません。入力 Dataset と graph node の結果列に応じて、その pipeline 実行時点の schema を持つ table として作られます。
+
+### PostgreSQL / SQLite など他 DB での扱い
+
+Graph node を CTE chain に compile する設計は、ClickHouse 以外の DB でも一般的に可能です。PostgreSQL でも `WITH` を使えば同じように node ごとの logical plan を表現できます。
+
+```sql
+WITH
+step_input AS (
+  SELECT *
+  FROM source_table
+),
+step_clean AS (
+  SELECT *
+  FROM step_input
+  WHERE email IS NOT NULL
+),
+step_output AS (
+  SELECT id, email
+  FROM step_clean
+)
+SELECT *
+FROM step_output;
+```
+
+PostgreSQL で中間結果を実体化したいなら、temporary table や `CREATE TABLE AS SELECT` を使えます。
+
+```sql
+CREATE TEMP TABLE step_clean AS
+SELECT *
+FROM source_table
+WHERE email IS NOT NULL;
+
+CREATE TEMP TABLE step_output AS
+SELECT id, email
+FROM step_clean;
+
+SELECT *
+FROM step_output
+LIMIT 100;
+```
+
+SQLite でも CTE は使えます。
+
+```sql
+WITH
+step_input AS (
+  SELECT *
+  FROM source_table
+),
+step_clean AS (
+  SELECT *
+  FROM step_input
+  WHERE email IS NOT NULL
+),
+step_output AS (
+  SELECT id, email
+  FROM step_clean
+)
+SELECT *
+FROM step_output
+LIMIT 100;
+```
+
+SQLite で中間 table を作る場合も、概念的には同じです。
+
+```sql
+CREATE TEMP TABLE step_clean AS
+SELECT *
+FROM source_table
+WHERE email IS NOT NULL;
+
+CREATE TEMP TABLE step_output AS
+SELECT id, email
+FROM step_clean;
+```
+
+ただし、DB ごとに CTE の最適化挙動は異なります。PostgreSQL では `WITH ... AS MATERIALIZED` や `WITH ... AS NOT MATERIALIZED` のように CTE の materialization 方針を指定できる場合があります。中間結果を確実に保存したい場合は、CTE だけに頼らず、一時テーブル、managed work table、`CREATE TABLE AS SELECT` などを使う設計にします。
+
+SQLite でも、同じ発想は小〜中規模のローカル実行やテスト runtime として成立します。SQLite には CTE、`CREATE TABLE AS SELECT`、temporary table、`JOIN`、`GROUP BY`、window function があるため、graph を CTE chain や中間テーブル列に変換できます。ただし、同時書き込み、大規模 scan / aggregation、query ごとの詳細な実行統計、tenant 分離、resource limit などは ClickHouse や PostgreSQL と同じ前提では扱えません。
+
+HaoHao の設計では、Notebook DSL は DB 固有の実行手順を直接書かせるものではありません。利用者は graph を logical plan として組み立て、backend が node 種別、preview / run、SQL-only / hybrid、output 設定に応じて、CTE SQL または materialized step execution に compile します。この考え方自体は DB 非依存にできます。
+
+一方で、現状の HaoHao 実装は ClickHouse runtime を前提にしています。これは Data Pipeline の概念が ClickHouse でしか実現できないという意味ではなく、現在の compiler / executor / Dataset storage が ClickHouse 方言と運用モデルに合わせて実装されているという意味です。
+
+ClickHouse に寄せている主な理由は、PostgreSQL の業務 DB と分析実行層を分けるためです。PostgreSQL は tenant、認可、metadata、run 履歴、Drive 情報などの transactional source of truth を担当します。ClickHouse は Dataset / Work table / Pipeline preview / Run の大きめの scan、join、集計、output 作成を担当します。大きな CSV や長い pipeline run を PostgreSQL に載せると、通常のアプリ操作や metadata 更新と負荷がぶつかりやすくなります。
+
+現実装で使っている ClickHouse 固有または ClickHouse 寄りの要素には、次のようなものがあります。
+
+- `CREATE TABLE ... ENGINE = MergeTree ORDER BY ... AS SELECT ...`
+- `ORDER BY tuple()` による中間テーブル / stage table の作成
+- `multiIf`、`toString`、`toInt64OrNull`、`toFloat64OrNull`、`parseDateTimeBestEffortOrNull`、`lowerUTF8`
+- `countIf`、`uniqExact`、`arrayStringConcat`、`arrayFilter`、`cityHash64`
+- ClickHouse の `ANY` / `ALL` join strictness
+- `system.query_log` と query id による `read_rows`、`read_bytes`、`query_duration_ms` の収集
+- clickhouse-go の query settings、memory limit、external sort spill 設定
+- tenant ごとの raw / work database、native batch insert、Parquet export / import 周辺の実装
+
+そのため、PostgreSQL runtime や SQLite runtime を追加する場合は、graph DSL や DAG 実行モデルを捨てる必要はありませんが、SQL dialect、型変換、table lifecycle、query stats、resource limit、import / export を runtime ごとに実装し直す必要があります。
+
+| Runtime | 実現可能な範囲 | 向いている用途 | 注意点 |
+| --- | --- | --- | --- |
+| ClickHouse | 現行 runtime。CTE、materialized step、managed work table を実装済み | 大きめの Dataset、分析 query、pipeline preview / run | SQL 方言と table engine が ClickHouse 前提 |
+| PostgreSQL | CTE、temporary table、`CREATE TABLE AS SELECT` で実装可能 | transactional DB と近い小〜中規模 pipeline、metadata と一体化した処理 | 業務DB負荷との分離、SQL dialect、resource limit、query stats を要設計 |
+| SQLite | CTE、temporary table、`CREATE TABLE AS SELECT` で実装可能 | ローカル Notebook、テスト、軽量サンプル runtime | 同時実行、大規模処理、tenant 分離、詳細 stats には不向き |
+
+つまり、ClickHouse は Data Pipeline graph 実行の必須条件ではありません。現在は、分析実行層としての性能、業務 DB との負荷分離、既存 Dataset / Work table 基盤との整合性から ClickHouse runtime を採用している、という位置づけです。
+
+### In-memory SQL runtime という選択肢
+
+永続性が不要で、SQL 文を使って graph preview やテストをしたいだけなら、in-memory SQL database も選択肢になります。代表的には DuckDB の `:memory:` 接続、SQLite の `:memory:` 接続、Java 系なら H2 / HSQLDB、ClickHouse 内なら Memory engine があります。
+
+この話で重要なのは、**SQL が使えること**と**永続化すること**は別の要件だという点です。SQL-only preview は、入力データを一時的に読み込み、CTE chain を 1 本の query として実行し、結果 rows を返せれば成立します。その結果を後で参照する必要がなければ、DB file や永続 table は必須ではありません。
+
+DuckDB の in-memory 接続なら、概念的には次のように使えます。
+
+```python
+import duckdb
+
+con = duckdb.connect(":memory:")
+
+con.execute("""
+CREATE TABLE input_csv AS
+SELECT *
+FROM read_csv_auto('customers.csv')
+""")
+
+rows = con.execute("""
+WITH
+step_input AS (
+  SELECT *
+  FROM input_csv
+),
+step_clean AS (
+  SELECT *
+  FROM step_input
+  WHERE email IS NOT NULL
+),
+step_output AS (
+  SELECT
+    name,
+    email,
+    try_cast(age AS BIGINT) AS age
+  FROM step_clean
+)
+SELECT *
+FROM step_output
+LIMIT 100
+""").fetchall()
+```
+
+この例では、`input_csv` table も `step_input` / `step_clean` / `step_output` の CTE も process 内の一時的な実行文脈で使われます。connection を閉じれば in-memory database の内容は失われます。preview 目的ならそれで十分なことがあります。
+
+SQLite の in-memory 接続でも、CTE や temporary table を使えます。
+
+```python
+import sqlite3
+
+con = sqlite3.connect(":memory:")
+
+con.execute("""
+CREATE TABLE input_csv (
+  name TEXT,
+  email TEXT,
+  age TEXT
+)
+""")
+
+con.executemany(
+    "INSERT INTO input_csv (name, email, age) VALUES (?, ?, ?)",
+    [
+        ("Alice", "a@example.com", "30"),
+        ("Bob", None, "42"),
+    ],
+)
+
+rows = con.execute("""
+WITH
+step_input AS (
+  SELECT *
+  FROM input_csv
+),
+step_clean AS (
+  SELECT *
+  FROM step_input
+  WHERE email IS NOT NULL
+),
+step_output AS (
+  SELECT
+    name,
+    email,
+    CAST(age AS INTEGER) AS age
+  FROM step_clean
+)
+SELECT *
+FROM step_output
+LIMIT 100
+""").fetchall()
+```
+
+SQLite は軽量で組み込みや unit test に向いています。一方で、CSV / Parquet の直接読み込み、分析 SQL、列指向 scan、大きめの集計を考えると DuckDB の方が Data Pipeline preview には近いです。DuckDB は「ローカル分析用の in-process SQL engine」として使いやすく、永続化しない `:memory:` 実行にも向いています。
+
+Hybrid execution に近い動きを in-memory DB で表すこともできます。CTE ではなく temporary table を作れば、node ごとの materialize を process 内だけで再現できます。
+
+```sql
+CREATE TEMP TABLE step_input AS
+SELECT *
+FROM input_csv;
+
+CREATE TEMP TABLE step_clean AS
+SELECT *
+FROM step_input
+WHERE email IS NOT NULL;
+
+CREATE TEMP TABLE step_output AS
+SELECT
+  name,
+  email,
+  CAST(age AS INTEGER) AS age
+FROM step_clean;
+
+SELECT *
+FROM step_output
+LIMIT 100;
+```
+
+この場合の `step_input`、`step_clean`、`step_output` は物理的には temporary table ですが、永続 table ではありません。connection / session / process の寿命に従って消えます。HaoHao の hybrid preview cache のように 30 分 TTL で再利用する設計とは異なり、in-memory runtime では「process が持っている間だけ使う」設計になりやすいです。
+
+ClickHouse にも Memory engine はあります。
+
+```sql
+CREATE TABLE preview_step_clean
+ENGINE = Memory
+AS
+SELECT *
+FROM source_table
+WHERE email IS NOT NULL;
+```
+
+ただしこれは「ClickHouse server 上に Memory engine の table を作る」という意味であり、DuckDB や SQLite のようにアプリ process 内だけで完結する embedded in-memory DB とは運用感が違います。ClickHouse server の lifecycle、tenant database、query settings、権限、cleanup を考える必要があります。
+
+| In-memory 候補 | SQL / CTE | CSV / 分析処理 | 向いている用途 | 注意点 |
+| --- | --- | --- | --- | --- |
+| DuckDB `:memory:` | 強い | 強い。CSV / Parquet を直接扱いやすい | Notebook preview、ローカル分析、テスト runtime | ClickHouse 方言とは違うため runtime adapter が必要 |
+| SQLite `:memory:` | 基本的な SQL / CTE は可能 | CSV はアプリ側 import が基本 | unit test、軽量な local preview | 型、分析関数、大規模処理は限定的 |
+| H2 / HSQLDB | Java 系で使いやすい | Java app のテスト向き | JVM backend の test DB | HaoHao の Go / ClickHouse runtime とは距離がある |
+| ClickHouse Memory engine | ClickHouse SQL と同じ文脈で使える | ClickHouse server の機能を利用 | ClickHouse 内の短命 table | server 運用前提。embedded in-memory DB ではない |
+
+したがって、永続性不要の SQL-only preview や SDK / Notebook の概念実証だけなら、DuckDB in-memory が有力です。SQLite in-memory でも成立しますが、CSV 中心・分析 SQL 中心なら DuckDB の方が自然です。一方、本番の HaoHao runtime としては、preview cache、tenant 分離、run 履歴、query stats、output table 管理、Drive / Dataset import との統合が必要になるため、単に in-memory DB に置き換えればよいわけではありません。
+
+### 用語まとめ
+
+この実行モデルでは似た言葉が多いため、次のように分けて使います。
+
+| 用語 | この文書での意味 |
+| --- | --- |
+| method chain | Notebook DSL の書き方。呼び出し時点では処理せず graph JSON を組み立てる |
+| graph | `nodes[]` と `edges[]` を持つ pipeline 定義 |
+| DAG | cycle のない依存 graph。backend は topological order で解釈する |
+| logical plan / query plan | 実行前の処理計画。SQL や materialized steps に compile される前の形 |
+| query compilation | graph / node config を SQL、CTE、`CREATE TABLE AS SELECT` などに変換すること |
+| CTE | `WITH name AS (...)` で作る SQL 文内だけの名前付きサブクエリ |
+| materialize | 計算結果を table などの実体として保存すること |
+| 中間テーブル | pipeline 途中結果を受け渡すための table。DB 固有機能名ではなく役割名 |
+| stage table | 最終 output table へ promote / rename する前の準備 table |
+| output table / work table | 利用者が分析、export、後続 pipeline で読む正式な成果物 |
+| cache entry | preview 中間 table の名前、columns、row count、metadata、期限を覚える backend memory 上の管理レコード |
+
+実装者向けに最も重要なのは、**SQL-only preview は CTE 付きの 1 本の query であり、中間テーブルも cache entry も作らない**こと、そして **hybrid preview は物理中間テーブルを作り、backend の in-memory cache entry がそれを 30 分単位で管理する**ことです。
+
 ## 認証の考え方
 
 Notebook から API を使う場合、認証は重要です。
