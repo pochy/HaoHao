@@ -314,6 +314,302 @@ LLM / rule / schema mapping = 構造化
 
 たとえば「商品名、価格、期間、店舗名」を抽出したいなら、Vertex AI Gemini に JSON Schema 相当の出力制約を与え、結果を検証・修正できる UI を用意するのが現実的です。
 
+## 商品データ中心のユースケース 5 パターン
+
+商品データを扱う場合、ユーザーが最初にアップロードするファイルはきれいな商品マスタとは限りません。サプライヤー別の Excel、PDF カタログ、商品仕様書、販促チラシ、画像、既存 PIM / POS / CRM export などが混ざります。参考観点としては、商品情報を抽出し、構造化し、正規化し、カテゴリや属性を補完し、EC / ERP / 広告 / AI 活用に使える商品データへ整える流れを想定します。
+
+ここでは、ユーザーが「汚いファイル」をアップロードするところから始める代表的な 5 パターンを示します。いずれも preview は 100 件程度でよく、ユーザーが条件を変えたら DuckDB in-memory で素早く見直し、確定したら BigQuery に最終テーブルを作る想定です。
+
+### ユースケース 1: サプライヤー別の商品カタログ取り込み
+
+**アップロードされる汚いファイル**
+
+- サプライヤーごとに列名が違う Excel / CSV
+- 結合セル、複数 header、注釈行、空行、単位混在を含む価格表
+- PDF カタログやパンフレットから抜き出した商品一覧
+
+**ユーザーがやりたいこと**
+
+サプライヤー別の商品一覧を、SKU、JAN、商品名、ブランド、メーカー、カテゴリ、価格、単位、属性を持つ標準商品マスタへ変換したい。列名や単位がバラバラでも、PIM に入れられる形へ揃える。
+
+**Preview で見るもの**
+
+- header / sheet / range の解釈が正しいか
+- 商品 1 件が 1 行になっているか
+- SKU / JAN / 商品名 / 価格 / 単位が期待列に入っているか
+- `unit_conversion` や `canonicalize` 後の値が想定通りか
+
+**推奨 Pipeline**
+
+```text
+input
+  → excel_extract
+  → schema_inference
+  → clean
+  → product_extraction
+  → unit_conversion
+  → canonicalize
+  → schema_mapping
+  → validate
+  → output
+```
+
+```mermaid
+flowchart LR
+    Upload["Upload dirty supplier catalog\nExcel / CSV / PDF"] --> Input["input"]
+    Input --> Excel["excel_extract\nsheet / range / rows"]
+    Excel --> Infer["schema_inference\ncolumns / candidate types"]
+    Infer --> Clean["clean\nempty rows / notes / duplicates"]
+    Clean --> Product["product_extraction\nSKU / JAN / name / price / attributes"]
+    Product --> Unit["unit_conversion\nkg / g / ml / yen"]
+    Unit --> Canon["canonicalize\nbrand / maker / category labels"]
+    Canon --> Map["schema_mapping\nPIM standard columns"]
+    Map --> Validate["validate\nrequired / type / range"]
+    Validate --> Output["output"]
+    Output --> BQ[("BigQuery\nstandard_product_master")]
+```
+
+**Full run 後の BigQuery 出力**
+
+- `standard_product_master`
+- `supplier_product_import_errors`
+- `product_attribute_json`
+- `product_evidence_json`
+
+**注意点**
+
+サプライヤー別ファイルは、同じ列名でも意味が違うことがあります。最初から型を強制せず、raw では文字列として取り込み、`schema_mapping` と `validate` で PIM 向けの型と必須項目を確定します。
+
+### ユースケース 2: 仕様書・規格書からの商品属性構造化
+
+**アップロードされる汚いファイル**
+
+- PDF 仕様書、規格書、製品安全データシート
+- 画像化されたスペック表
+- Excel の複数シートに分かれた寸法、素材、成分、注意事項
+
+**ユーザーがやりたいこと**
+
+商品名や型番だけでなく、サイズ、重量、素材、成分、容量、対応規格、注意事項、使用条件などを属性として構造化したい。商品ページ、検索フィルター、比較表、AI レコメンドで使える属性辞書を作る。
+
+**Preview で見るもの**
+
+- OCR text の抜けや文字化けがないか
+- 商品単位で仕様情報がまとまっているか
+- 属性名が同義語を吸収できているか
+- 数値、単位、範囲表現が正規化されているか
+
+**推奨 Pipeline**
+
+```text
+input
+  → extract_text
+  → detect_language_encoding
+  → product_extraction
+  → schema_inference
+  → unit_conversion
+  → canonicalize
+  → confidence_gate
+  → human_review
+  → output
+```
+
+```mermaid
+flowchart LR
+    Upload["Upload product specs\nPDF / image / Excel"] --> Input["input"]
+    Input --> OCR["extract_text\nOCR / layout text"]
+    OCR --> Lang["detect_language_encoding\nencoding / language"]
+    Lang --> Product["product_extraction\nproduct candidate + spec evidence"]
+    Product --> Infer["schema_inference\nattribute candidates"]
+    Infer --> Unit["unit_conversion\nsize / weight / capacity"]
+    Unit --> Canon["canonicalize\nattribute names / values"]
+    Canon --> Gate["confidence_gate\nlow confidence split"]
+    Gate --> Review["human_review\nfix ambiguous specs"]
+    Gate --> Output["output"]
+    Review --> Output
+    Output --> BQ[("BigQuery\nproduct_attribute_dictionary")]
+```
+
+**Full run 後の BigQuery 出力**
+
+- `product_attribute_dictionary`
+- `product_spec_evidence`
+- `product_attribute_review_queue`
+
+**注意点**
+
+仕様書は layout に意味があるため、OCR text だけでなく page、block、table、evidence の保持が重要です。属性抽出結果をそのまま信じず、confidence と evidence を一緒に出力し、曖昧な項目は `human_review` に流します。
+
+### ユースケース 3: チラシ・パンフレット・商品画像からの販促商品データ化
+
+**アップロードされる汚いファイル**
+
+- スーパーや小売店のチラシ PDF / 画像
+- 商品写真、POP、パンフレット、キャンペーン画像
+- 価格、期間、訴求文、注釈が画像内に散らばった非構造データ
+
+**ユーザーがやりたいこと**
+
+チラシやパンフレットから、商品名、ブランド、価格、割引、販売期間、店舗、キャンペーン文言、画像参照、証跡を抽出し、EC 掲載、販促管理、価格比較、広告出稿に使える行データへ変換したい。
+
+**Preview で見るもの**
+
+- 商品候補が過剰分割・不足抽出されていないか
+- 価格と商品名の対応が正しいか
+- キャンペーン期間、店舗、注釈が商品行に紐づいているか
+- 低 confidence 商品が review に分岐しているか
+
+**推奨 Pipeline**
+
+```text
+input
+  → extract_text
+  → product_extraction
+  → normalize
+  → validate
+  → confidence_gate
+  → human_review
+  → output
+```
+
+```mermaid
+flowchart LR
+    Upload["Upload flyer / brochure / product image"] --> Input["input"]
+    Input --> OCR["extract_text\nOCR text + layout"]
+    OCR --> Product["product_extraction\nname / price / campaign / evidence"]
+    Product --> Normalize["normalize\nprice / date / text cleanup"]
+    Normalize --> Validate["validate\nrequired fields / price range"]
+    Validate --> Gate["confidence_gate\nreview threshold"]
+    Gate --> Review["human_review\nfix product-price pairs"]
+    Gate --> Output["output"]
+    Review --> Output
+    Output --> BQ[("BigQuery\npromotion_product_items")]
+```
+
+**Full run 後の BigQuery 出力**
+
+- `promotion_product_items`
+- `promotion_campaigns`
+- `promotion_product_evidence`
+
+**注意点**
+
+販促画像では、商品名、価格、期間が近くにあるとは限りません。preview では 100 件の行だけでなく、evidence JSON や元画像の page / region を確認できる UI が必要です。
+
+### ユースケース 4: EC モール・広告・ERP 向けフォーマット変換
+
+**アップロードされる汚いファイル**
+
+- 既存 PIM から出した商品 CSV / Excel
+- EC モールごとの出品テンプレート
+- 広告 feed、ERP 連携、社内販売管理向けの独自フォーマット
+
+**ユーザーがやりたいこと**
+
+同じ商品データを、Amazon、楽天、Shopify、広告 feed、ERP、社内 BI など出力先ごとのカラム名、必須項目、カテゴリコード、禁止文字、文字数制限、型に合わせて変換したい。
+
+**Preview で見るもの**
+
+- 出力先ごとの必須列が埋まっているか
+- 商品説明やタイトルが文字数制限に収まるか
+- カテゴリコードや属性コードがマッピングできているか
+- 出力できない行が理由付きで quarantine / review されているか
+
+**推奨 Pipeline**
+
+```text
+input
+  → clean
+  → canonicalize
+  → enrich_join
+  → schema_mapping
+  → validate
+  → route_by_condition
+  → output
+```
+
+```mermaid
+flowchart LR
+    Upload["Upload product export\nCSV / Excel"] --> Input["input"]
+    Input --> Clean["clean\nnull / duplicate / invalid chars"]
+    Clean --> Canon["canonicalize\nbrand / category / units"]
+    Canon --> Enrich["enrich_join\nchannel category map / code table"]
+    Enrich --> Map["schema_mapping\nEC / ad / ERP template"]
+    Map --> Validate["validate\nrequired / length / enum"]
+    Validate --> Route["route_by_condition\nvalid / invalid"]
+    Route --> OutputOK["output\nchannel-ready table"]
+    Route --> OutputNG["output\nrejects with reasons"]
+    OutputOK --> BQ1[("BigQuery\nchannel_product_feed")]
+    OutputNG --> BQ2[("BigQuery\nproduct_feed_rejects")]
+```
+
+**Full run 後の BigQuery 出力**
+
+- `channel_product_feed`
+- `product_feed_rejects`
+- `channel_mapping_audit`
+
+**注意点**
+
+出力先ごとのルールは頻繁に変わります。変換ロジックをコードに埋め込まず、カテゴリマップ、禁止文字、必須属性、文字数制限を右側 Dataset / Work table として管理し、`enrich_join` と `schema_mapping` で適用します。
+
+### ユースケース 5: 既存 PIM / POS / CRM 由来の商品データ統合と AI-ready 化
+
+**アップロードされる汚いファイル**
+
+- 既存 PIM の商品マスタ export
+- POS の売上明細、店舗別商品コード、在庫 CSV
+- CRM、問い合わせ、レビュー、返品理由などの商品関連テキスト
+- 同じ商品を別 ID、別表記、別カテゴリで持つ複数ファイル
+
+**ユーザーがやりたいこと**
+
+散在する商品データを統合し、商品 ID の名寄せ、属性補完、品質スコアリング、レビューや問い合わせとの紐付けを行い、AI 検索、レコメンド、需要予測、商品改善分析に使える統合テーブルを作りたい。
+
+**Preview で見るもの**
+
+- 商品 ID / SKU / JAN / 型番の名寄せ候補が妥当か
+- PIM と POS / CRM の join 結果が増えすぎていないか
+- 欠損属性の補完候補と根拠が説明可能か
+- AI 活用向けの text / attribute / evidence が揃っているか
+
+**推奨 Pipeline**
+
+```text
+input
+  → union
+  → entity_resolution
+  → deduplicate
+  → schema_completion
+  → quality_report
+  → schema_mapping
+  → output
+```
+
+```mermaid
+flowchart LR
+    Upload["Upload PIM / POS / CRM exports"] --> Input["input"]
+    Input --> Union["union\nmerge product sources"]
+    Union --> Resolve["entity_resolution\nSKU / JAN / name matching"]
+    Resolve --> Dedupe["deduplicate\ncanonical product rows"]
+    Dedupe --> Complete["schema_completion\nmissing attributes / AI-ready text"]
+    Complete --> Quality["quality_report\ncoverage / confidence / rejects"]
+    Quality --> Map["schema_mapping\nanalytics / AI feature table"]
+    Map --> Output["output"]
+    Output --> BQ[("BigQuery\nai_ready_product_profile")]
+```
+
+**Full run 後の BigQuery 出力**
+
+- `ai_ready_product_profile`
+- `product_identity_graph`
+- `product_quality_report`
+- `product_attribute_coverage`
+
+**注意点**
+
+AI-ready 化では、単に全データを 1 行に詰め込むのではなく、根拠、出所、更新日時、confidence、欠損理由を残す必要があります。後で検索、推薦、生成 AI、分析に使うため、商品本文、構造化属性、カテゴリ、レビュー要約、evidence を分けて保持します。
+
 ## BigQuery だけでプレビューしない理由
 
 BigQuery でも CTE は使えますし、100 件 preview もできます。ただし、条件を変えるたびに即時 preview したい場合、BigQuery だけに寄せると以下が気になります。
