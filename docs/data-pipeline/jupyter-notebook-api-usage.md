@@ -519,7 +519,29 @@ input
   → output
 ```
 
+```mermaid
+flowchart LR
+    Input["input"] --> Extract["extract_text"]
+    Extract --> Sort1["transform(sort)\nnode: sort_1"]
+    Sort1 --> Lang["detect_language_encoding"]
+    Lang --> Redact["redact_pii"]
+    Redact --> Sort2["transform(sort)\nnode: sort_2"]
+    Sort2 --> Output["output"]
+```
+
 この graph では `transform(sort)` が 2 回登場します。DSL 上は同じ `sort` 操作に見えても、graph としては別々の node ID を持つ 2 つの transform node です。各 node は自身の config を持ち、edge によって前後関係が決まります。
+
+```mermaid
+flowchart TB
+    Chain["Notebook method chain"] --> Graph["Graph JSON\nnodes[] / edges[]"]
+    Graph --> Validate["Graph validation\nDAG / config / reachability"]
+    Validate --> Plan["Logical plan\nupstream subgraph"]
+    Plan --> Decide{"Contains hybrid node?"}
+    Decide -->|No| SQL["SQL-only compiler\nCTE SELECT"]
+    Decide -->|Yes| Hybrid["Hybrid executor\nmaterialized steps"]
+    SQL --> Preview["Preview rows / Run output"]
+    Hybrid --> Preview
+```
 
 ### 実行経路の全体像
 
@@ -533,6 +555,22 @@ HaoHao の Data Pipeline は、同じ graph でも preview / run、SQL-only / hy
 | Hybrid run | output node までの graph | node ごとに materialize し、stage table 経由で output table へ promote | 作る。`__dp_node_...` prefix |
 
 ここでいう SQL-only は、Dataset / Work table を読み、`clean`、`normalize`、`transform`、`join`、`validate`、`output` などを SQL に compile できる経路です。Drive file input、`extract_text`、JSON / Excel 展開、LLM 抽出、`detect_language_encoding`、`redact_pii`、review / quarantine 系など、SQL だけで完結しにくい node を含む場合は hybrid 経路になります。
+
+```mermaid
+flowchart LR
+    subgraph sqlonly["SQL-only preview"]
+        A1["Selected upstream graph"] --> A2["Compile each node as CTE"]
+        A2 --> A3["One SELECT ... LIMIT 100"]
+        A3 --> A4["No intermediate table\nNo cache entry"]
+    end
+
+    subgraph hybrid["Hybrid preview"]
+        B1["Selected upstream graph"] --> B2["Execute nodes in dependency order"]
+        B2 --> B3["Materialize preview tables\n__dp_preview_..."]
+        B3 --> B4["SELECT selected node table\nLIMIT 100"]
+        B4 --> B5["Cache entry tracks tables\n30 min TTL"]
+    end
+```
 
 「graph の順番で実行されているように見える」という感覚は、どちらの経路にもあります。ただし SQL-only preview では見た目が順番に見えるだけで、DB に渡るのは 1 本の SQL です。一方で hybrid 経路では、backend が実際に node ごとの table を作り、後段 node がその table を upstream として読みます。
 
@@ -841,6 +879,16 @@ preview cache entry
 特に、`detect_language_encoding` や `redact_pii` のような行単位処理を挟む場合、前段の sort は後段の処理結果そのものに影響しないことが多いです。人間が preview で確認しやすくするための sort なのか、最終 output table の物理的な ordering を決めたいのかを分けて考えるべきです。
 
 たとえば会話中の例をより具体化すると、次のような graph です。
+
+```mermaid
+flowchart LR
+    I["input"] --> E["extract_text"]
+    E --> S1["sort_1\nuploaded_at DESC"]
+    S1 --> L["detect_language_encoding"]
+    L --> R["redact_pii"]
+    R --> S2["sort_2\ncustomer_name ASC"]
+    S2 --> O["output"]
+```
 
 ```text
 input

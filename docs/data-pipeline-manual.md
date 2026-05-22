@@ -1212,6 +1212,23 @@ Preview は途中確認、Run は本番実行です。OCR や一部の抽出系 
 
 Preview は「この node までの結果が想定通りか」を見るための読み取り専用確認です。Run は pipeline 全体を実行して、Output node の設定に従って managed Work table を作成します。
 
+```mermaid
+flowchart TB
+    User["利用者"] --> Edit["Graph / node config を編集"]
+    Edit --> Select["確認したい node を選択"]
+    Select --> Choice{"実行したいこと"}
+
+    Choice -->|Preview| Preview["選択 node まで\nSELECT ... LIMIT 100"]
+    Preview --> PreviewRows["Preview table に最大 100 行表示"]
+
+    Choice -->|Draft Run Preview| Draft["OCR / 外部処理を含む upstream を\n一時 materialize"]
+    Draft --> DraftRows["一時結果を最大 100 行表示"]
+
+    Choice -->|Run| Run["published version を全件実行"]
+    Run --> Work["managed Work table 作成"]
+    Work --> Runs["Runs / Medallion / lineage に記録"]
+```
+
 ### 自動プレビューと手動プレビュー
 
 一部の node は config 変更後に自動 preview されます。ただし LLM、API、OCR、外部処理など重い可能性がある node は、意図せず処理を走らせないよう手動 preview になります。node に `Manual preview` の表示がある場合は、設定が固まってから `Preview` / `Draft Run Preview` を押してください。

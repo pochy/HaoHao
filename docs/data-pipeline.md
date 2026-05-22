@@ -66,6 +66,38 @@ ClickHouse executor
 Medallion catalog / lineage / audit / metrics
 ```
 
+```mermaid
+flowchart TB
+    FE["Frontend /data-pipelines\nVue Flow DAG builder\nInspector / Preview / Runs / Schedules"] --> API["Backend API\n/api/v1/data-pipelines"]
+    API --> SVC["Data Pipeline Service\ngraph validation\nversion publish\nSQL compile"]
+    SVC --> PG[("PostgreSQL metadata\npipelines / versions / runs\nrun steps / schedules")]
+    SVC --> Preview["Preview executor\nSELECT ... LIMIT 100"]
+    SVC --> Outbox["Outbox + scheduler\nrun_requested / due schedule claim"]
+    Outbox --> Runner["Run worker\nClickHouse executor"]
+    Preview --> CH[("ClickHouse\nDataset / Work table\npreview SELECT")]
+    Runner --> CH
+    Runner --> Work[("Managed Work table")]
+    Work --> Catalog["Medallion catalog\nlineage / audit / metrics"]
+    Runner --> PG
+```
+
+```mermaid
+flowchart LR
+    UI["User action"] --> Choice{"Action type"}
+    Choice -->|Preview| P1["Validate draft graph"]
+    P1 --> P2["Compile selected upstream graph"]
+    P2 --> P3["Read-only SELECT ... LIMIT 100"]
+    P3 --> P4["Return preview rows"]
+
+    Choice -->|Manual Run| R1["Save / publish version"]
+    R1 --> R2["Create run_requested outbox event"]
+    R2 --> R3["Async worker creates output Work table"]
+
+    Choice -->|Schedule| S1["Create / update schedule"]
+    S1 --> S2["Scheduler claims due schedule"]
+    S2 --> R2
+```
+
 ## Graph Contract
 
 Pipeline graph は Vue Flow 互換の `nodes` / `edges` JSON として保存します。UI と backend validation / compiler が同じ contract を扱います。

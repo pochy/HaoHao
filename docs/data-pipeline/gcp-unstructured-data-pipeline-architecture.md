@@ -64,6 +64,68 @@ Cloud Tasks / Pub/Sub
   - long-running pipeline runs
 ```
 
+```mermaid
+flowchart TB
+    User["User / Browser"] --> FE["Frontend"]
+    FE --> API["Cloud Run API"]
+
+    API --> GCS[("Cloud Storage\nraw files / normalized extracts\npreview artifacts")]
+    API --> PG[("Cloud SQL for PostgreSQL\nusers / workspaces / pipeline graph\nruns / schema inference")]
+    API --> Tasks["Cloud Tasks / Pub/Sub\nOCR / import / long-running runs"]
+    API --> Preview["Cloud Run Preview Worker\nDuckDB :memory:\nCTE / temporary tables"]
+
+    Tasks --> Worker["Cloud Run Worker / Jobs"]
+    Worker --> GCS
+    Worker --> DocAI["Document AI\nOCR"]
+    Worker --> Vertex["Vertex AI Gemini\ndocument understanding\nstructure extraction"]
+    Worker --> BQ[("BigQuery\nfinal structured tables\nfull pipeline runs")]
+    Worker --> PG
+
+    Preview --> GCS
+    Preview --> PG
+    Preview --> DocAI
+    Preview --> Vertex
+    Preview --> FE
+
+    BQ --> Downstream["Downstream analytics\nBI / export / later pipelines"]
+```
+
+```mermaid
+flowchart LR
+    subgraph public["Public ingress"]
+        Browser["Browser"]
+    end
+    subgraph app["Cloud Run services"]
+        API["API service"]
+        Preview["Preview worker"]
+        Worker["Run worker / Jobs"]
+    end
+    subgraph private["Private application data"]
+        PG[("Cloud SQL for PostgreSQL")]
+    end
+    subgraph managed["Google managed services"]
+        GCS[("Cloud Storage")]
+        DocAI["Document AI"]
+        Vertex["Vertex AI"]
+        BQ[("BigQuery")]
+        Tasks["Cloud Tasks / Pub/Sub"]
+    end
+
+    Browser --> API
+    API --> Preview
+    API --> Tasks
+    Tasks --> Worker
+    API --> PG
+    Preview --> PG
+    Worker --> PG
+    API --> GCS
+    Preview --> GCS
+    Worker --> GCS
+    Worker --> DocAI
+    Worker --> Vertex
+    Worker --> BQ
+```
+
 ## 推奨技術選択
 
 | 領域 | 推奨 |
@@ -124,6 +186,18 @@ LIMIT 100;
 
 一方、OCR、PDF 解析、LLM 構造化、重い Excel 展開などは SQL だけでは表現しにくいため、そこは **hybrid execution** にします。つまり、途中結果を一時的に DuckDB の temporary table、Cloud Storage 上の JSON / Parquet、または BigQuery staging table として持ちます。
 
+```mermaid
+flowchart TD
+    Change["User changes node config"] --> Decide{"SQL-only graph?"}
+    Decide -->|Yes| CTE["Compile selected upstream graph\ninto one DuckDB CTE query"]
+    CTE --> Rows["Return 100 preview rows"]
+    Decide -->|No| Hybrid["Run required non-SQL steps\nOCR / LLM / Excel parse"]
+    Hybrid --> Temp["Materialize temporary JSON / Parquet\nor DuckDB temp tables"]
+    Temp --> PreviewSQL["Run preview SELECT ... LIMIT 100"]
+    PreviewSQL --> Rows
+    Rows --> UI["Update preview table"]
+```
+
 ## 実行モデル
 
 HaoHao 風にするなら、pipeline graph は次のように扱います。
@@ -164,6 +238,17 @@ CSV や Excel はファイルごとに列も型も違うため、最初から固
 
 推奨フローは次のとおりです。
 
+```mermaid
+flowchart LR
+    Upload["CSV / Excel upload"] --> Raw["Save raw file\nCloud Storage"]
+    Raw --> Inspect["Read headers / sheets\nsample rows"]
+    Inspect --> Meta["Store inferred schema\nPostgreSQL"]
+    Meta --> Sample["Load sample\nDuckDB :memory:"]
+    Sample --> Preview["Preview clean / rename / cast\n100 rows"]
+    Preview --> Run["Full run"]
+    Run --> BQ[("BigQuery final table")]
+```
+
 ```text
 upload
   → raw file 保存
@@ -199,6 +284,16 @@ FROM cleaned_input;
 ## PDF / 画像の扱い
 
 PDF や画像は、まず OCR 結果を作ります。
+
+```mermaid
+flowchart LR
+    Upload["PDF / image upload"] --> Raw["Save raw file\nCloud Storage"]
+    Raw --> OCR["Document AI OCR\ntext / pages / layout"]
+    OCR --> Structure["Vertex AI Gemini\nschema-guided JSON extraction"]
+    Structure --> Validate["Validate / normalize\nschema mapping"]
+    Validate --> Preview["Preview 100 rows"]
+    Validate --> BQ[("BigQuery final table")]
+```
 
 ```text
 PDF / image
@@ -296,6 +391,26 @@ LIMIT 100;
 full run は、プレビューとは別に考えます。数十万件規模の CSV / Excel や、大量ページの PDF / 画像を扱う場合、Cloud Run request の同期処理に閉じ込めない方がよいです。
 
 推奨フローは次のとおりです。
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant API as Cloud Run API
+    participant Queue as Cloud Tasks / PubSub
+    participant Worker as Cloud Run Worker
+    participant AI as Document AI / Vertex AI
+    participant BQ as BigQuery
+    participant PG as PostgreSQL
+
+    User->>API: Start full run
+    API->>PG: Create run record
+    API->>Queue: Enqueue job
+    Queue->>Worker: Deliver run job
+    Worker->>AI: OCR / structure when needed
+    Worker->>BQ: Create final table
+    Worker->>PG: Save run status and output metadata
+    API-->>User: Run status can be polled
+```
 
 ```text
 user starts run

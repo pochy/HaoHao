@@ -24,6 +24,19 @@ Block Library にある **37 種類**の pipeline node について、1 node 1 �
 
 「外部依存」列は、そのノードを使うときに **LLM / OCR / Drive / 別 Dataset / レビューキューなど、ノード固有で追加依存するサービス・システム** があるかを示します。HaoHao API、Pipeline 実行エンジン、内部 DB / ClickHouse など全ノード共通の実行基盤は、この列では原則省略します。
 
+```mermaid
+flowchart LR
+    Input["入力 / 出力\ninput / output"] --> Extract["抽出\nOCR / JSON / Excel / LLM / table"]
+    Extract --> Transform["変換\nprofile / transform / join / union"]
+    Transform --> Quality["品質\nclean / normalize / validate\nredact / quarantine"]
+    Quality --> Schema["スキーマ\nschema inference / mapping / completion"]
+    Schema --> Output["出力\nmanaged Work table"]
+
+    Extract -. non-SQL / external .-> Hybrid["Hybrid path\nDrive / OCR / LLM / review"]
+    Transform -. SQL compile .-> SQL["SQL-only path\nClickHouse SELECT / CTE"]
+    Quality -. SQL compile .-> SQL
+```
+
 ### 入力 / 出力（2）
 
 | Node | step type | 外部依存 | ドキュメント |
@@ -88,6 +101,15 @@ Block Library にある **37 種類**の pipeline node について、1 node 1 �
 
 ## 専門ドキュメント（横断）
 
+```mermaid
+flowchart TB
+    Manual["利用者向けマニュアル\ndata-pipeline-manual.md"] --> Ref["Node reference\nthis directory"]
+    Impl["実装計画\ndata-pipeline.md"] --> Ref
+    Notebook["Notebook API利用案\njupyter-notebook-api-usage.md"] --> Ref
+    GCP["GCP構成案\ngcp-unstructured-data-pipeline-architecture.md"] --> Ref
+    Ref --> Nodes["37 node docs\ninput / clean / normalize / ..."]
+```
+
 | トピック | ドキュメント |
 | --- | --- |
 | LLM 抽出の設計・運用 | [data-pipeline-llm-node.md](../data-pipeline-llm-node.md) |
@@ -95,3 +117,4 @@ Block Library にある **37 種類**の pipeline node について、1 node 1 �
 | 非構造化処理の背景 | [data-pipeline-unstructured-processing.md](../data-pipeline-unstructured-processing.md) |
 | Input のファイル種別 | [data-pipeline-input-file-types.md](../data-pipeline-input-file-types.md) |
 | Jupyter Notebook からの API 利用案 | [jupyter-notebook-api-usage.md](./jupyter-notebook-api-usage.md) |
+| GCP 上の非構造化データ Pipeline 構成案 | [gcp-unstructured-data-pipeline-architecture.md](./gcp-unstructured-data-pipeline-architecture.md) |
