@@ -660,6 +660,102 @@ FROM step_normalize
 LIMIT 100;
 ```
 
+### Preview の開始位置を変えたい場合
+
+通常の preview は先頭 100 件を返します。ただし、パイプライン構築中に「最初の 100 件では問題が見えないが、120523 件目あたりからデータが壊れている」と分かった場合は、preview の開始位置を指定できる設計にします。
+
+このとき、単純に大きな `OFFSET 120522 LIMIT 100` を使うより、CSV / Excel import 時に保持している `__row_number` のような安定した source row anchor を使う方が扱いやすいです。
+
+理由は 2 つあります。1 つ目は性能です。`OFFSET 120522 LIMIT 100` は、返す行が 100 件だけでも、その前の 120522 件を読み飛ばす必要が出やすく、`sort`、`join`、`deduplicate`、`aggregate` などを含むと特に重くなります。2 つ目は意味の違いです。`OFFSET` は「現在の query 結果セットの 120523 件目」を指しますが、`__row_number >= 120523` は「元ファイルの 120523 行目以降」を指します。元データの問題行を調べたい場合、この 2 つは同じではありません。
+
+```sql
+-- 避けたい例: 現在の結果セットから 120522 件を読み飛ばす
+SELECT *
+FROM step_normalize
+OFFSET 120522
+LIMIT 100;
+```
+
+```sql
+-- 推奨例: 元ファイルの行番号を anchor にして見る
+SELECT *
+FROM step_normalize
+WHERE __row_number >= 120523
+ORDER BY __row_number
+LIMIT 100;
+```
+
+```sql
+WITH
+step_input AS (
+  SELECT *
+  FROM input_sample
+),
+step_filter AS (
+  SELECT *
+  FROM step_input
+  WHERE status = 'active'
+),
+step_normalize AS (
+  SELECT
+    __row_number,
+    lower(email) AS email,
+    trim(name) AS name
+  FROM step_filter
+)
+SELECT *
+FROM step_normalize
+WHERE __row_number >= 120523
+ORDER BY __row_number
+LIMIT 100;
+```
+
+UI / API の指定は、概念的には次のようにします。
+
+```json
+{
+  "nodeId": "normalize_1",
+  "limit": 100,
+  "startRow": 120523,
+  "anchorMode": "source_row"
+}
+```
+
+開始位置の指定方法は、用途ごとに分けます。
+
+| 指定方法 | 意味 | 向いている用途 |
+| --- | --- | --- |
+| `source_row` | 元 CSV / Excel の `__row_number >= startRow` から 100 件を見る | 元ファイルの 120523 行目付近に問題があると分かっている場合 |
+| `output_offset` | 現在の node 出力結果の 120523 件目から 100 件を見る | filter / sort 後の結果をページングしたい場合 |
+| `key_anchor` | SKU、JAN、商品 ID など特定キーの周辺を見る | 商品データで特定商品・特定IDを基準に調査したい場合 |
+
+今回のように「元データの 120523 件目から問題がある」と分かっている場合は、`output_offset` ではなく `source_row` を使います。`filter`、`sort`、`join`、`deduplicate`、`aggregate` などを通した後の「120523 件目」は、元ファイルの 120523 行目とは別物になるためです。
+
+Google Cloud 上では、次の流れにします。
+
+```mermaid
+flowchart TD
+    Problem["User finds bad data around source row 120523"] --> SetAnchor["Set preview startRow=120523\nanchorMode=source_row"]
+    SetAnchor --> API["Cloud Run API\npreview request"]
+    API --> Worker["Preview Worker\nDuckDB :memory:"]
+    Worker --> Raw["Cloud Storage raw file\nor sampled artifact"]
+    Worker --> Meta["PostgreSQL metadata\nfile / sheet / row mapping"]
+    Raw --> Window["Load row window around __row_number"]
+    Meta --> Window
+    Window --> CTE["Run DuckDB CTE preview\nWHERE __row_number >= 120523\nLIMIT 100"]
+    CTE --> UI["Return preview rows"]
+    UI --> Tune["User adjusts rules\nclean / normalize / schema mapping"]
+    Tune --> SetAnchor
+    Tune --> Run["When satisfied: full run"]
+    Run --> BQ[("BigQuery final table")]
+```
+
+`source_row` preview では、Cloud Storage 上の raw file 全体を毎回読む必要はありません。upload / import 時に `__row_number`、file ID、sheet name、sheet index、row number、sample artifact の位置を metadata として持っておき、Preview Worker が該当 window だけを DuckDB に読み込めるようにします。
+
+SQL-only preview では、CTE chain の最後の `SELECT` に `WHERE __row_number >= startRow` を付けます。Hybrid preview では、temporary table / JSON / Parquet / DuckDB temp table から選択 node の結果を読むタイミングで同じ anchor 条件を適用します。どちらの場合も、開始位置指定は preview のための表示範囲であり、Full run の処理範囲を制限するものではありません。
+
+商品データでは `source_row` だけでなく、`key_anchor` も重要です。たとえば「SKU `ABC-123` の周辺だけ確認したい」「JAN が欠損している商品だけ見たい」という調査では、`startRow` よりも SKU / JAN / product_id を指定する preview の方が実務上使いやすいです。
+
 Hybrid preview は次のような形です。
 
 ```sql
