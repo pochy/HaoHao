@@ -22,67 +22,69 @@ Block Library にある **37 種類**の pipeline node について、1 node 1 �
 
 ## カテゴリ別索引
 
+「外部依存」列は、そのノードを使うときに **LLM / OCR / Drive / 別 Dataset / レビューキューなど、ノード固有で追加依存するサービス・システム** があるかを示します。HaoHao API、Pipeline 実行エンジン、内部 DB / ClickHouse など全ノード共通の実行基盤は、この列では原則省略します。
+
 ### 入力 / 出力（2）
 
-| Node | step type | ドキュメント |
-| --- | --- | --- |
-| 入力 | `input` | [input.md](./input.md) |
-| 出力 | `output` | [output.md](./output.md) |
+| Node | step type | 外部依存 | ドキュメント |
+| --- | --- | --- | --- |
+| 入力 | `input` | あり: 入力元（Dataset / Work table / Drive） | [input.md](./input.md) |
+| 出力 | `output` | あり: 出力先（Work table / ClickHouse） | [output.md](./output.md) |
 
 ### 抽出（8）
 
-| Node | step type | ドキュメント |
-| --- | --- | --- |
-| テキスト抽出 | `extract_text` | [extract_text.md](./extract_text.md) |
-| JSON 抽出 | `json_extract` | [json_extract.md](./json_extract.md) |
-| Excel 抽出 | `excel_extract` | [excel_extract.md](./excel_extract.md) |
-| 文書分類 | `classify_document` | [classify_document.md](./classify_document.md) |
-| フィールド抽出 | `extract_fields` | [extract_fields.md](./extract_fields.md) |
-| LLM フィールド抽出 | `llm_extract_fields` | [llm_extract_fields.md](./llm_extract_fields.md) |
-| テーブル抽出 | `extract_table` | [extract_table.md](./extract_table.md) |
-| 商品抽出 | `product_extraction` | [product_extraction.md](./product_extraction.md) |
+| Node | step type | 外部依存 | ドキュメント |
+| --- | --- | --- | --- |
+| テキスト抽出 | `extract_text` | あり: OCR（Drive OCR） | [extract_text.md](./extract_text.md) |
+| JSON 抽出 | `json_extract` | なし | [json_extract.md](./json_extract.md) |
+| Excel 抽出 | `excel_extract` | あり: Drive file / Excel 解析 | [excel_extract.md](./excel_extract.md) |
+| 文書分類 | `classify_document` | なし（ルール分類） | [classify_document.md](./classify_document.md) |
+| フィールド抽出 | `extract_fields` | なし（正規表現） | [extract_fields.md](./extract_fields.md) |
+| LLM フィールド抽出 | `llm_extract_fields` | あり: LLM | [llm_extract_fields.md](./llm_extract_fields.md) |
+| テーブル抽出 | `extract_table` | なし（テキスト解析） | [extract_table.md](./extract_table.md) |
+| 商品抽出 | `product_extraction` | あり: Drive 商品抽出 | [product_extraction.md](./product_extraction.md) |
 
 ### 変換（11）
 
-| Node | step type | ドキュメント |
-| --- | --- | --- |
-| プロファイル | `profile` | [profile.md](./profile.md) |
-| 縦結合 | `union` | [union.md](./union.md) |
-| 結合 | `join` | [join.md](./join.md) |
-| 結合付加 | `enrich_join` | [enrich_join.md](./enrich_join.md) |
-| エンティティ名寄せ | `entity_resolution` | [entity_resolution.md](./entity_resolution.md) |
-| 単位変換 | `unit_conversion` | [unit_conversion.md](./unit_conversion.md) |
-| 関係抽出 | `relationship_extraction` | [relationship_extraction.md](./relationship_extraction.md) |
-| 変換 | `transform` | [transform.md](./transform.md) |
-| パーティションフィルター | `partition_filter` | [partition_filter.md](./partition_filter.md) |
-| ウォーターマークフィルター | `watermark_filter` | [watermark_filter.md](./watermark_filter.md) |
-| SCD2 スナップショット | `snapshot_scd2` | [snapshot_scd2.md](./snapshot_scd2.md) |
+| Node | step type | 外部依存 | ドキュメント |
+| --- | --- | --- | --- |
+| プロファイル | `profile` | なし | [profile.md](./profile.md) |
+| 縦結合 | `union` | なし | [union.md](./union.md) |
+| 結合 | `join` | なし（graph 内 2 入力） | [join.md](./join.md) |
+| 結合付加 | `enrich_join` | あり: 右側 Dataset / Work table | [enrich_join.md](./enrich_join.md) |
+| エンティティ名寄せ | `entity_resolution` | 条件付き: 辞書 / マスタ | [entity_resolution.md](./entity_resolution.md) |
+| 単位変換 | `unit_conversion` | 条件付き: 換算表 | [unit_conversion.md](./unit_conversion.md) |
+| 関係抽出 | `relationship_extraction` | なし（正規表現） | [relationship_extraction.md](./relationship_extraction.md) |
+| 変換 | `transform` | なし | [transform.md](./transform.md) |
+| パーティションフィルター | `partition_filter` | なし | [partition_filter.md](./partition_filter.md) |
+| ウォーターマークフィルター | `watermark_filter` | 条件付き: 前回 Run watermark | [watermark_filter.md](./watermark_filter.md) |
+| SCD2 スナップショット | `snapshot_scd2` | なし（入力内履歴計算） | [snapshot_scd2.md](./snapshot_scd2.md) |
 
 ### 品質（13）
 
-| Node | step type | ドキュメント |
-| --- | --- | --- |
-| 言語検出 | `detect_language_encoding` | [detect_language_encoding.md](./detect_language_encoding.md) |
-| クレンジング | `clean` | [clean.md](./clean.md) |
-| 標準化 | `canonicalize` | [canonicalize.md](./canonicalize.md) |
-| PII マスク | `redact_pii` | [redact_pii.md](./redact_pii.md) |
-| 重複検出 | `deduplicate` | [deduplicate.md](./deduplicate.md) |
-| 正規化 | `normalize` | [normalize.md](./normalize.md) |
-| 検証 | `validate` | [validate.md](./validate.md) |
-| 信頼度ゲート | `confidence_gate` | [confidence_gate.md](./confidence_gate.md) |
-| 隔離 | `quarantine` | [quarantine.md](./quarantine.md) |
-| 条件分岐 | `route_by_condition` | [route_by_condition.md](./route_by_condition.md) |
-| 人手レビュー | `human_review` | [human_review.md](./human_review.md) |
-| サンプル比較 | `sample_compare` | [sample_compare.md](./sample_compare.md) |
-| 品質レポート | `quality_report` | [quality_report.md](./quality_report.md) |
+| Node | step type | 外部依存 | ドキュメント |
+| --- | --- | --- | --- |
+| 言語検出 | `detect_language_encoding` | なし（ローカル判定） | [detect_language_encoding.md](./detect_language_encoding.md) |
+| クレンジング | `clean` | なし | [clean.md](./clean.md) |
+| 標準化 | `canonicalize` | 条件付き: 表記揺れ辞書 | [canonicalize.md](./canonicalize.md) |
+| PII マスク | `redact_pii` | なし（パターン検出） | [redact_pii.md](./redact_pii.md) |
+| 重複検出 | `deduplicate` | なし | [deduplicate.md](./deduplicate.md) |
+| 正規化 | `normalize` | 条件付き: 変換辞書 | [normalize.md](./normalize.md) |
+| 検証 | `validate` | 条件付き: 業務ルール定義 | [validate.md](./validate.md) |
+| 信頼度ゲート | `confidence_gate` | なし | [confidence_gate.md](./confidence_gate.md) |
+| 隔離 | `quarantine` | なし | [quarantine.md](./quarantine.md) |
+| 条件分岐 | `route_by_condition` | なし | [route_by_condition.md](./route_by_condition.md) |
+| 人手レビュー | `human_review` | 条件付き: レビューキュー / 人手運用 | [human_review.md](./human_review.md) |
+| サンプル比較 | `sample_compare` | なし（同一行内比較） | [sample_compare.md](./sample_compare.md) |
+| 品質レポート | `quality_report` | なし | [quality_report.md](./quality_report.md) |
 
 ### スキーマ（3）
 
-| Node | step type | ドキュメント |
-| --- | --- | --- |
-| スキーママッピング | `schema_mapping` | [schema_mapping.md](./schema_mapping.md) |
-| スキーマ補完 | `schema_completion` | [schema_completion.md](./schema_completion.md) |
-| スキーマ推定 | `schema_inference` | [schema_inference.md](./schema_inference.md) |
+| Node | step type | 外部依存 | ドキュメント |
+| --- | --- | --- | --- |
+| スキーママッピング | `schema_mapping` | 条件付き: ターゲットスキーマ定義 | [schema_mapping.md](./schema_mapping.md) |
+| スキーマ補完 | `schema_completion` | 条件付き: ターゲットスキーマ定義 | [schema_completion.md](./schema_completion.md) |
+| スキーマ推定 | `schema_inference` | なし（サンプル推定） | [schema_inference.md](./schema_inference.md) |
 
 ## 専門ドキュメント（横断）
 
@@ -92,3 +94,4 @@ Block Library にある **37 種類**の pipeline node について、1 node 1 �
 | Draft Run Preview | [data-pipeline-draft-run-preview.md](../data-pipeline-draft-run-preview.md) |
 | 非構造化処理の背景 | [data-pipeline-unstructured-processing.md](../data-pipeline-unstructured-processing.md) |
 | Input のファイル種別 | [data-pipeline-input-file-types.md](../data-pipeline-input-file-types.md) |
+| Jupyter Notebook からの API 利用案 | [jupyter-notebook-api-usage.md](./jupyter-notebook-api-usage.md) |
