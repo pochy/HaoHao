@@ -1656,9 +1656,12 @@ type IamGroupBinding struct {
 	GroupID         int64              `json:"group_id"`
 	ScopeType       string             `json:"scope_type"`
 	ScopeTenantID   int64              `json:"scope_tenant_id"`
+	ScopeResourceID pgtype.Int8        `json:"scope_resource_id"`
 	RoleCode        string             `json:"role_code"`
 	Status          string             `json:"status"`
 	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	SyncError       string             `json:"sync_error"`
+	SyncedAt        pgtype.Timestamptz `json:"synced_at"`
 	CreatedByUserID pgtype.Int8        `json:"created_by_user_id"`
 	RevokedByUserID pgtype.Int8        `json:"revoked_by_user_id"`
 	RevokedAt       pgtype.Timestamptz `json:"revoked_at"`

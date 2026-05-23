@@ -34,6 +34,172 @@ WHERE group_id = sqlc.arg(group_id)
   AND status = 'active'
 ORDER BY role_code ASC, id ASC;
 
+-- name: CreateIAMGroupDriveBinding :one
+INSERT INTO iam_group_bindings (
+    group_id,
+    scope_type,
+    scope_tenant_id,
+    scope_resource_id,
+    role_code,
+    status,
+    created_by_user_id
+) VALUES (
+    sqlc.arg(group_id),
+    sqlc.arg(scope_type),
+    sqlc.arg(scope_tenant_id),
+    sqlc.arg(scope_resource_id),
+    sqlc.arg(role_code),
+    'pending_sync',
+    sqlc.arg(created_by_user_id)
+)
+ON CONFLICT (group_id, scope_type, scope_tenant_id, scope_resource_id, role_code)
+    WHERE status IN ('pending_sync', 'active') AND scope_type IN ('drive_workspace', 'drive_folder', 'drive_file')
+DO UPDATE
+SET
+    status = 'pending_sync',
+    sync_error = '',
+    synced_at = NULL,
+    revoked_by_user_id = NULL,
+    revoked_at = NULL,
+    updated_at = now()
+RETURNING *;
+
+-- name: MarkIAMGroupBindingActive :one
+UPDATE iam_group_bindings
+SET
+    status = 'active',
+    sync_error = '',
+    synced_at = now(),
+    updated_at = now()
+WHERE id = sqlc.arg(id)
+  AND status = 'pending_sync'
+RETURNING *;
+
+-- name: MarkIAMGroupBindingSyncError :one
+UPDATE iam_group_bindings
+SET
+    sync_error = sqlc.arg(sync_error),
+    updated_at = now()
+WHERE id = sqlc.arg(id)
+  AND status = 'pending_sync'
+RETURNING *;
+
+-- name: ListActiveIAMGroupDriveBindingsForGroup :many
+SELECT *
+FROM iam_group_bindings
+WHERE group_id = sqlc.arg(group_id)
+  AND scope_type IN ('drive_workspace', 'drive_folder', 'drive_file')
+  AND status = 'active'
+ORDER BY scope_type ASC, scope_resource_id ASC, role_code ASC, id ASC;
+
+-- name: ListIAMGroupDriveBindingsForGroup :many
+SELECT
+    b.id,
+    b.public_id,
+    b.group_id,
+    b.scope_type,
+    b.scope_tenant_id,
+    t.slug AS scope_tenant_slug,
+    t.display_name AS scope_tenant_display_name,
+    b.scope_resource_id,
+    COALESCE(w.public_id, f.public_id, fo.public_id)::uuid AS scope_resource_public_id,
+    COALESCE(w.name, f.name, fo.original_filename, '') AS scope_resource_name,
+    b.role_code,
+    b.status,
+    b.sync_error,
+    b.synced_at,
+    b.created_by_user_id,
+    b.revoked_by_user_id,
+    b.revoked_at,
+    b.created_at,
+    b.updated_at
+FROM iam_group_bindings b
+JOIN tenants t ON t.id = b.scope_tenant_id
+LEFT JOIN drive_workspaces w ON b.scope_type = 'drive_workspace' AND w.id = b.scope_resource_id AND w.tenant_id = b.scope_tenant_id
+LEFT JOIN drive_folders f ON b.scope_type = 'drive_folder' AND f.id = b.scope_resource_id AND f.tenant_id = b.scope_tenant_id
+LEFT JOIN file_objects fo ON b.scope_type = 'drive_file' AND fo.id = b.scope_resource_id AND fo.tenant_id = b.scope_tenant_id AND fo.purpose = 'drive'
+WHERE b.group_id = sqlc.arg(group_id)
+  AND b.scope_type IN ('drive_workspace', 'drive_folder', 'drive_file')
+ORDER BY b.status ASC, t.slug ASC, b.scope_type ASC, scope_resource_name ASC, b.role_code ASC, b.id ASC;
+
+-- name: GetIAMGroupDriveBindingByPublicIDForGroup :one
+SELECT
+    b.id,
+    b.public_id,
+    b.group_id,
+    b.scope_type,
+    b.scope_tenant_id,
+    t.slug AS scope_tenant_slug,
+    t.display_name AS scope_tenant_display_name,
+    b.scope_resource_id,
+    COALESCE(w.public_id, f.public_id, fo.public_id)::uuid AS scope_resource_public_id,
+    COALESCE(w.name, f.name, fo.original_filename, '') AS scope_resource_name,
+    b.role_code,
+    b.status,
+    b.sync_error,
+    b.synced_at,
+    b.created_by_user_id,
+    b.revoked_by_user_id,
+    b.revoked_at,
+    b.created_at,
+    b.updated_at
+FROM iam_group_bindings b
+JOIN tenants t ON t.id = b.scope_tenant_id
+LEFT JOIN drive_workspaces w ON b.scope_type = 'drive_workspace' AND w.id = b.scope_resource_id AND w.tenant_id = b.scope_tenant_id
+LEFT JOIN drive_folders f ON b.scope_type = 'drive_folder' AND f.id = b.scope_resource_id AND f.tenant_id = b.scope_tenant_id
+LEFT JOIN file_objects fo ON b.scope_type = 'drive_file' AND fo.id = b.scope_resource_id AND fo.tenant_id = b.scope_tenant_id AND fo.purpose = 'drive'
+WHERE b.public_id = sqlc.arg(public_id)
+  AND b.group_id = sqlc.arg(group_id)
+  AND b.scope_type IN ('drive_workspace', 'drive_folder', 'drive_file');
+
+-- name: RevokeIAMGroupDriveBindingByID :one
+UPDATE iam_group_bindings
+SET
+    status = 'revoked',
+    revoked_by_user_id = sqlc.arg(revoked_by_user_id),
+    revoked_at = now(),
+    updated_at = now()
+WHERE id = sqlc.arg(id)
+  AND status IN ('pending_sync', 'active')
+RETURNING *;
+
+-- name: ResolveIAMGroupDriveResource :one
+SELECT id, public_id, name
+FROM drive_workspaces
+WHERE sqlc.arg(scope_type)::text = 'drive_workspace'
+  AND drive_workspaces.tenant_id = sqlc.arg(tenant_id)
+  AND drive_workspaces.public_id = sqlc.arg(public_id)
+  AND deleted_at IS NULL
+UNION ALL
+SELECT id, public_id, name
+FROM drive_folders
+WHERE sqlc.arg(scope_type)::text = 'drive_folder'
+  AND drive_folders.tenant_id = sqlc.arg(tenant_id)
+  AND drive_folders.public_id = sqlc.arg(public_id)
+  AND deleted_at IS NULL
+UNION ALL
+SELECT id, public_id, original_filename AS name
+FROM file_objects
+WHERE sqlc.arg(scope_type)::text = 'drive_file'
+  AND file_objects.tenant_id = sqlc.arg(tenant_id)
+  AND file_objects.public_id = sqlc.arg(public_id)
+  AND purpose = 'drive'
+  AND deleted_at IS NULL
+LIMIT 1;
+
+-- name: ListIAMGroupActiveMembers :many
+SELECT
+    u.id AS user_id,
+    u.public_id AS user_public_id,
+    u.email,
+    u.display_name
+FROM iam_group_members m
+JOIN users u ON u.id = m.user_id
+WHERE m.group_id = sqlc.arg(group_id)
+  AND m.deleted_at IS NULL
+  AND u.deactivated_at IS NULL
+ORDER BY u.email ASC, u.id ASC;
+
 -- name: ListIAMGroupBindingsForGroup :many
 SELECT
     b.id,

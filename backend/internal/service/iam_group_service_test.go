@@ -152,3 +152,47 @@ func TestNormalizeIAMGroupBindingInputs(t *testing.T) {
 		t.Fatalf("normalizeIAMGroupBindingInputs() error = %v, want %v", err, ErrIAMGroupBindingRole)
 	}
 }
+
+func TestNormalizeIAMGroupDriveBindingInput(t *testing.T) {
+	got, err := normalizeIAMGroupDriveBindingInput(IAMGroupDriveBindingInput{
+		ScopeType:        " Drive_File ",
+		ResourcePublicID: " 019e54e2-752a-7d0c-bdea-3421fd550577 ",
+		RoleCode:         " Viewer ",
+	})
+	if err != nil {
+		t.Fatalf("normalizeIAMGroupDriveBindingInput() error = %v", err)
+	}
+	if got.ScopeType != IAMGroupScopeDriveFile || got.RoleCode != string(DriveRoleViewer) || got.ResourcePublicID != "019e54e2-752a-7d0c-bdea-3421fd550577" {
+		t.Fatalf("normalized drive binding = %#v", got)
+	}
+
+	if _, err := normalizeIAMGroupDriveBindingInput(IAMGroupDriveBindingInput{ScopeType: "dataset", ResourcePublicID: "x", RoleCode: "viewer"}); !errors.Is(err, ErrIAMGroupBindingScope) {
+		t.Fatalf("normalizeIAMGroupDriveBindingInput() error = %v, want %v", err, ErrIAMGroupBindingScope)
+	}
+	if _, err := normalizeIAMGroupDriveBindingInput(IAMGroupDriveBindingInput{ScopeType: IAMGroupScopeDriveFile, ResourcePublicID: "x", RoleCode: "can_view"}); !errors.Is(err, ErrIAMGroupBindingRole) {
+		t.Fatalf("normalizeIAMGroupDriveBindingInput() error = %v, want %v", err, ErrIAMGroupBindingRole)
+	}
+}
+
+func TestIAMGroupDriveBindingTuple(t *testing.T) {
+	group := IAMGroup{PublicID: "group-public-id"}
+	binding := IAMGroupDriveBinding{
+		ScopeType:             IAMGroupScopeDriveFile,
+		ScopeResourcePublicID: "file-public-id",
+		RoleCode:              string(DriveRoleViewer),
+	}
+
+	got := iamGroupDriveBindingTuple(group, binding)
+	want := OpenFGATuple{User: "group:group-public-id#member", Relation: "viewer", Object: "file:file-public-id"}
+	if got != want {
+		t.Fatalf("iamGroupDriveBindingTuple() = %#v, want %#v", got, want)
+	}
+}
+
+func TestIAMGroupOpenFGAWriteRequiresClient(t *testing.T) {
+	svc := NewIAMGroupService(nil, nil, nil)
+	err := svc.writeOpenFGATuples(nil, []OpenFGATuple{{User: "user:a", Relation: "member", Object: "group:b"}})
+	if !errors.Is(err, ErrIAMGroupBindingSync) {
+		t.Fatalf("writeOpenFGATuples() error = %v, want %v", err, ErrIAMGroupBindingSync)
+	}
+}

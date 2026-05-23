@@ -1038,6 +1038,32 @@ func (s *DriveService) openFGASync(ctx context.Context, tenantID int64, dryRun b
 		_, _ = s.pool.Exec(ctx, `UPDATE drive_share_links SET status = 'active', updated_at = now() WHERE id = $1 AND tenant_id = $2 AND status = 'pending_sync'`, link.ID, link.TenantID)
 		result.Items = append(result.Items, item)
 	}
+	iamTuples, err := s.expectedIAMGroupDriveTuples(ctx, tenantID)
+	if err != nil {
+		return result, err
+	}
+	for _, expected := range iamTuples {
+		item := DriveOpenFGASyncItem{Kind: expected.Kind, PublicID: expected.PublicID, Status: expected.Status}
+		if err := s.authz.CheckTuple(ctx, expected.Tuple); err == nil {
+			item.Action = "ok"
+			result.Items = append(result.Items, item)
+			continue
+		}
+		item.Action = "write"
+		if dryRun {
+			result.Items = append(result.Items, item)
+			continue
+		}
+		if err := s.authz.WriteTuples(ctx, []OpenFGATuple{expected.Tuple}); err != nil {
+			item.Error = err.Error()
+			result.Items = append(result.Items, item)
+			continue
+		}
+		if expected.BindingID > 0 {
+			_, _ = s.pool.Exec(ctx, `UPDATE iam_group_bindings SET status = 'active', sync_error = '', synced_at = now(), updated_at = now() WHERE id = $1 AND scope_tenant_id = $2 AND status = 'pending_sync'`, expected.BindingID, tenantID)
+		}
+		result.Items = append(result.Items, item)
+	}
 	if dryRun && s.audit != nil {
 		s.audit.RecordBestEffort(ctx, AuditEventInput{
 			AuditContext: auditCtx,
@@ -1048,6 +1074,93 @@ func (s *DriveService) openFGASync(ctx context.Context, tenantID int64, dryRun b
 		})
 	}
 	return result, nil
+}
+
+type expectedIAMGroupDriveTuple struct {
+	Kind      string
+	PublicID  string
+	Status    string
+	BindingID int64
+	Tuple     OpenFGATuple
+}
+
+func (s *DriveService) expectedIAMGroupDriveTuples(ctx context.Context, tenantID int64) ([]expectedIAMGroupDriveTuple, error) {
+	rows, err := s.pool.Query(ctx, `
+SELECT b.id,
+       b.public_id::text,
+       b.status,
+       g.public_id::text,
+       b.scope_type,
+       COALESCE(w.public_id::text, d.public_id::text, f.public_id::text, '') AS resource_public_id,
+       b.role_code
+FROM iam_group_bindings b
+JOIN iam_groups g ON g.id = b.group_id AND g.status = 'active' AND g.deleted_at IS NULL
+LEFT JOIN drive_workspaces w ON b.scope_type = 'drive_workspace' AND w.id = b.scope_resource_id AND w.tenant_id = b.scope_tenant_id AND w.deleted_at IS NULL
+LEFT JOIN drive_folders d ON b.scope_type = 'drive_folder' AND d.id = b.scope_resource_id AND d.tenant_id = b.scope_tenant_id AND d.deleted_at IS NULL
+LEFT JOIN file_objects f ON b.scope_type = 'drive_file' AND f.id = b.scope_resource_id AND f.tenant_id = b.scope_tenant_id AND f.purpose = 'drive' AND f.deleted_at IS NULL
+WHERE b.scope_tenant_id = $1
+  AND b.scope_type IN ('drive_workspace', 'drive_folder', 'drive_file')
+  AND b.status IN ('active', 'pending_sync')
+ORDER BY b.id`, tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("list expected iam group drive bindings: %w", err)
+	}
+	defer rows.Close()
+	items := []expectedIAMGroupDriveTuple{}
+	for rows.Next() {
+		var bindingID int64
+		var publicID, status, groupPublicID, scopeType, resourcePublicID, roleCode string
+		if err := rows.Scan(&bindingID, &publicID, &status, &groupPublicID, &scopeType, &resourcePublicID, &roleCode); err != nil {
+			return nil, err
+		}
+		if strings.TrimSpace(resourcePublicID) == "" {
+			continue
+		}
+		binding := IAMGroupDriveBinding{ScopeType: scopeType, ScopeResourcePublicID: resourcePublicID, RoleCode: roleCode}
+		items = append(items, expectedIAMGroupDriveTuple{
+			Kind:      "iam_group_drive_binding",
+			PublicID:  publicID,
+			Status:    status,
+			BindingID: bindingID,
+			Tuple:     iamGroupDriveBindingTuple(IAMGroup{PublicID: groupPublicID}, binding),
+		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	memberRows, err := s.pool.Query(ctx, `
+SELECT DISTINCT
+       g.public_id::text AS group_public_id,
+       u.public_id::text AS user_public_id
+FROM iam_group_bindings b
+JOIN iam_groups g ON g.id = b.group_id AND g.status = 'active' AND g.deleted_at IS NULL
+JOIN iam_group_members m ON m.group_id = g.id AND m.deleted_at IS NULL
+JOIN users u ON u.id = m.user_id AND u.deactivated_at IS NULL
+WHERE b.scope_tenant_id = $1
+  AND b.scope_type IN ('drive_workspace', 'drive_folder', 'drive_file')
+  AND b.status IN ('active', 'pending_sync')
+ORDER BY group_public_id, user_public_id`, tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("list expected iam group drive members: %w", err)
+	}
+	defer memberRows.Close()
+	for memberRows.Next() {
+		var groupPublicID, userPublicID string
+		if err := memberRows.Scan(&groupPublicID, &userPublicID); err != nil {
+			return nil, err
+		}
+		items = append(items, expectedIAMGroupDriveTuple{
+			Kind:     "iam_group_member",
+			PublicID: groupPublicID + ":" + userPublicID,
+			Status:   "active",
+			Tuple:    iamGroupMemberTuple(IAMGroup{PublicID: groupPublicID}, userPublicID),
+		})
+	}
+	if err := memberRows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 func (s *DriveService) expectedDriveShares(ctx context.Context, tenantID int64) ([]DriveShare, error) {

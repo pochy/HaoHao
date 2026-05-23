@@ -153,6 +153,7 @@ func main() {
 		FailClosed: cfg.OpenFGA.FailClosed,
 		Metrics:    metrics,
 	})
+	iamGroupService.SetOpenFGAClient(openFGAClient)
 	driveService := service.NewDriveService(pool, queries, fileService, fileStorage, driveAuthorizationService, tenantSettingsService, auditService)
 	driveService.SetOutboxService(outboxService)
 	driveOCRService := service.NewDriveOCRService(pool, queries, driveService, fileStorage, tenantSettingsService, auditService, nil, nil)

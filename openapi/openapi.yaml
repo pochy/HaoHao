@@ -9168,6 +9168,176 @@ components:
         - groupType
         - name
       type: object
+    IAMGroupDriveBindingBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/IAMGroupDriveBindingBody.json
+          format: uri
+          readOnly: true
+          type: string
+        createdAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        createdByUserId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        publicId:
+          description: client や URL path で参照する public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        resourceName:
+          examples:
+            - support
+          type: string
+        resourcePublicId:
+          description: 対象 resource の public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        revokedAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        revokedByUserId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        roleCode:
+          description: resource に対して付与する role または tenant role code です。
+          enum:
+            - owner
+            - editor
+            - viewer
+          examples:
+            - owner
+          type: string
+        scopeTenantDisplayName:
+          examples:
+            - Acme
+          type: string
+        scopeTenantId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        scopeTenantSlug:
+          examples:
+            - acme
+          type: string
+        scopeType:
+          enum:
+            - drive_workspace
+            - drive_folder
+            - drive_file
+          examples:
+            - drive_workspace
+          type: string
+        status:
+          description: 現在の lifecycle status です。
+          enum:
+            - pending_sync
+            - active
+            - revoked
+          examples:
+            - pending_sync
+          type: string
+        syncError:
+          examples:
+            - example
+          type: string
+        syncedAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        updatedAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+      required:
+        - publicId
+        - scopeType
+        - scopeTenantId
+        - resourcePublicId
+        - roleCode
+        - status
+        - createdAt
+        - updatedAt
+      type: object
+    IAMGroupDriveBindingCreateBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/IAMGroupDriveBindingCreateBody.json
+          format: uri
+          readOnly: true
+          type: string
+        resourcePublicId:
+          description: 対象 resource の public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        roleCode:
+          description: resource に対して付与する role または tenant role code です。
+          enum:
+            - owner
+            - editor
+            - viewer
+          examples:
+            - owner
+          type: string
+        scopeType:
+          enum:
+            - drive_workspace
+            - drive_folder
+            - drive_file
+          examples:
+            - drive_workspace
+          type: string
+      required:
+        - scopeType
+        - resourcePublicId
+        - roleCode
+      type: object
+    IAMGroupDriveBindingListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/IAMGroupDriveBindingListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/IAMGroupDriveBindingBody"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
     IAMGroupListOutputBody:
       additionalProperties: false
       properties:
@@ -10309,6 +10479,50 @@ components:
       required:
         - tenantSlug
         - items
+      type: object
+    PlatformIAMGroupDriveBindingCreateBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/PlatformIAMGroupDriveBindingCreateBody.json
+          format: uri
+          readOnly: true
+          type: string
+        resourcePublicId:
+          description: 対象 resource の public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        roleCode:
+          description: resource に対して付与する role または tenant role code です。
+          enum:
+            - owner
+            - editor
+            - viewer
+          examples:
+            - owner
+          type: string
+        scopeType:
+          enum:
+            - drive_workspace
+            - drive_folder
+            - drive_file
+          examples:
+            - drive_workspace
+          type: string
+        tenantSlug:
+          description: tenant を識別する slug です。
+          examples:
+            - acme
+          type: string
+      required:
+        - tenantSlug
+        - scopeType
+        - resourcePublicId
+        - roleCode
       type: object
     PublicDriveShareLinkOutputBody:
       additionalProperties: false
@@ -16045,6 +16259,251 @@ paths:
 
         - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
       operationId: deletePlatformIAMGroupBinding
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: path 内の `groupPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: groupPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: path 内の `bindingPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: bindingPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: 操作に成功しました。response body はありません。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+  /api/v1/admin/iam/groups/{groupPublicId}/drive-bindings:
+    get:
+      description: |-
+        GET /api/v1/admin/iam/groups/{groupPublicId}/drive-bindings。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: listPlatformIAMGroupDriveBindings
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: path 内の `groupPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: groupPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    items:
+                      - createdAt: "2026-01-15T09:30:00Z"
+                        createdByUserId: 1
+                        publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        resourceName: support
+                        resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        revokedAt: "2026-01-15T09:30:00Z"
+                        revokedByUserId: 1
+                        roleCode: owner
+                        scopeTenantDisplayName: Acme
+                        scopeTenantId: 1
+                        scopeTenantSlug: acme
+                        scopeType: drive_workspace
+                        status: pending_sync
+                        syncError: example
+                        syncedAt: "2026-01-15T09:30:00Z"
+                        updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/IAMGroupDriveBindingListOutputBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+    post:
+      description: |-
+        POST /api/v1/admin/iam/groups/{groupPublicId}/drive-bindings。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: createPlatformIAMGroupDriveBinding
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: path 内の `groupPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: groupPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                  roleCode: owner
+                  scopeType: drive_workspace
+                  tenantSlug: acme
+            schema:
+              $ref: "#/components/schemas/PlatformIAMGroupDriveBindingCreateBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    createdAt: "2026-01-15T09:30:00Z"
+                    createdByUserId: 1
+                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    resourceName: support
+                    resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    revokedAt: "2026-01-15T09:30:00Z"
+                    revokedByUserId: 1
+                    roleCode: owner
+                    scopeTenantDisplayName: Acme
+                    scopeTenantId: 1
+                    scopeTenantSlug: acme
+                    scopeType: drive_workspace
+                    status: pending_sync
+                    syncError: example
+                    syncedAt: "2026-01-15T09:30:00Z"
+                    updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/IAMGroupDriveBindingBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+  /api/v1/admin/iam/groups/{groupPublicId}/drive-bindings/{bindingPublicId}:
+    delete:
+      description: |-
+        DELETE /api/v1/admin/iam/groups/{groupPublicId}/drive-bindings/{bindingPublicId}。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: deletePlatformIAMGroupDriveBinding
       parameters:
         - description: login または session refresh で発行される browser session Cookie です。
           example: sess_demo_1234567890
@@ -22866,6 +23325,258 @@ paths:
 
         - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
       operationId: deleteTenantIAMGroupBinding
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+        - description: path 内の `groupPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: groupPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: path 内の `bindingPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: bindingPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: 操作に成功しました。response body はありません。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+  /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings:
+    get:
+      description: |-
+        GET /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: listTenantIAMGroupDriveBindings
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+        - description: path 内の `groupPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: groupPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/IAMGroupDriveBindingListOutputBody.json
+                    items:
+                      - example
+              schema:
+                $ref: "#/components/schemas/IAMGroupDriveBindingListOutputBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+    post:
+      description: |-
+        POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: createTenantIAMGroupDriveBinding
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+        - description: path 内の `groupPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: groupPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                  roleCode: owner
+                  scopeType: drive_workspace
+            schema:
+              $ref: "#/components/schemas/IAMGroupDriveBindingCreateBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/IAMGroupDriveBindingBody.json
+                    createdAt: "2026-01-15T09:30:00Z"
+                    createdByUserId: 1
+                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    resourceName: support
+                    resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    revokedAt: "2026-01-15T09:30:00Z"
+                    revokedByUserId: 1
+                    roleCode: owner
+                    scopeTenantDisplayName: Acme
+                    scopeTenantId: 1
+                    scopeTenantSlug: acme
+                    scopeType: drive_workspace
+                    status: pending_sync
+                    syncError: example
+                    syncedAt: "2026-01-15T09:30:00Z"
+                    updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/IAMGroupDriveBindingBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+  /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings/{bindingPublicId}:
+    delete:
+      description: |-
+        DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings/{bindingPublicId}。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: deleteTenantIAMGroupDriveBinding
       parameters:
         - description: login または session refresh で発行される browser session Cookie です。
           example: sess_demo_1234567890

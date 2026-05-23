@@ -20,6 +20,10 @@ const (
 	IAMGroupScopePlatform = "platform"
 	IAMGroupScopeTenant   = "tenant"
 
+	IAMGroupScopeDriveWorkspace = "drive_workspace"
+	IAMGroupScopeDriveFolder    = "drive_folder"
+	IAMGroupScopeDriveFile      = "drive_file"
+
 	IAMGroupTypeOrg           = "org"
 	IAMGroupTypeAccess        = "access"
 	IAMGroupTypeCollaboration = "collaboration"
@@ -34,22 +38,28 @@ const (
 	IAMGroupStatusActive   = "active"
 	IAMGroupStatusArchived = "archived"
 
+	IAMGroupBindingStatusPendingSync = "pending_sync"
+	IAMGroupBindingStatusActive      = "active"
+	IAMGroupBindingStatusRevoked     = "revoked"
+
 	maxIAMGroupNameLength        = 160
 	maxIAMGroupDisplayNameLength = 200
 	maxIAMGroupDescriptionLength = 2000
 )
 
 var (
-	ErrIAMGroupInvalidInput = errors.New("invalid iam group input")
-	ErrIAMGroupNotFound     = errors.New("iam group not found")
-	ErrIAMGroupDuplicate    = errors.New("iam group already exists")
-	ErrIAMGroupUserNotFound = errors.New("iam group user not found")
-	ErrIAMGroupUserInactive = errors.New("iam group user inactive")
-	ErrIAMGroupTenantUser   = errors.New("iam group user is not an active tenant member")
-	ErrIAMGroupSystem       = errors.New("system iam group cannot be modified")
-	ErrIAMGroupLastOwner    = errors.New("cannot remove the last iam group owner")
-	ErrIAMGroupBindingRole  = errors.New("unsupported iam group binding role")
-	ErrIAMGroupBindingScope = errors.New("invalid iam group binding scope")
+	ErrIAMGroupInvalidInput  = errors.New("invalid iam group input")
+	ErrIAMGroupNotFound      = errors.New("iam group not found")
+	ErrIAMGroupDuplicate     = errors.New("iam group already exists")
+	ErrIAMGroupUserNotFound  = errors.New("iam group user not found")
+	ErrIAMGroupUserInactive  = errors.New("iam group user inactive")
+	ErrIAMGroupTenantUser    = errors.New("iam group user is not an active tenant member")
+	ErrIAMGroupSystem        = errors.New("system iam group cannot be modified")
+	ErrIAMGroupLastOwner     = errors.New("cannot remove the last iam group owner")
+	ErrIAMGroupBindingRole   = errors.New("unsupported iam group binding role")
+	ErrIAMGroupBindingScope  = errors.New("invalid iam group binding scope")
+	ErrIAMGroupDriveResource = errors.New("iam group drive resource not found")
+	ErrIAMGroupBindingSync   = errors.New("iam group binding sync failed")
 )
 
 type IAMGroup struct {
@@ -101,6 +111,34 @@ type IAMGroupBindingInput struct {
 	ExpiresAt *time.Time
 }
 
+type IAMGroupDriveBinding struct {
+	ID                     int64
+	PublicID               string
+	GroupID                int64
+	ScopeType              string
+	ScopeTenantID          int64
+	ScopeTenantSlug        string
+	ScopeTenantDisplayName string
+	ScopeResourceID        int64
+	ScopeResourcePublicID  string
+	ScopeResourceName      string
+	RoleCode               string
+	Status                 string
+	SyncError              string
+	SyncedAt               *time.Time
+	CreatedByUserID        *int64
+	RevokedByUserID        *int64
+	RevokedAt              *time.Time
+	CreatedAt              pgtype.Timestamptz
+	UpdatedAt              pgtype.Timestamptz
+}
+
+type IAMGroupDriveBindingInput struct {
+	ScopeType        string
+	ResourcePublicID string
+	RoleCode         string
+}
+
 type IAMGroupInput struct {
 	TenantID    *int64
 	ScopeType   string
@@ -116,10 +154,18 @@ type IAMGroupService struct {
 	pool    *pgxpool.Pool
 	queries *db.Queries
 	audit   AuditRecorder
+	openfga OpenFGAClient
 }
 
 func NewIAMGroupService(pool *pgxpool.Pool, queries *db.Queries, audit AuditRecorder) *IAMGroupService {
 	return &IAMGroupService{pool: pool, queries: queries, audit: audit}
+}
+
+func (s *IAMGroupService) SetOpenFGAClient(client OpenFGAClient) {
+	if s == nil {
+		return
+	}
+	s.openfga = client
 }
 
 func (s *IAMGroupService) ListPlatformGroups(ctx context.Context, limit int32) ([]IAMGroup, error) {
@@ -464,6 +510,155 @@ func (s *IAMGroupService) RevokeBinding(ctx context.Context, actorUserID int64, 
 	return binding, nil
 }
 
+func (s *IAMGroupService) ListDriveBindings(ctx context.Context, groupPublicID string) (IAMGroup, []IAMGroupDriveBinding, error) {
+	if err := s.ensureConfigured(false); err != nil {
+		return IAMGroup{}, nil, err
+	}
+	group, err := s.getGroupByPublicID(ctx, groupPublicID)
+	if err != nil {
+		return IAMGroup{}, nil, err
+	}
+	rows, err := s.queries.ListIAMGroupDriveBindingsForGroup(ctx, group.ID)
+	if err != nil {
+		return IAMGroup{}, nil, fmt.Errorf("list iam group drive bindings: %w", err)
+	}
+	items := make([]IAMGroupDriveBinding, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, iamGroupDriveBindingFromListRow(row))
+	}
+	return group, items, nil
+}
+
+func (s *IAMGroupService) CreateDriveBinding(ctx context.Context, actorUserID int64, groupPublicID string, scopeTenantID int64, input IAMGroupDriveBindingInput, auditCtx AuditContext) (IAMGroupDriveBinding, error) {
+	if err := s.ensureConfigured(true); err != nil {
+		return IAMGroupDriveBinding{}, err
+	}
+	group, err := s.getGroupByPublicID(ctx, groupPublicID)
+	if err != nil {
+		return IAMGroupDriveBinding{}, err
+	}
+	if err := validateIAMGroupDriveBindingScope(group, scopeTenantID); err != nil {
+		return IAMGroupDriveBinding{}, err
+	}
+	normalized, err := normalizeIAMGroupDriveBindingInput(input)
+	if err != nil {
+		return IAMGroupDriveBinding{}, err
+	}
+	resource, err := s.resolveDriveBindingResource(ctx, scopeTenantID, normalized.ScopeType, normalized.ResourcePublicID)
+	if err != nil {
+		return IAMGroupDriveBinding{}, err
+	}
+
+	row, err := s.queries.CreateIAMGroupDriveBinding(ctx, db.CreateIAMGroupDriveBindingParams{
+		GroupID:         group.ID,
+		ScopeType:       normalized.ScopeType,
+		ScopeTenantID:   scopeTenantID,
+		ScopeResourceID: pgtype.Int8{Int64: resource.ID, Valid: true},
+		RoleCode:        normalized.RoleCode,
+		CreatedByUserID: pgtype.Int8{Int64: actorUserID, Valid: true},
+	})
+	if err != nil {
+		return IAMGroupDriveBinding{}, fmt.Errorf("create iam group drive binding: %w", err)
+	}
+	binding := iamGroupDriveBindingFromDB(row, resource.PublicID.String(), resource.Name)
+	if err := s.writeDriveBindingTuples(ctx, group, binding); err != nil {
+		synced := s.markDriveBindingSyncError(ctx, binding, err)
+		auditCtx.TenantID = &scopeTenantID
+		s.audit.RecordBestEffort(ctx, AuditEventInput{
+			AuditContext: auditCtx,
+			Action:       "iam_group_drive_binding.sync_failed",
+			TargetType:   "iam_group_binding",
+			TargetID:     binding.PublicID,
+			Metadata: map[string]any{
+				"groupPublicId":      group.PublicID,
+				"scopeType":          binding.ScopeType,
+				"scopeResourceId":    binding.ScopeResourcePublicID,
+				"roleCode":           binding.RoleCode,
+				"syncErrorTruncated": synced.SyncError,
+			},
+		})
+		return synced, nil
+	}
+	active, err := s.queries.MarkIAMGroupBindingActive(ctx, binding.ID)
+	if err != nil {
+		_ = s.deleteDriveBindingTuples(context.Background(), group, binding)
+		return IAMGroupDriveBinding{}, fmt.Errorf("mark iam group drive binding active: %w", err)
+	}
+	binding = iamGroupDriveBindingFromDB(active, resource.PublicID.String(), resource.Name)
+	auditCtx.TenantID = &scopeTenantID
+	s.audit.RecordBestEffort(ctx, AuditEventInput{
+		AuditContext: auditCtx,
+		Action:       "iam_group_drive_binding.create",
+		TargetType:   "iam_group_binding",
+		TargetID:     binding.PublicID,
+		Metadata: map[string]any{
+			"groupPublicId":   group.PublicID,
+			"scopeType":       binding.ScopeType,
+			"scopeResourceId": binding.ScopeResourcePublicID,
+			"roleCode":        binding.RoleCode,
+		},
+	})
+	return binding, nil
+}
+
+func (s *IAMGroupService) RevokeDriveBinding(ctx context.Context, actorUserID int64, groupPublicID, bindingPublicID string, auditCtx AuditContext) (IAMGroupDriveBinding, error) {
+	if err := s.ensureConfigured(true); err != nil {
+		return IAMGroupDriveBinding{}, err
+	}
+	group, err := s.getGroupByPublicID(ctx, groupPublicID)
+	if err != nil {
+		return IAMGroupDriveBinding{}, err
+	}
+	bindingID, err := uuid.Parse(strings.TrimSpace(bindingPublicID))
+	if err != nil {
+		return IAMGroupDriveBinding{}, ErrIAMGroupNotFound
+	}
+	row, err := s.queries.GetIAMGroupDriveBindingByPublicIDForGroup(ctx, db.GetIAMGroupDriveBindingByPublicIDForGroupParams{
+		PublicID: bindingID,
+		GroupID:  group.ID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return IAMGroupDriveBinding{}, ErrIAMGroupNotFound
+	}
+	if err != nil {
+		return IAMGroupDriveBinding{}, fmt.Errorf("get iam group drive binding: %w", err)
+	}
+	binding := iamGroupDriveBindingFromGetRow(row)
+	if binding.Status == IAMGroupBindingStatusActive {
+		if err := s.deleteDriveBindingTuples(ctx, group, binding); err != nil {
+			return IAMGroupDriveBinding{}, err
+		}
+	}
+	revoked, err := s.queries.RevokeIAMGroupDriveBindingByID(ctx, db.RevokeIAMGroupDriveBindingByIDParams{
+		RevokedByUserID: pgtype.Int8{Int64: actorUserID, Valid: true},
+		ID:              binding.ID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return IAMGroupDriveBinding{}, ErrIAMGroupNotFound
+	}
+	if err != nil {
+		return IAMGroupDriveBinding{}, fmt.Errorf("revoke iam group drive binding: %w", err)
+	}
+	binding.Status = revoked.Status
+	binding.RevokedByUserID = int64PtrFromInt8(revoked.RevokedByUserID)
+	binding.RevokedAt = timePtrFromTimestamptz(revoked.RevokedAt)
+	binding.UpdatedAt = revoked.UpdatedAt
+	auditCtx.TenantID = &binding.ScopeTenantID
+	s.audit.RecordBestEffort(ctx, AuditEventInput{
+		AuditContext: auditCtx,
+		Action:       "iam_group_drive_binding.revoke",
+		TargetType:   "iam_group_binding",
+		TargetID:     binding.PublicID,
+		Metadata: map[string]any{
+			"groupPublicId":   group.PublicID,
+			"scopeType":       binding.ScopeType,
+			"scopeResourceId": binding.ScopeResourcePublicID,
+			"roleCode":        binding.RoleCode,
+		},
+	})
+	return binding, nil
+}
+
 func (s *IAMGroupService) IsOwner(ctx context.Context, groupPublicID string, userID int64) (bool, error) {
 	if err := s.ensureConfigured(false); err != nil {
 		return false, err
@@ -512,6 +707,12 @@ func (s *IAMGroupService) addPrincipal(ctx context.Context, actorUserID int64, g
 	if err != nil {
 		return fmt.Errorf("%s: %w", action, err)
 	}
+	if !owner {
+		if err := s.writeDriveGroupMemberTupleIfNeeded(ctx, group, userPublicID); err != nil {
+			_, _ = s.queries.RemoveIAMGroupMember(context.Background(), db.RemoveIAMGroupMemberParams{GroupID: group.ID, UserID: userID})
+			return err
+		}
+	}
 	s.audit.RecordBestEffort(ctx, AuditEventInput{
 		AuditContext: auditCtx,
 		Action:       action,
@@ -550,6 +751,9 @@ func (s *IAMGroupService) removePrincipal(ctx context.Context, actorUserID int64
 		action = "iam_group_owner.remove"
 		_, err = s.queries.RemoveIAMGroupOwner(ctx, db.RemoveIAMGroupOwnerParams{GroupID: group.ID, UserID: userID})
 	} else {
+		if err := s.deleteDriveGroupMemberTupleIfNeeded(ctx, group, userPublicID); err != nil {
+			return err
+		}
 		_, err = s.queries.RemoveIAMGroupMember(ctx, db.RemoveIAMGroupMemberParams{GroupID: group.ID, UserID: userID})
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -678,6 +882,105 @@ func (s *IAMGroupService) validateGroupUser(ctx context.Context, tenantID *int64
 	return nil
 }
 
+func (s *IAMGroupService) resolveDriveBindingResource(ctx context.Context, tenantID int64, scopeType, resourcePublicID string) (db.ResolveIAMGroupDriveResourceRow, error) {
+	id, err := uuid.Parse(strings.TrimSpace(resourcePublicID))
+	if err != nil {
+		return db.ResolveIAMGroupDriveResourceRow{}, ErrIAMGroupDriveResource
+	}
+	row, err := s.queries.ResolveIAMGroupDriveResource(ctx, db.ResolveIAMGroupDriveResourceParams{
+		ScopeType: scopeType,
+		TenantID:  tenantID,
+		PublicID:  id,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return db.ResolveIAMGroupDriveResourceRow{}, ErrIAMGroupDriveResource
+	}
+	if err != nil {
+		return db.ResolveIAMGroupDriveResourceRow{}, fmt.Errorf("resolve iam group drive resource: %w", err)
+	}
+	return row, nil
+}
+
+func (s *IAMGroupService) writeDriveBindingTuples(ctx context.Context, group IAMGroup, binding IAMGroupDriveBinding) error {
+	tuples := []OpenFGATuple{iamGroupDriveBindingTuple(group, binding)}
+	members, err := s.queries.ListIAMGroupActiveMembers(ctx, group.ID)
+	if err != nil {
+		return fmt.Errorf("list iam group active members for drive sync: %w", err)
+	}
+	for _, member := range members {
+		tuples = append(tuples, iamGroupMemberTuple(group, member.UserPublicID.String()))
+	}
+	return s.writeOpenFGATuples(ctx, tuples)
+}
+
+func (s *IAMGroupService) deleteDriveBindingTuples(ctx context.Context, group IAMGroup, binding IAMGroupDriveBinding) error {
+	return s.deleteOpenFGATuples(ctx, []OpenFGATuple{iamGroupDriveBindingTuple(group, binding)})
+}
+
+func (s *IAMGroupService) writeDriveGroupMemberTupleIfNeeded(ctx context.Context, group IAMGroup, userPublicID string) error {
+	bindings, err := s.queries.ListActiveIAMGroupDriveBindingsForGroup(ctx, group.ID)
+	if err != nil {
+		return fmt.Errorf("list active iam group drive bindings: %w", err)
+	}
+	if len(bindings) == 0 {
+		return nil
+	}
+	return s.writeOpenFGATuples(ctx, []OpenFGATuple{iamGroupMemberTuple(group, userPublicID)})
+}
+
+func (s *IAMGroupService) deleteDriveGroupMemberTupleIfNeeded(ctx context.Context, group IAMGroup, userPublicID string) error {
+	bindings, err := s.queries.ListActiveIAMGroupDriveBindingsForGroup(ctx, group.ID)
+	if err != nil {
+		return fmt.Errorf("list active iam group drive bindings: %w", err)
+	}
+	if len(bindings) == 0 {
+		return nil
+	}
+	return s.deleteOpenFGATuples(ctx, []OpenFGATuple{iamGroupMemberTuple(group, userPublicID)})
+}
+
+func (s *IAMGroupService) writeOpenFGATuples(ctx context.Context, tuples []OpenFGATuple) error {
+	if len(tuples) == 0 {
+		return nil
+	}
+	if s.openfga == nil {
+		return fmt.Errorf("%w: openfga client is not configured", ErrIAMGroupBindingSync)
+	}
+	if err := s.openfga.WriteTuples(ctx, tuples); err != nil {
+		return fmt.Errorf("%w: %v", ErrIAMGroupBindingSync, err)
+	}
+	return nil
+}
+
+func (s *IAMGroupService) deleteOpenFGATuples(ctx context.Context, tuples []OpenFGATuple) error {
+	if len(tuples) == 0 {
+		return nil
+	}
+	if s.openfga == nil {
+		return fmt.Errorf("%w: openfga client is not configured", ErrIAMGroupBindingSync)
+	}
+	if err := s.openfga.DeleteTuples(ctx, tuples); err != nil {
+		return fmt.Errorf("%w: %v", ErrIAMGroupBindingSync, err)
+	}
+	return nil
+}
+
+func (s *IAMGroupService) markDriveBindingSyncError(ctx context.Context, binding IAMGroupDriveBinding, syncErr error) IAMGroupDriveBinding {
+	msg := strings.TrimSpace(syncErr.Error())
+	if len(msg) > 2000 {
+		msg = msg[:2000]
+	}
+	row, err := s.queries.MarkIAMGroupBindingSyncError(ctx, db.MarkIAMGroupBindingSyncErrorParams{ID: binding.ID, SyncError: msg})
+	if err != nil {
+		binding.SyncError = msg
+		return binding
+	}
+	binding.Status = row.Status
+	binding.SyncError = row.SyncError
+	binding.UpdatedAt = row.UpdatedAt
+	return binding
+}
+
 func (s *IAMGroupService) ensureConfigured(write bool) error {
 	if s == nil || s.queries == nil {
 		return fmt.Errorf("iam group service is not configured")
@@ -771,6 +1074,23 @@ func validateIAMGroupTenantBindingScope(group IAMGroup, scopeTenantID int64) err
 	}
 }
 
+func validateIAMGroupDriveBindingScope(group IAMGroup, scopeTenantID int64) error {
+	if group.Status != IAMGroupStatusActive {
+		return ErrIAMGroupNotFound
+	}
+	switch group.ScopeType {
+	case IAMGroupScopePlatform:
+		return nil
+	case IAMGroupScopeTenant:
+		if group.TenantID == nil || *group.TenantID != scopeTenantID {
+			return ErrIAMGroupBindingScope
+		}
+		return nil
+	default:
+		return ErrIAMGroupBindingScope
+	}
+}
+
 func normalizeIAMGroupBindingInputs(inputs []IAMGroupBindingInput) ([]IAMGroupBindingInput, error) {
 	byRole := make(map[string]IAMGroupBindingInput, len(inputs))
 	for _, input := range inputs {
@@ -792,6 +1112,55 @@ func normalizeIAMGroupBindingInputs(inputs []IAMGroupBindingInput) ([]IAMGroupBi
 		return out[i].RoleCode < out[j].RoleCode
 	})
 	return out, nil
+}
+
+func normalizeIAMGroupDriveBindingInput(input IAMGroupDriveBindingInput) (IAMGroupDriveBindingInput, error) {
+	input.ScopeType = strings.ToLower(strings.TrimSpace(input.ScopeType))
+	input.ResourcePublicID = strings.TrimSpace(input.ResourcePublicID)
+	input.RoleCode = strings.ToLower(strings.TrimSpace(input.RoleCode))
+	switch input.ScopeType {
+	case IAMGroupScopeDriveWorkspace, IAMGroupScopeDriveFolder, IAMGroupScopeDriveFile:
+	default:
+		return IAMGroupDriveBindingInput{}, ErrIAMGroupBindingScope
+	}
+	switch input.RoleCode {
+	case string(DriveRoleOwner), string(DriveRoleEditor), string(DriveRoleViewer):
+	default:
+		return IAMGroupDriveBindingInput{}, ErrIAMGroupBindingRole
+	}
+	if input.ResourcePublicID == "" {
+		return IAMGroupDriveBindingInput{}, ErrIAMGroupDriveResource
+	}
+	return input, nil
+}
+
+func iamGroupMemberTuple(group IAMGroup, userPublicID string) OpenFGATuple {
+	return OpenFGATuple{
+		User:     openFGAUser(userPublicID),
+		Relation: "member",
+		Object:   openFGAGroup(group.PublicID),
+	}
+}
+
+func iamGroupDriveBindingTuple(group IAMGroup, binding IAMGroupDriveBinding) OpenFGATuple {
+	return OpenFGATuple{
+		User:     openFGAGroupMember(group.PublicID),
+		Relation: binding.RoleCode,
+		Object:   iamGroupDriveBindingObject(binding),
+	}
+}
+
+func iamGroupDriveBindingObject(binding IAMGroupDriveBinding) string {
+	switch binding.ScopeType {
+	case IAMGroupScopeDriveWorkspace:
+		return openFGAWorkspace(binding.ScopeResourcePublicID)
+	case IAMGroupScopeDriveFolder:
+		return openFGAFolder(binding.ScopeResourcePublicID)
+	case IAMGroupScopeDriveFile:
+		return openFGAFile(binding.ScopeResourcePublicID)
+	default:
+		return openFGAObject(binding.ScopeType, binding.ScopeResourcePublicID)
+	}
 }
 
 func iamGroupsFromDB(rows []db.IamGroup) []IAMGroup {
@@ -859,6 +1228,76 @@ func iamGroupBindingFromListRow(row db.ListIAMGroupBindingsForGroupRow) IAMGroup
 	}
 }
 
+func iamGroupDriveBindingFromDB(row db.IamGroupBinding, resourcePublicID, resourceName string) IAMGroupDriveBinding {
+	return IAMGroupDriveBinding{
+		ID:                    row.ID,
+		PublicID:              row.PublicID.String(),
+		GroupID:               row.GroupID,
+		ScopeType:             row.ScopeType,
+		ScopeTenantID:         row.ScopeTenantID,
+		ScopeResourceID:       int8Value(row.ScopeResourceID),
+		ScopeResourcePublicID: resourcePublicID,
+		ScopeResourceName:     resourceName,
+		RoleCode:              row.RoleCode,
+		Status:                row.Status,
+		SyncError:             row.SyncError,
+		SyncedAt:              timePtrFromTimestamptz(row.SyncedAt),
+		CreatedByUserID:       int64PtrFromInt8(row.CreatedByUserID),
+		RevokedByUserID:       int64PtrFromInt8(row.RevokedByUserID),
+		RevokedAt:             timePtrFromTimestamptz(row.RevokedAt),
+		CreatedAt:             row.CreatedAt,
+		UpdatedAt:             row.UpdatedAt,
+	}
+}
+
+func iamGroupDriveBindingFromListRow(row db.ListIAMGroupDriveBindingsForGroupRow) IAMGroupDriveBinding {
+	return IAMGroupDriveBinding{
+		ID:                     row.ID,
+		PublicID:               row.PublicID.String(),
+		GroupID:                row.GroupID,
+		ScopeType:              row.ScopeType,
+		ScopeTenantID:          row.ScopeTenantID,
+		ScopeTenantSlug:        row.ScopeTenantSlug,
+		ScopeTenantDisplayName: row.ScopeTenantDisplayName,
+		ScopeResourceID:        int8Value(row.ScopeResourceID),
+		ScopeResourcePublicID:  row.ScopeResourcePublicID.String(),
+		ScopeResourceName:      row.ScopeResourceName,
+		RoleCode:               row.RoleCode,
+		Status:                 row.Status,
+		SyncError:              row.SyncError,
+		SyncedAt:               timePtrFromTimestamptz(row.SyncedAt),
+		CreatedByUserID:        int64PtrFromInt8(row.CreatedByUserID),
+		RevokedByUserID:        int64PtrFromInt8(row.RevokedByUserID),
+		RevokedAt:              timePtrFromTimestamptz(row.RevokedAt),
+		CreatedAt:              row.CreatedAt,
+		UpdatedAt:              row.UpdatedAt,
+	}
+}
+
+func iamGroupDriveBindingFromGetRow(row db.GetIAMGroupDriveBindingByPublicIDForGroupRow) IAMGroupDriveBinding {
+	return IAMGroupDriveBinding{
+		ID:                     row.ID,
+		PublicID:               row.PublicID.String(),
+		GroupID:                row.GroupID,
+		ScopeType:              row.ScopeType,
+		ScopeTenantID:          row.ScopeTenantID,
+		ScopeTenantSlug:        row.ScopeTenantSlug,
+		ScopeTenantDisplayName: row.ScopeTenantDisplayName,
+		ScopeResourceID:        int8Value(row.ScopeResourceID),
+		ScopeResourcePublicID:  row.ScopeResourcePublicID.String(),
+		ScopeResourceName:      row.ScopeResourceName,
+		RoleCode:               row.RoleCode,
+		Status:                 row.Status,
+		SyncError:              row.SyncError,
+		SyncedAt:               timePtrFromTimestamptz(row.SyncedAt),
+		CreatedByUserID:        int64PtrFromInt8(row.CreatedByUserID),
+		RevokedByUserID:        int64PtrFromInt8(row.RevokedByUserID),
+		RevokedAt:              timePtrFromTimestamptz(row.RevokedAt),
+		CreatedAt:              row.CreatedAt,
+		UpdatedAt:              row.UpdatedAt,
+	}
+}
+
 func iamGroupAuditMetadata(group IAMGroup) map[string]any {
 	return map[string]any{
 		"scopeType": group.ScopeType,
@@ -882,6 +1321,13 @@ func int64PtrFromInt8(value pgtype.Int8) *int64 {
 	}
 	out := value.Int64
 	return &out
+}
+
+func int8Value(value pgtype.Int8) int64 {
+	if !value.Valid {
+		return 0
+	}
+	return value.Int64
 }
 
 func textFromString(value string) pgtype.Text {

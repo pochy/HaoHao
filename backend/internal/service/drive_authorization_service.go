@@ -211,6 +211,10 @@ func (s *DriveAuthorizationService) CheckShareLinkTuple(ctx context.Context, lin
 	return s.checkResource(ctx, tuple.User, tuple.Relation, tuple.Object, "share_link", s.currentTimeContext())
 }
 
+func (s *DriveAuthorizationService) CheckTuple(ctx context.Context, tuple OpenFGATuple) error {
+	return s.checkResource(ctx, tuple.User, tuple.Relation, tuple.Object, "iam_group", s.currentTimeContext())
+}
+
 func (s *DriveAuthorizationService) FilterViewableFiles(ctx context.Context, actor DriveActor, files []DriveFile) ([]DriveFile, error) {
 	if len(files) == 0 {
 		return nil, nil
@@ -396,6 +400,10 @@ func (s *DriveAuthorizationService) WriteResourceCreateTuplesWithWorkspace(ctx c
 
 func (s *DriveAuthorizationService) WriteShareTuple(ctx context.Context, share DriveShare) error {
 	return s.writeTuples(ctx, []OpenFGATuple{shareTuple(share)})
+}
+
+func (s *DriveAuthorizationService) WriteTuples(ctx context.Context, tuples []OpenFGATuple) error {
+	return s.writeTuples(ctx, tuples)
 }
 
 func (s *DriveAuthorizationService) DeleteShareTuple(ctx context.Context, share DriveShare) error {

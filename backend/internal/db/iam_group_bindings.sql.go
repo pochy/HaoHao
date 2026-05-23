@@ -32,7 +32,7 @@ ON CONFLICT (group_id, scope_tenant_id, role_code) WHERE status = 'active' DO UP
 SET
     expires_at = EXCLUDED.expires_at,
     updated_at = now()
-RETURNING id, public_id, group_id, scope_type, scope_tenant_id, role_code, status, expires_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 `
 
 type CreateIAMGroupBindingParams struct {
@@ -58,9 +58,83 @@ func (q *Queries) CreateIAMGroupBinding(ctx context.Context, arg CreateIAMGroupB
 		&i.GroupID,
 		&i.ScopeType,
 		&i.ScopeTenantID,
+		&i.ScopeResourceID,
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
+		&i.SyncError,
+		&i.SyncedAt,
+		&i.CreatedByUserID,
+		&i.RevokedByUserID,
+		&i.RevokedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createIAMGroupDriveBinding = `-- name: CreateIAMGroupDriveBinding :one
+INSERT INTO iam_group_bindings (
+    group_id,
+    scope_type,
+    scope_tenant_id,
+    scope_resource_id,
+    role_code,
+    status,
+    created_by_user_id
+) VALUES (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    'pending_sync',
+    $6
+)
+ON CONFLICT (group_id, scope_type, scope_tenant_id, scope_resource_id, role_code)
+    WHERE status IN ('pending_sync', 'active') AND scope_type IN ('drive_workspace', 'drive_folder', 'drive_file')
+DO UPDATE
+SET
+    status = 'pending_sync',
+    sync_error = '',
+    synced_at = NULL,
+    revoked_by_user_id = NULL,
+    revoked_at = NULL,
+    updated_at = now()
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+`
+
+type CreateIAMGroupDriveBindingParams struct {
+	GroupID         int64       `json:"group_id"`
+	ScopeType       string      `json:"scope_type"`
+	ScopeTenantID   int64       `json:"scope_tenant_id"`
+	ScopeResourceID pgtype.Int8 `json:"scope_resource_id"`
+	RoleCode        string      `json:"role_code"`
+	CreatedByUserID pgtype.Int8 `json:"created_by_user_id"`
+}
+
+func (q *Queries) CreateIAMGroupDriveBinding(ctx context.Context, arg CreateIAMGroupDriveBindingParams) (IamGroupBinding, error) {
+	row := q.db.QueryRow(ctx, createIAMGroupDriveBinding,
+		arg.GroupID,
+		arg.ScopeType,
+		arg.ScopeTenantID,
+		arg.ScopeResourceID,
+		arg.RoleCode,
+		arg.CreatedByUserID,
+	)
+	var i IamGroupBinding
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.GroupID,
+		&i.ScopeType,
+		&i.ScopeTenantID,
+		&i.ScopeResourceID,
+		&i.RoleCode,
+		&i.Status,
+		&i.ExpiresAt,
+		&i.SyncError,
+		&i.SyncedAt,
 		&i.CreatedByUserID,
 		&i.RevokedByUserID,
 		&i.RevokedAt,
@@ -71,7 +145,7 @@ func (q *Queries) CreateIAMGroupBinding(ctx context.Context, arg CreateIAMGroupB
 }
 
 const getIAMGroupBindingByPublicID = `-- name: GetIAMGroupBindingByPublicID :one
-SELECT id, public_id, group_id, scope_type, scope_tenant_id, role_code, status, expires_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+SELECT id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 FROM iam_group_bindings
 WHERE public_id = $1
 `
@@ -85,9 +159,97 @@ func (q *Queries) GetIAMGroupBindingByPublicID(ctx context.Context, publicID uui
 		&i.GroupID,
 		&i.ScopeType,
 		&i.ScopeTenantID,
+		&i.ScopeResourceID,
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
+		&i.SyncError,
+		&i.SyncedAt,
+		&i.CreatedByUserID,
+		&i.RevokedByUserID,
+		&i.RevokedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getIAMGroupDriveBindingByPublicIDForGroup = `-- name: GetIAMGroupDriveBindingByPublicIDForGroup :one
+SELECT
+    b.id,
+    b.public_id,
+    b.group_id,
+    b.scope_type,
+    b.scope_tenant_id,
+    t.slug AS scope_tenant_slug,
+    t.display_name AS scope_tenant_display_name,
+    b.scope_resource_id,
+    COALESCE(w.public_id, f.public_id, fo.public_id)::uuid AS scope_resource_public_id,
+    COALESCE(w.name, f.name, fo.original_filename, '') AS scope_resource_name,
+    b.role_code,
+    b.status,
+    b.sync_error,
+    b.synced_at,
+    b.created_by_user_id,
+    b.revoked_by_user_id,
+    b.revoked_at,
+    b.created_at,
+    b.updated_at
+FROM iam_group_bindings b
+JOIN tenants t ON t.id = b.scope_tenant_id
+LEFT JOIN drive_workspaces w ON b.scope_type = 'drive_workspace' AND w.id = b.scope_resource_id AND w.tenant_id = b.scope_tenant_id
+LEFT JOIN drive_folders f ON b.scope_type = 'drive_folder' AND f.id = b.scope_resource_id AND f.tenant_id = b.scope_tenant_id
+LEFT JOIN file_objects fo ON b.scope_type = 'drive_file' AND fo.id = b.scope_resource_id AND fo.tenant_id = b.scope_tenant_id AND fo.purpose = 'drive'
+WHERE b.public_id = $1
+  AND b.group_id = $2
+  AND b.scope_type IN ('drive_workspace', 'drive_folder', 'drive_file')
+`
+
+type GetIAMGroupDriveBindingByPublicIDForGroupParams struct {
+	PublicID uuid.UUID `json:"public_id"`
+	GroupID  int64     `json:"group_id"`
+}
+
+type GetIAMGroupDriveBindingByPublicIDForGroupRow struct {
+	ID                     int64              `json:"id"`
+	PublicID               uuid.UUID          `json:"public_id"`
+	GroupID                int64              `json:"group_id"`
+	ScopeType              string             `json:"scope_type"`
+	ScopeTenantID          int64              `json:"scope_tenant_id"`
+	ScopeTenantSlug        string             `json:"scope_tenant_slug"`
+	ScopeTenantDisplayName string             `json:"scope_tenant_display_name"`
+	ScopeResourceID        pgtype.Int8        `json:"scope_resource_id"`
+	ScopeResourcePublicID  uuid.UUID          `json:"scope_resource_public_id"`
+	ScopeResourceName      string             `json:"scope_resource_name"`
+	RoleCode               string             `json:"role_code"`
+	Status                 string             `json:"status"`
+	SyncError              string             `json:"sync_error"`
+	SyncedAt               pgtype.Timestamptz `json:"synced_at"`
+	CreatedByUserID        pgtype.Int8        `json:"created_by_user_id"`
+	RevokedByUserID        pgtype.Int8        `json:"revoked_by_user_id"`
+	RevokedAt              pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt              pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) GetIAMGroupDriveBindingByPublicIDForGroup(ctx context.Context, arg GetIAMGroupDriveBindingByPublicIDForGroupParams) (GetIAMGroupDriveBindingByPublicIDForGroupRow, error) {
+	row := q.db.QueryRow(ctx, getIAMGroupDriveBindingByPublicIDForGroup, arg.PublicID, arg.GroupID)
+	var i GetIAMGroupDriveBindingByPublicIDForGroupRow
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.GroupID,
+		&i.ScopeType,
+		&i.ScopeTenantID,
+		&i.ScopeTenantSlug,
+		&i.ScopeTenantDisplayName,
+		&i.ScopeResourceID,
+		&i.ScopeResourcePublicID,
+		&i.ScopeResourceName,
+		&i.RoleCode,
+		&i.Status,
+		&i.SyncError,
+		&i.SyncedAt,
 		&i.CreatedByUserID,
 		&i.RevokedByUserID,
 		&i.RevokedAt,
@@ -98,7 +260,7 @@ func (q *Queries) GetIAMGroupBindingByPublicID(ctx context.Context, publicID uui
 }
 
 const listActiveIAMGroupBindingsForGroupTenant = `-- name: ListActiveIAMGroupBindingsForGroupTenant :many
-SELECT id, public_id, group_id, scope_type, scope_tenant_id, role_code, status, expires_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+SELECT id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 FROM iam_group_bindings
 WHERE group_id = $1
   AND scope_type = 'tenant'
@@ -127,14 +289,109 @@ func (q *Queries) ListActiveIAMGroupBindingsForGroupTenant(ctx context.Context, 
 			&i.GroupID,
 			&i.ScopeType,
 			&i.ScopeTenantID,
+			&i.ScopeResourceID,
 			&i.RoleCode,
 			&i.Status,
 			&i.ExpiresAt,
+			&i.SyncError,
+			&i.SyncedAt,
 			&i.CreatedByUserID,
 			&i.RevokedByUserID,
 			&i.RevokedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActiveIAMGroupDriveBindingsForGroup = `-- name: ListActiveIAMGroupDriveBindingsForGroup :many
+SELECT id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+FROM iam_group_bindings
+WHERE group_id = $1
+  AND scope_type IN ('drive_workspace', 'drive_folder', 'drive_file')
+  AND status = 'active'
+ORDER BY scope_type ASC, scope_resource_id ASC, role_code ASC, id ASC
+`
+
+func (q *Queries) ListActiveIAMGroupDriveBindingsForGroup(ctx context.Context, groupID int64) ([]IamGroupBinding, error) {
+	rows, err := q.db.Query(ctx, listActiveIAMGroupDriveBindingsForGroup, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []IamGroupBinding
+	for rows.Next() {
+		var i IamGroupBinding
+		if err := rows.Scan(
+			&i.ID,
+			&i.PublicID,
+			&i.GroupID,
+			&i.ScopeType,
+			&i.ScopeTenantID,
+			&i.ScopeResourceID,
+			&i.RoleCode,
+			&i.Status,
+			&i.ExpiresAt,
+			&i.SyncError,
+			&i.SyncedAt,
+			&i.CreatedByUserID,
+			&i.RevokedByUserID,
+			&i.RevokedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listIAMGroupActiveMembers = `-- name: ListIAMGroupActiveMembers :many
+SELECT
+    u.id AS user_id,
+    u.public_id AS user_public_id,
+    u.email,
+    u.display_name
+FROM iam_group_members m
+JOIN users u ON u.id = m.user_id
+WHERE m.group_id = $1
+  AND m.deleted_at IS NULL
+  AND u.deactivated_at IS NULL
+ORDER BY u.email ASC, u.id ASC
+`
+
+type ListIAMGroupActiveMembersRow struct {
+	UserID       int64     `json:"user_id"`
+	UserPublicID uuid.UUID `json:"user_public_id"`
+	Email        string    `json:"email"`
+	DisplayName  string    `json:"display_name"`
+}
+
+func (q *Queries) ListIAMGroupActiveMembers(ctx context.Context, groupID int64) ([]ListIAMGroupActiveMembersRow, error) {
+	rows, err := q.db.Query(ctx, listIAMGroupActiveMembers, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListIAMGroupActiveMembersRow
+	for rows.Next() {
+		var i ListIAMGroupActiveMembersRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.UserPublicID,
+			&i.Email,
+			&i.DisplayName,
 		); err != nil {
 			return nil, err
 		}
@@ -223,6 +480,99 @@ func (q *Queries) ListIAMGroupBindingsForGroup(ctx context.Context, groupID int6
 	return items, nil
 }
 
+const listIAMGroupDriveBindingsForGroup = `-- name: ListIAMGroupDriveBindingsForGroup :many
+SELECT
+    b.id,
+    b.public_id,
+    b.group_id,
+    b.scope_type,
+    b.scope_tenant_id,
+    t.slug AS scope_tenant_slug,
+    t.display_name AS scope_tenant_display_name,
+    b.scope_resource_id,
+    COALESCE(w.public_id, f.public_id, fo.public_id)::uuid AS scope_resource_public_id,
+    COALESCE(w.name, f.name, fo.original_filename, '') AS scope_resource_name,
+    b.role_code,
+    b.status,
+    b.sync_error,
+    b.synced_at,
+    b.created_by_user_id,
+    b.revoked_by_user_id,
+    b.revoked_at,
+    b.created_at,
+    b.updated_at
+FROM iam_group_bindings b
+JOIN tenants t ON t.id = b.scope_tenant_id
+LEFT JOIN drive_workspaces w ON b.scope_type = 'drive_workspace' AND w.id = b.scope_resource_id AND w.tenant_id = b.scope_tenant_id
+LEFT JOIN drive_folders f ON b.scope_type = 'drive_folder' AND f.id = b.scope_resource_id AND f.tenant_id = b.scope_tenant_id
+LEFT JOIN file_objects fo ON b.scope_type = 'drive_file' AND fo.id = b.scope_resource_id AND fo.tenant_id = b.scope_tenant_id AND fo.purpose = 'drive'
+WHERE b.group_id = $1
+  AND b.scope_type IN ('drive_workspace', 'drive_folder', 'drive_file')
+ORDER BY b.status ASC, t.slug ASC, b.scope_type ASC, scope_resource_name ASC, b.role_code ASC, b.id ASC
+`
+
+type ListIAMGroupDriveBindingsForGroupRow struct {
+	ID                     int64              `json:"id"`
+	PublicID               uuid.UUID          `json:"public_id"`
+	GroupID                int64              `json:"group_id"`
+	ScopeType              string             `json:"scope_type"`
+	ScopeTenantID          int64              `json:"scope_tenant_id"`
+	ScopeTenantSlug        string             `json:"scope_tenant_slug"`
+	ScopeTenantDisplayName string             `json:"scope_tenant_display_name"`
+	ScopeResourceID        pgtype.Int8        `json:"scope_resource_id"`
+	ScopeResourcePublicID  uuid.UUID          `json:"scope_resource_public_id"`
+	ScopeResourceName      string             `json:"scope_resource_name"`
+	RoleCode               string             `json:"role_code"`
+	Status                 string             `json:"status"`
+	SyncError              string             `json:"sync_error"`
+	SyncedAt               pgtype.Timestamptz `json:"synced_at"`
+	CreatedByUserID        pgtype.Int8        `json:"created_by_user_id"`
+	RevokedByUserID        pgtype.Int8        `json:"revoked_by_user_id"`
+	RevokedAt              pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt              pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ListIAMGroupDriveBindingsForGroup(ctx context.Context, groupID int64) ([]ListIAMGroupDriveBindingsForGroupRow, error) {
+	rows, err := q.db.Query(ctx, listIAMGroupDriveBindingsForGroup, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListIAMGroupDriveBindingsForGroupRow
+	for rows.Next() {
+		var i ListIAMGroupDriveBindingsForGroupRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.PublicID,
+			&i.GroupID,
+			&i.ScopeType,
+			&i.ScopeTenantID,
+			&i.ScopeTenantSlug,
+			&i.ScopeTenantDisplayName,
+			&i.ScopeResourceID,
+			&i.ScopeResourcePublicID,
+			&i.ScopeResourceName,
+			&i.RoleCode,
+			&i.Status,
+			&i.SyncError,
+			&i.SyncedAt,
+			&i.CreatedByUserID,
+			&i.RevokedByUserID,
+			&i.RevokedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listInheritedTenantRoleRowsByUserID = `-- name: ListInheritedTenantRoleRowsByUserID :many
 SELECT
     t.id AS tenant_id,
@@ -293,6 +643,125 @@ func (q *Queries) ListInheritedTenantRoleRowsByUserID(ctx context.Context, userI
 	return items, nil
 }
 
+const markIAMGroupBindingActive = `-- name: MarkIAMGroupBindingActive :one
+UPDATE iam_group_bindings
+SET
+    status = 'active',
+    sync_error = '',
+    synced_at = now(),
+    updated_at = now()
+WHERE id = $1
+  AND status = 'pending_sync'
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+`
+
+func (q *Queries) MarkIAMGroupBindingActive(ctx context.Context, id int64) (IamGroupBinding, error) {
+	row := q.db.QueryRow(ctx, markIAMGroupBindingActive, id)
+	var i IamGroupBinding
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.GroupID,
+		&i.ScopeType,
+		&i.ScopeTenantID,
+		&i.ScopeResourceID,
+		&i.RoleCode,
+		&i.Status,
+		&i.ExpiresAt,
+		&i.SyncError,
+		&i.SyncedAt,
+		&i.CreatedByUserID,
+		&i.RevokedByUserID,
+		&i.RevokedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const markIAMGroupBindingSyncError = `-- name: MarkIAMGroupBindingSyncError :one
+UPDATE iam_group_bindings
+SET
+    sync_error = $1,
+    updated_at = now()
+WHERE id = $2
+  AND status = 'pending_sync'
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+`
+
+type MarkIAMGroupBindingSyncErrorParams struct {
+	SyncError string `json:"sync_error"`
+	ID        int64  `json:"id"`
+}
+
+func (q *Queries) MarkIAMGroupBindingSyncError(ctx context.Context, arg MarkIAMGroupBindingSyncErrorParams) (IamGroupBinding, error) {
+	row := q.db.QueryRow(ctx, markIAMGroupBindingSyncError, arg.SyncError, arg.ID)
+	var i IamGroupBinding
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.GroupID,
+		&i.ScopeType,
+		&i.ScopeTenantID,
+		&i.ScopeResourceID,
+		&i.RoleCode,
+		&i.Status,
+		&i.ExpiresAt,
+		&i.SyncError,
+		&i.SyncedAt,
+		&i.CreatedByUserID,
+		&i.RevokedByUserID,
+		&i.RevokedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const resolveIAMGroupDriveResource = `-- name: ResolveIAMGroupDriveResource :one
+SELECT id, public_id, name
+FROM drive_workspaces
+WHERE $1::text = 'drive_workspace'
+  AND drive_workspaces.tenant_id = $2
+  AND drive_workspaces.public_id = $3
+  AND deleted_at IS NULL
+UNION ALL
+SELECT id, public_id, name
+FROM drive_folders
+WHERE $1::text = 'drive_folder'
+  AND drive_folders.tenant_id = $2
+  AND drive_folders.public_id = $3
+  AND deleted_at IS NULL
+UNION ALL
+SELECT id, public_id, original_filename AS name
+FROM file_objects
+WHERE $1::text = 'drive_file'
+  AND file_objects.tenant_id = $2
+  AND file_objects.public_id = $3
+  AND purpose = 'drive'
+  AND deleted_at IS NULL
+LIMIT 1
+`
+
+type ResolveIAMGroupDriveResourceParams struct {
+	ScopeType string    `json:"scope_type"`
+	TenantID  int64     `json:"tenant_id"`
+	PublicID  uuid.UUID `json:"public_id"`
+}
+
+type ResolveIAMGroupDriveResourceRow struct {
+	ID       int64     `json:"id"`
+	PublicID uuid.UUID `json:"public_id"`
+	Name     string    `json:"name"`
+}
+
+func (q *Queries) ResolveIAMGroupDriveResource(ctx context.Context, arg ResolveIAMGroupDriveResourceParams) (ResolveIAMGroupDriveResourceRow, error) {
+	row := q.db.QueryRow(ctx, resolveIAMGroupDriveResource, arg.ScopeType, arg.TenantID, arg.PublicID)
+	var i ResolveIAMGroupDriveResourceRow
+	err := row.Scan(&i.ID, &i.PublicID, &i.Name)
+	return i, err
+}
+
 const revokeIAMGroupBinding = `-- name: RevokeIAMGroupBinding :one
 UPDATE iam_group_bindings
 SET
@@ -303,7 +772,7 @@ SET
 WHERE public_id = $2
   AND group_id = $3
   AND status = 'active'
-RETURNING id, public_id, group_id, scope_type, scope_tenant_id, role_code, status, expires_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 `
 
 type RevokeIAMGroupBindingParams struct {
@@ -321,9 +790,12 @@ func (q *Queries) RevokeIAMGroupBinding(ctx context.Context, arg RevokeIAMGroupB
 		&i.GroupID,
 		&i.ScopeType,
 		&i.ScopeTenantID,
+		&i.ScopeResourceID,
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
+		&i.SyncError,
+		&i.SyncedAt,
 		&i.CreatedByUserID,
 		&i.RevokedByUserID,
 		&i.RevokedAt,
@@ -365,4 +837,45 @@ func (q *Queries) RevokeIAMGroupBindingsForGroupTenantExceptRoles(ctx context.Co
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const revokeIAMGroupDriveBindingByID = `-- name: RevokeIAMGroupDriveBindingByID :one
+UPDATE iam_group_bindings
+SET
+    status = 'revoked',
+    revoked_by_user_id = $1,
+    revoked_at = now(),
+    updated_at = now()
+WHERE id = $2
+  AND status IN ('pending_sync', 'active')
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+`
+
+type RevokeIAMGroupDriveBindingByIDParams struct {
+	RevokedByUserID pgtype.Int8 `json:"revoked_by_user_id"`
+	ID              int64       `json:"id"`
+}
+
+func (q *Queries) RevokeIAMGroupDriveBindingByID(ctx context.Context, arg RevokeIAMGroupDriveBindingByIDParams) (IamGroupBinding, error) {
+	row := q.db.QueryRow(ctx, revokeIAMGroupDriveBindingByID, arg.RevokedByUserID, arg.ID)
+	var i IamGroupBinding
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.GroupID,
+		&i.ScopeType,
+		&i.ScopeTenantID,
+		&i.ScopeResourceID,
+		&i.RoleCode,
+		&i.Status,
+		&i.ExpiresAt,
+		&i.SyncError,
+		&i.SyncedAt,
+		&i.CreatedByUserID,
+		&i.RevokedByUserID,
+		&i.RevokedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

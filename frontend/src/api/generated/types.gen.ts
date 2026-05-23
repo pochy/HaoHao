@@ -3681,6 +3681,71 @@ export type IamGroupCreateBody = {
     name: string;
 };
 
+export type IamGroupDriveBindingBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    createdByUserId?: number;
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    resourceName?: string;
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId: string;
+    revokedAt?: string;
+    revokedByUserId?: number;
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCode: 'owner' | 'editor' | 'viewer';
+    scopeTenantDisplayName?: string;
+    scopeTenantId: number;
+    scopeTenantSlug?: string;
+    scopeType: 'drive_workspace' | 'drive_folder' | 'drive_file';
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: 'pending_sync' | 'active' | 'revoked';
+    syncError?: string;
+    syncedAt?: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type IamGroupDriveBindingCreateBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId: string;
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCode: 'owner' | 'editor' | 'viewer';
+    scopeType: 'drive_workspace' | 'drive_folder' | 'drive_file';
+};
+
+export type IamGroupDriveBindingListOutputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<IamGroupDriveBindingBody> | null;
+};
+
 export type IamGroupListOutputBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -4092,6 +4157,26 @@ export type PlatformIamGroupBindingReplaceBody = {
      */
     readonly $schema?: string;
     items: Array<IamGroupBindingWriteBody> | null;
+    /**
+     * tenant を識別する slug です。
+     */
+    tenantSlug: string;
+};
+
+export type PlatformIamGroupDriveBindingCreateBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId: string;
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCode: 'owner' | 'editor' | 'viewer';
+    scopeType: 'drive_workspace' | 'drive_folder' | 'drive_file';
     /**
      * tenant を識別する slug です。
      */
@@ -7547,6 +7632,59 @@ export type IamGroupCreateBodyWritable = {
     name: string;
 };
 
+export type IamGroupDriveBindingBodyWritable = {
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    createdByUserId?: number;
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    resourceName?: string;
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId: string;
+    revokedAt?: string;
+    revokedByUserId?: number;
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCode: 'owner' | 'editor' | 'viewer';
+    scopeTenantDisplayName?: string;
+    scopeTenantId: number;
+    scopeTenantSlug?: string;
+    scopeType: 'drive_workspace' | 'drive_folder' | 'drive_file';
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: 'pending_sync' | 'active' | 'revoked';
+    syncError?: string;
+    syncedAt?: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type IamGroupDriveBindingCreateBodyWritable = {
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId: string;
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCode: 'owner' | 'editor' | 'viewer';
+    scopeType: 'drive_workspace' | 'drive_folder' | 'drive_file';
+};
+
+export type IamGroupDriveBindingListOutputBodyWritable = {
+    items: Array<IamGroupDriveBindingBodyWritable> | null;
+};
+
 export type IamGroupListOutputBodyWritable = {
     items: Array<IamGroupBodyWritable> | null;
 };
@@ -7758,6 +7896,22 @@ export type PasswordResetRequestInputBodyWritable = {
 
 export type PlatformIamGroupBindingReplaceBodyWritable = {
     items: Array<IamGroupBindingWriteBody> | null;
+    /**
+     * tenant を識別する slug です。
+     */
+    tenantSlug: string;
+};
+
+export type PlatformIamGroupDriveBindingCreateBodyWritable = {
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId: string;
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCode: 'owner' | 'editor' | 'viewer';
+    scopeType: 'drive_workspace' | 'drive_folder' | 'drive_file';
     /**
      * tenant を識別する slug です。
      */
@@ -9063,6 +9217,115 @@ export type DeletePlatformIamGroupBindingResponses = {
 };
 
 export type DeletePlatformIamGroupBindingResponse = DeletePlatformIamGroupBindingResponses[keyof DeletePlatformIamGroupBindingResponses];
+
+export type ListPlatformIamGroupDriveBindingsData = {
+    body?: never;
+    path: {
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/iam/groups/{groupPublicId}/drive-bindings';
+};
+
+export type ListPlatformIamGroupDriveBindingsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListPlatformIamGroupDriveBindingsError = ListPlatformIamGroupDriveBindingsErrors[keyof ListPlatformIamGroupDriveBindingsErrors];
+
+export type ListPlatformIamGroupDriveBindingsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupDriveBindingListOutputBody;
+};
+
+export type ListPlatformIamGroupDriveBindingsResponse = ListPlatformIamGroupDriveBindingsResponses[keyof ListPlatformIamGroupDriveBindingsResponses];
+
+export type CreatePlatformIamGroupDriveBindingData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: PlatformIamGroupDriveBindingCreateBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/iam/groups/{groupPublicId}/drive-bindings';
+};
+
+export type CreatePlatformIamGroupDriveBindingErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type CreatePlatformIamGroupDriveBindingError = CreatePlatformIamGroupDriveBindingErrors[keyof CreatePlatformIamGroupDriveBindingErrors];
+
+export type CreatePlatformIamGroupDriveBindingResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupDriveBindingBody;
+};
+
+export type CreatePlatformIamGroupDriveBindingResponse = CreatePlatformIamGroupDriveBindingResponses[keyof CreatePlatformIamGroupDriveBindingResponses];
+
+export type DeletePlatformIamGroupDriveBindingData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `bindingPublicId` を指定します。
+         */
+        bindingPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/iam/groups/{groupPublicId}/drive-bindings/{bindingPublicId}';
+};
+
+export type DeletePlatformIamGroupDriveBindingErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type DeletePlatformIamGroupDriveBindingError = DeletePlatformIamGroupDriveBindingErrors[keyof DeletePlatformIamGroupDriveBindingErrors];
+
+export type DeletePlatformIamGroupDriveBindingResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type DeletePlatformIamGroupDriveBindingResponse = DeletePlatformIamGroupDriveBindingResponses[keyof DeletePlatformIamGroupDriveBindingResponses];
 
 export type ListPlatformIamGroupMembersData = {
     body?: never;
@@ -12183,6 +12446,127 @@ export type DeleteTenantIamGroupBindingResponses = {
 };
 
 export type DeleteTenantIamGroupBindingResponse = DeleteTenantIamGroupBindingResponses[keyof DeleteTenantIamGroupBindingResponses];
+
+export type ListTenantIamGroupDriveBindingsData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings';
+};
+
+export type ListTenantIamGroupDriveBindingsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamGroupDriveBindingsError = ListTenantIamGroupDriveBindingsErrors[keyof ListTenantIamGroupDriveBindingsErrors];
+
+export type ListTenantIamGroupDriveBindingsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupDriveBindingListOutputBody;
+};
+
+export type ListTenantIamGroupDriveBindingsResponse = ListTenantIamGroupDriveBindingsResponses[keyof ListTenantIamGroupDriveBindingsResponses];
+
+export type CreateTenantIamGroupDriveBindingData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupDriveBindingCreateBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings';
+};
+
+export type CreateTenantIamGroupDriveBindingErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type CreateTenantIamGroupDriveBindingError = CreateTenantIamGroupDriveBindingErrors[keyof CreateTenantIamGroupDriveBindingErrors];
+
+export type CreateTenantIamGroupDriveBindingResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupDriveBindingBody;
+};
+
+export type CreateTenantIamGroupDriveBindingResponse = CreateTenantIamGroupDriveBindingResponses[keyof CreateTenantIamGroupDriveBindingResponses];
+
+export type DeleteTenantIamGroupDriveBindingData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `bindingPublicId` を指定します。
+         */
+        bindingPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings/{bindingPublicId}';
+};
+
+export type DeleteTenantIamGroupDriveBindingErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type DeleteTenantIamGroupDriveBindingError = DeleteTenantIamGroupDriveBindingErrors[keyof DeleteTenantIamGroupDriveBindingErrors];
+
+export type DeleteTenantIamGroupDriveBindingResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type DeleteTenantIamGroupDriveBindingResponse = DeleteTenantIamGroupDriveBindingResponses[keyof DeleteTenantIamGroupDriveBindingResponses];
 
 export type ListTenantIamGroupMembersData = {
     body?: never;

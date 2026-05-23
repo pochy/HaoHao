@@ -537,6 +537,8 @@ scripts/smoke-iam-group-bindings.sh
 
 ## Phase 5: Resource binding / OpenFGA sync
 
+Status: Drive resource binding の最小実装は完了。Dataset / Data Pipeline binding は後続。
+
 ### 目的
 
 Group binding を Drive / Dataset / Data Pipeline など resource-level authorization に接続する。
@@ -562,6 +564,47 @@ Dataset: can_view / can_query / can_export
 Data Pipeline: can_view / can_run / can_manage
 ```
 
+今回実装済みの範囲:
+
+- `iam_group_bindings` に Drive resource binding 用の `scope_resource_id`、`sync_error`、`synced_at` を追加した。
+- `scope_type` は `drive_workspace`、`drive_folder`、`drive_file` を受け付ける。
+- Drive relation は `owner`、`editor`、`viewer` に限定する。
+- Platform admin API と tenant admin API から Drive binding を作成、一覧、revoke できる。
+- Binding 作成時に OpenFGA resource tuple を書き込む。
+- Member 追加 / 削除時に OpenFGA `group#member` tuple を同期する。
+- OpenFGA write に失敗した binding は `pending_sync` と `sync_error` を残し、active allow として扱わない。
+- 既存 Drive external access sync の dry-run / repair で IAM group Drive tuple の欠損を検出、修復できる。
+- 既存の `drive_groups` / `drive_group_members` と既存 Drive share API は維持する。
+
+未実装の範囲:
+
+- Dataset `can_view` / `can_query` / `can_export` binding
+- Data Pipeline `can_view` / `can_run` / `can_manage` binding
+- Drive binding の `expires_at`
+- IAM group と既存 Drive group / Dataset permission group の統合 migration
+- Effective permission explanation への resource binding 表示
+
+追加 API:
+
+```text
+GET    /api/v1/admin/iam/groups/{groupPublicId}/drive-bindings
+POST   /api/v1/admin/iam/groups/{groupPublicId}/drive-bindings
+DELETE /api/v1/admin/iam/groups/{groupPublicId}/drive-bindings/{bindingPublicId}
+
+GET    /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings
+POST   /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings
+DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings/{bindingPublicId}
+```
+
+OpenFGA tuple:
+
+```text
+user:<user_public_id> member group:<iam_group_public_id>
+group:<iam_group_public_id>#member viewer drive_file:<file_public_id>
+group:<iam_group_public_id>#member editor drive_folder:<folder_public_id>
+group:<iam_group_public_id>#member owner drive_workspace:<workspace_public_id>
+```
+
 ### 変更候補
 
 - `openfga/drive.fga`
@@ -575,7 +618,7 @@ Data Pipeline: can_view / can_run / can_manage
 ### 完了条件
 
 - Group binding により Drive file / folder の viewer / editor が効く。
-- Group binding により Dataset `can_view` / `can_query` が効く。
+- Group binding により Dataset `can_view` / `can_query` が効く。これは後続実装対象。
 - Group member removal 後に OpenFGA check が拒否になる。
 - OpenFGA tuple write 失敗時に DB は active allow として扱わない。
 - Drift check が DB と OpenFGA のずれを検出できる。
@@ -604,7 +647,7 @@ make smoke-openfga
 追加 smoke の候補:
 
 ```text
-scripts/smoke-iam-group-openfga.sh
+scripts/smoke-iam-group-drive-bindings.sh
 ```
 
 確認する scenario:
@@ -612,7 +655,7 @@ scripts/smoke-iam-group-openfga.sh
 - user に直接 Drive share せず、group binding だけで file を閲覧できる。
 - group から user を外すと file 閲覧が拒否される。
 - folder editor を group に付けると child file editor が継承される。
-- Dataset `can_query` を group に付けると query できる。
+- Dataset `can_query` を group に付けると query できる。これは後続実装対象。
 - Drift repair 後、OpenFGA check と DB effective permission が一致する。
 
 ## Phase 6: Effective permission preview
