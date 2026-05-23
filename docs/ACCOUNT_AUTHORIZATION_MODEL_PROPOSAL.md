@@ -707,6 +707,7 @@ Drive / Dataset / Pipeline の permission は、引き続き OpenFGA relation �
 ## 関連文書
 
 - Group / membership / binding の詳細設計: `./IAM_GROUP_AUTHORIZATION_PROPOSAL.md`
+- Account / IAM group の実装計画: `./ACCOUNT_IAM_GROUP_IMPLEMENTATION_PLAN.md`
 - IAM 風 policy layer の詳細設計: `./IAM_LIKE_AUTHORIZATION_PLAN.md`
 - 現行 Auth/AuthZ 状態: `./AUTH_AUTHZ_CURRENT_STATE.md`
 - Enterprise IAM gap analysis: `./ENTERPRISE_IAM_GAP_ANALYSIS.md`

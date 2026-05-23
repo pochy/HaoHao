@@ -1,0 +1,795 @@
+# Account / IAM Group Implementation Plan
+
+## 目的
+
+`ACCOUNT_AUTHORIZATION_MODEL_PROPOSAL.md` と `IAM_GROUP_AUTHORIZATION_PROPOSAL.md` を、実装順に落とした計画である。
+
+この計画の対象は、HaoHao の account / role / group / permission 管理を次の形へ段階的に移行することである。
+
+- Platform role と tenant role を分離する。
+- `global tenant_admin` を platform admin 扱いする現状を、互換期間を置いて縮小する。
+- Platform group / tenant group を共通 registry として追加する。
+- Group binding によって tenant role と resource permission を継承できるようにする。
+- Resource-level authorization は OpenFGA と既存 domain permission に接続する。
+- 最終的に「この user がなぜ許可 / 拒否されたか」を説明できる effective permission を持つ。
+
+この文書は実装計画であり、設計判断の背景は次を参照する。
+
+- `./ACCOUNT_AUTHORIZATION_MODEL_PROPOSAL.md`
+- `./IAM_GROUP_AUTHORIZATION_PROPOSAL.md`
+- `./AUTH_AUTHZ_CURRENT_STATE.md`
+
+## 結論
+
+フェーズ分けは必要である。
+
+理由:
+
+- Role taxonomy、guard、group registry、OpenFGA sync、SCIM は依存方向が異なる。
+- 一度に切り替えると、`tenant_admin` の意味変更で既存 tenant admin UI / API を壊しやすい。
+- Group を作れることと、group が runtime authorization に効くことは分けて検証した方がよい。
+- OpenFGA は HaoHao DB から派生する authorization index なので、DB 側の source of truth を先に固める必要がある。
+
+最初に手をつけるべきなのは、group CRUD ではなく **role taxonomy と guard 境界の準備** である。
+
+最初の Phase では、既存挙動を壊さずに次を入れる。
+
+```text
+platform_system_superadmin
+platform_system_admin
+platform_user
+platform_viewer
+platform_contractor
+
+tenant_user
+tenant_viewer
+tenant_contractor
+```
+
+その後、group registry、group binding、OpenFGA sync の順に進める。
+
+## 前提
+
+### 現状ある部品
+
+| 領域 | 現状 |
+| --- | --- |
+| Global role | `user_roles` と `supportedGlobalRoles` がある |
+| Tenant role | `tenant_memberships` / `tenant_role_overrides` と `supportedTenantRoles` がある |
+| Platform admin 的な role | global `tenant_admin` が使われている |
+| Drive group | `drive_groups` / `drive_group_members` がある |
+| Dataset group | `dataset_permission_groups` / `dataset_permission_group_members` がある |
+| Resource authz | `openfga/drive.fga` に `group#member` / `dataset_group#member` がある |
+| SCIM | `/Users` input の `groups` を tenant membership sync に利用できる |
+
+### 実装上の方針
+
+- `users` は共通 principal として維持する。
+- HaoHao user / tenant user / contractor などを別テーブルの別人として分けない。
+- Platform admin と data access は分離する。
+- Tenant admin と resource read / export は分離する。
+- OpenFGA は source of truth ではなく、HaoHao DB から派生する authorization index として扱う。
+- Zitadel role / group claim は入力であり、runtime authorization の正本は HaoHao DB / service / OpenFGA に置く。
+
+## 全体フェーズ
+
+```text
+Phase 0  現状棚卸しと互換性 contract 固定
+Phase 1  Role taxonomy 追加
+Phase 2  Guard 境界の分離
+Phase 3  IAM group registry
+Phase 4  Group binding for tenant role
+Phase 5  Resource binding / OpenFGA sync
+Phase 6  Effective permission preview
+Phase 7  SCIM Groups
+Phase 8  Governance / review / expiry
+```
+
+Phase 0-2 は、group の前に必要な土台である。
+
+Phase 3-5 が group-based authorization の最小実装である。
+
+Phase 6 以降は運用性と enterprise sync を強くする段階である。
+
+## Phase 0: 現状棚卸しと互換性 contract 固定
+
+### 目的
+
+既存の `tenant_admin` 依存箇所を洗い出し、移行中も壊してはいけない API / UI / smoke を固定する。
+
+### 実装内容
+
+- `global tenant_admin` を platform admin として見ている箇所を一覧化する。
+- `tenant tenant_admin` を tenant-local admin として見ている箇所を一覧化する。
+- `tenant_admin` が OpenFGA denial を bypass している resource surface を一覧化する。
+- 既存 smoke / unit test で、移行期間に守る挙動を明示する。
+- `tenant_admin` の新旧意味を migration note に残す。
+
+### 主な確認対象
+
+- `backend/internal/service/authz_service.go`
+- `backend/internal/api/tenant_admin.go`
+- `backend/internal/api/common_services.go`
+- `backend/internal/api/system_jobs.go`
+- `backend/internal/api/data_pipelines.go`
+- `backend/internal/db/tenant_admin.sql.go`
+- `backend/internal/db/dataset_permissions.sql.go`
+- `docs/AUTH_AUTHZ_CURRENT_STATE.md`
+
+### 完了条件
+
+- `tenant_admin` の global / tenant scope の使い分けが実装前に文書化されている。
+- 互換期間中に守る API 挙動がテストまたは smoke の対象になっている。
+- Phase 1 以降で guard を差し替える優先順が決まっている。
+
+### 動作確認
+
+```shell
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api
+make smoke-tenant-admin
+```
+
+## Phase 1: Role taxonomy 追加
+
+### 目的
+
+Platform scope と tenant scope の role 名を追加し、既存 role と並行運用できる状態にする。
+
+### 実装内容
+
+- `roles` table seed / migration に platform roles を追加する。
+- `roles` table seed / migration に tenant roles を追加する。
+- `supportedGlobalRoles` に platform roles を追加する。
+- `supportedTenantRoles` に tenant roles を追加する。
+- `global tenant_admin` は deprecated 扱いとして残す。
+- 新規 UI / API では `global tenant_admin` を新規付与しない方針にする。
+- 既存 `global tenant_admin` user には `platform_system_admin` を backfill し、platform 管理権限の移行先を明示する。
+
+追加する global roles:
+
+```text
+platform_system_superadmin
+platform_system_admin
+platform_user
+platform_viewer
+platform_contractor
+```
+
+追加する tenant roles:
+
+```text
+tenant_user
+tenant_viewer
+tenant_contractor
+```
+
+既存維持:
+
+```text
+tenant_admin
+data_pipeline_user
+docs_reader
+todo_user
+customer_signal_user
+...
+```
+
+### 変更候補
+
+- `db/migrations/*_account_iam_roles.up.sql`
+- `db/migrations/*_account_iam_roles.down.sql`
+- `backend/internal/service/authz_service.go`
+- role seed が別途ある場合は該当 seed
+
+### 完了条件
+
+- DB migration 後に新 role が `roles` に存在する。
+- Provider / bearer claim から新 global role を同期できる。
+- Provider / SCIM claim から新 tenant role を同期できる。
+- 既存 role は削除されていない。
+- `global tenant_admin` だけでは platform admin fallback として扱われない。
+
+### 動作確認
+
+```shell
+make sql
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/api
+```
+
+手動確認:
+
+```sql
+SELECT code
+FROM roles
+WHERE code IN (
+  'platform_system_superadmin',
+  'platform_system_admin',
+  'platform_user',
+  'platform_viewer',
+  'platform_contractor',
+  'tenant_admin',
+  'tenant_user',
+  'tenant_viewer',
+  'tenant_contractor'
+)
+ORDER BY code;
+```
+
+## Phase 2: Guard 境界の分離
+
+### 目的
+
+Platform-wide operation と tenant-local operation の guard を分ける。
+
+### 実装内容
+
+- Platform guard helper を追加する。
+- Tenant guard helper を追加する。
+- 既存の `global tenant_admin OR tenant tenant_admin` guard を段階的に置き換える。
+- System-wide API は `platform_system_admin` 以上へ寄せる。
+- High-risk system API は `platform_system_superadmin` へ寄せる。
+- 今回の初期実装では fallback 削除を開始し、tenant lifecycle 操作を `platform_system_admin` 以上に切り替え、Drive / Dataset / Pipeline の data access bypass から `global tenant_admin` を外す。
+
+推奨 helper:
+
+```text
+requirePlatformRole(platform_system_admin)
+requirePlatformRole(platform_system_superadmin)
+requireTenantRole(tenant_admin)
+requireTenantRole(tenant_user)
+requireResourcePermission(action, resource)
+```
+
+### 変更候補
+
+- `backend/internal/service/authz_service.go`
+- `backend/internal/api/common_services.go`
+- `backend/internal/api/tenant_admin.go`
+- `backend/internal/api/system_jobs.go`
+- `backend/internal/api/data_pipelines.go`
+- tenant admin API / operation API の guard tests
+
+### 完了条件
+
+- Tenant 作成 / tenant admin 招待は `platform_system_admin` 以上で許可される。
+- Tenant 内 member 管理は対象 tenant の `tenant_admin` で許可される。
+- `platform_system_admin` だけでは tenant private resource の閲覧は許可されない。
+- `global tenant_admin` だけでは platform admin fallback として許可されないことがテストで明示されている。
+
+### 動作確認
+
+Unit:
+
+```shell
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api
+```
+
+Smoke:
+
+```shell
+make smoke-tenant-admin
+make smoke-common-services
+```
+
+手動確認:
+
+- `platform_system_admin` user が tenant を作成できる。
+- `platform_system_admin` user が明示的な resource permission なしで tenant private dataset を読めない。
+- 対象 tenant の `tenant_admin` user が tenant member を追加 / 削除できる。
+- 別 tenant の `tenant_admin` user が対象 tenant member を変更できない。
+
+## Phase 3: IAM group registry
+
+### 目的
+
+Drive group / Dataset permission group とは別に、account / IAM 用の共通 group registry を作る。
+
+この Phase では、group は作成・更新・削除・member 管理できるが、runtime authorization にはまだ効かせない。
+
+### 実装内容
+
+DB:
+
+```text
+iam_groups
+iam_group_members
+iam_group_owners
+```
+
+`iam_groups` の主な列:
+
+```text
+id
+public_id
+tenant_id nullable
+scope_type platform | tenant
+group_type org | access | collaboration | enforcement | system
+name
+display_name
+description
+source local | scim | provider_claim | system
+external_id nullable
+status active | archived
+created_by_user_id
+deleted_at
+created_at
+updated_at
+```
+
+API:
+
+```text
+GET    /api/v1/admin/iam/groups
+POST   /api/v1/admin/iam/groups
+GET    /api/v1/admin/iam/groups/{groupPublicId}
+PATCH  /api/v1/admin/iam/groups/{groupPublicId}
+DELETE /api/v1/admin/iam/groups/{groupPublicId}
+
+GET    /api/v1/admin/iam/groups/{groupPublicId}/members
+POST   /api/v1/admin/iam/groups/{groupPublicId}/members
+DELETE /api/v1/admin/iam/groups/{groupPublicId}/members/{userPublicId}
+
+GET    /api/v1/admin/iam/groups/{groupPublicId}/owners
+POST   /api/v1/admin/iam/groups/{groupPublicId}/owners
+DELETE /api/v1/admin/iam/groups/{groupPublicId}/owners/{userPublicId}
+```
+
+Guard:
+
+- Platform group は `platform_system_admin` 以上が管理できる。
+- Tenant group は対象 tenant の `tenant_admin` が管理できる。
+- Group owner は owner 権限の範囲で member 管理できる。
+- `system` source / `system` group は通常 UI から削除不可にする。
+
+### 変更候補
+
+- `db/migrations/*_iam_groups.up.sql`
+- `db/migrations/*_iam_groups.down.sql`
+- `db/queries/iam_groups.sql`
+- `backend/internal/service/iam_group_service.go`
+- `backend/internal/api/iam_groups.go`
+- `backend/internal/api/router` / dependency wiring
+- `frontend` admin UI はこの Phase では最小でよい
+
+### 完了条件
+
+- Platform group を作成・更新・archive できる。
+- Tenant group を作成・更新・archive できる。
+- Member を追加・削除できる。
+- Owner を追加・削除できる。
+- Group 作成時に owner 不在にならない。
+- Tenant admin は自 tenant の group だけを管理できる。
+- Group 操作が audit event に残る。
+
+### 動作確認
+
+Generation / unit:
+
+```shell
+make sqlc
+make gen
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api
+```
+
+Smoke:
+
+```shell
+make smoke-tenant-admin
+```
+
+追加 smoke の候補:
+
+```text
+scripts/smoke-iam-groups.sh
+```
+
+確認する scenario:
+
+- `platform_system_admin` が platform group を作成できる。
+- tenant A の `tenant_admin` が tenant A group を作成できる。
+- tenant A の `tenant_admin` が tenant B group を変更できない。
+- group owner が member を追加できる。
+- member 削除後、group membership list から消える。
+- archived group は新規 binding 対象にできない。
+
+## Phase 4: Group binding for tenant role
+
+### 目的
+
+Group membership から tenant role を継承できるようにする。
+
+この Phase では resource permission と OpenFGA sync はまだ最小化し、まず tenant role inheritance を確実にする。
+
+### 実装内容
+
+DB:
+
+```text
+iam_group_bindings
+```
+
+主な列:
+
+```text
+id
+public_id
+group_id
+scope_type platform | tenant | drive_workspace | drive_folder | drive_file | dataset | work_table | data_pipeline
+scope_tenant_id nullable
+scope_resource_type nullable
+scope_resource_id nullable
+role_code nullable
+action nullable
+condition_json
+status active | revoked
+expires_at nullable
+created_by_user_id
+revoked_by_user_id nullable
+revoked_at nullable
+created_at
+updated_at
+```
+
+Service:
+
+- user の active group memberships を解決する。
+- active binding を tenant role として合成する。
+- direct tenant role と group inherited tenant role を区別して返す。
+- expired / revoked / archived group の binding は無効にする。
+
+API:
+
+```text
+GET    /api/v1/admin/iam/groups/{groupPublicId}/bindings
+PUT    /api/v1/admin/iam/groups/{groupPublicId}/bindings
+DELETE /api/v1/admin/iam/groups/{groupPublicId}/bindings/{bindingPublicId}
+```
+
+### 変更候補
+
+- `db/migrations/*_iam_group_bindings.up.sql`
+- `db/queries/iam_group_bindings.sql`
+- `backend/internal/service/iam_group_service.go`
+- `backend/internal/service/authz_service.go`
+- `backend/internal/api/iam_groups.go`
+- AuthContext / TenantAccess の role source 表現
+
+### 完了条件
+
+- Group binding で `tenant_admin` / `tenant_user` / `tenant_viewer` / `tenant_contractor` を付与できる。
+- Group member user は tenant role を継承できる。
+- Group member removal 後、tenant role が消える。
+- Direct role と group inherited role が audit / debug output で区別できる。
+- 既存 direct tenant role は引き続き動く。
+
+### 動作確認
+
+Unit:
+
+```shell
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api
+```
+
+Smoke:
+
+```shell
+make smoke-tenant-admin
+```
+
+追加 smoke の候補:
+
+```text
+scripts/smoke-iam-group-bindings.sh
+```
+
+確認する scenario:
+
+- user に直接 `tenant_admin` を付けず、group binding だけで tenant member 管理 API が使える。
+- group から user を外すと tenant member 管理 API が 403 になる。
+- binding を revoke すると member は残っていても権限が消える。
+- expires_at を過ぎた binding は効かない。
+
+## Phase 5: Resource binding / OpenFGA sync
+
+### 目的
+
+Group binding を Drive / Dataset / Data Pipeline など resource-level authorization に接続する。
+
+OpenFGA は DB の正本ではなく、group membership と binding から派生する tuple index として扱う。
+
+### 実装内容
+
+- Resource binding を作成できるようにする。
+- Binding から OpenFGA tuple を作成する。
+- Member 追加 / 削除時に group member tuple を同期する。
+- Binding revoke / expiry / group archive 時に tuple を削除または無効化する。
+- OpenFGA write 失敗時は `pending_sync` 相当の状態を持ち、fail-closed にする。
+- Drift check / repair を追加する。
+
+対象 resource の初期範囲:
+
+```text
+Drive workspace: owner / editor / viewer
+Drive folder: owner / editor / viewer
+Drive file: owner / editor / viewer
+Dataset: can_view / can_query / can_export
+Data Pipeline: can_view / can_run / can_manage
+```
+
+### 変更候補
+
+- `openfga/drive.fga`
+- `openfga/drive.fga.yaml`
+- `backend/internal/service/drive_*`
+- `backend/internal/service/dataset_*`
+- `backend/internal/service/iam_group_service.go`
+- `backend/internal/api/tenant_admin_drive.go`
+- Drift / repair API
+
+### 完了条件
+
+- Group binding により Drive file / folder の viewer / editor が効く。
+- Group binding により Dataset `can_view` / `can_query` が効く。
+- Group member removal 後に OpenFGA check が拒否になる。
+- OpenFGA tuple write 失敗時に DB は active allow として扱わない。
+- Drift check が DB と OpenFGA のずれを検出できる。
+- Repair が tuple を再同期できる。
+
+### 動作確認
+
+OpenFGA model:
+
+```shell
+make test-openfga-model
+```
+
+Unit:
+
+```shell
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api
+```
+
+Smoke:
+
+```shell
+make smoke-openfga
+```
+
+追加 smoke の候補:
+
+```text
+scripts/smoke-iam-group-openfga.sh
+```
+
+確認する scenario:
+
+- user に直接 Drive share せず、group binding だけで file を閲覧できる。
+- group から user を外すと file 閲覧が拒否される。
+- folder editor を group に付けると child file editor が継承される。
+- Dataset `can_query` を group に付けると query できる。
+- Drift repair 後、OpenFGA check と DB effective permission が一致する。
+
+## Phase 6: Effective permission preview
+
+### 目的
+
+管理者が「この user はなぜ許可 / 拒否されたか」を説明できるようにする。
+
+### 実装内容
+
+API:
+
+```text
+GET /api/v1/admin/users/{userPublicId}/effective-permissions
+GET /api/v1/admin/tenants/{tenantSlug}/users/{userPublicId}/effective-permissions
+```
+
+返す情報:
+
+- direct global roles
+- direct tenant roles
+- group inherited platform roles
+- group inherited tenant roles
+- group inherited resource permissions
+- OpenFGA check result
+- expired / revoked / denied / pending_sync
+- permission source
+- audit-friendly explanation
+
+### 完了条件
+
+- Direct grant と group grant が区別できる。
+- Role / binding / group / resource の由来が追える。
+- 期限切れ、revoke、pending sync が explanation に出る。
+- UI または API で tenant admin / platform admin が確認できる。
+
+### 動作確認
+
+```shell
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api
+npm --prefix frontend run build
+```
+
+手動確認:
+
+- tenant admin 画面で user の effective permission を確認する。
+- group 経由の許可を外すと explanation から消える。
+- OpenFGA denial の場合、resource permission 不足として説明される。
+
+## Phase 7: SCIM Groups
+
+### 目的
+
+外部 IdP の group lifecycle を HaoHao IAM group に同期する。
+
+### 実装内容
+
+- SCIM `/Groups` create / update / delete
+- SCIM discovery endpoints
+- external group ID mapping
+- group membership diff
+- user deactivation 時の membership removal
+- IdP group rename handling
+- SCIM source group の local manual edit 制限
+
+### 完了条件
+
+- SCIM group 作成で `iam_groups.source = scim` の group が作られる。
+- SCIM group membership update で member diff が反映される。
+- SCIM group delete / deactivate で group が archive され、runtime permission が消える。
+- IdP rename で external ID を維持したまま display name が更新される。
+
+### 動作確認
+
+```shell
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api
+```
+
+追加 smoke の候補:
+
+```text
+scripts/smoke-scim-groups.sh
+```
+
+確認する scenario:
+
+- SCIM `/Groups` create / patch / delete が成功する。
+- SCIM group から user を削除すると group inherited tenant role が消える。
+- SCIM group archive 後、OpenFGA tuple が消えるか pending repair 対象になる。
+
+## Phase 8: Governance / review / expiry
+
+### 目的
+
+Enterprise 運用に必要な棚卸し、期限、申請、レビューを追加する。
+
+### 実装内容
+
+- Join request
+- Approval workflow
+- Membership expiry
+- Binding expiry
+- Periodic access review
+- Direct grant detection
+- Unused group detection
+- Sensitive permission report
+
+### 完了条件
+
+- Expired membership は runtime authorization に効かない。
+- Group owner / tenant admin が membership review できる。
+- Direct grant が検出される。
+- Sensitive permission を持つ user / group を一覧化できる。
+
+### 動作確認
+
+```shell
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api
+npm --prefix frontend run build
+```
+
+追加 smoke の候補:
+
+```text
+scripts/smoke-iam-governance.sh
+```
+
+## PR 分割案
+
+大きすぎる PR は避け、次の単位で分ける。
+
+| PR | 内容 | Runtime enforcement |
+| --- | --- | --- |
+| 1 | Phase 0-1: role taxonomy と migration | なし |
+| 2 | Phase 2: platform / tenant guard helper と一部 guard 移行 | あり |
+| 3 | Phase 3: IAM group registry CRUD | なし |
+| 4 | Phase 4: tenant role group binding | あり |
+| 5 | Phase 5: Drive / Dataset resource binding + OpenFGA sync | あり |
+| 6 | Phase 6: effective permission API / UI | 説明機能 |
+| 7 | Phase 7: SCIM Groups | あり |
+| 8 | Phase 8: governance | あり |
+
+## 最小リリーススコープ
+
+最初に product として価値が出る最小セットは Phase 1-4 である。
+
+含める:
+
+- Platform / tenant role taxonomy
+- Platform / tenant guard 分離
+- `iam_groups`
+- `iam_group_members`
+- `iam_group_owners`
+- `iam_group_bindings`
+- Tenant role binding
+- Effective permission の API 最小版
+
+含めない:
+
+- Nested group
+- Full explicit deny
+- Full approval workflow
+- Public self-join
+- Full SCIM Groups
+- Existing Drive group / Dataset permission group の即時統合
+- Existing group table の削除
+
+## 実装時の注意
+
+- `global tenant_admin` はすぐ削除しない。
+- `tenant_admin` の tenant-local 意味を壊さない。
+- Platform admin と resource data access を混同しない。
+- Tenant admin bypass は既存挙動を確認してから縮小する。
+- Group membership change は session / permission cache invalidation と連動する。
+- OpenFGA tuple write に成功するまで resource permission は有効扱いにしない。
+- OpenFGA model を変更したら `openfga/drive.fga.yaml` の model test を増やす。
+- UI は Phase 3 では最小でよく、Phase 6 で explanation を足す。
+- Audit は Phase 3 から必ず入れる。
+
+## 総合確認
+
+各 Phase の最後に最低限実行する。
+
+```shell
+make sqlc
+make gen
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api
+npm --prefix frontend run build
+```
+
+OpenFGA を触った Phase では追加する。
+
+```shell
+make test-openfga-model
+make smoke-openfga
+```
+
+Tenant admin / account admin surface を触った Phase では追加する。
+
+```shell
+make smoke-tenant-admin
+make smoke-common-services
+```
+
+最終リリース前は、少なくとも次を手動確認する。
+
+- Platform admin が tenant を作成できる。
+- Tenant admin が自 tenant の group / member / binding を管理できる。
+- Tenant admin が別 tenant の group を管理できない。
+- Group binding で tenant role が有効になる。
+- Group から member を外すと tenant role が消える。
+- Group binding で Drive file / Dataset permission が有効になる。
+- Group から member を外すと OpenFGA check が拒否になる。
+- Effective permission に direct / group / OpenFGA の由来が出る。
+- Deprecated `global tenant_admin` fallback が残っていないことを確認できる。
+
+## 参照元
+
+- `./ACCOUNT_AUTHORIZATION_MODEL_PROPOSAL.md`
+- `./IAM_GROUP_AUTHORIZATION_PROPOSAL.md`
+- `./AUTH_AUTHZ_CURRENT_STATE.md`
+- `./OPENFGA_IMPLEMENTATION_PLAN.md`
+- `./TUTORIAL_OPENFGA_P6_REMAINING_TASKS.md`
+- `../backend/internal/service/authz_service.go`
+- `../openfga/drive.fga`

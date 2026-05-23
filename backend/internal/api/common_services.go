@@ -87,7 +87,7 @@ func requireAdminTenantID(ctx context.Context, deps Dependencies, sessionID, csr
 	if err != nil {
 		return service.CurrentSession{}, service.TenantAdminTenant{}, toTenantAdminHTTPError(err)
 	}
-	if !authCtx.HasRole("tenant_admin") && !authContextHasTenantRole(authCtx, detail.Tenant.Slug, "tenant_admin") {
+	if !authCtx.HasPlatformSystemAdminRole() && !authContextHasTenantRole(authCtx, detail.Tenant.Slug, "tenant_admin") {
 		return service.CurrentSession{}, service.TenantAdminTenant{}, huma.Error403Forbidden("tenant_admin role is required for this tenant")
 	}
 	return current, detail.Tenant, nil

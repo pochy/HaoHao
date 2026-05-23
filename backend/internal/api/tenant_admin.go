@@ -160,7 +160,7 @@ func registerTenantAdminRoutes(api huma.API, deps Dependencies) {
 			{"cookieAuth": {}},
 		},
 	}, func(ctx context.Context, input *CreateTenantAdminTenantInput) (*TenantAdminTenantOutput, error) {
-		current, err := requireTenantAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
+		current, err := requirePlatformTenantAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
 		if err != nil {
 			return nil, err
 		}
@@ -201,7 +201,7 @@ func registerTenantAdminRoutes(api huma.API, deps Dependencies) {
 			{"cookieAuth": {}},
 		},
 	}, func(ctx context.Context, input *UpdateTenantAdminTenantInput) (*TenantAdminTenantOutput, error) {
-		current, err := requireTenantAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
+		current, err := requirePlatformTenantAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
 		if err != nil {
 			return nil, err
 		}
@@ -223,7 +223,7 @@ func registerTenantAdminRoutes(api huma.API, deps Dependencies) {
 			{"cookieAuth": {}},
 		},
 	}, func(ctx context.Context, input *DeactivateTenantAdminTenantInput) (*TenantAdminNoContentOutput, error) {
-		current, err := requireTenantAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
+		current, err := requirePlatformTenantAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
 		if err != nil {
 			return nil, err
 		}
@@ -305,20 +305,41 @@ func registerTenantAdminRoutes(api huma.API, deps Dependencies) {
 	registerTenantAdminDriveRoutes(api, deps)
 }
 
+func requirePlatformTenantAdmin(ctx context.Context, deps Dependencies, sessionID, csrfToken string) (service.CurrentSession, error) {
+	if deps.TenantAdminService == nil {
+		return service.CurrentSession{}, huma.Error503ServiceUnavailable("tenant admin service is not configured")
+	}
+	var current service.CurrentSession
+	var authCtx service.AuthContext
+	var err error
+	if csrfToken == "" {
+		current, authCtx, err = currentSessionAuthContext(ctx, deps, sessionID)
+	} else {
+		current, authCtx, err = currentSessionAuthContextWithCSRF(ctx, deps, sessionID, csrfToken)
+	}
+	if err != nil {
+		var statusErr huma.StatusError
+		if errors.As(err, &statusErr) {
+			return service.CurrentSession{}, err
+		}
+		return service.CurrentSession{}, toHTTPErrorWithLog(ctx, deps, "", err)
+	}
+	if !authCtx.HasPlatformSystemAdminRole() {
+		return service.CurrentSession{}, huma.Error403Forbidden("platform_system_admin role is required")
+	}
+	return current, nil
+}
+
 func requireTenantAdmin(ctx context.Context, deps Dependencies, sessionID, csrfToken string) (service.CurrentSession, error) {
-	current, _, err := requireTenantAdminAuth(ctx, deps, sessionID, csrfToken)
+	current, authCtx, err := requireTenantAdminAuth(ctx, deps, sessionID, csrfToken)
 	if err != nil {
 		return service.CurrentSession{}, err
 	}
-	_, authCtx, err := currentSessionAuthContext(ctx, deps, sessionID)
-	if csrfToken != "" {
-		_, authCtx, err = currentSessionAuthContextWithCSRF(ctx, deps, sessionID, csrfToken)
+	if authCtx.HasPlatformSystemAdminRole() {
+		return current, nil
 	}
-	if err != nil {
-		return service.CurrentSession{}, toHTTPErrorWithLog(ctx, deps, "", err)
-	}
-	if !authCtx.HasRole("tenant_admin") {
-		return service.CurrentSession{}, huma.Error403Forbidden("platform tenant_admin role is required")
+	if authCtx.ActiveTenant == nil || !tenantHasRole(*authCtx.ActiveTenant, "tenant_admin") {
+		return service.CurrentSession{}, huma.Error403Forbidden("tenant_admin role is required for active tenant")
 	}
 	return current, nil
 }
@@ -343,7 +364,7 @@ func requireTenantAdminAuth(ctx context.Context, deps Dependencies, sessionID, c
 		}
 		return service.CurrentSession{}, service.AuthContext{}, toHTTPErrorWithLog(ctx, deps, "", err)
 	}
-	if !authCtx.HasRole("tenant_admin") {
+	if !authCtx.HasPlatformSystemAdminRole() {
 		hasTenantAdmin := false
 		for _, tenant := range authCtx.Tenants {
 			if tenantHasRole(tenant, "tenant_admin") {
@@ -359,7 +380,7 @@ func requireTenantAdminAuth(ctx context.Context, deps Dependencies, sessionID, c
 }
 
 func listVisibleTenantAdminTenants(ctx context.Context, deps Dependencies, authCtx service.AuthContext) ([]service.TenantAdminTenant, error) {
-	if authCtx.HasRole("tenant_admin") {
+	if authCtx.HasPlatformSystemAdminRole() {
 		return deps.TenantAdminService.ListTenants(ctx)
 	}
 	items := make([]service.TenantAdminTenant, 0, len(authCtx.Tenants))

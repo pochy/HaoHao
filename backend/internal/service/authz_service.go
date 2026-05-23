@@ -96,6 +96,10 @@ func (a AuthContext) HasProviderRole(role string) bool {
 	return false
 }
 
+func (a AuthContext) HasPlatformSystemAdminRole() bool {
+	return a.HasRole("platform_system_superadmin") || a.HasRole("platform_system_admin")
+}
+
 func (s *AuthzService) SyncGlobalRoles(ctx context.Context, userID int64, providerGroups []string) ([]string, error) {
 	if s == nil || s.pool == nil || s.queries == nil {
 		return nil, fmt.Errorf("authz service is not configured")
@@ -239,6 +243,11 @@ var supportedGlobalRoles = map[string]struct{}{
 	"legal_exporter":              {},
 	"legal_reviewer":              {},
 	"machine_client_admin":        {},
+	"platform_system_superadmin":  {},
+	"platform_system_admin":       {},
+	"platform_user":               {},
+	"platform_viewer":             {},
+	"platform_contractor":         {},
 	"support_agent":               {},
 	"tenant_admin":                {},
 	"todo_user":                   {},
@@ -249,6 +258,9 @@ var supportedTenantRoles = map[string]struct{}{
 	"data_pipeline_user":   {},
 	"docs_reader":          {},
 	"tenant_admin":         {},
+	"tenant_user":          {},
+	"tenant_viewer":        {},
+	"tenant_contractor":    {},
 	"todo_user":            {},
 }
 
@@ -375,14 +387,6 @@ func (s *AuthzService) SyncTenantMemberships(ctx context.Context, userID int64, 
 }
 
 func (s *AuthzService) ListTenantAccess(ctx context.Context, userID int64, defaultTenantID *int64) ([]TenantAccess, error) {
-	roleCodes, err := s.queries.ListRoleCodesByUserID(ctx, userID)
-	if err != nil {
-		return nil, fmt.Errorf("list local roles by user id: %w", err)
-	}
-	if hasRoleCode(roleCodes, "tenant_admin") {
-		return s.listPlatformAdminTenantAccess(ctx, defaultTenantID)
-	}
-
 	rows, err := s.queries.ListTenantMembershipRowsByUserID(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list tenant memberships: %w", err)
@@ -397,40 +401,6 @@ func (s *AuthzService) ListTenantAccess(ctx context.Context, userID int64, defau
 		if defaultTenantID != nil && tenants[i].ID == *defaultTenantID {
 			tenants[i].Default = true
 		}
-	}
-	return tenants, nil
-}
-
-func (s *AuthzService) listPlatformAdminTenantAccess(ctx context.Context, defaultTenantID *int64) ([]TenantAccess, error) {
-	if s == nil || s.pool == nil {
-		return nil, fmt.Errorf("authz service is not configured")
-	}
-	rows, err := s.pool.Query(ctx, `
-SELECT id, slug, display_name
-FROM tenants
-WHERE active = true
-ORDER BY slug
-`)
-	if err != nil {
-		return nil, fmt.Errorf("list platform admin tenants: %w", err)
-	}
-	defer rows.Close()
-
-	roles := supportedTenantRoleCodes()
-	tenants := make([]TenantAccess, 0)
-	for rows.Next() {
-		var tenant TenantAccess
-		if err := rows.Scan(&tenant.ID, &tenant.Slug, &tenant.DisplayName); err != nil {
-			return nil, err
-		}
-		tenant.Roles = append([]string(nil), roles...)
-		if defaultTenantID != nil && tenant.ID == *defaultTenantID {
-			tenant.Default = true
-		}
-		tenants = append(tenants, tenant)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	return tenants, nil
 }
@@ -503,15 +473,6 @@ func hasRoleCode(roleCodes []string, role string) bool {
 		}
 	}
 	return false
-}
-
-func supportedTenantRoleCodes() []string {
-	roles := make([]string, 0, len(supportedTenantRoles))
-	for role := range supportedTenantRoles {
-		roles = append(roles, role)
-	}
-	sort.Strings(roles)
-	return roles
 }
 
 func normalizeGlobalRoleCodes(providerGroups []string) []string {

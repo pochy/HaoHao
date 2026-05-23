@@ -64,11 +64,6 @@ FROM (
     WHERE tm.tenant_id = $3
       AND tm.active = true
       AND r.code = 'tenant_admin'
-    UNION
-    SELECT ur.user_id
-    FROM user_roles ur
-    JOIN roles r ON r.id = ur.role_id
-    WHERE r.code = 'tenant_admin'
 ) admins
 ON CONFLICT (group_id, user_id) WHERE deleted_at IS NULL DO UPDATE
 SET deleted_at = NULL

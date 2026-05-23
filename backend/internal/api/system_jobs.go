@@ -166,7 +166,7 @@ func requireSystemJobAdmin(ctx context.Context, deps Dependencies, sessionID, cs
 }
 
 func canAccessSystemJobs(authCtx service.AuthContext) bool {
-	if authCtx.HasRole("tenant_admin") {
+	if authCtx.HasPlatformSystemAdminRole() {
 		return true
 	}
 	return authCtx.ActiveTenant != nil && tenantHasRole(*authCtx.ActiveTenant, "tenant_admin")

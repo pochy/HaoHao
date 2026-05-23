@@ -51,10 +51,13 @@ func TestTenantAccessFromRowsAppliesOverrides(t *testing.T) {
 	}
 }
 
-func TestSupportedTenantRoleCodes(t *testing.T) {
-	got := supportedTenantRoleCodes()
-	want := []string{"customer_signal_user", "data_pipeline_user", "docs_reader", "tenant_admin", "todo_user"}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("supported tenant role codes = %#v, want %#v", got, want)
+func TestIsSupportedTenantRole(t *testing.T) {
+	for _, role := range []string{"tenant_admin", "tenant_user", "tenant_viewer", "tenant_contractor"} {
+		if !IsSupportedTenantRole(role) {
+			t.Fatalf("IsSupportedTenantRole(%q) = false, want true", role)
+		}
+	}
+	if IsSupportedTenantRole("platform_system_admin") {
+		t.Fatal("IsSupportedTenantRole(platform_system_admin) = true, want false")
 	}
 }

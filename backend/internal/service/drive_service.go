@@ -727,45 +727,9 @@ func (s *DriveService) actor(ctx context.Context, tenantID, userID int64) (Drive
 func (s *DriveService) ensureActorInTenant(ctx context.Context, tenantID, userID int64) (string, bool, bool, error) {
 	publicID, tenantAdmin, err := s.ensureUserInTenantWithAdmin(ctx, tenantID, userID)
 	if err == nil {
-		roles, roleErr := s.queries.ListRoleCodesByUserID(ctx, userID)
-		if roleErr != nil {
-			return "", false, false, fmt.Errorf("list user roles: %w", roleErr)
-		}
-		platformAdmin := driveUserIsPlatformTenantAdmin(roles)
-		return publicID, platformAdmin, tenantAdmin || platformAdmin, nil
+		return publicID, false, tenantAdmin, nil
 	}
-	if !errors.Is(err, ErrDrivePermissionDenied) {
-		return "", false, false, err
-	}
-
-	user, userErr := s.queries.GetUserByID(ctx, userID)
-	if errors.Is(userErr, pgx.ErrNoRows) {
-		return "", false, false, ErrDrivePermissionDenied
-	}
-	if userErr != nil {
-		return "", false, false, fmt.Errorf("get user: %w", userErr)
-	}
-	if user.DeactivatedAt.Valid {
-		return "", false, false, ErrDrivePermissionDenied
-	}
-	roles, roleErr := s.queries.ListRoleCodesByUserID(ctx, userID)
-	if roleErr != nil {
-		return "", false, false, fmt.Errorf("list user roles: %w", roleErr)
-	}
-	if !driveUserIsPlatformTenantAdmin(roles) {
-		return "", false, false, ErrDrivePermissionDenied
-	}
-	tenant, tenantErr := s.queries.GetTenantByID(ctx, tenantID)
-	if errors.Is(tenantErr, pgx.ErrNoRows) {
-		return "", false, false, ErrDrivePermissionDenied
-	}
-	if tenantErr != nil {
-		return "", false, false, fmt.Errorf("get tenant: %w", tenantErr)
-	}
-	if !tenant.Active {
-		return "", false, false, ErrDrivePermissionDenied
-	}
-	return user.PublicID.String(), true, true, nil
+	return "", false, false, err
 }
 
 func (s *DriveService) ensureUserInTenant(ctx context.Context, tenantID, userID int64) (string, error) {
@@ -802,10 +766,6 @@ func (s *DriveService) ensureUserInTenantWithAdmin(ctx context.Context, tenantID
 		return user.PublicID.String(), tenantAdmin, nil
 	}
 	return "", false, ErrDrivePermissionDenied
-}
-
-func driveUserIsPlatformTenantAdmin(roleCodes []string) bool {
-	return hasRoleCode(roleCodes, "tenant_admin")
 }
 
 func (s *DriveService) getFolderByID(ctx context.Context, tenantID, folderID int64) (DriveFolder, error) {

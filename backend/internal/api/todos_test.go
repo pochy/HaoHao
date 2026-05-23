@@ -46,9 +46,14 @@ func TestCanAccessSystemJobs(t *testing.T) {
 		want    bool
 	}{
 		{
-			name:    "platform admin",
-			authCtx: service.AuthContext{Roles: []string{"tenant_admin"}, ActiveTenant: &service.TenantAccess{Slug: "beta", Roles: []string{"todo_user"}}},
+			name:    "platform system admin",
+			authCtx: service.AuthContext{Roles: []string{"platform_system_admin"}, ActiveTenant: &service.TenantAccess{Slug: "beta", Roles: []string{"todo_user"}}},
 			want:    true,
+		},
+		{
+			name:    "legacy global tenant admin is not platform admin",
+			authCtx: service.AuthContext{Roles: []string{"tenant_admin"}, ActiveTenant: &service.TenantAccess{Slug: "beta", Roles: []string{"todo_user"}}},
+			want:    false,
 		},
 		{
 			name:    "active tenant admin",

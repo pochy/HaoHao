@@ -12,6 +12,8 @@ HaoHao に、グループを中心にユーザーと権限を管理する仕組�
 
 アカウント種別、platform role、tenant role、Zitadel / OpenFGA / HaoHao DB の全体的な責務分担は `./ACCOUNT_AUTHORIZATION_MODEL_PROPOSAL.md` を参照する。この文書は、その全体モデルのうち group、membership、binding、group governance に焦点を当てる。
 
+実装順、フェーズ分け、動作確認方法は `./ACCOUNT_IAM_GROUP_IMPLEMENTATION_PLAN.md` を参照する。
+
 ## 現状
 
 HaoHao には、グループに近い概念が用途別に存在する。

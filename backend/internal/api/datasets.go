@@ -1855,7 +1855,7 @@ func registerDatasetRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, err
 		}
-		if _, err := requireTenantAdmin(ctx, deps, input.SessionCookie.Value, ""); err != nil {
+		if _, _, err := requireActiveTenantRole(ctx, deps, input.SessionCookie.Value, "", "tenant_admin", "dataset service"); err != nil {
 			return nil, err
 		}
 		item, err := deps.DatasetService.PublishLineageChangeSet(ctx, tenant.ID, current.User.ID, input.ChangeSetPublicID, sessionAuditContext(ctx, current, &tenant.ID))
@@ -1877,7 +1877,7 @@ func registerDatasetRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, err
 		}
-		if _, err := requireTenantAdmin(ctx, deps, input.SessionCookie.Value, ""); err != nil {
+		if _, _, err := requireActiveTenantRole(ctx, deps, input.SessionCookie.Value, "", "tenant_admin", "dataset service"); err != nil {
 			return nil, err
 		}
 		item, err := deps.DatasetService.RejectLineageChangeSet(ctx, tenant.ID, current.User.ID, input.ChangeSetPublicID, sessionAuditContext(ctx, current, &tenant.ID))
