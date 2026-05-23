@@ -64,17 +64,17 @@ onMounted(async () => {
 <style scoped>
 .tenant-selector {
   display: grid;
-  gap: 8px;
-  min-width: 240px;
+  gap: 6px;
+  min-width: 220px;
 }
 
 .tenant-select {
-  min-height: 48px;
+  min-height: 40px;
 }
 
 .tenant-selector.compact {
   position: relative;
-  min-width: min(260px, 28vw);
+  min-width: min(240px, 26vw);
   gap: 4px;
 }
 
@@ -89,8 +89,8 @@ onMounted(async () => {
 }
 
 .tenant-selector.compact .tenant-select {
-  min-height: 38px;
-  padding: 8px 32px 8px 12px;
+  min-height: 34px;
+  padding: 7px 28px 7px 10px;
 }
 
 @media (max-width: 860px) {

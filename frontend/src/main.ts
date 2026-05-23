@@ -4,7 +4,10 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import { i18n } from './i18n'
 import router from './router'
+import { applyColorTheme, getStoredColorTheme } from './theme'
 import './style.css'
+
+applyColorTheme(getStoredColorTheme())
 
 const app = createApp(App)
 

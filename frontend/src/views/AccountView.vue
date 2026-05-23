@@ -14,6 +14,7 @@ import { toApiErrorMessage } from '../api/client'
 import DataCard from '../components/DataCard.vue'
 import PageHeader from '../components/PageHeader.vue'
 import { useSessionStore } from '../stores/session'
+import { colorThemes, getStoredColorTheme, saveColorTheme } from '../theme'
 
 const { t } = useI18n()
 const sessionStore = useSessionStore()
@@ -31,6 +32,7 @@ const confirmPassword = ref('')
 const newEmail = ref('')
 const verificationCode = ref('')
 const awaitingEmailVerification = ref(false)
+const selectedColorTheme = ref(getStoredColorTheme())
 
 const passwordReady = computed(() => (
   currentPassword.value.trim() !== '' &&
@@ -119,6 +121,11 @@ async function verifyEmail() {
     busy.value = false
   }
 }
+
+function onColorThemeChange(event: Event) {
+  const target = event.target as HTMLSelectElement
+  selectedColorTheme.value = saveColorTheme(target.value)
+}
 </script>
 
 <template>
@@ -145,6 +152,25 @@ async function verifyEmail() {
           </button>
           <p v-if="!account.capabilities.canEditProfile" class="cell-subtle">{{ t('account.managedExternally') }}</p>
         </form>
+      </DataCard>
+
+      <DataCard :title="t('account.appearanceTitle')" :subtitle="t('account.appearanceSubtitle')">
+        <label class="field">
+          <span class="field-label">{{ t('account.colorTheme') }}</span>
+          <select class="field-input" :value="selectedColorTheme" @change="onColorThemeChange">
+            <option v-for="theme in colorThemes" :key="theme.id" :value="theme.id">
+              {{ theme.label }}
+            </option>
+          </select>
+        </label>
+        <div class="theme-preview" aria-hidden="true">
+          <span class="theme-preview-swatch theme-preview-bg"></span>
+          <span class="theme-preview-swatch theme-preview-panel"></span>
+          <span class="theme-preview-swatch theme-preview-accent"></span>
+          <span class="theme-preview-swatch theme-preview-success"></span>
+          <span class="theme-preview-swatch theme-preview-warning"></span>
+          <span class="theme-preview-swatch theme-preview-danger"></span>
+        </div>
       </DataCard>
 
       <DataCard :title="t('account.emailTitle')" :subtitle="account.user.email">
@@ -233,5 +259,46 @@ async function verifyEmail() {
 .detail-list dt,
 .detail-list dd {
   margin: 0;
+}
+
+.theme-preview {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.theme-preview-swatch {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.theme-preview-bg {
+  background: var(--bg);
+}
+
+.theme-preview-panel {
+  background: var(--panel);
+}
+
+.theme-preview-accent {
+  background: var(--accent);
+}
+
+.theme-preview-success {
+  background: var(--success);
+}
+
+.theme-preview-warning {
+  background: var(--warning);
+}
+
+.theme-preview-danger {
+  background: var(--danger);
 }
 </style>

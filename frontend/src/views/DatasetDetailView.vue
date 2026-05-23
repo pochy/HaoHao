@@ -30,7 +30,7 @@ interface DatasetDataColumnMeta {
 }
 
 const DATA_PAGE_SIZE = 250
-const DATA_ROW_HEIGHT = 34
+const DATA_ROW_HEIGHT = 30
 const DATA_BUFFER_SIZE = 800
 const SqlMonacoEditor = defineAsyncComponent(() => import('../components/SqlMonacoEditor.vue'))
 

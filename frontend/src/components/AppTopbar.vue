@@ -32,18 +32,6 @@ const routeGroup = computed(() => {
 
   return String(route.meta.group ?? t('nav.groups.application'))
 })
-const statusLabel = computed(() => {
-  switch (sessionStore.status) {
-    case 'authenticated':
-      return t('auth.status.authenticated')
-    case 'anonymous':
-      return t('auth.status.anonymous')
-    case 'loading':
-      return t('auth.status.loading')
-    default:
-      return t('auth.status.idle')
-  }
-})
 </script>
 
 <template>
@@ -79,18 +67,12 @@ const statusLabel = computed(() => {
         to="/account"
       >
         <CircleUserRound :size="20" stroke-width="1.8" aria-hidden="true" />
-        <span>
-          <strong>{{ displayName }}</strong>
-          <span data-testid="identity-status">{{ statusLabel }}</span>
-        </span>
+        <strong>{{ displayName }}</strong>
       </RouterLink>
 
       <div v-else class="identity-card" data-testid="identity-card">
         <CircleUserRound :size="20" stroke-width="1.8" aria-hidden="true" />
-        <span>
-          <strong>{{ displayName }}</strong>
-          <span data-testid="identity-status">{{ statusLabel }}</span>
-        </span>
+        <strong>{{ displayName }}</strong>
       </div>
     </div>
   </header>
