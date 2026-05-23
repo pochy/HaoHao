@@ -618,6 +618,23 @@ func (q *Queries) RemoveIAMGroupOwner(ctx context.Context, arg RemoveIAMGroupOwn
 	return i, err
 }
 
+const removeUserIAMGroupMemberships = `-- name: RemoveUserIAMGroupMemberships :execrows
+UPDATE iam_group_members
+SET
+    deleted_at = COALESCE(deleted_at, now()),
+    updated_at = now()
+WHERE user_id = $1
+  AND deleted_at IS NULL
+`
+
+func (q *Queries) RemoveUserIAMGroupMemberships(ctx context.Context, userID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, removeUserIAMGroupMemberships, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const replaceIAMGroupMembers = `-- name: ReplaceIAMGroupMembers :exec
 WITH requested_members AS (
     SELECT DISTINCT unnest($2::bigint[]) AS user_id

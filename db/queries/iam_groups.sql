@@ -149,6 +149,14 @@ WHERE group_id = sqlc.arg(group_id)
   AND deleted_at IS NULL
 RETURNING *;
 
+-- name: RemoveUserIAMGroupMemberships :execrows
+UPDATE iam_group_members
+SET
+    deleted_at = COALESCE(deleted_at, now()),
+    updated_at = now()
+WHERE user_id = sqlc.arg(user_id)
+  AND deleted_at IS NULL;
+
 -- name: ListIAMGroupMembers :many
 SELECT
     gm.id,

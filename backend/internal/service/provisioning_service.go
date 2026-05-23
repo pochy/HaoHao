@@ -411,6 +411,9 @@ func (s *ProvisioningService) updateProvisionedUser(ctx context.Context, qtx *db
 }
 
 func (s *ProvisioningService) deactivateSideEffects(ctx context.Context, userID int64) error {
+	if _, err := s.queries.RemoveUserIAMGroupMemberships(ctx, userID); err != nil {
+		return fmt.Errorf("remove deactivated user iam group memberships: %w", err)
+	}
 	if s.sessionService != nil {
 		if err := s.sessionService.DeleteUserSessions(ctx, userID); err != nil {
 			return err
