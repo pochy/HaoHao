@@ -3562,6 +3562,133 @@ export type FileObjectBody = {
     updatedAt: string;
 };
 
+export type IamGroupBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    createdByUserId?: number;
+    /**
+     * resource の説明文です。
+     */
+    description: string;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName: string;
+    externalId?: string;
+    groupType: 'org' | 'access' | 'collaboration' | 'enforcement' | 'system';
+    members?: Array<IamGroupMemberBody> | null;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name: string;
+    owners?: Array<IamGroupMemberBody> | null;
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    scopeType: 'platform' | 'tenant';
+    /**
+     * record の発生元または permission の由来です。
+     */
+    source: string;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: string;
+    tenantId?: number;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type IamGroupCreateBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * resource の説明文です。
+     */
+    description?: string;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName?: string;
+    groupType: 'org' | 'access' | 'collaboration' | 'enforcement';
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name: string;
+};
+
+export type IamGroupListOutputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<IamGroupBody> | null;
+};
+
+export type IamGroupMemberBody = {
+    addedByUserId?: number;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName: string;
+    /**
+     * user または invitee の email address です。
+     */
+    email: string;
+    userPublicId: string;
+};
+
+export type IamGroupPrincipalListOutputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<IamGroupMemberBody> | null;
+};
+
+export type IamGroupPrincipalWriteBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    userPublicId: string;
+};
+
+export type IamGroupUpdateBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * resource の説明文です。
+     */
+    description?: string;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName?: string;
+    groupType: 'org' | 'access' | 'collaboration' | 'enforcement';
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name: string;
+};
+
 export type IntegrationStatusBody = {
     connected: boolean;
     grantedAt?: string;
@@ -7270,6 +7397,92 @@ export type FileListOutputBodyWritable = {
     items: Array<FileObjectBody> | null;
 };
 
+export type IamGroupBodyWritable = {
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    createdByUserId?: number;
+    /**
+     * resource の説明文です。
+     */
+    description: string;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName: string;
+    externalId?: string;
+    groupType: 'org' | 'access' | 'collaboration' | 'enforcement' | 'system';
+    members?: Array<IamGroupMemberBody> | null;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name: string;
+    owners?: Array<IamGroupMemberBody> | null;
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    scopeType: 'platform' | 'tenant';
+    /**
+     * record の発生元または permission の由来です。
+     */
+    source: string;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: string;
+    tenantId?: number;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type IamGroupCreateBodyWritable = {
+    /**
+     * resource の説明文です。
+     */
+    description?: string;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName?: string;
+    groupType: 'org' | 'access' | 'collaboration' | 'enforcement';
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name: string;
+};
+
+export type IamGroupListOutputBodyWritable = {
+    items: Array<IamGroupBodyWritable> | null;
+};
+
+export type IamGroupPrincipalListOutputBodyWritable = {
+    items: Array<IamGroupMemberBody> | null;
+};
+
+export type IamGroupPrincipalWriteBodyWritable = {
+    userPublicId: string;
+};
+
+export type IamGroupUpdateBodyWritable = {
+    /**
+     * resource の説明文です。
+     */
+    description?: string;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName?: string;
+    groupType: 'org' | 'access' | 'collaboration' | 'enforcement';
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name: string;
+};
+
 export type ListIntegrationsBodyWritable = {
     items: Array<IntegrationStatusBody> | null;
 };
@@ -8468,6 +8681,393 @@ export type UpdateAccountProfileResponses = {
 };
 
 export type UpdateAccountProfileResponse = UpdateAccountProfileResponses[keyof UpdateAccountProfileResponses];
+
+export type ListPlatformIamGroupsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/admin/iam/groups';
+};
+
+export type ListPlatformIamGroupsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListPlatformIamGroupsError = ListPlatformIamGroupsErrors[keyof ListPlatformIamGroupsErrors];
+
+export type ListPlatformIamGroupsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupListOutputBody;
+};
+
+export type ListPlatformIamGroupsResponse = ListPlatformIamGroupsResponses[keyof ListPlatformIamGroupsResponses];
+
+export type CreatePlatformIamGroupData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupCreateBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/iam/groups';
+};
+
+export type CreatePlatformIamGroupErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type CreatePlatformIamGroupError = CreatePlatformIamGroupErrors[keyof CreatePlatformIamGroupErrors];
+
+export type CreatePlatformIamGroupResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupBody;
+};
+
+export type CreatePlatformIamGroupResponse = CreatePlatformIamGroupResponses[keyof CreatePlatformIamGroupResponses];
+
+export type ArchivePlatformIamGroupData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/iam/groups/{groupPublicId}';
+};
+
+export type ArchivePlatformIamGroupErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ArchivePlatformIamGroupError = ArchivePlatformIamGroupErrors[keyof ArchivePlatformIamGroupErrors];
+
+export type ArchivePlatformIamGroupResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type ArchivePlatformIamGroupResponse = ArchivePlatformIamGroupResponses[keyof ArchivePlatformIamGroupResponses];
+
+export type GetPlatformIamGroupData = {
+    body?: never;
+    path: {
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/iam/groups/{groupPublicId}';
+};
+
+export type GetPlatformIamGroupErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetPlatformIamGroupError = GetPlatformIamGroupErrors[keyof GetPlatformIamGroupErrors];
+
+export type GetPlatformIamGroupResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupBody;
+};
+
+export type GetPlatformIamGroupResponse = GetPlatformIamGroupResponses[keyof GetPlatformIamGroupResponses];
+
+export type UpdatePlatformIamGroupData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupUpdateBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/iam/groups/{groupPublicId}';
+};
+
+export type UpdatePlatformIamGroupErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type UpdatePlatformIamGroupError = UpdatePlatformIamGroupErrors[keyof UpdatePlatformIamGroupErrors];
+
+export type UpdatePlatformIamGroupResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupBody;
+};
+
+export type UpdatePlatformIamGroupResponse = UpdatePlatformIamGroupResponses[keyof UpdatePlatformIamGroupResponses];
+
+export type ListPlatformIamGroupMembersData = {
+    body?: never;
+    path: {
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/iam/groups/{groupPublicId}/members';
+};
+
+export type ListPlatformIamGroupMembersErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListPlatformIamGroupMembersError = ListPlatformIamGroupMembersErrors[keyof ListPlatformIamGroupMembersErrors];
+
+export type ListPlatformIamGroupMembersResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupPrincipalListOutputBody;
+};
+
+export type ListPlatformIamGroupMembersResponse = ListPlatformIamGroupMembersResponses[keyof ListPlatformIamGroupMembersResponses];
+
+export type AddPlatformIamGroupMemberData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupPrincipalWriteBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/iam/groups/{groupPublicId}/members';
+};
+
+export type AddPlatformIamGroupMemberErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type AddPlatformIamGroupMemberError = AddPlatformIamGroupMemberErrors[keyof AddPlatformIamGroupMemberErrors];
+
+export type AddPlatformIamGroupMemberResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type AddPlatformIamGroupMemberResponse = AddPlatformIamGroupMemberResponses[keyof AddPlatformIamGroupMemberResponses];
+
+export type RemovePlatformIamGroupMemberData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `userPublicId` を指定します。
+         */
+        userPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/iam/groups/{groupPublicId}/members/{userPublicId}';
+};
+
+export type RemovePlatformIamGroupMemberErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type RemovePlatformIamGroupMemberError = RemovePlatformIamGroupMemberErrors[keyof RemovePlatformIamGroupMemberErrors];
+
+export type RemovePlatformIamGroupMemberResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type RemovePlatformIamGroupMemberResponse = RemovePlatformIamGroupMemberResponses[keyof RemovePlatformIamGroupMemberResponses];
+
+export type ListPlatformIamGroupOwnersData = {
+    body?: never;
+    path: {
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/iam/groups/{groupPublicId}/owners';
+};
+
+export type ListPlatformIamGroupOwnersErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListPlatformIamGroupOwnersError = ListPlatformIamGroupOwnersErrors[keyof ListPlatformIamGroupOwnersErrors];
+
+export type ListPlatformIamGroupOwnersResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupPrincipalListOutputBody;
+};
+
+export type ListPlatformIamGroupOwnersResponse = ListPlatformIamGroupOwnersResponses[keyof ListPlatformIamGroupOwnersResponses];
+
+export type AddPlatformIamGroupOwnerData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupPrincipalWriteBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/iam/groups/{groupPublicId}/owners';
+};
+
+export type AddPlatformIamGroupOwnerErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type AddPlatformIamGroupOwnerError = AddPlatformIamGroupOwnerErrors[keyof AddPlatformIamGroupOwnerErrors];
+
+export type AddPlatformIamGroupOwnerResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type AddPlatformIamGroupOwnerResponse = AddPlatformIamGroupOwnerResponses[keyof AddPlatformIamGroupOwnerResponses];
+
+export type RemovePlatformIamGroupOwnerData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `userPublicId` を指定します。
+         */
+        userPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/iam/groups/{groupPublicId}/owners/{userPublicId}';
+};
+
+export type RemovePlatformIamGroupOwnerErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type RemovePlatformIamGroupOwnerError = RemovePlatformIamGroupOwnerErrors[keyof RemovePlatformIamGroupOwnerErrors];
+
+export type RemovePlatformIamGroupOwnerResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type RemovePlatformIamGroupOwnerResponse = RemovePlatformIamGroupOwnerResponses[keyof RemovePlatformIamGroupOwnerResponses];
 
 export type ListTenantAdminTenantsData = {
     body?: never;
@@ -11058,6 +11658,439 @@ export type DownloadTenantDataExportResponses = {
 };
 
 export type DownloadTenantDataExportResponse = DownloadTenantDataExportResponses[keyof DownloadTenantDataExportResponses];
+
+export type ListTenantIamGroupsData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: {
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups';
+};
+
+export type ListTenantIamGroupsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamGroupsError = ListTenantIamGroupsErrors[keyof ListTenantIamGroupsErrors];
+
+export type ListTenantIamGroupsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupListOutputBody;
+};
+
+export type ListTenantIamGroupsResponse = ListTenantIamGroupsResponses[keyof ListTenantIamGroupsResponses];
+
+export type CreateTenantIamGroupData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupCreateBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups';
+};
+
+export type CreateTenantIamGroupErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type CreateTenantIamGroupError = CreateTenantIamGroupErrors[keyof CreateTenantIamGroupErrors];
+
+export type CreateTenantIamGroupResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupBody;
+};
+
+export type CreateTenantIamGroupResponse = CreateTenantIamGroupResponses[keyof CreateTenantIamGroupResponses];
+
+export type ArchiveTenantIamGroupData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}';
+};
+
+export type ArchiveTenantIamGroupErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ArchiveTenantIamGroupError = ArchiveTenantIamGroupErrors[keyof ArchiveTenantIamGroupErrors];
+
+export type ArchiveTenantIamGroupResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type ArchiveTenantIamGroupResponse = ArchiveTenantIamGroupResponses[keyof ArchiveTenantIamGroupResponses];
+
+export type GetTenantIamGroupData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}';
+};
+
+export type GetTenantIamGroupErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantIamGroupError = GetTenantIamGroupErrors[keyof GetTenantIamGroupErrors];
+
+export type GetTenantIamGroupResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupBody;
+};
+
+export type GetTenantIamGroupResponse = GetTenantIamGroupResponses[keyof GetTenantIamGroupResponses];
+
+export type UpdateTenantIamGroupData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupUpdateBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}';
+};
+
+export type UpdateTenantIamGroupErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type UpdateTenantIamGroupError = UpdateTenantIamGroupErrors[keyof UpdateTenantIamGroupErrors];
+
+export type UpdateTenantIamGroupResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupBody;
+};
+
+export type UpdateTenantIamGroupResponse = UpdateTenantIamGroupResponses[keyof UpdateTenantIamGroupResponses];
+
+export type ListTenantIamGroupMembersData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members';
+};
+
+export type ListTenantIamGroupMembersErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamGroupMembersError = ListTenantIamGroupMembersErrors[keyof ListTenantIamGroupMembersErrors];
+
+export type ListTenantIamGroupMembersResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupPrincipalListOutputBody;
+};
+
+export type ListTenantIamGroupMembersResponse = ListTenantIamGroupMembersResponses[keyof ListTenantIamGroupMembersResponses];
+
+export type AddTenantIamGroupMemberData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupPrincipalWriteBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members';
+};
+
+export type AddTenantIamGroupMemberErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type AddTenantIamGroupMemberError = AddTenantIamGroupMemberErrors[keyof AddTenantIamGroupMemberErrors];
+
+export type AddTenantIamGroupMemberResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type AddTenantIamGroupMemberResponse = AddTenantIamGroupMemberResponses[keyof AddTenantIamGroupMemberResponses];
+
+export type RemoveTenantIamGroupMemberData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `userPublicId` を指定します。
+         */
+        userPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members/{userPublicId}';
+};
+
+export type RemoveTenantIamGroupMemberErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type RemoveTenantIamGroupMemberError = RemoveTenantIamGroupMemberErrors[keyof RemoveTenantIamGroupMemberErrors];
+
+export type RemoveTenantIamGroupMemberResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type RemoveTenantIamGroupMemberResponse = RemoveTenantIamGroupMemberResponses[keyof RemoveTenantIamGroupMemberResponses];
+
+export type ListTenantIamGroupOwnersData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners';
+};
+
+export type ListTenantIamGroupOwnersErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamGroupOwnersError = ListTenantIamGroupOwnersErrors[keyof ListTenantIamGroupOwnersErrors];
+
+export type ListTenantIamGroupOwnersResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupPrincipalListOutputBody;
+};
+
+export type ListTenantIamGroupOwnersResponse = ListTenantIamGroupOwnersResponses[keyof ListTenantIamGroupOwnersResponses];
+
+export type AddTenantIamGroupOwnerData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupPrincipalWriteBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners';
+};
+
+export type AddTenantIamGroupOwnerErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type AddTenantIamGroupOwnerError = AddTenantIamGroupOwnerErrors[keyof AddTenantIamGroupOwnerErrors];
+
+export type AddTenantIamGroupOwnerResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type AddTenantIamGroupOwnerResponse = AddTenantIamGroupOwnerResponses[keyof AddTenantIamGroupOwnerResponses];
+
+export type RemoveTenantIamGroupOwnerData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `userPublicId` を指定します。
+         */
+        userPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners/{userPublicId}';
+};
+
+export type RemoveTenantIamGroupOwnerErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type RemoveTenantIamGroupOwnerError = RemoveTenantIamGroupOwnerErrors[keyof RemoveTenantIamGroupOwnerErrors];
+
+export type RemoveTenantIamGroupOwnerResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type RemoveTenantIamGroupOwnerResponse = RemoveTenantIamGroupOwnerResponses[keyof RemoveTenantIamGroupOwnerResponses];
 
 export type ListCustomerSignalImportsData = {
     body?: never;

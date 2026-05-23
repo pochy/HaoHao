@@ -1,0 +1,690 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"time"
+
+	"example.com/haohao/backend/internal/service"
+
+	"github.com/danielgtaylor/huma/v2"
+)
+
+type IAMGroupBody struct {
+	PublicID        string               `json:"publicId" format:"uuid"`
+	TenantID        *int64               `json:"tenantId,omitempty"`
+	ScopeType       string               `json:"scopeType" enum:"platform,tenant"`
+	GroupType       string               `json:"groupType" enum:"org,access,collaboration,enforcement,system"`
+	Name            string               `json:"name"`
+	DisplayName     string               `json:"displayName"`
+	Description     string               `json:"description"`
+	Source          string               `json:"source"`
+	ExternalID      string               `json:"externalId,omitempty"`
+	Status          string               `json:"status"`
+	CreatedByUserID *int64               `json:"createdByUserId,omitempty"`
+	CreatedAt       time.Time            `json:"createdAt" format:"date-time"`
+	UpdatedAt       time.Time            `json:"updatedAt" format:"date-time"`
+	Members         []IAMGroupMemberBody `json:"members,omitempty"`
+	Owners          []IAMGroupMemberBody `json:"owners,omitempty"`
+}
+
+type IAMGroupMemberBody struct {
+	UserPublicID  string    `json:"userPublicId" format:"uuid"`
+	Email         string    `json:"email"`
+	DisplayName   string    `json:"displayName"`
+	AddedByUserID *int64    `json:"addedByUserId,omitempty"`
+	CreatedAt     time.Time `json:"createdAt" format:"date-time"`
+}
+
+type IAMGroupListOutput struct {
+	Body struct {
+		Items []IAMGroupBody `json:"items"`
+	}
+}
+
+type IAMGroupOutput struct {
+	Body IAMGroupBody
+}
+
+type IAMGroupPrincipalListOutput struct {
+	Body struct {
+		Items []IAMGroupMemberBody `json:"items"`
+	}
+}
+
+type IAMGroupNoContentOutput struct{}
+
+type IAMGroupCreateBody struct {
+	GroupType   string `json:"groupType" enum:"org,access,collaboration,enforcement"`
+	Name        string `json:"name" maxLength:"160"`
+	DisplayName string `json:"displayName,omitempty" maxLength:"200"`
+	Description string `json:"description,omitempty" maxLength:"2000"`
+}
+
+type IAMGroupUpdateBody struct {
+	GroupType   string `json:"groupType" enum:"org,access,collaboration,enforcement"`
+	Name        string `json:"name" maxLength:"160"`
+	DisplayName string `json:"displayName,omitempty" maxLength:"200"`
+	Description string `json:"description,omitempty" maxLength:"2000"`
+}
+
+type IAMGroupPrincipalWriteBody struct {
+	UserPublicID string `json:"userPublicId" format:"uuid"`
+}
+
+type ListPlatformIAMGroupsInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	Limit         int32       `query:"limit" minimum:"1" maximum:"200" default:"100"`
+}
+
+type CreatePlatformIAMGroupInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	Body          IAMGroupCreateBody
+}
+
+type PlatformIAMGroupInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+}
+
+type UpdatePlatformIAMGroupInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+	Body          IAMGroupUpdateBody
+}
+
+type ArchivePlatformIAMGroupInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+}
+
+type PlatformIAMGroupPrincipalCreateInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+	Body          IAMGroupPrincipalWriteBody
+}
+
+type PlatformIAMGroupPrincipalDeleteInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+	UserPublicID  string      `path:"userPublicId" format:"uuid"`
+}
+
+type ListTenantIAMGroupsInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	TenantSlug    string      `path:"tenantSlug"`
+	Limit         int32       `query:"limit" minimum:"1" maximum:"200" default:"100"`
+}
+
+type CreateTenantIAMGroupInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug    string      `path:"tenantSlug"`
+	Body          IAMGroupCreateBody
+}
+
+type TenantIAMGroupInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	TenantSlug    string      `path:"tenantSlug"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+}
+
+type UpdateTenantIAMGroupInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug    string      `path:"tenantSlug"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+	Body          IAMGroupUpdateBody
+}
+
+type ArchiveTenantIAMGroupInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug    string      `path:"tenantSlug"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+}
+
+type TenantIAMGroupPrincipalCreateInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug    string      `path:"tenantSlug"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+	Body          IAMGroupPrincipalWriteBody
+}
+
+type TenantIAMGroupPrincipalDeleteInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug    string      `path:"tenantSlug"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+	UserPublicID  string      `path:"userPublicId" format:"uuid"`
+}
+
+func registerIAMGroupRoutes(api huma.API, deps Dependencies) {
+	registerPlatformIAMGroupRoutes(api, deps)
+	registerTenantIAMGroupRoutes(api, deps)
+}
+
+func registerPlatformIAMGroupRoutes(api huma.API, deps Dependencies) {
+	huma.Register(api, huma.Operation{OperationID: "listPlatformIAMGroups", Method: http.MethodGet, Path: "/api/v1/admin/iam/groups", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ListPlatformIAMGroupsInput) (*IAMGroupListOutput, error) {
+		if _, err := requirePlatformIAMGroupAdmin(ctx, deps, input.SessionCookie.Value, ""); err != nil {
+			return nil, err
+		}
+		groups, err := deps.IAMGroupService.ListPlatformGroups(ctx, input.Limit)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		out := &IAMGroupListOutput{}
+		out.Body.Items = iamGroupBodies(groups)
+		return out, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "createPlatformIAMGroup", Method: http.MethodPost, Path: "/api/v1/admin/iam/groups", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *CreatePlatformIAMGroupInput) (*IAMGroupOutput, error) {
+		current, err := requirePlatformIAMGroupAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
+		if err != nil {
+			return nil, err
+		}
+		group, err := deps.IAMGroupService.CreateGroup(ctx, current.User.ID, platformIAMGroupInput(input.Body), sessionAuditContext(ctx, current, nil))
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupOutput{Body: toIAMGroupBody(group, nil, nil)}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "getPlatformIAMGroup", Method: http.MethodGet, Path: "/api/v1/admin/iam/groups/{groupPublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *PlatformIAMGroupInput) (*IAMGroupOutput, error) {
+		if _, err := requirePlatformIAMGroupAdmin(ctx, deps, input.SessionCookie.Value, ""); err != nil {
+			return nil, err
+		}
+		group, members, owners, err := deps.IAMGroupService.GetGroup(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if group.ScopeType != service.IAMGroupScopePlatform {
+			return nil, huma.Error404NotFound("iam group not found")
+		}
+		return &IAMGroupOutput{Body: toIAMGroupBody(group, members, owners)}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "updatePlatformIAMGroup", Method: http.MethodPatch, Path: "/api/v1/admin/iam/groups/{groupPublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *UpdatePlatformIAMGroupInput) (*IAMGroupOutput, error) {
+		current, err := requirePlatformIAMGroupAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
+		if err != nil {
+			return nil, err
+		}
+		if err := requirePlatformIAMGroupScope(ctx, deps, input.GroupPublicID); err != nil {
+			return nil, err
+		}
+		group, err := deps.IAMGroupService.UpdateGroup(ctx, current.User.ID, input.GroupPublicID, platformIAMGroupUpdateInput(input.Body), sessionAuditContext(ctx, current, nil))
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupOutput{Body: toIAMGroupBody(group, nil, nil)}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "archivePlatformIAMGroup", Method: http.MethodDelete, Path: "/api/v1/admin/iam/groups/{groupPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ArchivePlatformIAMGroupInput) (*IAMGroupNoContentOutput, error) {
+		current, err := requirePlatformIAMGroupAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
+		if err != nil {
+			return nil, err
+		}
+		if err := requirePlatformIAMGroupScope(ctx, deps, input.GroupPublicID); err != nil {
+			return nil, err
+		}
+		if err := deps.IAMGroupService.ArchiveGroup(ctx, current.User.ID, input.GroupPublicID, sessionAuditContext(ctx, current, nil)); err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupNoContentOutput{}, nil
+	})
+
+	registerPlatformIAMGroupPrincipalRoutes(api, deps)
+}
+
+func registerPlatformIAMGroupPrincipalRoutes(api huma.API, deps Dependencies) {
+	huma.Register(api, huma.Operation{OperationID: "listPlatformIAMGroupMembers", Method: http.MethodGet, Path: "/api/v1/admin/iam/groups/{groupPublicId}/members", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *PlatformIAMGroupInput) (*IAMGroupPrincipalListOutput, error) {
+		if _, err := requirePlatformIAMGroupAdmin(ctx, deps, input.SessionCookie.Value, ""); err != nil {
+			return nil, err
+		}
+		group, members, _, err := deps.IAMGroupService.GetGroup(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if group.ScopeType != service.IAMGroupScopePlatform {
+			return nil, huma.Error404NotFound("iam group not found")
+		}
+		return &IAMGroupPrincipalListOutput{Body: struct {
+			Items []IAMGroupMemberBody `json:"items"`
+		}{Items: iamGroupPrincipalBodies(members)}}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "addPlatformIAMGroupMember", Method: http.MethodPost, Path: "/api/v1/admin/iam/groups/{groupPublicId}/members", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *PlatformIAMGroupPrincipalCreateInput) (*IAMGroupNoContentOutput, error) {
+		current, err := requirePlatformIAMGroupMemberManager(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.GroupPublicID)
+		if err != nil {
+			return nil, err
+		}
+		if err := deps.IAMGroupService.AddMember(ctx, current.User.ID, input.GroupPublicID, input.Body.UserPublicID, sessionAuditContext(ctx, current, nil)); err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupNoContentOutput{}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "removePlatformIAMGroupMember", Method: http.MethodDelete, Path: "/api/v1/admin/iam/groups/{groupPublicId}/members/{userPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *PlatformIAMGroupPrincipalDeleteInput) (*IAMGroupNoContentOutput, error) {
+		current, err := requirePlatformIAMGroupMemberManager(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.GroupPublicID)
+		if err != nil {
+			return nil, err
+		}
+		if err := deps.IAMGroupService.RemoveMember(ctx, current.User.ID, input.GroupPublicID, input.UserPublicID, sessionAuditContext(ctx, current, nil)); err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupNoContentOutput{}, nil
+	})
+
+	registerPlatformIAMGroupOwnerRoutes(api, deps)
+}
+
+func registerPlatformIAMGroupOwnerRoutes(api huma.API, deps Dependencies) {
+	huma.Register(api, huma.Operation{OperationID: "listPlatformIAMGroupOwners", Method: http.MethodGet, Path: "/api/v1/admin/iam/groups/{groupPublicId}/owners", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *PlatformIAMGroupInput) (*IAMGroupPrincipalListOutput, error) {
+		if _, err := requirePlatformIAMGroupAdmin(ctx, deps, input.SessionCookie.Value, ""); err != nil {
+			return nil, err
+		}
+		group, _, owners, err := deps.IAMGroupService.GetGroup(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if group.ScopeType != service.IAMGroupScopePlatform {
+			return nil, huma.Error404NotFound("iam group not found")
+		}
+		return &IAMGroupPrincipalListOutput{Body: struct {
+			Items []IAMGroupMemberBody `json:"items"`
+		}{Items: iamGroupPrincipalBodies(owners)}}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "addPlatformIAMGroupOwner", Method: http.MethodPost, Path: "/api/v1/admin/iam/groups/{groupPublicId}/owners", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *PlatformIAMGroupPrincipalCreateInput) (*IAMGroupNoContentOutput, error) {
+		current, err := requirePlatformIAMGroupAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
+		if err != nil {
+			return nil, err
+		}
+		if err := requirePlatformIAMGroupScope(ctx, deps, input.GroupPublicID); err != nil {
+			return nil, err
+		}
+		if err := deps.IAMGroupService.AddOwner(ctx, current.User.ID, input.GroupPublicID, input.Body.UserPublicID, sessionAuditContext(ctx, current, nil)); err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupNoContentOutput{}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "removePlatformIAMGroupOwner", Method: http.MethodDelete, Path: "/api/v1/admin/iam/groups/{groupPublicId}/owners/{userPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *PlatformIAMGroupPrincipalDeleteInput) (*IAMGroupNoContentOutput, error) {
+		current, err := requirePlatformIAMGroupAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
+		if err != nil {
+			return nil, err
+		}
+		if err := requirePlatformIAMGroupScope(ctx, deps, input.GroupPublicID); err != nil {
+			return nil, err
+		}
+		if err := deps.IAMGroupService.RemoveOwner(ctx, current.User.ID, input.GroupPublicID, input.UserPublicID, sessionAuditContext(ctx, current, nil)); err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupNoContentOutput{}, nil
+	})
+}
+
+func registerTenantIAMGroupRoutes(api huma.API, deps Dependencies) {
+	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroups", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ListTenantIAMGroupsInput) (*IAMGroupListOutput, error) {
+		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		groups, err := deps.IAMGroupService.ListTenantGroups(ctx, tenant.ID, input.Limit)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		out := &IAMGroupListOutput{}
+		out.Body.Items = iamGroupBodies(groups)
+		return out, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "createTenantIAMGroup", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *CreateTenantIAMGroupInput) (*IAMGroupOutput, error) {
+		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		group, err := deps.IAMGroupService.CreateGroup(ctx, current.User.ID, tenantIAMGroupInput(tenant.ID, input.Body), sessionAuditContext(ctx, current, &tenant.ID))
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupOutput{Body: toIAMGroupBody(group, nil, nil)}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "getTenantIAMGroup", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupInput) (*IAMGroupOutput, error) {
+		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		group, members, owners, err := deps.IAMGroupService.GetGroup(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if !iamGroupBelongsToTenant(group, tenant.ID) {
+			return nil, huma.Error404NotFound("iam group not found")
+		}
+		return &IAMGroupOutput{Body: toIAMGroupBody(group, members, owners)}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "updateTenantIAMGroup", Method: http.MethodPatch, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *UpdateTenantIAMGroupInput) (*IAMGroupOutput, error) {
+		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		group, err := deps.IAMGroupService.UpdateGroup(ctx, current.User.ID, input.GroupPublicID, tenantIAMGroupUpdateInput(tenant.ID, input.Body), sessionAuditContext(ctx, current, &tenant.ID))
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if !iamGroupBelongsToTenant(group, tenant.ID) {
+			return nil, huma.Error404NotFound("iam group not found")
+		}
+		return &IAMGroupOutput{Body: toIAMGroupBody(group, nil, nil)}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "archiveTenantIAMGroup", Method: http.MethodDelete, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ArchiveTenantIAMGroupInput) (*IAMGroupNoContentOutput, error) {
+		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		group, _, _, err := deps.IAMGroupService.GetGroup(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if !iamGroupBelongsToTenant(group, tenant.ID) {
+			return nil, huma.Error404NotFound("iam group not found")
+		}
+		if err := deps.IAMGroupService.ArchiveGroup(ctx, current.User.ID, input.GroupPublicID, sessionAuditContext(ctx, current, &tenant.ID)); err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupNoContentOutput{}, nil
+	})
+
+	registerTenantIAMGroupPrincipalRoutes(api, deps)
+}
+
+func registerTenantIAMGroupPrincipalRoutes(api huma.API, deps Dependencies) {
+	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroupMembers", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupInput) (*IAMGroupPrincipalListOutput, error) {
+		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		group, members, _, err := deps.IAMGroupService.GetGroup(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if !iamGroupBelongsToTenant(group, tenant.ID) {
+			return nil, huma.Error404NotFound("iam group not found")
+		}
+		return &IAMGroupPrincipalListOutput{Body: struct {
+			Items []IAMGroupMemberBody `json:"items"`
+		}{Items: iamGroupPrincipalBodies(members)}}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "addTenantIAMGroupMember", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupPrincipalCreateInput) (*IAMGroupNoContentOutput, error) {
+		current, tenant, err := requireTenantIAMGroupMemberManager(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug, input.GroupPublicID)
+		if err != nil {
+			return nil, err
+		}
+		if err := deps.IAMGroupService.AddMember(ctx, current.User.ID, input.GroupPublicID, input.Body.UserPublicID, sessionAuditContext(ctx, current, &tenant.ID)); err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupNoContentOutput{}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "removeTenantIAMGroupMember", Method: http.MethodDelete, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members/{userPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupPrincipalDeleteInput) (*IAMGroupNoContentOutput, error) {
+		current, tenant, err := requireTenantIAMGroupMemberManager(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug, input.GroupPublicID)
+		if err != nil {
+			return nil, err
+		}
+		if err := deps.IAMGroupService.RemoveMember(ctx, current.User.ID, input.GroupPublicID, input.UserPublicID, sessionAuditContext(ctx, current, &tenant.ID)); err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupNoContentOutput{}, nil
+	})
+
+	registerTenantIAMGroupOwnerRoutes(api, deps)
+}
+
+func registerTenantIAMGroupOwnerRoutes(api huma.API, deps Dependencies) {
+	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroupOwners", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupInput) (*IAMGroupPrincipalListOutput, error) {
+		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		group, _, owners, err := deps.IAMGroupService.GetGroup(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if !iamGroupBelongsToTenant(group, tenant.ID) {
+			return nil, huma.Error404NotFound("iam group not found")
+		}
+		return &IAMGroupPrincipalListOutput{Body: struct {
+			Items []IAMGroupMemberBody `json:"items"`
+		}{Items: iamGroupPrincipalBodies(owners)}}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "addTenantIAMGroupOwner", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupPrincipalCreateInput) (*IAMGroupNoContentOutput, error) {
+		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		group, _, _, err := deps.IAMGroupService.GetGroup(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if !iamGroupBelongsToTenant(group, tenant.ID) {
+			return nil, huma.Error404NotFound("iam group not found")
+		}
+		if err := deps.IAMGroupService.AddOwner(ctx, current.User.ID, input.GroupPublicID, input.Body.UserPublicID, sessionAuditContext(ctx, current, &tenant.ID)); err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupNoContentOutput{}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "removeTenantIAMGroupOwner", Method: http.MethodDelete, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners/{userPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupPrincipalDeleteInput) (*IAMGroupNoContentOutput, error) {
+		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		group, _, _, err := deps.IAMGroupService.GetGroup(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if !iamGroupBelongsToTenant(group, tenant.ID) {
+			return nil, huma.Error404NotFound("iam group not found")
+		}
+		if err := deps.IAMGroupService.RemoveOwner(ctx, current.User.ID, input.GroupPublicID, input.UserPublicID, sessionAuditContext(ctx, current, &tenant.ID)); err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupNoContentOutput{}, nil
+	})
+}
+
+func requirePlatformIAMGroupAdmin(ctx context.Context, deps Dependencies, sessionID, csrfToken string) (service.CurrentSession, error) {
+	if deps.IAMGroupService == nil {
+		return service.CurrentSession{}, huma.Error503ServiceUnavailable("iam group service is not configured")
+	}
+	current, authCtx, err := currentIAMGroupSession(ctx, deps, sessionID, csrfToken)
+	if err != nil {
+		return service.CurrentSession{}, err
+	}
+	if !authCtx.HasPlatformSystemAdminRole() {
+		return service.CurrentSession{}, huma.Error403Forbidden("platform_system_admin role is required")
+	}
+	return current, nil
+}
+
+func requirePlatformIAMGroupMemberManager(ctx context.Context, deps Dependencies, sessionID, csrfToken, groupPublicID string) (service.CurrentSession, error) {
+	current, authCtx, err := currentIAMGroupSession(ctx, deps, sessionID, csrfToken)
+	if err != nil {
+		return service.CurrentSession{}, err
+	}
+	if err := requirePlatformIAMGroupScope(ctx, deps, groupPublicID); err != nil {
+		return service.CurrentSession{}, err
+	}
+	if authCtx.HasPlatformSystemAdminRole() {
+		return current, nil
+	}
+	ok, err := deps.IAMGroupService.IsOwner(ctx, groupPublicID, current.User.ID)
+	if err != nil {
+		return service.CurrentSession{}, toIAMGroupHTTPError(ctx, deps, err)
+	}
+	if !ok {
+		return service.CurrentSession{}, huma.Error403Forbidden("iam group owner or platform_system_admin role is required")
+	}
+	return current, nil
+}
+
+func requirePlatformIAMGroupScope(ctx context.Context, deps Dependencies, groupPublicID string) error {
+	group, _, _, err := deps.IAMGroupService.GetGroup(ctx, groupPublicID)
+	if err != nil {
+		return toIAMGroupHTTPError(ctx, deps, err)
+	}
+	if group.ScopeType != service.IAMGroupScopePlatform {
+		return huma.Error404NotFound("iam group not found")
+	}
+	return nil
+}
+
+func requireTenantIAMGroupMemberManager(ctx context.Context, deps Dependencies, sessionID, csrfToken, tenantSlug, groupPublicID string) (service.CurrentSession, service.TenantAdminTenant, error) {
+	current, authCtx, err := currentIAMGroupSession(ctx, deps, sessionID, csrfToken)
+	if err != nil {
+		return service.CurrentSession{}, service.TenantAdminTenant{}, err
+	}
+	detail, err := deps.TenantAdminService.GetTenant(ctx, tenantSlug)
+	if err != nil {
+		return service.CurrentSession{}, service.TenantAdminTenant{}, toTenantAdminHTTPError(err)
+	}
+	group, _, _, err := deps.IAMGroupService.GetGroup(ctx, groupPublicID)
+	if err != nil {
+		return service.CurrentSession{}, service.TenantAdminTenant{}, toIAMGroupHTTPError(ctx, deps, err)
+	}
+	if !iamGroupBelongsToTenant(group, detail.Tenant.ID) {
+		return service.CurrentSession{}, service.TenantAdminTenant{}, huma.Error404NotFound("iam group not found")
+	}
+	if authCtx.HasPlatformSystemAdminRole() || authContextHasTenantRole(authCtx, detail.Tenant.Slug, "tenant_admin") {
+		return current, detail.Tenant, nil
+	}
+	ok, err := deps.IAMGroupService.IsOwner(ctx, groupPublicID, current.User.ID)
+	if err != nil {
+		return service.CurrentSession{}, service.TenantAdminTenant{}, toIAMGroupHTTPError(ctx, deps, err)
+	}
+	if !ok {
+		return service.CurrentSession{}, service.TenantAdminTenant{}, huma.Error403Forbidden("tenant_admin role or iam group owner is required")
+	}
+	return current, detail.Tenant, nil
+}
+
+func currentIAMGroupSession(ctx context.Context, deps Dependencies, sessionID, csrfToken string) (service.CurrentSession, service.AuthContext, error) {
+	if deps.IAMGroupService == nil {
+		return service.CurrentSession{}, service.AuthContext{}, huma.Error503ServiceUnavailable("iam group service is not configured")
+	}
+	var current service.CurrentSession
+	var authCtx service.AuthContext
+	var err error
+	if csrfToken == "" {
+		current, authCtx, err = currentSessionAuthContext(ctx, deps, sessionID)
+	} else {
+		current, authCtx, err = currentSessionAuthContextWithCSRF(ctx, deps, sessionID, csrfToken)
+	}
+	if err != nil {
+		var statusErr huma.StatusError
+		if errors.As(err, &statusErr) {
+			return service.CurrentSession{}, service.AuthContext{}, err
+		}
+		return service.CurrentSession{}, service.AuthContext{}, toHTTPErrorWithLog(ctx, deps, "", err)
+	}
+	return current, authCtx, nil
+}
+
+func platformIAMGroupInput(body IAMGroupCreateBody) service.IAMGroupInput {
+	return service.IAMGroupInput{ScopeType: service.IAMGroupScopePlatform, GroupType: body.GroupType, Name: body.Name, DisplayName: body.DisplayName, Description: body.Description}
+}
+
+func platformIAMGroupUpdateInput(body IAMGroupUpdateBody) service.IAMGroupInput {
+	return service.IAMGroupInput{ScopeType: service.IAMGroupScopePlatform, GroupType: body.GroupType, Name: body.Name, DisplayName: body.DisplayName, Description: body.Description}
+}
+
+func tenantIAMGroupInput(tenantID int64, body IAMGroupCreateBody) service.IAMGroupInput {
+	return service.IAMGroupInput{TenantID: &tenantID, ScopeType: service.IAMGroupScopeTenant, GroupType: body.GroupType, Name: body.Name, DisplayName: body.DisplayName, Description: body.Description}
+}
+
+func tenantIAMGroupUpdateInput(tenantID int64, body IAMGroupUpdateBody) service.IAMGroupInput {
+	return service.IAMGroupInput{TenantID: &tenantID, ScopeType: service.IAMGroupScopeTenant, GroupType: body.GroupType, Name: body.Name, DisplayName: body.DisplayName, Description: body.Description}
+}
+
+func iamGroupBodies(groups []service.IAMGroup) []IAMGroupBody {
+	items := make([]IAMGroupBody, 0, len(groups))
+	for _, group := range groups {
+		items = append(items, toIAMGroupBody(group, nil, nil))
+	}
+	return items
+}
+
+func toIAMGroupBody(group service.IAMGroup, members, owners []service.IAMGroupPrincipal) IAMGroupBody {
+	return IAMGroupBody{
+		PublicID:        group.PublicID,
+		TenantID:        group.TenantID,
+		ScopeType:       group.ScopeType,
+		GroupType:       group.GroupType,
+		Name:            group.Name,
+		DisplayName:     group.DisplayName,
+		Description:     group.Description,
+		Source:          group.Source,
+		ExternalID:      group.ExternalID,
+		Status:          group.Status,
+		CreatedByUserID: group.CreatedByUserID,
+		CreatedAt:       group.CreatedAt.Time,
+		UpdatedAt:       group.UpdatedAt.Time,
+		Members:         iamGroupPrincipalBodies(members),
+		Owners:          iamGroupPrincipalBodies(owners),
+	}
+}
+
+func iamGroupPrincipalBodies(items []service.IAMGroupPrincipal) []IAMGroupMemberBody {
+	out := make([]IAMGroupMemberBody, 0, len(items))
+	for _, item := range items {
+		out = append(out, IAMGroupMemberBody{
+			UserPublicID:  item.UserPublicID,
+			Email:         item.Email,
+			DisplayName:   item.DisplayName,
+			AddedByUserID: item.AddedByUserID,
+			CreatedAt:     item.CreatedAt.Time,
+		})
+	}
+	return out
+}
+
+func iamGroupBelongsToTenant(group service.IAMGroup, tenantID int64) bool {
+	return group.ScopeType == service.IAMGroupScopeTenant && group.TenantID != nil && *group.TenantID == tenantID
+}
+
+func toIAMGroupHTTPError(ctx context.Context, deps Dependencies, err error) error {
+	switch {
+	case errors.Is(err, service.ErrIAMGroupInvalidInput):
+		return huma.Error400BadRequest(err.Error())
+	case errors.Is(err, service.ErrIAMGroupNotFound):
+		return huma.Error404NotFound("iam group not found")
+	case errors.Is(err, service.ErrIAMGroupUserNotFound):
+		return huma.Error404NotFound("user not found")
+	case errors.Is(err, service.ErrIAMGroupDuplicate):
+		return huma.Error409Conflict("iam group already exists")
+	case errors.Is(err, service.ErrIAMGroupUserInactive):
+		return huma.Error409Conflict("user is inactive")
+	case errors.Is(err, service.ErrIAMGroupTenantUser):
+		return huma.Error403Forbidden("user is not an active tenant member")
+	case errors.Is(err, service.ErrIAMGroupSystem):
+		return huma.Error403Forbidden("system iam group cannot be modified")
+	case errors.Is(err, service.ErrIAMGroupLastOwner):
+		return huma.Error409Conflict("cannot remove the last iam group owner")
+	default:
+		return toHTTPErrorWithLog(ctx, deps, "iam group operation failed", err)
+	}
+}

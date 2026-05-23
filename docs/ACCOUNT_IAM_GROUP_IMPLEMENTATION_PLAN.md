@@ -333,6 +333,20 @@ DELETE /api/v1/admin/iam/groups/{groupPublicId}/members/{userPublicId}
 GET    /api/v1/admin/iam/groups/{groupPublicId}/owners
 POST   /api/v1/admin/iam/groups/{groupPublicId}/owners
 DELETE /api/v1/admin/iam/groups/{groupPublicId}/owners/{userPublicId}
+
+GET    /api/v1/admin/tenants/{tenantSlug}/iam/groups
+POST   /api/v1/admin/tenants/{tenantSlug}/iam/groups
+GET    /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}
+PATCH  /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}
+DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}
+
+GET    /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members
+POST   /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members
+DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members/{userPublicId}
+
+GET    /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners
+POST   /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners
+DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners/{userPublicId}
 ```
 
 Guard:
@@ -341,6 +355,18 @@ Guard:
 - Tenant group は対象 tenant の `tenant_admin` が管理できる。
 - Group owner は owner 権限の範囲で member 管理できる。
 - `system` source / `system` group は通常 UI から削除不可にする。
+
+実装済み:
+
+- `0053_iam_groups` で `iam_groups` / `iam_group_members` / `iam_group_owners` を追加した。
+- `scope_type` と `tenant_id` の整合性は DB check constraint で強制する。
+- group 作成者は自動的に owner になる。
+- platform group は `platform_system_admin` 以上が metadata / owner / archive を管理する。
+- tenant group は `platform_system_admin` 以上または対象 tenant の `tenant_admin` が metadata / owner / archive を管理する。
+- group owner は member add / remove のみ可能にした。
+- tenant group の member / owner は対象 tenant の active member に限定した。
+- `source=system` または `group_type=system` の group は通常 API / service から作成・更新・archive できない。
+- Phase 3 では group binding、OpenFGA tuple sync、effective permission への反映はまだ行わない。
 
 ### 変更候補
 
@@ -367,9 +393,17 @@ Guard:
 Generation / unit:
 
 ```shell
-make sqlc
-make gen
+PATH=/tmp/haohao-tools:$PATH make sqlc
+GOCACHE=/tmp/haohao-go-build PATH=/tmp/haohao-tools:$PATH make gen
 GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api
+```
+
+今回の検証:
+
+```shell
+PATH=/tmp/haohao-tools:$PATH make sqlc
+GOCACHE=/tmp/haohao-go-build PATH=/tmp/haohao-tools:$PATH make gen
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api ./backend/internal/app ./backend/cmd/main
 ```
 
 Smoke:

@@ -11842,6 +11842,63 @@ ALTER TABLE ONLY public.webhook_endpoints
 ALTER TABLE ONLY public.webhook_endpoints
     ADD CONSTRAINT webhook_endpoints_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
+CREATE TABLE public.iam_groups (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    public_id uuid DEFAULT uuidv7() NOT NULL,
+    tenant_id bigint REFERENCES public.tenants(id) ON DELETE CASCADE,
+    scope_type text NOT NULL,
+    group_type text NOT NULL,
+    name text NOT NULL,
+    display_name text NOT NULL,
+    description text DEFAULT ''::text NOT NULL,
+    source text DEFAULT 'local'::text NOT NULL,
+    external_id text,
+    status text DEFAULT 'active'::text NOT NULL,
+    created_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    deleted_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT iam_groups_scope_type_check CHECK ((scope_type = ANY (ARRAY['platform'::text, 'tenant'::text]))),
+    CONSTRAINT iam_groups_group_type_check CHECK ((group_type = ANY (ARRAY['org'::text, 'access'::text, 'collaboration'::text, 'enforcement'::text, 'system'::text]))),
+    CONSTRAINT iam_groups_name_check CHECK ((btrim(name) <> ''::text)),
+    CONSTRAINT iam_groups_display_name_check CHECK ((btrim(display_name) <> ''::text)),
+    CONSTRAINT iam_groups_source_check CHECK ((source = ANY (ARRAY['local'::text, 'scim'::text, 'provider_claim'::text, 'system'::text]))),
+    CONSTRAINT iam_groups_status_check CHECK ((status = ANY (ARRAY['active'::text, 'archived'::text]))),
+    CONSTRAINT iam_groups_scope_tenant_check CHECK ((((scope_type = 'platform'::text) AND (tenant_id IS NULL)) OR ((scope_type = 'tenant'::text) AND (tenant_id IS NOT NULL)))),
+    CONSTRAINT iam_groups_external_id_check CHECK (((external_id IS NULL) OR (btrim(external_id) <> ''::text)))
+);
+
+CREATE UNIQUE INDEX iam_groups_public_id_key ON public.iam_groups USING btree (public_id);
+CREATE UNIQUE INDEX iam_groups_platform_active_name_key ON public.iam_groups USING btree (lower(name)) WHERE ((scope_type = 'platform'::text) AND (status = 'active'::text) AND (deleted_at IS NULL));
+CREATE UNIQUE INDEX iam_groups_tenant_active_name_key ON public.iam_groups USING btree (tenant_id, lower(name)) WHERE ((scope_type = 'tenant'::text) AND (status = 'active'::text) AND (deleted_at IS NULL));
+CREATE INDEX iam_groups_platform_list_idx ON public.iam_groups USING btree (name, id) WHERE ((scope_type = 'platform'::text) AND (status = 'active'::text) AND (deleted_at IS NULL));
+CREATE INDEX iam_groups_tenant_list_idx ON public.iam_groups USING btree (tenant_id, name, id) WHERE ((scope_type = 'tenant'::text) AND (status = 'active'::text) AND (deleted_at IS NULL));
+
+CREATE TABLE public.iam_group_members (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    group_id bigint NOT NULL REFERENCES public.iam_groups(id) ON DELETE CASCADE,
+    user_id bigint NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    added_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    deleted_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE UNIQUE INDEX iam_group_members_active_key ON public.iam_group_members USING btree (group_id, user_id) WHERE (deleted_at IS NULL);
+CREATE INDEX iam_group_members_user_idx ON public.iam_group_members USING btree (user_id) WHERE (deleted_at IS NULL);
+
+CREATE TABLE public.iam_group_owners (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    group_id bigint NOT NULL REFERENCES public.iam_groups(id) ON DELETE CASCADE,
+    user_id bigint NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    added_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    deleted_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE UNIQUE INDEX iam_group_owners_active_key ON public.iam_group_owners USING btree (group_id, user_id) WHERE (deleted_at IS NULL);
+CREATE INDEX iam_group_owners_user_idx ON public.iam_group_owners USING btree (user_id) WHERE (deleted_at IS NULL);
 
 --
 -- PostgreSQL database dump complete

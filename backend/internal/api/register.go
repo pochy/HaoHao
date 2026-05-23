@@ -19,6 +19,7 @@ type Dependencies struct {
 	AuthzService                     *service.AuthzService
 	AuditService                     *service.AuditService
 	TenantAdminService               *service.TenantAdminService
+	IAMGroupService                  *service.IAMGroupService
 	CustomerSignalService            *service.CustomerSignalService
 	TodoService                      *service.TodoService
 	MachineClientService             *service.MachineClientService
@@ -79,6 +80,7 @@ func RegisterSurface(api huma.API, deps Dependencies, surface Surface) {
 		registerIntegrationRoutes(api, deps)
 		registerTenantRoutes(api, deps)
 		registerTenantAdminRoutes(api, deps)
+		registerIAMGroupRoutes(api, deps)
 		registerTenantAdminDataAccessRoutes(api, deps)
 		registerCustomerSignalRoutes(api, deps)
 		registerTodoRoutes(api, deps)

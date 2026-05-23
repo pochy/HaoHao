@@ -39,6 +39,7 @@ func New(cfg config.Config, logger *slog.Logger, sessionService *service.Session
 	var customerSignalImportService *service.CustomerSignalImportService
 	var customerSignalSavedFilterService *service.CustomerSignalSavedFilterService
 	var supportAccessService *service.SupportAccessService
+	var iamGroupService *service.IAMGroupService
 	var driveService *service.DriveService
 	var driveOCRService *service.DriveOCRService
 	var datasetService *service.DatasetService
@@ -63,6 +64,8 @@ func New(cfg config.Config, logger *slog.Logger, sessionService *service.Session
 			customerSignalSavedFilterService = item
 		case *service.SupportAccessService:
 			supportAccessService = item
+		case *service.IAMGroupService:
+			iamGroupService = item
 		case *service.DriveService:
 			driveService = item
 		case *service.DriveOCRService:
@@ -162,6 +165,7 @@ func New(cfg config.Config, logger *slog.Logger, sessionService *service.Session
 		AuthzService:                     authzService,
 		AuditService:                     auditService,
 		TenantAdminService:               tenantAdminService,
+		IAMGroupService:                  iamGroupService,
 		CustomerSignalService:            customerSignalService,
 		TodoService:                      todoService,
 		MachineClientService:             machineClientService,

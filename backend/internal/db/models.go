@@ -1632,6 +1632,44 @@ type FileObject struct {
 	Metadata                 []byte             `json:"metadata"`
 }
 
+type IamGroup struct {
+	ID              int64              `json:"id"`
+	PublicID        uuid.UUID          `json:"public_id"`
+	TenantID        pgtype.Int8        `json:"tenant_id"`
+	ScopeType       string             `json:"scope_type"`
+	GroupType       string             `json:"group_type"`
+	Name            string             `json:"name"`
+	DisplayName     string             `json:"display_name"`
+	Description     string             `json:"description"`
+	Source          string             `json:"source"`
+	ExternalID      pgtype.Text        `json:"external_id"`
+	Status          string             `json:"status"`
+	CreatedByUserID pgtype.Int8        `json:"created_by_user_id"`
+	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+}
+
+type IamGroupMember struct {
+	ID            int64              `json:"id"`
+	GroupID       int64              `json:"group_id"`
+	UserID        int64              `json:"user_id"`
+	AddedByUserID pgtype.Int8        `json:"added_by_user_id"`
+	DeletedAt     pgtype.Timestamptz `json:"deleted_at"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+}
+
+type IamGroupOwner struct {
+	ID            int64              `json:"id"`
+	GroupID       int64              `json:"group_id"`
+	UserID        int64              `json:"user_id"`
+	AddedByUserID pgtype.Int8        `json:"added_by_user_id"`
+	DeletedAt     pgtype.Timestamptz `json:"deleted_at"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+}
+
 type IdempotencyKey struct {
 	ID                 int64              `json:"id"`
 	PublicID           uuid.UUID          `json:"public_id"`

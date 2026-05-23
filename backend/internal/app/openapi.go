@@ -74,6 +74,7 @@ func openAPIExportDependencies(cfg config.Config) backendapi.Dependencies {
 	driveService := service.NewDriveService(nil, nil, fileService, nil, driveAuthorizationService, tenantSettingsService, auditService)
 	driveOCRService := service.NewDriveOCRService(nil, nil, driveService, nil, tenantSettingsService, auditService, nil, nil)
 	tenantInvitationService := service.NewTenantInvitationService(nil, nil, outboxService, auditService, cfg.InvitationTTL, cfg.FrontendBaseURL)
+	iamGroupService := service.NewIAMGroupService(nil, nil, auditService)
 	entitlementService := service.NewEntitlementService(nil, auditService)
 	tenantDataExportService := service.NewTenantDataExportService(nil, nil, outboxService, fileService, auditService, cfg.DataExportTTL, entitlementService)
 	webhookService := service.NewWebhookService(nil, outboxService, entitlementService, auditService, nil, cfg.WebhookHTTPTimeout)
@@ -89,6 +90,7 @@ func openAPIExportDependencies(cfg config.Config) backendapi.Dependencies {
 	return dependenciesWithConfig(cfg, backendapi.Dependencies{
 		AuditService:                     auditService,
 		TenantAdminService:               service.NewTenantAdminService(nil, nil, auditService),
+		IAMGroupService:                  iamGroupService,
 		CustomerSignalService:            service.NewCustomerSignalService(nil, nil, auditService, webhookService),
 		TodoService:                      service.NewTodoService(nil, nil, auditService),
 		MachineClientService:             service.NewMachineClientService(nil, nil, "", auditService),
