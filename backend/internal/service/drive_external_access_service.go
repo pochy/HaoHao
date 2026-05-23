@@ -1154,7 +1154,7 @@ ORDER BY group_public_id, user_public_id`, tenantID)
 			Kind:     "iam_group_member",
 			PublicID: groupPublicID + ":" + userPublicID,
 			Status:   "active",
-			Tuple:    iamGroupMemberTuple(IAMGroup{PublicID: groupPublicID}, userPublicID),
+			Tuple:    iamGroupMemberTuple(IAMGroup{PublicID: groupPublicID}, userPublicID, nil),
 		})
 	}
 	if err := memberRows.Err(); err != nil {

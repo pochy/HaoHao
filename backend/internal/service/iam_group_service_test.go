@@ -3,6 +3,11 @@ package service
 import (
 	"errors"
 	"testing"
+	"time"
+
+	db "example.com/haohao/backend/internal/db"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func TestNormalizeIAMGroupInputRequiresScopeTenantShape(t *testing.T) {
@@ -87,6 +92,29 @@ func TestIAMGroupBindingRevocable(t *testing.T) {
 	}
 	if iamGroupBindingRevocable(IAMGroupBindingStatusRevoked) {
 		t.Fatalf("iamGroupBindingRevocable(%q) = true, want false", IAMGroupBindingStatusRevoked)
+	}
+}
+
+func TestIAMGroupTupleWithExpiry(t *testing.T) {
+	expiresAt := time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC)
+	tuple := iamGroupMemberTuple(IAMGroup{PublicID: "group-1"}, "user-1", &expiresAt)
+	if tuple.Condition == nil || tuple.Condition.Name != "not_expired" {
+		t.Fatalf("condition = %#v, want not_expired", tuple.Condition)
+	}
+	if tuple.Condition.Context["expires_at"] != expiresAt {
+		t.Fatalf("expires_at context = %#v, want %#v", tuple.Condition.Context["expires_at"], expiresAt)
+	}
+}
+
+func TestEffectiveIAMGroupBindingMembershipExpired(t *testing.T) {
+	now := time.Date(2026, 5, 2, 0, 0, 0, 0, time.UTC)
+	active, reason := effectiveIAMGroupBinding(db.ListEffectiveIAMGroupBindingRowsRow{
+		GroupStatus:     IAMGroupStatusActive,
+		Status:          IAMGroupBindingStatusActive,
+		MemberExpiresAt: pgtype.Timestamptz{Time: now.Add(-time.Hour), Valid: true},
+	}, true, now)
+	if active || reason != "membership_expired" {
+		t.Fatalf("effectiveIAMGroupBinding() = %v/%q, want false/membership_expired", active, reason)
 	}
 }
 

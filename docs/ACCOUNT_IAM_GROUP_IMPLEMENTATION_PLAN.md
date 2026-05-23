@@ -840,6 +840,8 @@ scripts/smoke-scim-groups.sh
 
 ## Phase 8: Governance / review / expiry
 
+Status: Phase 8A の expiry enforcement は実装済み。IAM group membership、tenant role binding、Drive binding、Data Access binding は `expires_at` を持ち、期限切れは runtime authorization と effective permission で無効扱いにする。OpenFGA tuple は `not_expired` condition を使い、Drive / Data Access の resource permission も期限に従う。
+
 ### 目的
 
 Enterprise 運用に必要な棚卸し、期限、申請、レビューを追加する。
@@ -853,6 +855,25 @@ Enterprise 運用に必要な棚卸し、期限、申請、レビューを追加
 - Periodic access review
 - Direct grant detection
 - Unused group detection
+- Sensitive permission report
+
+実装済みの範囲:
+
+- `iam_group_members.expires_at`
+- `dataset_permission_group_members.expires_at`
+- member add / member expiry update API
+- Drive / Data Access binding create API の `expiresAt`
+- tenant role inheritance と effective permission preview の membership expiry 判定
+- OpenFGA `group#member` / `dataset_group#member` / group binding tuple の `not_expired` condition
+- Dataset authorization check / batch check の `current_time` context
+
+後続に残す範囲:
+
+- Join request
+- Approval workflow
+- Periodic access review UI / API
+- Direct grant detection report
+- Unused group detection report
 - Sensitive permission report
 
 ### 完了条件

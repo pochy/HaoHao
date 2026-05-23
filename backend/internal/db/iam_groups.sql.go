@@ -16,29 +16,38 @@ const addIAMGroupMember = `-- name: AddIAMGroupMember :one
 INSERT INTO iam_group_members (
     group_id,
     user_id,
-    added_by_user_id
+    added_by_user_id,
+    expires_at
 ) VALUES (
     $1,
     $2,
-    $3
+    $3,
+    $4
 )
-RETURNING id, group_id, user_id, added_by_user_id, deleted_at, created_at, updated_at
+RETURNING id, group_id, user_id, added_by_user_id, expires_at, deleted_at, created_at, updated_at
 `
 
 type AddIAMGroupMemberParams struct {
-	GroupID       int64       `json:"group_id"`
-	UserID        int64       `json:"user_id"`
-	AddedByUserID pgtype.Int8 `json:"added_by_user_id"`
+	GroupID       int64              `json:"group_id"`
+	UserID        int64              `json:"user_id"`
+	AddedByUserID pgtype.Int8        `json:"added_by_user_id"`
+	ExpiresAt     pgtype.Timestamptz `json:"expires_at"`
 }
 
 func (q *Queries) AddIAMGroupMember(ctx context.Context, arg AddIAMGroupMemberParams) (IamGroupMember, error) {
-	row := q.db.QueryRow(ctx, addIAMGroupMember, arg.GroupID, arg.UserID, arg.AddedByUserID)
+	row := q.db.QueryRow(ctx, addIAMGroupMember,
+		arg.GroupID,
+		arg.UserID,
+		arg.AddedByUserID,
+		arg.ExpiresAt,
+	)
 	var i IamGroupMember
 	err := row.Scan(
 		&i.ID,
 		&i.GroupID,
 		&i.UserID,
 		&i.AddedByUserID,
+		&i.ExpiresAt,
 		&i.DeletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -302,6 +311,7 @@ SELECT
     u.email,
     u.display_name,
     gm.added_by_user_id,
+    gm.expires_at,
     gm.created_at
 FROM iam_group_members gm
 JOIN users u ON u.id = gm.user_id
@@ -318,6 +328,7 @@ type ListIAMGroupMembersRow struct {
 	Email         string             `json:"email"`
 	DisplayName   string             `json:"display_name"`
 	AddedByUserID pgtype.Int8        `json:"added_by_user_id"`
+	ExpiresAt     pgtype.Timestamptz `json:"expires_at"`
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
 }
 
@@ -338,6 +349,7 @@ func (q *Queries) ListIAMGroupMembers(ctx context.Context, groupID int64) ([]Lis
 			&i.Email,
 			&i.DisplayName,
 			&i.AddedByUserID,
+			&i.ExpiresAt,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -564,7 +576,7 @@ SET
 WHERE group_id = $1
   AND user_id = $2
   AND deleted_at IS NULL
-RETURNING id, group_id, user_id, added_by_user_id, deleted_at, created_at, updated_at
+RETURNING id, group_id, user_id, added_by_user_id, expires_at, deleted_at, created_at, updated_at
 `
 
 type RemoveIAMGroupMemberParams struct {
@@ -580,6 +592,7 @@ func (q *Queries) RemoveIAMGroupMember(ctx context.Context, arg RemoveIAMGroupMe
 		&i.GroupID,
 		&i.UserID,
 		&i.AddedByUserID,
+		&i.ExpiresAt,
 		&i.DeletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -726,6 +739,39 @@ func (q *Queries) UpdateIAMGroup(ctx context.Context, arg UpdateIAMGroupParams) 
 		&i.ExternalID,
 		&i.Status,
 		&i.CreatedByUserID,
+		&i.DeletedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateIAMGroupMemberExpiry = `-- name: UpdateIAMGroupMemberExpiry :one
+UPDATE iam_group_members
+SET
+    expires_at = $1,
+    updated_at = now()
+WHERE group_id = $2
+  AND user_id = $3
+  AND deleted_at IS NULL
+RETURNING id, group_id, user_id, added_by_user_id, expires_at, deleted_at, created_at, updated_at
+`
+
+type UpdateIAMGroupMemberExpiryParams struct {
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+	GroupID   int64              `json:"group_id"`
+	UserID    int64              `json:"user_id"`
+}
+
+func (q *Queries) UpdateIAMGroupMemberExpiry(ctx context.Context, arg UpdateIAMGroupMemberExpiryParams) (IamGroupMember, error) {
+	row := q.db.QueryRow(ctx, updateIAMGroupMemberExpiry, arg.ExpiresAt, arg.GroupID, arg.UserID)
+	var i IamGroupMember
+	err := row.Scan(
+		&i.ID,
+		&i.GroupID,
+		&i.UserID,
+		&i.AddedByUserID,
+		&i.ExpiresAt,
 		&i.DeletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,

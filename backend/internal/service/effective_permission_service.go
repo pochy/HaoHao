@@ -394,7 +394,7 @@ func (s *EffectivePermissionService) check(ctx context.Context, user EffectivePe
 		check.Reason = "openfga_not_configured"
 		return check, nil
 	}
-	allowed, err := s.openFGA.Check(ctx, tuple, nil)
+	allowed, err := s.openFGA.Check(ctx, tuple, map[string]any{"current_time": time.Now().UTC()})
 	if err != nil {
 		check.Decision = "unavailable"
 		check.Reason = "openfga_error"
@@ -477,6 +477,8 @@ func effectiveIAMGroupBinding(row db.ListEffectiveIAMGroupBindingRowsRow, userAc
 		return false, "user_deactivated"
 	case row.MemberDeletedAt.Valid:
 		return false, "member_removed"
+	case row.MemberExpiresAt.Valid && !row.MemberExpiresAt.Time.After(now):
+		return false, "membership_expired"
 	case row.GroupStatus != IAMGroupStatusActive || row.GroupDeletedAt.Valid:
 		return false, "group_inactive"
 	case row.Status != IAMGroupBindingStatusActive:

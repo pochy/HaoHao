@@ -248,6 +248,109 @@ tests:
           can_view: false
           can_download: false
 
+  - name: expiring iam group membership
+    tuples:
+      - user: user:active-member
+        relation: member
+        object: group:temporary-access
+        condition:
+          name: not_expired
+          context:
+            expires_at: "2026-05-01T00:00:00Z"
+      - user: user:expired-member
+        relation: member
+        object: group:temporary-access
+        condition:
+          name: not_expired
+          context:
+            expires_at: "2026-04-01T00:00:00Z"
+      - user: group:temporary-access#member
+        relation: viewer
+        object: file:temporary-doc
+    check:
+      - user: user:active-member
+        object: file:temporary-doc
+        context:
+          current_time: "2026-04-26T00:00:00Z"
+        assertions:
+          can_view: true
+          can_download: true
+      - user: user:expired-member
+        object: file:temporary-doc
+        context:
+          current_time: "2026-04-26T00:00:00Z"
+        assertions:
+          can_view: false
+          can_download: false
+
+  - name: expiring iam group binding
+    tuples:
+      - user: user:bound-member
+        relation: member
+        object: group:bound-team
+      - user: group:bound-team#member
+        relation: editor
+        object: file:temporary-edit-doc
+        condition:
+          name: not_expired
+          context:
+            expires_at: "2026-05-01T00:00:00Z"
+      - user: group:bound-team#member
+        relation: viewer
+        object: file:expired-view-doc
+        condition:
+          name: not_expired
+          context:
+            expires_at: "2026-04-01T00:00:00Z"
+    check:
+      - user: user:bound-member
+        object: file:temporary-edit-doc
+        context:
+          current_time: "2026-04-26T00:00:00Z"
+        assertions:
+          can_view: true
+          can_edit: true
+      - user: user:bound-member
+        object: file:expired-view-doc
+        context:
+          current_time: "2026-04-26T00:00:00Z"
+        assertions:
+          can_view: false
+          can_download: false
+
+  - name: expiring dataset group access
+    tuples:
+      - user: user:active-data-member
+        relation: member
+        object: dataset_group:temporary-data
+        condition:
+          name: not_expired
+          context:
+            expires_at: "2026-05-01T00:00:00Z"
+      - user: user:expired-data-member
+        relation: member
+        object: dataset_group:temporary-data
+        condition:
+          name: not_expired
+          context:
+            expires_at: "2026-04-01T00:00:00Z"
+      - user: dataset_group:temporary-data#member
+        relation: query_runner
+        object: dataset:temporary-dataset
+    check:
+      - user: user:active-data-member
+        object: dataset:temporary-dataset
+        context:
+          current_time: "2026-04-26T00:00:00Z"
+        assertions:
+          can_query: true
+      - user: user:expired-data-member
+        object: dataset:temporary-dataset
+        context:
+          current_time: "2026-04-26T00:00:00Z"
+        assertions:
+          can_query: false
+
   - name: workspace inheritance
     tuples:
       - user: user:workspace-owner

@@ -131,12 +131,24 @@ RETURNING *;
 INSERT INTO iam_group_members (
     group_id,
     user_id,
-    added_by_user_id
+    added_by_user_id,
+    expires_at
 ) VALUES (
     sqlc.arg(group_id),
     sqlc.arg(user_id),
-    sqlc.arg(added_by_user_id)
+    sqlc.arg(added_by_user_id),
+    sqlc.arg(expires_at)
 )
+RETURNING *;
+
+-- name: UpdateIAMGroupMemberExpiry :one
+UPDATE iam_group_members
+SET
+    expires_at = sqlc.arg(expires_at),
+    updated_at = now()
+WHERE group_id = sqlc.arg(group_id)
+  AND user_id = sqlc.arg(user_id)
+  AND deleted_at IS NULL
 RETURNING *;
 
 -- name: RemoveIAMGroupMember :one
@@ -166,6 +178,7 @@ SELECT
     u.email,
     u.display_name,
     gm.added_by_user_id,
+    gm.expires_at,
     gm.created_at
 FROM iam_group_members gm
 JOIN users u ON u.id = gm.user_id

@@ -31,11 +31,12 @@ type IAMGroupBody struct {
 }
 
 type IAMGroupMemberBody struct {
-	UserPublicID  string    `json:"userPublicId" format:"uuid"`
-	Email         string    `json:"email"`
-	DisplayName   string    `json:"displayName"`
-	AddedByUserID *int64    `json:"addedByUserId,omitempty"`
-	CreatedAt     time.Time `json:"createdAt" format:"date-time"`
+	UserPublicID  string     `json:"userPublicId" format:"uuid"`
+	Email         string     `json:"email"`
+	DisplayName   string     `json:"displayName"`
+	AddedByUserID *int64     `json:"addedByUserId,omitempty"`
+	ExpiresAt     *time.Time `json:"expiresAt,omitempty" format:"date-time"`
+	CreatedAt     time.Time  `json:"createdAt" format:"date-time"`
 }
 
 type IAMGroupListOutput struct {
@@ -52,6 +53,10 @@ type IAMGroupPrincipalListOutput struct {
 	Body struct {
 		Items []IAMGroupMemberBody `json:"items"`
 	}
+}
+
+type IAMGroupPrincipalOutput struct {
+	Body IAMGroupMemberBody
 }
 
 type IAMGroupBindingBody struct {
@@ -105,6 +110,7 @@ type IAMGroupDriveBindingBody struct {
 	ResourceName           string     `json:"resourceName,omitempty"`
 	RoleCode               string     `json:"roleCode" enum:"owner,editor,viewer"`
 	Status                 string     `json:"status" enum:"pending_sync,active,revoked"`
+	ExpiresAt              *time.Time `json:"expiresAt,omitempty" format:"date-time"`
 	SyncError              string     `json:"syncError,omitempty"`
 	SyncedAt               *time.Time `json:"syncedAt,omitempty" format:"date-time"`
 	CreatedByUserID        *int64     `json:"createdByUserId,omitempty"`
@@ -136,6 +142,7 @@ type IAMGroupDataAccessBindingBody struct {
 	DatasetPermissionGroupName     string     `json:"datasetPermissionGroupName,omitempty"`
 	RoleCode                       string     `json:"roleCode" enum:"can_view,can_query,can_export,can_run,can_manage_permissions,can_create_dataset,can_create_work_table,can_create_pipeline"`
 	Status                         string     `json:"status" enum:"pending_sync,active,revoked"`
+	ExpiresAt                      *time.Time `json:"expiresAt,omitempty" format:"date-time"`
 	SyncError                      string     `json:"syncError,omitempty"`
 	SyncedAt                       *time.Time `json:"syncedAt,omitempty" format:"date-time"`
 	CreatedByUserID                *int64     `json:"createdByUserId,omitempty"`
@@ -172,7 +179,12 @@ type IAMGroupUpdateBody struct {
 }
 
 type IAMGroupPrincipalWriteBody struct {
-	UserPublicID string `json:"userPublicId" format:"uuid"`
+	UserPublicID string     `json:"userPublicId" format:"uuid"`
+	ExpiresAt    *time.Time `json:"expiresAt,omitempty" format:"date-time"`
+}
+
+type IAMGroupPrincipalExpiryBody struct {
+	ExpiresAt *time.Time `json:"expiresAt,omitempty" format:"date-time"`
 }
 
 type IAMGroupBindingWriteBody struct {
@@ -194,9 +206,10 @@ type TenantIAMGroupBindingReplaceBody struct {
 }
 
 type IAMGroupDriveBindingCreateBody struct {
-	ScopeType        string `json:"scopeType" enum:"drive_workspace,drive_folder,drive_file"`
-	ResourcePublicID string `json:"resourcePublicId" format:"uuid"`
-	RoleCode         string `json:"roleCode" enum:"owner,editor,viewer"`
+	ScopeType        string     `json:"scopeType" enum:"drive_workspace,drive_folder,drive_file"`
+	ResourcePublicID string     `json:"resourcePublicId" format:"uuid"`
+	RoleCode         string     `json:"roleCode" enum:"owner,editor,viewer"`
+	ExpiresAt        *time.Time `json:"expiresAt,omitempty" format:"date-time"`
 }
 
 type PlatformIAMGroupDriveBindingCreateBody struct {
@@ -205,9 +218,10 @@ type PlatformIAMGroupDriveBindingCreateBody struct {
 }
 
 type IAMGroupDataAccessBindingCreateBody struct {
-	ScopeType        string `json:"scopeType" enum:"data_scope,dataset,work_table,data_pipeline"`
-	ResourcePublicID string `json:"resourcePublicId,omitempty" format:"uuid"`
-	RoleCode         string `json:"roleCode" enum:"can_view,can_query,can_export,can_run,can_manage,can_manage_permissions,can_create_dataset,can_create_work_table,can_create_pipeline"`
+	ScopeType        string     `json:"scopeType" enum:"data_scope,dataset,work_table,data_pipeline"`
+	ResourcePublicID string     `json:"resourcePublicId,omitempty" format:"uuid"`
+	RoleCode         string     `json:"roleCode" enum:"can_view,can_query,can_export,can_run,can_manage,can_manage_permissions,can_create_dataset,can_create_work_table,can_create_pipeline"`
+	ExpiresAt        *time.Time `json:"expiresAt,omitempty" format:"date-time"`
 }
 
 type PlatformIAMGroupDataAccessBindingCreateBody struct {
@@ -256,6 +270,14 @@ type PlatformIAMGroupPrincipalDeleteInput struct {
 	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
 	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
 	UserPublicID  string      `path:"userPublicId" format:"uuid"`
+}
+
+type PlatformIAMGroupPrincipalUpdateInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+	UserPublicID  string      `path:"userPublicId" format:"uuid"`
+	Body          IAMGroupPrincipalExpiryBody
 }
 
 type ReplacePlatformIAMGroupBindingsInput struct {
@@ -355,6 +377,15 @@ type TenantIAMGroupPrincipalDeleteInput struct {
 	TenantSlug    string      `path:"tenantSlug"`
 	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
 	UserPublicID  string      `path:"userPublicId" format:"uuid"`
+}
+
+type TenantIAMGroupPrincipalUpdateInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug    string      `path:"tenantSlug"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+	UserPublicID  string      `path:"userPublicId" format:"uuid"`
+	Body          IAMGroupPrincipalExpiryBody
 }
 
 type ReplaceTenantIAMGroupBindingsInput struct {
@@ -504,10 +535,22 @@ func registerPlatformIAMGroupPrincipalRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, err
 		}
-		if err := deps.IAMGroupService.AddMember(ctx, current.User.ID, input.GroupPublicID, input.Body.UserPublicID, sessionAuditContext(ctx, current, nil)); err != nil {
+		if err := deps.IAMGroupService.AddMember(ctx, current.User.ID, input.GroupPublicID, input.Body.UserPublicID, input.Body.ExpiresAt, sessionAuditContext(ctx, current, nil)); err != nil {
 			return nil, toIAMGroupHTTPError(ctx, deps, err)
 		}
 		return &IAMGroupNoContentOutput{}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "updatePlatformIAMGroupMemberExpiry", Method: http.MethodPatch, Path: "/api/v1/admin/iam/groups/{groupPublicId}/members/{userPublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *PlatformIAMGroupPrincipalUpdateInput) (*IAMGroupPrincipalOutput, error) {
+		current, err := requirePlatformIAMGroupMemberManager(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.GroupPublicID)
+		if err != nil {
+			return nil, err
+		}
+		member, err := deps.IAMGroupService.UpdateMemberExpiry(ctx, current.User.ID, input.GroupPublicID, input.UserPublicID, input.Body.ExpiresAt, sessionAuditContext(ctx, current, nil))
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupPrincipalOutput{Body: iamGroupPrincipalBody(member)}, nil
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "removePlatformIAMGroupMember", Method: http.MethodDelete, Path: "/api/v1/admin/iam/groups/{groupPublicId}/members/{userPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *PlatformIAMGroupPrincipalDeleteInput) (*IAMGroupNoContentOutput, error) {
@@ -869,10 +912,22 @@ func registerTenantIAMGroupPrincipalRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, err
 		}
-		if err := deps.IAMGroupService.AddMember(ctx, current.User.ID, input.GroupPublicID, input.Body.UserPublicID, sessionAuditContext(ctx, current, &tenant.ID)); err != nil {
+		if err := deps.IAMGroupService.AddMember(ctx, current.User.ID, input.GroupPublicID, input.Body.UserPublicID, input.Body.ExpiresAt, sessionAuditContext(ctx, current, &tenant.ID)); err != nil {
 			return nil, toIAMGroupHTTPError(ctx, deps, err)
 		}
 		return &IAMGroupNoContentOutput{}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "updateTenantIAMGroupMemberExpiry", Method: http.MethodPatch, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members/{userPublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupPrincipalUpdateInput) (*IAMGroupPrincipalOutput, error) {
+		current, tenant, err := requireTenantIAMGroupMemberManager(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug, input.GroupPublicID)
+		if err != nil {
+			return nil, err
+		}
+		member, err := deps.IAMGroupService.UpdateMemberExpiry(ctx, current.User.ID, input.GroupPublicID, input.UserPublicID, input.Body.ExpiresAt, sessionAuditContext(ctx, current, &tenant.ID))
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupPrincipalOutput{Body: iamGroupPrincipalBody(member)}, nil
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "removeTenantIAMGroupMember", Method: http.MethodDelete, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members/{userPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupPrincipalDeleteInput) (*IAMGroupNoContentOutput, error) {
@@ -1263,15 +1318,20 @@ func toIAMGroupBody(group service.IAMGroup, members, owners []service.IAMGroupPr
 func iamGroupPrincipalBodies(items []service.IAMGroupPrincipal) []IAMGroupMemberBody {
 	out := make([]IAMGroupMemberBody, 0, len(items))
 	for _, item := range items {
-		out = append(out, IAMGroupMemberBody{
-			UserPublicID:  item.UserPublicID,
-			Email:         item.Email,
-			DisplayName:   item.DisplayName,
-			AddedByUserID: item.AddedByUserID,
-			CreatedAt:     item.CreatedAt.Time,
-		})
+		out = append(out, iamGroupPrincipalBody(item))
 	}
 	return out
+}
+
+func iamGroupPrincipalBody(item service.IAMGroupPrincipal) IAMGroupMemberBody {
+	return IAMGroupMemberBody{
+		UserPublicID:  item.UserPublicID,
+		Email:         item.Email,
+		DisplayName:   item.DisplayName,
+		AddedByUserID: item.AddedByUserID,
+		ExpiresAt:     item.ExpiresAt,
+		CreatedAt:     item.CreatedAt.Time,
+	}
 }
 
 func tenantForIAMBinding(ctx context.Context, deps Dependencies, tenantSlug string) (service.TenantAdminTenant, error) {
@@ -1367,6 +1427,7 @@ func iamGroupDriveBindingInput(body IAMGroupDriveBindingCreateBody) service.IAMG
 		ScopeType:        body.ScopeType,
 		ResourcePublicID: body.ResourcePublicID,
 		RoleCode:         body.RoleCode,
+		ExpiresAt:        body.ExpiresAt,
 	}
 }
 
@@ -1375,6 +1436,7 @@ func iamGroupDataAccessBindingInput(body IAMGroupDataAccessBindingCreateBody) se
 		ScopeType:        body.ScopeType,
 		ResourcePublicID: body.ResourcePublicID,
 		RoleCode:         body.RoleCode,
+		ExpiresAt:        body.ExpiresAt,
 	}
 }
 
@@ -1405,6 +1467,7 @@ func toIAMGroupDriveBindingBody(item service.IAMGroupDriveBinding) IAMGroupDrive
 		ResourceName:           item.ScopeResourceName,
 		RoleCode:               item.RoleCode,
 		Status:                 item.Status,
+		ExpiresAt:              item.ExpiresAt,
 		SyncError:              item.SyncError,
 		SyncedAt:               item.SyncedAt,
 		CreatedByUserID:        item.CreatedByUserID,
@@ -1428,6 +1491,7 @@ func toIAMGroupDataAccessBindingBody(item service.IAMGroupDataAccessBinding) IAM
 		DatasetPermissionGroupName:     item.DatasetPermissionGroupName,
 		RoleCode:                       item.RoleCode,
 		Status:                         item.Status,
+		ExpiresAt:                      item.ExpiresAt,
 		SyncError:                      item.SyncError,
 		SyncedAt:                       item.SyncedAt,
 		CreatedByUserID:                item.CreatedByUserID,

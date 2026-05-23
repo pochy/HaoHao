@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"example.com/haohao/backend/internal/db"
 
@@ -59,6 +60,7 @@ type DatasetPermissionGroupMember struct {
 	PublicID    string
 	Email       string
 	DisplayName string
+	ExpiresAt   *time.Time
 	CreatedAt   pgtype.Timestamptz
 }
 
@@ -280,7 +282,7 @@ func (s *DatasetAuthorizationService) EnsureIAMGroup(ctx context.Context, tenant
 	}
 	tuples := make([]OpenFGATuple, 0, len(members))
 	for _, member := range members {
-		tuples = append(tuples, OpenFGATuple{User: openFGAUser(member.PublicID), Relation: "member", Object: openFGADataGroup(row.PublicID.String())})
+		tuples = append(tuples, tupleWithExpiry(OpenFGATuple{User: openFGAUser(member.PublicID), Relation: "member", Object: openFGADataGroup(row.PublicID.String())}, member.ExpiresAt))
 	}
 	if err := s.writeTuples(ctx, tuples); err != nil {
 		return DatasetPermissionGroup{}, err
@@ -345,7 +347,7 @@ func (s *DatasetAuthorizationService) AddGroupMember(ctx context.Context, tenant
 		return ErrDatasetNotFound
 	}
 	if _, err := s.queries.AddDatasetPermissionGroupMember(ctx, db.AddDatasetPermissionGroupMemberParams{
-		GroupID: group.ID, UserID: user.ID, AddedByUserID: pgtype.Int8{Int64: actorUserID, Valid: actorUserID > 0},
+		GroupID: group.ID, UserID: user.ID, AddedByUserID: pgtype.Int8{Int64: actorUserID, Valid: actorUserID > 0}, ExpiresAt: pgtype.Timestamptz{},
 	}); err != nil {
 		return fmt.Errorf("add dataset permission group member: %w", err)
 	}
@@ -460,7 +462,7 @@ func (s *DatasetAuthorizationService) PutPermissionGrants(ctx context.Context, t
 	return s.writeTuples(ctx, tuples)
 }
 
-func (s *DatasetAuthorizationService) GrantGroupPermission(ctx context.Context, tenantID, actorUserID, subjectGroupID int64, subjectGroupPublicID, resourceType, resourcePublicID, action string) error {
+func (s *DatasetAuthorizationService) GrantGroupPermission(ctx context.Context, tenantID, actorUserID, subjectGroupID int64, subjectGroupPublicID, resourceType, resourcePublicID, action string, expiresAt *time.Time) error {
 	if err := validateDataResourceTarget(resourceType, resourcePublicID); err != nil {
 		return err
 	}
@@ -491,7 +493,7 @@ func (s *DatasetAuthorizationService) GrantGroupPermission(ctx context.Context, 
 	}
 	tuples := make([]OpenFGATuple, 0, len(relations))
 	for _, relation := range relations {
-		tuples = append(tuples, OpenFGATuple{User: openFGADataGroupMember(subjectGroupPublicID), Relation: relation, Object: object})
+		tuples = append(tuples, tupleWithExpiry(OpenFGATuple{User: openFGADataGroupMember(subjectGroupPublicID), Relation: relation, Object: object}, expiresAt))
 	}
 	return s.writeTuples(ctx, tuples)
 }
@@ -579,7 +581,7 @@ func (s *DatasetAuthorizationService) listGroupMembers(ctx context.Context, grou
 	}
 	items := make([]DatasetPermissionGroupMember, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, DatasetPermissionGroupMember{UserID: row.UserID, PublicID: row.UserPublicID.String(), Email: row.Email, DisplayName: row.DisplayName, CreatedAt: row.CreatedAt})
+		items = append(items, DatasetPermissionGroupMember{UserID: row.UserID, PublicID: row.UserPublicID.String(), Email: row.Email, DisplayName: row.DisplayName, ExpiresAt: timePtrFromTimestamptz(row.ExpiresAt), CreatedAt: row.CreatedAt})
 	}
 	return items, nil
 }
@@ -633,7 +635,7 @@ func (s *DatasetAuthorizationService) check(ctx context.Context, user, relation,
 		}
 		return err
 	}
-	allowed, err := s.client.Check(ctx, OpenFGATuple{User: user, Relation: relation, Object: object}, nil)
+	allowed, err := s.client.Check(ctx, OpenFGATuple{User: user, Relation: relation, Object: object}, s.currentTimeContext())
 	if err != nil {
 		if s.failClosed {
 			return fmt.Errorf("%w: %v", ErrDataAuthzUnavailable, err)
@@ -656,7 +658,7 @@ func (s *DatasetAuthorizationService) batchCheck(ctx context.Context, tuples []O
 		}
 		return nil, err
 	}
-	allowed, err := s.client.BatchCheck(ctx, tuples, nil)
+	allowed, err := s.client.BatchCheck(ctx, tuples, s.currentTimeContext())
 	if err != nil {
 		if s.failClosed {
 			return nil, fmt.Errorf("%w: %v", ErrDataAuthzUnavailable, err)
@@ -664,6 +666,10 @@ func (s *DatasetAuthorizationService) batchCheck(ctx context.Context, tuples []O
 		return make([]bool, len(tuples)), nil
 	}
 	return allowed, nil
+}
+
+func (s *DatasetAuthorizationService) currentTimeContext() map[string]any {
+	return map[string]any{"current_time": time.Now().UTC()}
 }
 
 func (s *DatasetAuthorizationService) writeTuples(ctx context.Context, tuples []OpenFGATuple) error {
@@ -781,7 +787,7 @@ func dataScopeManagerTuples(scopePublicID, groupPublicID string, members []Datas
 		if strings.TrimSpace(member.PublicID) == "" {
 			continue
 		}
-		tuples = append(tuples, OpenFGATuple{User: openFGAUser(member.PublicID), Relation: "member", Object: openFGADataGroup(groupPublicID)})
+		tuples = append(tuples, tupleWithExpiry(OpenFGATuple{User: openFGAUser(member.PublicID), Relation: "member", Object: openFGADataGroup(groupPublicID)}, member.ExpiresAt))
 	}
 	return tuples
 }

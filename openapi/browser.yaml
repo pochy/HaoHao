@@ -9507,6 +9507,12 @@ components:
             - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
           format: uuid
           type: string
+        expiresAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
         publicId:
           description: client や URL path で参照する public UUID です。
           examples:
@@ -9612,6 +9618,12 @@ components:
           format: uri
           readOnly: true
           type: string
+        expiresAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
         resourcePublicId:
           description: 対象 resource の public UUID です。
           examples:
@@ -9688,6 +9700,12 @@ components:
             - 1
           format: int64
           type: integer
+        expiresAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
         publicId:
           description: client や URL path で参照する public UUID です。
           examples:
@@ -9788,6 +9806,12 @@ components:
           format: uri
           readOnly: true
           type: string
+        expiresAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
         resourcePublicId:
           description: 対象 resource の public UUID です。
           examples:
@@ -9861,6 +9885,13 @@ components:
     IAMGroupMemberBody:
       additionalProperties: false
       properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/IAMGroupMemberBody.json
+          format: uri
+          readOnly: true
+          type: string
         addedByUserId:
           examples:
             - 1
@@ -9882,6 +9913,12 @@ components:
           examples:
             - demo@example.com
           type: string
+        expiresAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
         userPublicId:
           examples:
             - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
@@ -9892,6 +9929,23 @@ components:
         - email
         - displayName
         - createdAt
+      type: object
+    IAMGroupPrincipalExpiryBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/IAMGroupPrincipalExpiryBody.json
+          format: uri
+          readOnly: true
+          type: string
+        expiresAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
       type: object
     IAMGroupPrincipalListOutputBody:
       additionalProperties: false
@@ -9923,6 +9977,12 @@ components:
             - https://example.com/schemas/IAMGroupPrincipalWriteBody.json
           format: uri
           readOnly: true
+          type: string
+        expiresAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
           type: string
         userPublicId:
           examples:
@@ -11035,6 +11095,12 @@ components:
           format: uri
           readOnly: true
           type: string
+        expiresAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
         resourcePublicId:
           description: 対象 resource の public UUID です。
           examples:
@@ -11084,6 +11150,12 @@ components:
             - https://example.com/schemas/PlatformIAMGroupDriveBindingCreateBody.json
           format: uri
           readOnly: true
+          type: string
+        expiresAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
           type: string
         resourcePublicId:
           description: 対象 resource の public UUID です。
@@ -15818,6 +15890,7 @@ paths:
                         createdByUserId: 1
                         datasetPermissionGroupName: Acme
                         datasetPermissionGroupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        expiresAt: "2026-01-15T09:30:00Z"
                         publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         resourceName: support
                         resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
@@ -15899,6 +15972,7 @@ paths:
                 description: ローカル demo tenant を想定した request body 例です。
                 summary: Example request
                 value:
+                  expiresAt: "2026-01-15T09:30:00Z"
                   resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                   roleCode: can_view
                   scopeType: data_scope
@@ -15920,6 +15994,7 @@ paths:
                     createdByUserId: 1
                     datasetPermissionGroupName: Acme
                     datasetPermissionGroupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    expiresAt: "2026-01-15T09:30:00Z"
                     publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                     resourceName: support
                     resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
@@ -16065,6 +16140,7 @@ paths:
                     items:
                       - createdAt: "2026-01-15T09:30:00Z"
                         createdByUserId: 1
+                        expiresAt: "2026-01-15T09:30:00Z"
                         publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         resourceName: support
                         resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
@@ -16146,6 +16222,7 @@ paths:
                 description: ローカル demo tenant を想定した request body 例です。
                 summary: Example request
                 value:
+                  expiresAt: "2026-01-15T09:30:00Z"
                   resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                   roleCode: owner
                   scopeType: drive_workspace
@@ -16165,6 +16242,7 @@ paths:
                   value:
                     createdAt: "2026-01-15T09:30:00Z"
                     createdByUserId: 1
+                    expiresAt: "2026-01-15T09:30:00Z"
                     publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                     resourceName: support
                     resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
@@ -16312,6 +16390,7 @@ paths:
                         createdAt: "2026-01-15T09:30:00Z"
                         displayName: Acme
                         email: demo@example.com
+                        expiresAt: "2026-01-15T09:30:00Z"
                         userPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
               schema:
                 $ref: "#/components/schemas/IAMGroupPrincipalListOutputBody"
@@ -16380,6 +16459,7 @@ paths:
                 description: ローカル demo tenant を想定した request body 例です。
                 summary: Example request
                 value:
+                  expiresAt: "2026-01-15T09:30:00Z"
                   userPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
             schema:
               $ref: "#/components/schemas/IAMGroupPrincipalWriteBody"
@@ -16455,6 +16535,101 @@ paths:
       responses:
         "204":
           description: 操作に成功しました。response body はありません。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+    patch:
+      description: |-
+        PATCH /api/v1/admin/iam/groups/{groupPublicId}/members/{userPublicId}。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: updatePlatformIAMGroupMemberExpiry
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: path 内の `groupPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: groupPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: path 内の `userPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: userPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  expiresAt: "2026-01-15T09:30:00Z"
+            schema:
+              $ref: "#/components/schemas/IAMGroupPrincipalExpiryBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    addedByUserId: 1
+                    createdAt: "2026-01-15T09:30:00Z"
+                    displayName: Acme
+                    email: demo@example.com
+                    expiresAt: "2026-01-15T09:30:00Z"
+                    userPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+              schema:
+                $ref: "#/components/schemas/IAMGroupMemberBody"
+          description: 操作に成功し、response body に結果を返します。
         default:
           content:
             application/problem+json:
@@ -16583,6 +16758,7 @@ paths:
                 description: ローカル demo tenant を想定した request body 例です。
                 summary: Example request
                 value:
+                  expiresAt: "2026-01-15T09:30:00Z"
                   userPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
             schema:
               $ref: "#/components/schemas/IAMGroupPrincipalWriteBody"
@@ -23376,6 +23552,7 @@ paths:
                 description: ローカル demo tenant を想定した request body 例です。
                 summary: Example request
                 value:
+                  expiresAt: "2026-01-15T09:30:00Z"
                   resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                   roleCode: can_view
                   scopeType: data_scope
@@ -23397,6 +23574,7 @@ paths:
                     createdByUserId: 1
                     datasetPermissionGroupName: Acme
                     datasetPermissionGroupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    expiresAt: "2026-01-15T09:30:00Z"
                     publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                     resourceName: support
                     resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
@@ -23630,6 +23808,7 @@ paths:
                 description: ローカル demo tenant を想定した request body 例です。
                 summary: Example request
                 value:
+                  expiresAt: "2026-01-15T09:30:00Z"
                   resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                   roleCode: owner
                   scopeType: drive_workspace
@@ -23649,6 +23828,7 @@ paths:
                     $schema: https://example.com/schemas/IAMGroupDriveBindingBody.json
                     createdAt: "2026-01-15T09:30:00Z"
                     createdByUserId: 1
+                    expiresAt: "2026-01-15T09:30:00Z"
                     publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                     resourceName: support
                     resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
@@ -23882,6 +24062,7 @@ paths:
                 description: ローカル demo tenant を想定した request body 例です。
                 summary: Example request
                 value:
+                  expiresAt: "2026-01-15T09:30:00Z"
                   userPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
             schema:
               $ref: "#/components/schemas/IAMGroupPrincipalWriteBody"
@@ -23964,6 +24145,109 @@ paths:
       responses:
         "204":
           description: 操作に成功しました。response body はありません。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+    patch:
+      description: |-
+        PATCH /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members/{userPublicId}。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: updateTenantIAMGroupMemberExpiry
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+        - description: path 内の `groupPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: groupPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: path 内の `userPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: userPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  expiresAt: "2026-01-15T09:30:00Z"
+            schema:
+              $ref: "#/components/schemas/IAMGroupPrincipalExpiryBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/IAMGroupMemberBody.json
+                    addedByUserId: 1
+                    createdAt: "2026-01-15T09:30:00Z"
+                    displayName: Acme
+                    email: demo@example.com
+                    expiresAt: "2026-01-15T09:30:00Z"
+                    userPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+              schema:
+                $ref: "#/components/schemas/IAMGroupMemberBody"
+          description: 操作に成功し、response body に結果を返します。
         default:
           content:
             application/problem+json:
@@ -24106,6 +24390,7 @@ paths:
                 description: ローカル demo tenant を想定した request body 例です。
                 summary: Example request
                 value:
+                  expiresAt: "2026-01-15T09:30:00Z"
                   userPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
             schema:
               $ref: "#/components/schemas/IAMGroupPrincipalWriteBody"

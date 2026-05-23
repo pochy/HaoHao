@@ -465,6 +465,7 @@ type DatasetPermissionGroupMember struct {
 	GroupID       int64              `json:"group_id"`
 	UserID        int64              `json:"user_id"`
 	AddedByUserID pgtype.Int8        `json:"added_by_user_id"`
+	ExpiresAt     pgtype.Timestamptz `json:"expires_at"`
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
 	DeletedAt     pgtype.Timestamptz `json:"deleted_at"`
 }
@@ -1675,6 +1676,7 @@ type IamGroupMember struct {
 	GroupID       int64              `json:"group_id"`
 	UserID        int64              `json:"user_id"`
 	AddedByUserID pgtype.Int8        `json:"added_by_user_id"`
+	ExpiresAt     pgtype.Timestamptz `json:"expires_at"`
 	DeletedAt     pgtype.Timestamptz `json:"deleted_at"`
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`

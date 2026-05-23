@@ -41,6 +41,7 @@ INSERT INTO iam_group_bindings (
     scope_tenant_id,
     scope_resource_id,
     role_code,
+    expires_at,
     status,
     created_by_user_id
 ) VALUES (
@@ -49,6 +50,7 @@ INSERT INTO iam_group_bindings (
     sqlc.arg(scope_tenant_id),
     sqlc.arg(scope_resource_id),
     sqlc.arg(role_code),
+    sqlc.arg(expires_at),
     'pending_sync',
     sqlc.arg(created_by_user_id)
 )
@@ -56,6 +58,7 @@ ON CONFLICT (group_id, scope_type, scope_tenant_id, scope_resource_id, role_code
     WHERE status IN ('pending_sync', 'active') AND scope_type IN ('drive_workspace', 'drive_folder', 'drive_file')
 DO UPDATE
 SET
+    expires_at = EXCLUDED.expires_at,
     status = 'pending_sync',
     sync_error = '',
     synced_at = NULL,
@@ -71,6 +74,7 @@ INSERT INTO iam_group_bindings (
     scope_tenant_id,
     dataset_permission_group_id,
     role_code,
+    expires_at,
     status,
     created_by_user_id
 ) VALUES (
@@ -79,6 +83,7 @@ INSERT INTO iam_group_bindings (
     sqlc.arg(scope_tenant_id),
     sqlc.arg(dataset_permission_group_id),
     sqlc.arg(role_code),
+    sqlc.arg(expires_at),
     'pending_sync',
     sqlc.arg(created_by_user_id)
 )
@@ -87,6 +92,7 @@ ON CONFLICT (group_id, scope_type, scope_tenant_id, role_code)
 DO UPDATE
 SET
     dataset_permission_group_id = EXCLUDED.dataset_permission_group_id,
+    expires_at = EXCLUDED.expires_at,
     status = 'pending_sync',
     sync_error = '',
     synced_at = NULL,
@@ -103,6 +109,7 @@ INSERT INTO iam_group_bindings (
     scope_resource_id,
     dataset_permission_group_id,
     role_code,
+    expires_at,
     status,
     created_by_user_id
 ) VALUES (
@@ -112,6 +119,7 @@ INSERT INTO iam_group_bindings (
     sqlc.arg(scope_resource_id),
     sqlc.arg(dataset_permission_group_id),
     sqlc.arg(role_code),
+    sqlc.arg(expires_at),
     'pending_sync',
     sqlc.arg(created_by_user_id)
 )
@@ -120,6 +128,7 @@ ON CONFLICT (group_id, scope_type, scope_tenant_id, scope_resource_id, role_code
 DO UPDATE
 SET
     dataset_permission_group_id = EXCLUDED.dataset_permission_group_id,
+    expires_at = EXCLUDED.expires_at,
     status = 'pending_sync',
     sync_error = '',
     synced_at = NULL,
@@ -177,6 +186,7 @@ SELECT
     COALESCE(w.public_id, f.public_id, fo.public_id)::uuid AS scope_resource_public_id,
     COALESCE(w.name, f.name, fo.original_filename, '') AS scope_resource_name,
     b.role_code,
+    b.expires_at,
     b.status,
     b.sync_error,
     b.synced_at,
@@ -207,6 +217,7 @@ SELECT
     COALESCE(w.public_id, f.public_id, fo.public_id)::uuid AS scope_resource_public_id,
     COALESCE(w.name, f.name, fo.original_filename, '') AS scope_resource_name,
     b.role_code,
+    b.expires_at,
     b.status,
     b.sync_error,
     b.synced_at,
@@ -246,6 +257,7 @@ SELECT
     pg.public_id AS dataset_permission_group_public_id,
     pg.name AS dataset_permission_group_name,
     b.role_code,
+    b.expires_at,
     b.status,
     b.sync_error,
     b.synced_at,
@@ -286,6 +298,7 @@ SELECT
     pg.public_id AS dataset_permission_group_public_id,
     pg.name AS dataset_permission_group_name,
     b.role_code,
+    b.expires_at,
     b.status,
     b.sync_error,
     b.synced_at,
@@ -378,11 +391,13 @@ SELECT
     u.id AS user_id,
     u.public_id AS user_public_id,
     u.email,
-    u.display_name
+    u.display_name,
+    m.expires_at
 FROM iam_group_members m
 JOIN users u ON u.id = m.user_id
 WHERE m.group_id = sqlc.arg(group_id)
   AND m.deleted_at IS NULL
+  AND (m.expires_at IS NULL OR m.expires_at > now())
   AND u.deactivated_at IS NULL
 ORDER BY u.email ASC, u.id ASC;
 
@@ -444,6 +459,7 @@ SELECT
     g.public_id AS group_public_id,
     g.name AS group_name,
     b.public_id AS binding_public_id,
+    gm.expires_at AS membership_expires_at,
     b.expires_at
 FROM iam_group_members gm
 JOIN iam_groups g ON g.id = gm.group_id
@@ -451,6 +467,7 @@ JOIN iam_group_bindings b ON b.group_id = g.id
 JOIN tenants t ON t.id = b.scope_tenant_id
 WHERE gm.user_id = sqlc.arg(user_id)
   AND gm.deleted_at IS NULL
+  AND (gm.expires_at IS NULL OR gm.expires_at > now())
   AND g.status = 'active'
   AND g.deleted_at IS NULL
   AND b.scope_type = 'tenant'

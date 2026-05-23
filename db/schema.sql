@@ -1006,6 +1006,7 @@ CREATE TABLE public.dataset_permission_group_members (
     group_id bigint NOT NULL,
     user_id bigint NOT NULL,
     added_by_user_id bigint,
+    expires_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone
 );
@@ -7137,6 +7138,8 @@ CREATE INDEX dataset_permission_grants_resource_idx ON public.dataset_permission
 
 CREATE UNIQUE INDEX dataset_permission_group_members_active_key ON public.dataset_permission_group_members USING btree (group_id, user_id) WHERE (deleted_at IS NULL);
 
+CREATE INDEX dataset_permission_group_members_expiry_idx ON public.dataset_permission_group_members USING btree (expires_at) WHERE ((deleted_at IS NULL) AND (expires_at IS NOT NULL));
+
 
 --
 -- Name: dataset_permission_group_members_user_idx; Type: INDEX; Schema: public; Owner: -
@@ -11880,12 +11883,14 @@ CREATE TABLE public.iam_group_members (
     group_id bigint NOT NULL REFERENCES public.iam_groups(id) ON DELETE CASCADE,
     user_id bigint NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
     added_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    expires_at timestamp with time zone,
     deleted_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE UNIQUE INDEX iam_group_members_active_key ON public.iam_group_members USING btree (group_id, user_id) WHERE (deleted_at IS NULL);
+CREATE INDEX iam_group_members_expiry_idx ON public.iam_group_members USING btree (expires_at) WHERE ((deleted_at IS NULL) AND (expires_at IS NOT NULL));
 CREATE INDEX iam_group_members_user_idx ON public.iam_group_members USING btree (user_id) WHERE (deleted_at IS NULL);
 
 CREATE TABLE public.iam_group_owners (

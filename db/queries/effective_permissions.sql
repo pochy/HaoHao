@@ -50,6 +50,7 @@ SELECT
     g.status AS group_status,
     g.deleted_at AS group_deleted_at,
     gm.deleted_at AS member_deleted_at,
+    gm.expires_at AS member_expires_at,
     b.public_id AS binding_public_id,
     b.scope_type,
     b.scope_tenant_id,

@@ -3839,6 +3839,10 @@ export type IamGroupDataAccessBindingBody = {
     datasetPermissionGroupName?: string;
     datasetPermissionGroupPublicId?: string;
     /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
+    /**
      * client や URL path で参照する public UUID です。
      */
     publicId: string;
@@ -3875,6 +3879,10 @@ export type IamGroupDataAccessBindingCreateBody = {
      */
     readonly $schema?: string;
     /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
+    /**
      * 対象 resource の public UUID です。
      */
     resourcePublicId?: string;
@@ -3903,6 +3911,10 @@ export type IamGroupDriveBindingBody = {
      */
     createdAt: string;
     createdByUserId?: number;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
     /**
      * client や URL path で参照する public UUID です。
      */
@@ -3940,6 +3952,10 @@ export type IamGroupDriveBindingCreateBody = {
      */
     readonly $schema?: string;
     /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
+    /**
      * 対象 resource の public UUID です。
      */
     resourcePublicId: string;
@@ -3967,6 +3983,10 @@ export type IamGroupListOutputBody = {
 };
 
 export type IamGroupMemberBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
     addedByUserId?: number;
     /**
      * RFC3339 UTC の timestamp です。
@@ -3980,7 +4000,22 @@ export type IamGroupMemberBody = {
      * user または invitee の email address です。
      */
     email: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
     userPublicId: string;
+};
+
+export type IamGroupPrincipalExpiryBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
 };
 
 export type IamGroupPrincipalListOutputBody = {
@@ -3996,6 +4031,10 @@ export type IamGroupPrincipalWriteBody = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
     userPublicId: string;
 };
 
@@ -4417,6 +4456,10 @@ export type PlatformIamGroupDataAccessBindingCreateBody = {
      */
     readonly $schema?: string;
     /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
+    /**
      * 対象 resource の public UUID です。
      */
     resourcePublicId?: string;
@@ -4436,6 +4479,10 @@ export type PlatformIamGroupDriveBindingCreateBody = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
     /**
      * 対象 resource の public UUID です。
      */
@@ -7875,12 +7922,12 @@ export type IamGroupBodyWritable = {
     displayName: string;
     externalId?: string;
     groupType: 'org' | 'access' | 'collaboration' | 'enforcement' | 'system';
-    members?: Array<IamGroupMemberBody> | null;
+    members?: Array<IamGroupMemberBodyWritable> | null;
     /**
      * 画面表示や検索で使う名前です。
      */
     name: string;
-    owners?: Array<IamGroupMemberBody> | null;
+    owners?: Array<IamGroupMemberBodyWritable> | null;
     /**
      * client や URL path で参照する public UUID です。
      */
@@ -7926,6 +7973,10 @@ export type IamGroupDataAccessBindingBodyWritable = {
     datasetPermissionGroupName?: string;
     datasetPermissionGroupPublicId?: string;
     /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
+    /**
      * client や URL path で参照する public UUID です。
      */
     publicId: string;
@@ -7958,6 +8009,10 @@ export type IamGroupDataAccessBindingBodyWritable = {
 
 export type IamGroupDataAccessBindingCreateBodyWritable = {
     /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
+    /**
      * 対象 resource の public UUID です。
      */
     resourcePublicId?: string;
@@ -7978,6 +8033,10 @@ export type IamGroupDriveBindingBodyWritable = {
      */
     createdAt: string;
     createdByUserId?: number;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
     /**
      * client や URL path で参照する public UUID です。
      */
@@ -8011,6 +8070,10 @@ export type IamGroupDriveBindingBodyWritable = {
 
 export type IamGroupDriveBindingCreateBodyWritable = {
     /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
+    /**
      * 対象 resource の public UUID です。
      */
     resourcePublicId: string;
@@ -8029,11 +8092,43 @@ export type IamGroupListOutputBodyWritable = {
     items: Array<IamGroupBodyWritable> | null;
 };
 
+export type IamGroupMemberBodyWritable = {
+    addedByUserId?: number;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName: string;
+    /**
+     * user または invitee の email address です。
+     */
+    email: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
+    userPublicId: string;
+};
+
+export type IamGroupPrincipalExpiryBodyWritable = {
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
+};
+
 export type IamGroupPrincipalListOutputBodyWritable = {
-    items: Array<IamGroupMemberBody> | null;
+    items: Array<IamGroupMemberBodyWritable> | null;
 };
 
 export type IamGroupPrincipalWriteBodyWritable = {
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
     userPublicId: string;
 };
 
@@ -8248,6 +8343,10 @@ export type PlatformIamGroupBindingReplaceBodyWritable = {
 
 export type PlatformIamGroupDataAccessBindingCreateBodyWritable = {
     /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
+    /**
      * 対象 resource の public UUID です。
      */
     resourcePublicId?: string;
@@ -8263,6 +8362,10 @@ export type PlatformIamGroupDataAccessBindingCreateBodyWritable = {
 };
 
 export type PlatformIamGroupDriveBindingCreateBodyWritable = {
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
     /**
      * 対象 resource の public UUID です。
      */
@@ -9908,6 +10011,49 @@ export type RemovePlatformIamGroupMemberResponses = {
 };
 
 export type RemovePlatformIamGroupMemberResponse = RemovePlatformIamGroupMemberResponses[keyof RemovePlatformIamGroupMemberResponses];
+
+export type UpdatePlatformIamGroupMemberExpiryData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupPrincipalExpiryBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `userPublicId` を指定します。
+         */
+        userPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/iam/groups/{groupPublicId}/members/{userPublicId}';
+};
+
+export type UpdatePlatformIamGroupMemberExpiryErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type UpdatePlatformIamGroupMemberExpiryError = UpdatePlatformIamGroupMemberExpiryErrors[keyof UpdatePlatformIamGroupMemberExpiryErrors];
+
+export type UpdatePlatformIamGroupMemberExpiryResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupMemberBody;
+};
+
+export type UpdatePlatformIamGroupMemberExpiryResponse = UpdatePlatformIamGroupMemberExpiryResponses[keyof UpdatePlatformIamGroupMemberExpiryResponses];
 
 export type ListPlatformIamGroupOwnersData = {
     body?: never;
@@ -13351,6 +13497,53 @@ export type RemoveTenantIamGroupMemberResponses = {
 };
 
 export type RemoveTenantIamGroupMemberResponse = RemoveTenantIamGroupMemberResponses[keyof RemoveTenantIamGroupMemberResponses];
+
+export type UpdateTenantIamGroupMemberExpiryData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupPrincipalExpiryBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `userPublicId` を指定します。
+         */
+        userPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members/{userPublicId}';
+};
+
+export type UpdateTenantIamGroupMemberExpiryErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type UpdateTenantIamGroupMemberExpiryError = UpdateTenantIamGroupMemberExpiryErrors[keyof UpdateTenantIamGroupMemberExpiryErrors];
+
+export type UpdateTenantIamGroupMemberExpiryResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupMemberBody;
+};
+
+export type UpdateTenantIamGroupMemberExpiryResponse = UpdateTenantIamGroupMemberExpiryResponses[keyof UpdateTenantIamGroupMemberExpiryResponses];
 
 export type ListTenantIamGroupOwnersData = {
     body?: never;

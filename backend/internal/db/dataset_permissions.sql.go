@@ -16,31 +16,42 @@ const addDatasetPermissionGroupMember = `-- name: AddDatasetPermissionGroupMembe
 INSERT INTO dataset_permission_group_members (
     group_id,
     user_id,
-    added_by_user_id
+    added_by_user_id,
+    expires_at
 ) VALUES (
     $1,
     $2,
-    $3
+    $3,
+    $4
 )
 ON CONFLICT (group_id, user_id) WHERE deleted_at IS NULL DO UPDATE
-SET deleted_at = NULL
-RETURNING id, group_id, user_id, added_by_user_id, created_at, deleted_at
+SET
+    deleted_at = NULL,
+    expires_at = EXCLUDED.expires_at
+RETURNING id, group_id, user_id, added_by_user_id, expires_at, created_at, deleted_at
 `
 
 type AddDatasetPermissionGroupMemberParams struct {
-	GroupID       int64       `json:"group_id"`
-	UserID        int64       `json:"user_id"`
-	AddedByUserID pgtype.Int8 `json:"added_by_user_id"`
+	GroupID       int64              `json:"group_id"`
+	UserID        int64              `json:"user_id"`
+	AddedByUserID pgtype.Int8        `json:"added_by_user_id"`
+	ExpiresAt     pgtype.Timestamptz `json:"expires_at"`
 }
 
 func (q *Queries) AddDatasetPermissionGroupMember(ctx context.Context, arg AddDatasetPermissionGroupMemberParams) (DatasetPermissionGroupMember, error) {
-	row := q.db.QueryRow(ctx, addDatasetPermissionGroupMember, arg.GroupID, arg.UserID, arg.AddedByUserID)
+	row := q.db.QueryRow(ctx, addDatasetPermissionGroupMember,
+		arg.GroupID,
+		arg.UserID,
+		arg.AddedByUserID,
+		arg.ExpiresAt,
+	)
 	var i DatasetPermissionGroupMember
 	err := row.Scan(
 		&i.ID,
 		&i.GroupID,
 		&i.UserID,
 		&i.AddedByUserID,
+		&i.ExpiresAt,
 		&i.CreatedAt,
 		&i.DeletedAt,
 	)
@@ -487,6 +498,7 @@ SELECT
     u.public_id AS user_public_id,
     u.email,
     u.display_name,
+    m.expires_at,
     m.created_at
 FROM dataset_permission_group_members m
 JOIN users u ON u.id = m.user_id
@@ -502,6 +514,7 @@ type ListDatasetPermissionGroupMembersRow struct {
 	UserPublicID uuid.UUID          `json:"user_public_id"`
 	Email        string             `json:"email"`
 	DisplayName  string             `json:"display_name"`
+	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 }
 
@@ -521,6 +534,7 @@ func (q *Queries) ListDatasetPermissionGroupMembers(ctx context.Context, groupID
 			&i.UserPublicID,
 			&i.Email,
 			&i.DisplayName,
+			&i.ExpiresAt,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -627,7 +641,7 @@ SET deleted_at = COALESCE(deleted_at, now())
 WHERE group_id = $1
   AND user_id = $2
   AND deleted_at IS NULL
-RETURNING id, group_id, user_id, added_by_user_id, created_at, deleted_at
+RETURNING id, group_id, user_id, added_by_user_id, expires_at, created_at, deleted_at
 `
 
 type RemoveDatasetPermissionGroupMemberParams struct {
@@ -643,6 +657,7 @@ func (q *Queries) RemoveDatasetPermissionGroupMember(ctx context.Context, arg Re
 		&i.GroupID,
 		&i.UserID,
 		&i.AddedByUserID,
+		&i.ExpiresAt,
 		&i.CreatedAt,
 		&i.DeletedAt,
 	)
@@ -762,21 +777,29 @@ WITH active_members AS (
     JOIN users u ON u.id = m.user_id
     WHERE m.group_id = $2
       AND m.deleted_at IS NULL
+      AND (m.expires_at IS NULL OR m.expires_at > now())
       AND u.deactivated_at IS NULL
 ),
 inserted AS (
     INSERT INTO dataset_permission_group_members (
         group_id,
         user_id,
-        added_by_user_id
+        added_by_user_id,
+        expires_at
     )
     SELECT
         $1,
         active_members.user_id,
-        $3
+        $3,
+        m.expires_at
     FROM active_members
+    JOIN iam_group_members m ON m.group_id = $2
+      AND m.user_id = active_members.user_id
+      AND m.deleted_at IS NULL
     ON CONFLICT (group_id, user_id) WHERE deleted_at IS NULL DO UPDATE
-    SET deleted_at = NULL
+    SET
+        deleted_at = NULL,
+        expires_at = EXCLUDED.expires_at
     RETURNING user_id
 )
 UPDATE dataset_permission_group_members dgm

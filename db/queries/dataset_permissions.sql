@@ -114,14 +114,18 @@ RETURNING *;
 INSERT INTO dataset_permission_group_members (
     group_id,
     user_id,
-    added_by_user_id
+    added_by_user_id,
+    expires_at
 ) VALUES (
     sqlc.arg(group_id),
     sqlc.arg(user_id),
-    sqlc.narg(added_by_user_id)
+    sqlc.narg(added_by_user_id),
+    sqlc.narg(expires_at)
 )
 ON CONFLICT (group_id, user_id) WHERE deleted_at IS NULL DO UPDATE
-SET deleted_at = NULL
+SET
+    deleted_at = NULL,
+    expires_at = EXCLUDED.expires_at
 RETURNING *;
 
 -- name: RemoveDatasetPermissionGroupMember :one
@@ -140,6 +144,7 @@ SELECT
     u.public_id AS user_public_id,
     u.email,
     u.display_name,
+    m.expires_at,
     m.created_at
 FROM dataset_permission_group_members m
 JOIN users u ON u.id = m.user_id
@@ -175,21 +180,29 @@ WITH active_members AS (
     JOIN users u ON u.id = m.user_id
     WHERE m.group_id = sqlc.arg(iam_group_id)
       AND m.deleted_at IS NULL
+      AND (m.expires_at IS NULL OR m.expires_at > now())
       AND u.deactivated_at IS NULL
 ),
 inserted AS (
     INSERT INTO dataset_permission_group_members (
         group_id,
         user_id,
-        added_by_user_id
+        added_by_user_id,
+        expires_at
     )
     SELECT
         sqlc.arg(dataset_group_id),
         active_members.user_id,
-        sqlc.narg(added_by_user_id)
+        sqlc.narg(added_by_user_id),
+        m.expires_at
     FROM active_members
+    JOIN iam_group_members m ON m.group_id = sqlc.arg(iam_group_id)
+      AND m.user_id = active_members.user_id
+      AND m.deleted_at IS NULL
     ON CONFLICT (group_id, user_id) WHERE deleted_at IS NULL DO UPDATE
-    SET deleted_at = NULL
+    SET
+        deleted_at = NULL,
+        expires_at = EXCLUDED.expires_at
     RETURNING user_id
 )
 UPDATE dataset_permission_group_members dgm

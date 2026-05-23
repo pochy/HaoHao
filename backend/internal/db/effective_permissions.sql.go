@@ -166,6 +166,7 @@ SELECT
     g.status AS group_status,
     g.deleted_at AS group_deleted_at,
     gm.deleted_at AS member_deleted_at,
+    gm.expires_at AS member_expires_at,
     b.public_id AS binding_public_id,
     b.scope_type,
     b.scope_tenant_id,
@@ -215,6 +216,7 @@ type ListEffectiveIAMGroupBindingRowsRow struct {
 	GroupStatus            string             `json:"group_status"`
 	GroupDeletedAt         pgtype.Timestamptz `json:"group_deleted_at"`
 	MemberDeletedAt        pgtype.Timestamptz `json:"member_deleted_at"`
+	MemberExpiresAt        pgtype.Timestamptz `json:"member_expires_at"`
 	BindingPublicID        uuid.UUID          `json:"binding_public_id"`
 	ScopeType              string             `json:"scope_type"`
 	ScopeTenantID          int64              `json:"scope_tenant_id"`
@@ -252,6 +254,7 @@ func (q *Queries) ListEffectiveIAMGroupBindingRows(ctx context.Context, userID i
 			&i.GroupStatus,
 			&i.GroupDeletedAt,
 			&i.MemberDeletedAt,
+			&i.MemberExpiresAt,
 			&i.BindingPublicID,
 			&i.ScopeType,
 			&i.ScopeTenantID,
