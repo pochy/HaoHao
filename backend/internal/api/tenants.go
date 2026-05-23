@@ -10,12 +10,21 @@ import (
 )
 
 type TenantBody struct {
-	ID          int64    `json:"id" example:"1"`
-	Slug        string   `json:"slug" example:"acme"`
-	DisplayName string   `json:"displayName" example:"acme"`
-	Roles       []string `json:"roles,omitempty" example:"todo_user"`
-	Default     bool     `json:"default" example:"true"`
-	Selected    bool     `json:"selected" example:"true"`
+	ID          int64                  `json:"id" example:"1"`
+	Slug        string                 `json:"slug" example:"acme"`
+	DisplayName string                 `json:"displayName" example:"acme"`
+	Roles       []string               `json:"roles,omitempty" example:"todo_user"`
+	RoleSources []TenantRoleSourceBody `json:"roleSources,omitempty"`
+	Default     bool                   `json:"default" example:"true"`
+	Selected    bool                   `json:"selected" example:"true"`
+}
+
+type TenantRoleSourceBody struct {
+	RoleCode        string `json:"roleCode"`
+	Source          string `json:"source"`
+	GroupPublicID   string `json:"groupPublicId,omitempty" format:"uuid"`
+	GroupName       string `json:"groupName,omitempty"`
+	BindingPublicID string `json:"bindingPublicId,omitempty" format:"uuid"`
 }
 
 type ListTenantsInput struct {
@@ -121,7 +130,22 @@ func toTenantBody(item service.TenantAccess) TenantBody {
 		Slug:        item.Slug,
 		DisplayName: item.DisplayName,
 		Roles:       item.Roles,
+		RoleSources: toTenantRoleSourceBodies(item.RoleSources),
 		Default:     item.Default,
 		Selected:    item.Selected,
 	}
+}
+
+func toTenantRoleSourceBodies(items []service.TenantRoleSource) []TenantRoleSourceBody {
+	out := make([]TenantRoleSourceBody, 0, len(items))
+	for _, item := range items {
+		out = append(out, TenantRoleSourceBody{
+			RoleCode:        item.RoleCode,
+			Source:          item.Source,
+			GroupPublicID:   item.GroupPublicID,
+			GroupName:       item.GroupName,
+			BindingPublicID: item.BindingPublicID,
+		})
+	}
+	return out
 }

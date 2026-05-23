@@ -429,11 +429,15 @@ scripts/smoke-iam-groups.sh
 
 ## Phase 4: Group binding for tenant role
 
+Status: implemented.
+
 ### 目的
 
 Group membership から tenant role を継承できるようにする。
 
 この Phase では resource permission と OpenFGA sync はまだ最小化し、まず tenant role inheritance を確実にする。
+
+実装済みの範囲は tenant role binding に限定している。Drive / Dataset / Pipeline など resource permission binding と OpenFGA tuple sync は Phase 5 に残す。
 
 ### 実装内容
 
@@ -449,13 +453,9 @@ iam_group_bindings
 id
 public_id
 group_id
-scope_type platform | tenant | drive_workspace | drive_folder | drive_file | dataset | work_table | data_pipeline
-scope_tenant_id nullable
-scope_resource_type nullable
-scope_resource_id nullable
-role_code nullable
-action nullable
-condition_json
+scope_type tenant
+scope_tenant_id
+role_code
 status active | revoked
 expires_at nullable
 created_by_user_id
@@ -478,7 +478,17 @@ API:
 GET    /api/v1/admin/iam/groups/{groupPublicId}/bindings
 PUT    /api/v1/admin/iam/groups/{groupPublicId}/bindings
 DELETE /api/v1/admin/iam/groups/{groupPublicId}/bindings/{bindingPublicId}
+
+GET    /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings
+PUT    /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings
+DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings/{bindingPublicId}
 ```
+
+Guard:
+
+- Platform group binding は `platform_system_admin` 以上のみ変更できる。
+- Tenant group binding は target tenant の `tenant_admin` または `platform_system_admin` 以上のみ変更できる。
+- Group owner は member / owner 管理には使えるが、binding 変更権限にはしない。
 
 ### 変更候補
 
@@ -496,6 +506,7 @@ DELETE /api/v1/admin/iam/groups/{groupPublicId}/bindings/{bindingPublicId}
 - Group member removal 後、tenant role が消える。
 - Direct role と group inherited role が audit / debug output で区別できる。
 - 既存 direct tenant role は引き続き動く。
+- `/api/v1/tenants` の `roleSources` で direct role と `iam_group` 継承元を確認できる。
 
 ### 動作確認
 

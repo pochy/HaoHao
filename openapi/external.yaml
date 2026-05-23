@@ -738,6 +738,14 @@ components:
             - 1
           format: int64
           type: integer
+        roleSources:
+          examples:
+            - - viewer
+          items:
+            $ref: "#/components/schemas/TenantRoleSourceBody"
+          type:
+            - array
+            - "null"
         roles:
           description: resource に対して付与する role または tenant role code です。
           examples:
@@ -761,6 +769,37 @@ components:
         - displayName
         - default
         - selected
+      type: object
+    TenantRoleSourceBody:
+      additionalProperties: false
+      properties:
+        bindingPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        groupName:
+          examples:
+            - Acme
+          type: string
+        groupPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        roleCode:
+          description: resource に対して付与する role または tenant role code です。
+          examples:
+            - viewer
+          type: string
+        source:
+          description: record の発生元または permission の由来です。
+          examples:
+            - support
+          type: string
+      required:
+        - roleCode
+        - source
       type: object
     UserResponse:
       additionalProperties: false
@@ -1239,6 +1278,8 @@ paths:
                       default: true
                       displayName: acme
                       id: 1
+                      roleSources:
+                        - {}
                       roles:
                         - todo_user
                       selected: true
@@ -1248,6 +1289,8 @@ paths:
                       default: true
                       displayName: acme
                       id: 1
+                      roleSources:
+                        - {}
                       roles:
                         - todo_user
                       selected: true
@@ -1264,6 +1307,7 @@ paths:
                       - default: true
                         displayName: acme
                         id: 1
+                        roleSources: []
                         roles:
                           - todo_user
                         selected: true
@@ -1326,6 +1370,8 @@ paths:
                       default: true
                       displayName: acme
                       id: 1
+                      roleSources:
+                        - viewer
                       roles:
                         - todo_user
                       selected: true

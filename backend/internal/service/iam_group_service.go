@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
+	"time"
 
 	db "example.com/haohao/backend/internal/db"
 
@@ -46,6 +48,8 @@ var (
 	ErrIAMGroupTenantUser   = errors.New("iam group user is not an active tenant member")
 	ErrIAMGroupSystem       = errors.New("system iam group cannot be modified")
 	ErrIAMGroupLastOwner    = errors.New("cannot remove the last iam group owner")
+	ErrIAMGroupBindingRole  = errors.New("unsupported iam group binding role")
+	ErrIAMGroupBindingScope = errors.New("invalid iam group binding scope")
 )
 
 type IAMGroup struct {
@@ -72,6 +76,29 @@ type IAMGroupPrincipal struct {
 	DisplayName   string
 	AddedByUserID *int64
 	CreatedAt     pgtype.Timestamptz
+}
+
+type IAMGroupBinding struct {
+	ID                     int64
+	PublicID               string
+	GroupID                int64
+	ScopeType              string
+	ScopeTenantID          int64
+	ScopeTenantSlug        string
+	ScopeTenantDisplayName string
+	RoleCode               string
+	Status                 string
+	ExpiresAt              *time.Time
+	CreatedByUserID        *int64
+	RevokedByUserID        *int64
+	RevokedAt              *time.Time
+	CreatedAt              pgtype.Timestamptz
+	UpdatedAt              pgtype.Timestamptz
+}
+
+type IAMGroupBindingInput struct {
+	RoleCode  string
+	ExpiresAt *time.Time
 }
 
 type IAMGroupInput struct {
@@ -300,6 +327,141 @@ func (s *IAMGroupService) AddOwner(ctx context.Context, actorUserID int64, group
 
 func (s *IAMGroupService) RemoveOwner(ctx context.Context, actorUserID int64, groupPublicID, userPublicID string, auditCtx AuditContext) error {
 	return s.removePrincipal(ctx, actorUserID, groupPublicID, userPublicID, true, auditCtx)
+}
+
+func (s *IAMGroupService) ListBindings(ctx context.Context, groupPublicID string) (IAMGroup, []IAMGroupBinding, error) {
+	if err := s.ensureConfigured(false); err != nil {
+		return IAMGroup{}, nil, err
+	}
+	group, err := s.getGroupByPublicID(ctx, groupPublicID)
+	if err != nil {
+		return IAMGroup{}, nil, err
+	}
+	rows, err := s.queries.ListIAMGroupBindingsForGroup(ctx, group.ID)
+	if err != nil {
+		return IAMGroup{}, nil, fmt.Errorf("list iam group bindings: %w", err)
+	}
+	items := make([]IAMGroupBinding, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, iamGroupBindingFromListRow(row))
+	}
+	return group, items, nil
+}
+
+func (s *IAMGroupService) ReplaceTenantRoleBindings(ctx context.Context, actorUserID int64, groupPublicID string, scopeTenantID int64, inputs []IAMGroupBindingInput, auditCtx AuditContext) ([]IAMGroupBinding, error) {
+	if err := s.ensureConfigured(true); err != nil {
+		return nil, err
+	}
+	group, err := s.getGroupByPublicID(ctx, groupPublicID)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateIAMGroupTenantBindingScope(group, scopeTenantID); err != nil {
+		return nil, err
+	}
+	normalized, err := normalizeIAMGroupBindingInputs(inputs)
+	if err != nil {
+		return nil, err
+	}
+
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("begin iam group binding transaction: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(context.Background())
+	}()
+	qtx := s.queries.WithTx(tx)
+
+	roleCodes := make([]string, 0, len(normalized))
+	for _, input := range normalized {
+		roleCodes = append(roleCodes, input.RoleCode)
+		if _, err := qtx.CreateIAMGroupBinding(ctx, db.CreateIAMGroupBindingParams{
+			GroupID:         group.ID,
+			ScopeTenantID:   scopeTenantID,
+			RoleCode:        input.RoleCode,
+			ExpiresAt:       timestamptzFromPtr(input.ExpiresAt),
+			CreatedByUserID: pgtype.Int8{Int64: actorUserID, Valid: true},
+		}); err != nil {
+			return nil, fmt.Errorf("upsert iam group binding: %w", err)
+		}
+	}
+	if _, err := qtx.RevokeIAMGroupBindingsForGroupTenantExceptRoles(ctx, db.RevokeIAMGroupBindingsForGroupTenantExceptRolesParams{
+		RevokedByUserID: pgtype.Int8{Int64: actorUserID, Valid: true},
+		GroupID:         group.ID,
+		ScopeTenantID:   scopeTenantID,
+		RoleCodes:       roleCodes,
+	}); err != nil {
+		return nil, fmt.Errorf("revoke stale iam group bindings: %w", err)
+	}
+
+	rows, err := qtx.ListIAMGroupBindingsForGroup(ctx, group.ID)
+	if err != nil {
+		return nil, fmt.Errorf("list updated iam group bindings: %w", err)
+	}
+	bindings := make([]IAMGroupBinding, 0, len(rows))
+	for _, row := range rows {
+		if row.ScopeTenantID == scopeTenantID {
+			bindings = append(bindings, iamGroupBindingFromListRow(row))
+		}
+	}
+	auditCtx.TenantID = &scopeTenantID
+	if err := s.audit.RecordWithQueries(ctx, qtx, AuditEventInput{
+		AuditContext: auditCtx,
+		Action:       "iam_group_binding.upsert",
+		TargetType:   "iam_group",
+		TargetID:     group.PublicID,
+		Metadata: map[string]any{
+			"groupScopeType": group.ScopeType,
+			"scopeTenantId":  scopeTenantID,
+			"roleCodes":      roleCodes,
+		},
+	}); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit iam group binding transaction: %w", err)
+	}
+	return bindings, nil
+}
+
+func (s *IAMGroupService) RevokeBinding(ctx context.Context, actorUserID int64, groupPublicID, bindingPublicID string, auditCtx AuditContext) (IAMGroupBinding, error) {
+	if err := s.ensureConfigured(true); err != nil {
+		return IAMGroupBinding{}, err
+	}
+	group, err := s.getGroupByPublicID(ctx, groupPublicID)
+	if err != nil {
+		return IAMGroupBinding{}, err
+	}
+	bindingID, err := uuid.Parse(strings.TrimSpace(bindingPublicID))
+	if err != nil {
+		return IAMGroupBinding{}, ErrIAMGroupNotFound
+	}
+	row, err := s.queries.RevokeIAMGroupBinding(ctx, db.RevokeIAMGroupBindingParams{
+		RevokedByUserID: pgtype.Int8{Int64: actorUserID, Valid: true},
+		PublicID:        bindingID,
+		GroupID:         group.ID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return IAMGroupBinding{}, ErrIAMGroupNotFound
+	}
+	if err != nil {
+		return IAMGroupBinding{}, fmt.Errorf("revoke iam group binding: %w", err)
+	}
+	binding := iamGroupBindingFromDB(row)
+	auditCtx.TenantID = &binding.ScopeTenantID
+	s.audit.RecordBestEffort(ctx, AuditEventInput{
+		AuditContext: auditCtx,
+		Action:       "iam_group_binding.revoke",
+		TargetType:   "iam_group_binding",
+		TargetID:     binding.PublicID,
+		Metadata: map[string]any{
+			"groupPublicId": group.PublicID,
+			"scopeTenantId": binding.ScopeTenantID,
+			"roleCode":      binding.RoleCode,
+		},
+	})
+	return binding, nil
 }
 
 func (s *IAMGroupService) IsOwner(ctx context.Context, groupPublicID string, userID int64) (bool, error) {
@@ -592,6 +754,46 @@ func ensureIAMGroupMutable(group IAMGroup) error {
 	return nil
 }
 
+func validateIAMGroupTenantBindingScope(group IAMGroup, scopeTenantID int64) error {
+	if group.Status != IAMGroupStatusActive {
+		return ErrIAMGroupNotFound
+	}
+	switch group.ScopeType {
+	case IAMGroupScopePlatform:
+		return nil
+	case IAMGroupScopeTenant:
+		if group.TenantID == nil || *group.TenantID != scopeTenantID {
+			return ErrIAMGroupBindingScope
+		}
+		return nil
+	default:
+		return ErrIAMGroupBindingScope
+	}
+}
+
+func normalizeIAMGroupBindingInputs(inputs []IAMGroupBindingInput) ([]IAMGroupBindingInput, error) {
+	byRole := make(map[string]IAMGroupBindingInput, len(inputs))
+	for _, input := range inputs {
+		role := strings.ToLower(strings.TrimSpace(input.RoleCode))
+		if role == "" {
+			return nil, fmt.Errorf("%w: role code is required", ErrIAMGroupInvalidInput)
+		}
+		if !IsSupportedTenantRole(role) {
+			return nil, ErrIAMGroupBindingRole
+		}
+		input.RoleCode = role
+		byRole[role] = input
+	}
+	out := make([]IAMGroupBindingInput, 0, len(byRole))
+	for _, input := range byRole {
+		out = append(out, input)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].RoleCode < out[j].RoleCode
+	})
+	return out, nil
+}
+
 func iamGroupsFromDB(rows []db.IamGroup) []IAMGroup {
 	items := make([]IAMGroup, 0, len(rows))
 	for _, row := range rows {
@@ -616,6 +818,44 @@ func iamGroupFromDB(row db.IamGroup) IAMGroup {
 		CreatedByUserID: int64PtrFromInt8(row.CreatedByUserID),
 		CreatedAt:       row.CreatedAt,
 		UpdatedAt:       row.UpdatedAt,
+	}
+}
+
+func iamGroupBindingFromDB(row db.IamGroupBinding) IAMGroupBinding {
+	return IAMGroupBinding{
+		ID:              row.ID,
+		PublicID:        row.PublicID.String(),
+		GroupID:         row.GroupID,
+		ScopeType:       row.ScopeType,
+		ScopeTenantID:   row.ScopeTenantID,
+		RoleCode:        row.RoleCode,
+		Status:          row.Status,
+		ExpiresAt:       timePtrFromTimestamptz(row.ExpiresAt),
+		CreatedByUserID: int64PtrFromInt8(row.CreatedByUserID),
+		RevokedByUserID: int64PtrFromInt8(row.RevokedByUserID),
+		RevokedAt:       timePtrFromTimestamptz(row.RevokedAt),
+		CreatedAt:       row.CreatedAt,
+		UpdatedAt:       row.UpdatedAt,
+	}
+}
+
+func iamGroupBindingFromListRow(row db.ListIAMGroupBindingsForGroupRow) IAMGroupBinding {
+	return IAMGroupBinding{
+		ID:                     row.ID,
+		PublicID:               row.PublicID.String(),
+		GroupID:                row.GroupID,
+		ScopeType:              row.ScopeType,
+		ScopeTenantID:          row.ScopeTenantID,
+		ScopeTenantSlug:        row.ScopeTenantSlug,
+		ScopeTenantDisplayName: row.ScopeTenantDisplayName,
+		RoleCode:               row.RoleCode,
+		Status:                 row.Status,
+		ExpiresAt:              timePtrFromTimestamptz(row.ExpiresAt),
+		CreatedByUserID:        int64PtrFromInt8(row.CreatedByUserID),
+		RevokedByUserID:        int64PtrFromInt8(row.RevokedByUserID),
+		RevokedAt:              timePtrFromTimestamptz(row.RevokedAt),
+		CreatedAt:              row.CreatedAt,
+		UpdatedAt:              row.UpdatedAt,
 	}
 }
 
@@ -657,4 +897,19 @@ func stringFromText(value pgtype.Text) string {
 		return ""
 	}
 	return value.String
+}
+
+func timestamptzFromPtr(value *time.Time) pgtype.Timestamptz {
+	if value == nil {
+		return pgtype.Timestamptz{}
+	}
+	return pgtype.Timestamptz{Time: *value, Valid: true}
+}
+
+func timePtrFromTimestamptz(value pgtype.Timestamptz) *time.Time {
+	if !value.Valid {
+		return nil
+	}
+	out := value.Time
+	return &out
 }

@@ -11900,6 +11900,31 @@ CREATE TABLE public.iam_group_owners (
 CREATE UNIQUE INDEX iam_group_owners_active_key ON public.iam_group_owners USING btree (group_id, user_id) WHERE (deleted_at IS NULL);
 CREATE INDEX iam_group_owners_user_idx ON public.iam_group_owners USING btree (user_id) WHERE (deleted_at IS NULL);
 
+CREATE TABLE public.iam_group_bindings (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    public_id uuid DEFAULT uuidv7() NOT NULL,
+    group_id bigint NOT NULL REFERENCES public.iam_groups(id) ON DELETE CASCADE,
+    scope_type text NOT NULL,
+    scope_tenant_id bigint NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+    role_code text NOT NULL,
+    status text DEFAULT 'active'::text NOT NULL,
+    expires_at timestamp with time zone,
+    created_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    revoked_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    revoked_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT iam_group_bindings_scope_type_check CHECK ((scope_type = 'tenant'::text)),
+    CONSTRAINT iam_group_bindings_role_code_check CHECK ((btrim(role_code) <> ''::text)),
+    CONSTRAINT iam_group_bindings_status_check CHECK ((status = ANY (ARRAY['active'::text, 'revoked'::text]))),
+    CONSTRAINT iam_group_bindings_revoked_shape_check CHECK ((((status = 'active'::text) AND (revoked_at IS NULL)) OR ((status = 'revoked'::text) AND (revoked_at IS NOT NULL))))
+);
+
+CREATE UNIQUE INDEX iam_group_bindings_public_id_key ON public.iam_group_bindings USING btree (public_id);
+CREATE UNIQUE INDEX iam_group_bindings_active_tenant_role_key ON public.iam_group_bindings USING btree (group_id, scope_tenant_id, role_code) WHERE (status = 'active'::text);
+CREATE INDEX iam_group_bindings_group_idx ON public.iam_group_bindings USING btree (group_id, status, id);
+CREATE INDEX iam_group_bindings_tenant_role_idx ON public.iam_group_bindings USING btree (scope_tenant_id, role_code, status) WHERE (status = 'active'::text);
+
 --
 -- PostgreSQL database dump complete
 --

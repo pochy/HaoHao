@@ -53,6 +53,28 @@ type IAMGroupPrincipalListOutput struct {
 	}
 }
 
+type IAMGroupBindingBody struct {
+	PublicID               string     `json:"publicId" format:"uuid"`
+	ScopeType              string     `json:"scopeType" enum:"tenant"`
+	ScopeTenantID          int64      `json:"scopeTenantId"`
+	ScopeTenantSlug        string     `json:"scopeTenantSlug,omitempty"`
+	ScopeTenantDisplayName string     `json:"scopeTenantDisplayName,omitempty"`
+	RoleCode               string     `json:"roleCode"`
+	Status                 string     `json:"status"`
+	ExpiresAt              *time.Time `json:"expiresAt,omitempty" format:"date-time"`
+	CreatedByUserID        *int64     `json:"createdByUserId,omitempty"`
+	RevokedByUserID        *int64     `json:"revokedByUserId,omitempty"`
+	RevokedAt              *time.Time `json:"revokedAt,omitempty" format:"date-time"`
+	CreatedAt              time.Time  `json:"createdAt" format:"date-time"`
+	UpdatedAt              time.Time  `json:"updatedAt" format:"date-time"`
+}
+
+type IAMGroupBindingListOutput struct {
+	Body struct {
+		Items []IAMGroupBindingBody `json:"items"`
+	}
+}
+
 type IAMGroupNoContentOutput struct{}
 
 type IAMGroupCreateBody struct {
@@ -71,6 +93,20 @@ type IAMGroupUpdateBody struct {
 
 type IAMGroupPrincipalWriteBody struct {
 	UserPublicID string `json:"userPublicId" format:"uuid"`
+}
+
+type IAMGroupBindingWriteBody struct {
+	RoleCode  string     `json:"roleCode"`
+	ExpiresAt *time.Time `json:"expiresAt,omitempty" format:"date-time"`
+}
+
+type PlatformIAMGroupBindingReplaceBody struct {
+	TenantSlug string                     `json:"tenantSlug"`
+	Items      []IAMGroupBindingWriteBody `json:"items"`
+}
+
+type TenantIAMGroupBindingReplaceBody struct {
+	Items []IAMGroupBindingWriteBody `json:"items"`
 }
 
 type ListPlatformIAMGroupsInput struct {
@@ -114,6 +150,20 @@ type PlatformIAMGroupPrincipalDeleteInput struct {
 	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
 	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
 	UserPublicID  string      `path:"userPublicId" format:"uuid"`
+}
+
+type ReplacePlatformIAMGroupBindingsInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+	Body          PlatformIAMGroupBindingReplaceBody
+}
+
+type DeletePlatformIAMGroupBindingInput struct {
+	SessionCookie   http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken       string      `header:"X-CSRF-Token" required:"true"`
+	GroupPublicID   string      `path:"groupPublicId" format:"uuid"`
+	BindingPublicID string      `path:"bindingPublicId" format:"uuid"`
 }
 
 type ListTenantIAMGroupsInput struct {
@@ -164,6 +214,22 @@ type TenantIAMGroupPrincipalDeleteInput struct {
 	TenantSlug    string      `path:"tenantSlug"`
 	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
 	UserPublicID  string      `path:"userPublicId" format:"uuid"`
+}
+
+type ReplaceTenantIAMGroupBindingsInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug    string      `path:"tenantSlug"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+	Body          TenantIAMGroupBindingReplaceBody
+}
+
+type DeleteTenantIAMGroupBindingInput struct {
+	SessionCookie   http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken       string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug      string      `path:"tenantSlug"`
+	GroupPublicID   string      `path:"groupPublicId" format:"uuid"`
+	BindingPublicID string      `path:"bindingPublicId" format:"uuid"`
 }
 
 func registerIAMGroupRoutes(api huma.API, deps Dependencies) {
@@ -325,6 +391,61 @@ func registerPlatformIAMGroupOwnerRoutes(api huma.API, deps Dependencies) {
 			return nil, err
 		}
 		if err := deps.IAMGroupService.RemoveOwner(ctx, current.User.ID, input.GroupPublicID, input.UserPublicID, sessionAuditContext(ctx, current, nil)); err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupNoContentOutput{}, nil
+	})
+
+	registerPlatformIAMGroupBindingRoutes(api, deps)
+}
+
+func registerPlatformIAMGroupBindingRoutes(api huma.API, deps Dependencies) {
+	huma.Register(api, huma.Operation{OperationID: "listPlatformIAMGroupBindings", Method: http.MethodGet, Path: "/api/v1/admin/iam/groups/{groupPublicId}/bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *PlatformIAMGroupInput) (*IAMGroupBindingListOutput, error) {
+		if _, err := requirePlatformIAMGroupAdmin(ctx, deps, input.SessionCookie.Value, ""); err != nil {
+			return nil, err
+		}
+		group, bindings, err := deps.IAMGroupService.ListBindings(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if group.ScopeType != service.IAMGroupScopePlatform {
+			return nil, huma.Error404NotFound("iam group not found")
+		}
+		out := &IAMGroupBindingListOutput{}
+		out.Body.Items = iamGroupBindingBodies(bindings)
+		return out, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "replacePlatformIAMGroupBindings", Method: http.MethodPut, Path: "/api/v1/admin/iam/groups/{groupPublicId}/bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ReplacePlatformIAMGroupBindingsInput) (*IAMGroupBindingListOutput, error) {
+		current, err := requirePlatformIAMGroupAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
+		if err != nil {
+			return nil, err
+		}
+		if err := requirePlatformIAMGroupScope(ctx, deps, input.GroupPublicID); err != nil {
+			return nil, err
+		}
+		tenant, err := tenantForIAMBinding(ctx, deps, input.Body.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		bindings, err := deps.IAMGroupService.ReplaceTenantRoleBindings(ctx, current.User.ID, input.GroupPublicID, tenant.ID, iamGroupBindingInputs(input.Body.Items), sessionAuditContext(ctx, current, &tenant.ID))
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		out := &IAMGroupBindingListOutput{}
+		out.Body.Items = iamGroupBindingBodies(bindings)
+		return out, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "deletePlatformIAMGroupBinding", Method: http.MethodDelete, Path: "/api/v1/admin/iam/groups/{groupPublicId}/bindings/{bindingPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DeletePlatformIAMGroupBindingInput) (*IAMGroupNoContentOutput, error) {
+		current, err := requirePlatformIAMGroupAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
+		if err != nil {
+			return nil, err
+		}
+		if err := requirePlatformIAMGroupScope(ctx, deps, input.GroupPublicID); err != nil {
+			return nil, err
+		}
+		if _, err := deps.IAMGroupService.RevokeBinding(ctx, current.User.ID, input.GroupPublicID, input.BindingPublicID, sessionAuditContext(ctx, current, nil)); err != nil {
 			return nil, toIAMGroupHTTPError(ctx, deps, err)
 		}
 		return &IAMGroupNoContentOutput{}, nil
@@ -505,6 +626,66 @@ func registerTenantIAMGroupOwnerRoutes(api huma.API, deps Dependencies) {
 		}
 		return &IAMGroupNoContentOutput{}, nil
 	})
+
+	registerTenantIAMGroupBindingRoutes(api, deps)
+}
+
+func registerTenantIAMGroupBindingRoutes(api huma.API, deps Dependencies) {
+	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroupBindings", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupInput) (*IAMGroupBindingListOutput, error) {
+		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		group, bindings, err := deps.IAMGroupService.ListBindings(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if !iamGroupBelongsToTenant(group, tenant.ID) {
+			return nil, huma.Error404NotFound("iam group not found")
+		}
+		out := &IAMGroupBindingListOutput{}
+		out.Body.Items = iamGroupBindingBodies(filterIAMGroupBindingsForTenant(bindings, tenant.ID))
+		return out, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "replaceTenantIAMGroupBindings", Method: http.MethodPut, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ReplaceTenantIAMGroupBindingsInput) (*IAMGroupBindingListOutput, error) {
+		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		group, _, _, err := deps.IAMGroupService.GetGroup(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if !iamGroupBelongsToTenant(group, tenant.ID) {
+			return nil, huma.Error404NotFound("iam group not found")
+		}
+		bindings, err := deps.IAMGroupService.ReplaceTenantRoleBindings(ctx, current.User.ID, input.GroupPublicID, tenant.ID, iamGroupBindingInputs(input.Body.Items), sessionAuditContext(ctx, current, &tenant.ID))
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		out := &IAMGroupBindingListOutput{}
+		out.Body.Items = iamGroupBindingBodies(bindings)
+		return out, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "deleteTenantIAMGroupBinding", Method: http.MethodDelete, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings/{bindingPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DeleteTenantIAMGroupBindingInput) (*IAMGroupNoContentOutput, error) {
+		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		group, bindings, err := deps.IAMGroupService.ListBindings(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if !iamGroupBelongsToTenant(group, tenant.ID) || !iamGroupBindingBelongsToTenant(bindings, input.BindingPublicID, tenant.ID) {
+			return nil, huma.Error404NotFound("iam group binding not found")
+		}
+		if _, err := deps.IAMGroupService.RevokeBinding(ctx, current.User.ID, input.GroupPublicID, input.BindingPublicID, sessionAuditContext(ctx, current, &tenant.ID)); err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupNoContentOutput{}, nil
+	})
 }
 
 func requirePlatformIAMGroupAdmin(ctx context.Context, deps Dependencies, sessionID, csrfToken string) (service.CurrentSession, error) {
@@ -662,6 +843,73 @@ func iamGroupPrincipalBodies(items []service.IAMGroupPrincipal) []IAMGroupMember
 	return out
 }
 
+func tenantForIAMBinding(ctx context.Context, deps Dependencies, tenantSlug string) (service.TenantAdminTenant, error) {
+	if deps.TenantAdminService == nil {
+		return service.TenantAdminTenant{}, huma.Error503ServiceUnavailable("tenant admin service is not configured")
+	}
+	detail, err := deps.TenantAdminService.GetTenant(ctx, tenantSlug)
+	if err != nil {
+		return service.TenantAdminTenant{}, toTenantAdminHTTPError(err)
+	}
+	return detail.Tenant, nil
+}
+
+func iamGroupBindingInputs(items []IAMGroupBindingWriteBody) []service.IAMGroupBindingInput {
+	out := make([]service.IAMGroupBindingInput, 0, len(items))
+	for _, item := range items {
+		out = append(out, service.IAMGroupBindingInput{
+			RoleCode:  item.RoleCode,
+			ExpiresAt: item.ExpiresAt,
+		})
+	}
+	return out
+}
+
+func iamGroupBindingBodies(items []service.IAMGroupBinding) []IAMGroupBindingBody {
+	out := make([]IAMGroupBindingBody, 0, len(items))
+	for _, item := range items {
+		out = append(out, toIAMGroupBindingBody(item))
+	}
+	return out
+}
+
+func toIAMGroupBindingBody(item service.IAMGroupBinding) IAMGroupBindingBody {
+	return IAMGroupBindingBody{
+		PublicID:               item.PublicID,
+		ScopeType:              item.ScopeType,
+		ScopeTenantID:          item.ScopeTenantID,
+		ScopeTenantSlug:        item.ScopeTenantSlug,
+		ScopeTenantDisplayName: item.ScopeTenantDisplayName,
+		RoleCode:               item.RoleCode,
+		Status:                 item.Status,
+		ExpiresAt:              item.ExpiresAt,
+		CreatedByUserID:        item.CreatedByUserID,
+		RevokedByUserID:        item.RevokedByUserID,
+		RevokedAt:              item.RevokedAt,
+		CreatedAt:              item.CreatedAt.Time,
+		UpdatedAt:              item.UpdatedAt.Time,
+	}
+}
+
+func filterIAMGroupBindingsForTenant(items []service.IAMGroupBinding, tenantID int64) []service.IAMGroupBinding {
+	out := make([]service.IAMGroupBinding, 0, len(items))
+	for _, item := range items {
+		if item.ScopeTenantID == tenantID {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+func iamGroupBindingBelongsToTenant(items []service.IAMGroupBinding, bindingPublicID string, tenantID int64) bool {
+	for _, item := range items {
+		if item.PublicID == bindingPublicID && item.ScopeTenantID == tenantID {
+			return true
+		}
+	}
+	return false
+}
+
 func iamGroupBelongsToTenant(group service.IAMGroup, tenantID int64) bool {
 	return group.ScopeType == service.IAMGroupScopeTenant && group.TenantID != nil && *group.TenantID == tenantID
 }
@@ -684,6 +932,10 @@ func toIAMGroupHTTPError(ctx context.Context, deps Dependencies, err error) erro
 		return huma.Error403Forbidden("system iam group cannot be modified")
 	case errors.Is(err, service.ErrIAMGroupLastOwner):
 		return huma.Error409Conflict("cannot remove the last iam group owner")
+	case errors.Is(err, service.ErrIAMGroupBindingRole):
+		return huma.Error400BadRequest("unsupported tenant role for iam group binding")
+	case errors.Is(err, service.ErrIAMGroupBindingScope):
+		return huma.Error403Forbidden("iam group binding scope is not allowed")
 	default:
 		return toHTTPErrorWithLog(ctx, deps, "iam group operation failed", err)
 	}

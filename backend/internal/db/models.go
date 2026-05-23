@@ -1650,6 +1650,22 @@ type IamGroup struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 }
 
+type IamGroupBinding struct {
+	ID              int64              `json:"id"`
+	PublicID        uuid.UUID          `json:"public_id"`
+	GroupID         int64              `json:"group_id"`
+	ScopeType       string             `json:"scope_type"`
+	ScopeTenantID   int64              `json:"scope_tenant_id"`
+	RoleCode        string             `json:"role_code"`
+	Status          string             `json:"status"`
+	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	CreatedByUserID pgtype.Int8        `json:"created_by_user_id"`
+	RevokedByUserID pgtype.Int8        `json:"revoked_by_user_id"`
+	RevokedAt       pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+}
+
 type IamGroupMember struct {
 	ID            int64              `json:"id"`
 	GroupID       int64              `json:"group_id"`

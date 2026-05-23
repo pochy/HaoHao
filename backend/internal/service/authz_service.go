@@ -34,8 +34,18 @@ type TenantAccess struct {
 	Slug        string
 	DisplayName string
 	Roles       []string
+	RoleSources []TenantRoleSource
 	Default     bool
 	Selected    bool
+}
+
+type TenantRoleSource struct {
+	RoleCode        string
+	Source          string
+	GroupID         *int64
+	GroupPublicID   string
+	GroupName       string
+	BindingPublicID string
 }
 
 type TenantRoleClaim struct {
@@ -391,12 +401,16 @@ func (s *AuthzService) ListTenantAccess(ctx context.Context, userID int64, defau
 	if err != nil {
 		return nil, fmt.Errorf("list tenant memberships: %w", err)
 	}
+	inheritedRows, err := s.queries.ListInheritedTenantRoleRowsByUserID(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list inherited tenant roles: %w", err)
+	}
 	overrides, err := s.queries.ListTenantRoleOverridesByUserID(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list tenant role overrides: %w", err)
 	}
 
-	tenants := tenantAccessFromRows(rows, overrides)
+	tenants := tenantAccessFromRows(rows, inheritedRows, overrides)
 	for i := range tenants {
 		if defaultTenantID != nil && tenants[i].ID == *defaultTenantID {
 			tenants[i].Default = true
@@ -537,10 +551,11 @@ func tenantRoleCodes(claims []TenantRoleClaim) []string {
 	return codes
 }
 
-func tenantAccessFromRows(rows []db.ListTenantMembershipRowsByUserIDRow, overrides []db.ListTenantRoleOverridesByUserIDRow) []TenantAccess {
+func tenantAccessFromRows(rows []db.ListTenantMembershipRowsByUserIDRow, inheritedRows []db.ListInheritedTenantRoleRowsByUserIDRow, overrides []db.ListTenantRoleOverridesByUserIDRow) []TenantAccess {
 	type tenantState struct {
-		access TenantAccess
-		roles  map[string]struct{}
+		access  TenantAccess
+		roles   map[string]struct{}
+		sources []TenantRoleSource
 	}
 
 	byID := make(map[int64]*tenantState)
@@ -561,6 +576,38 @@ func tenantAccessFromRows(rows []db.ListTenantMembershipRowsByUserIDRow, overrid
 			byID[row.TenantID] = state
 		}
 		state.roles[row.RoleCode] = struct{}{}
+		state.sources = append(state.sources, TenantRoleSource{
+			RoleCode: row.RoleCode,
+			Source:   row.Source,
+		})
+	}
+
+	for _, row := range inheritedRows {
+		if !row.TenantActive {
+			continue
+		}
+		state, ok := byID[row.TenantID]
+		if !ok {
+			state = &tenantState{
+				access: TenantAccess{
+					ID:          row.TenantID,
+					Slug:        row.TenantSlug,
+					DisplayName: row.TenantDisplayName,
+				},
+				roles: make(map[string]struct{}),
+			}
+			byID[row.TenantID] = state
+		}
+		state.roles[row.RoleCode] = struct{}{}
+		groupID := row.GroupID
+		state.sources = append(state.sources, TenantRoleSource{
+			RoleCode:        row.RoleCode,
+			Source:          "iam_group",
+			GroupID:         &groupID,
+			GroupPublicID:   row.GroupPublicID.String(),
+			GroupName:       row.GroupName,
+			BindingPublicID: row.BindingPublicID.String(),
+		})
 	}
 
 	for _, override := range overrides {
@@ -580,6 +627,10 @@ func tenantAccessFromRows(rows []db.ListTenantMembershipRowsByUserIDRow, overrid
 			delete(state.roles, override.RoleCode)
 		case "allow":
 			state.roles[override.RoleCode] = struct{}{}
+			state.sources = append(state.sources, TenantRoleSource{
+				RoleCode: override.RoleCode,
+				Source:   "tenant_role_override",
+			})
 		}
 	}
 
@@ -593,12 +644,32 @@ func tenantAccessFromRows(rows []db.ListTenantMembershipRowsByUserIDRow, overrid
 			state.access.Roles = append(state.access.Roles, role)
 		}
 		sort.Strings(state.access.Roles)
+		state.access.RoleSources = filterTenantRoleSources(state.sources, state.roles)
 		tenants = append(tenants, state.access)
 	}
 	sort.Slice(tenants, func(i, j int) bool {
 		return tenants[i].Slug < tenants[j].Slug
 	})
 	return tenants
+}
+
+func filterTenantRoleSources(sources []TenantRoleSource, activeRoles map[string]struct{}) []TenantRoleSource {
+	out := make([]TenantRoleSource, 0, len(sources))
+	for _, source := range sources {
+		if _, ok := activeRoles[source.RoleCode]; ok {
+			out = append(out, source)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].RoleCode == out[j].RoleCode {
+			if out[i].Source == out[j].Source {
+				return out[i].GroupPublicID < out[j].GroupPublicID
+			}
+			return out[i].Source < out[j].Source
+		}
+		return out[i].RoleCode < out[j].RoleCode
+	})
+	return out
 }
 
 func mergeClaimValues(values ...[]string) []string {

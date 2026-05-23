@@ -3562,6 +3562,59 @@ export type FileObjectBody = {
     updatedAt: string;
 };
 
+export type IamGroupBindingBody = {
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    createdByUserId?: number;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    revokedAt?: string;
+    revokedByUserId?: number;
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCode: string;
+    scopeTenantDisplayName?: string;
+    scopeTenantId: number;
+    scopeTenantSlug?: string;
+    scopeType: 'tenant';
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type IamGroupBindingListOutputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<IamGroupBindingBody> | null;
+};
+
+export type IamGroupBindingWriteBody = {
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCode: string;
+};
+
 export type IamGroupBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -4031,6 +4084,18 @@ export type PasswordResetRequestInputBody = {
      * user または invitee の email address です。
      */
     email: string;
+};
+
+export type PlatformIamGroupBindingReplaceBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<IamGroupBindingWriteBody> | null;
+    /**
+     * tenant を識別する slug です。
+     */
+    tenantSlug: string;
 };
 
 export type PublicDriveShareLinkOutputBody = {
@@ -4905,6 +4970,7 @@ export type TenantBody = {
      * 内部 ID または protocol 上の識別子です。
      */
     id: number;
+    roleSources?: Array<TenantRoleSourceBody> | null;
     /**
      * resource に対して付与する role または tenant role code です。
      */
@@ -4954,6 +5020,14 @@ export type TenantDataExportListOutputBody = {
      */
     readonly $schema?: string;
     items: Array<TenantDataExportBody> | null;
+};
+
+export type TenantIamGroupBindingReplaceBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<IamGroupBindingWriteBody> | null;
 };
 
 export type TenantInvitationBody = {
@@ -5011,6 +5085,20 @@ export type TenantInvitationListOutputBody = {
      */
     readonly $schema?: string;
     items: Array<TenantInvitationBody> | null;
+};
+
+export type TenantRoleSourceBody = {
+    bindingPublicId?: string;
+    groupName?: string;
+    groupPublicId?: string;
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCode: string;
+    /**
+     * record の発生元または permission の由来です。
+     */
+    source: string;
 };
 
 export type TenantSettingsBody = {
@@ -7397,6 +7485,10 @@ export type FileListOutputBodyWritable = {
     items: Array<FileObjectBody> | null;
 };
 
+export type IamGroupBindingListOutputBodyWritable = {
+    items: Array<IamGroupBindingBody> | null;
+};
+
 export type IamGroupBodyWritable = {
     /**
      * RFC3339 UTC の timestamp です。
@@ -7662,6 +7754,14 @@ export type PasswordResetRequestInputBodyWritable = {
      * user または invitee の email address です。
      */
     email: string;
+};
+
+export type PlatformIamGroupBindingReplaceBodyWritable = {
+    items: Array<IamGroupBindingWriteBody> | null;
+    /**
+     * tenant を識別する slug です。
+     */
+    tenantSlug: string;
 };
 
 export type PublicDriveShareLinkOutputBodyWritable = {
@@ -8102,6 +8202,10 @@ export type TenantDataExportBodyWritable = {
 
 export type TenantDataExportListOutputBodyWritable = {
     items: Array<TenantDataExportBodyWritable> | null;
+};
+
+export type TenantIamGroupBindingReplaceBodyWritable = {
+    items: Array<IamGroupBindingWriteBody> | null;
 };
 
 export type TenantInvitationBodyWritable = {
@@ -8850,6 +8954,115 @@ export type UpdatePlatformIamGroupResponses = {
 };
 
 export type UpdatePlatformIamGroupResponse = UpdatePlatformIamGroupResponses[keyof UpdatePlatformIamGroupResponses];
+
+export type ListPlatformIamGroupBindingsData = {
+    body?: never;
+    path: {
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/iam/groups/{groupPublicId}/bindings';
+};
+
+export type ListPlatformIamGroupBindingsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListPlatformIamGroupBindingsError = ListPlatformIamGroupBindingsErrors[keyof ListPlatformIamGroupBindingsErrors];
+
+export type ListPlatformIamGroupBindingsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupBindingListOutputBody;
+};
+
+export type ListPlatformIamGroupBindingsResponse = ListPlatformIamGroupBindingsResponses[keyof ListPlatformIamGroupBindingsResponses];
+
+export type ReplacePlatformIamGroupBindingsData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: PlatformIamGroupBindingReplaceBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/iam/groups/{groupPublicId}/bindings';
+};
+
+export type ReplacePlatformIamGroupBindingsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ReplacePlatformIamGroupBindingsError = ReplacePlatformIamGroupBindingsErrors[keyof ReplacePlatformIamGroupBindingsErrors];
+
+export type ReplacePlatformIamGroupBindingsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupBindingListOutputBody;
+};
+
+export type ReplacePlatformIamGroupBindingsResponse = ReplacePlatformIamGroupBindingsResponses[keyof ReplacePlatformIamGroupBindingsResponses];
+
+export type DeletePlatformIamGroupBindingData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `bindingPublicId` を指定します。
+         */
+        bindingPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/iam/groups/{groupPublicId}/bindings/{bindingPublicId}';
+};
+
+export type DeletePlatformIamGroupBindingErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type DeletePlatformIamGroupBindingError = DeletePlatformIamGroupBindingErrors[keyof DeletePlatformIamGroupBindingErrors];
+
+export type DeletePlatformIamGroupBindingResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type DeletePlatformIamGroupBindingResponse = DeletePlatformIamGroupBindingResponses[keyof DeletePlatformIamGroupBindingResponses];
 
 export type ListPlatformIamGroupMembersData = {
     body?: never;
@@ -11849,6 +12062,127 @@ export type UpdateTenantIamGroupResponses = {
 };
 
 export type UpdateTenantIamGroupResponse = UpdateTenantIamGroupResponses[keyof UpdateTenantIamGroupResponses];
+
+export type ListTenantIamGroupBindingsData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings';
+};
+
+export type ListTenantIamGroupBindingsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamGroupBindingsError = ListTenantIamGroupBindingsErrors[keyof ListTenantIamGroupBindingsErrors];
+
+export type ListTenantIamGroupBindingsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupBindingListOutputBody;
+};
+
+export type ListTenantIamGroupBindingsResponse = ListTenantIamGroupBindingsResponses[keyof ListTenantIamGroupBindingsResponses];
+
+export type ReplaceTenantIamGroupBindingsData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: TenantIamGroupBindingReplaceBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings';
+};
+
+export type ReplaceTenantIamGroupBindingsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ReplaceTenantIamGroupBindingsError = ReplaceTenantIamGroupBindingsErrors[keyof ReplaceTenantIamGroupBindingsErrors];
+
+export type ReplaceTenantIamGroupBindingsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupBindingListOutputBody;
+};
+
+export type ReplaceTenantIamGroupBindingsResponse = ReplaceTenantIamGroupBindingsResponses[keyof ReplaceTenantIamGroupBindingsResponses];
+
+export type DeleteTenantIamGroupBindingData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `bindingPublicId` を指定します。
+         */
+        bindingPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings/{bindingPublicId}';
+};
+
+export type DeleteTenantIamGroupBindingErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type DeleteTenantIamGroupBindingError = DeleteTenantIamGroupBindingErrors[keyof DeleteTenantIamGroupBindingErrors];
+
+export type DeleteTenantIamGroupBindingResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type DeleteTenantIamGroupBindingResponse = DeleteTenantIamGroupBindingResponses[keyof DeleteTenantIamGroupBindingResponses];
 
 export type ListTenantIamGroupMembersData = {
     body?: never;
