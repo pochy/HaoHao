@@ -28,6 +28,62 @@ FROM iam_groups
 WHERE public_id = sqlc.arg(public_id)
   AND deleted_at IS NULL;
 
+-- name: GetSCIMIAMGroupByExternalID :one
+SELECT *
+FROM iam_groups
+WHERE source = 'scim'
+  AND external_id = sqlc.arg(external_id)
+  AND deleted_at IS NULL
+LIMIT 1;
+
+-- name: GetSCIMIAMGroupByPublicID :one
+SELECT *
+FROM iam_groups
+WHERE source = 'scim'
+  AND public_id = sqlc.arg(public_id)
+  AND deleted_at IS NULL
+LIMIT 1;
+
+-- name: ListSCIMIAMGroups :many
+SELECT *
+FROM iam_groups
+WHERE source = 'scim'
+  AND deleted_at IS NULL
+ORDER BY id ASC
+LIMIT sqlc.arg(limit_count)
+OFFSET sqlc.arg(offset_count);
+
+-- name: UpsertSCIMPlatformIAMGroup :one
+INSERT INTO iam_groups (
+    tenant_id,
+    scope_type,
+    group_type,
+    name,
+    display_name,
+    description,
+    source,
+    external_id,
+    status,
+    created_by_user_id
+) VALUES (
+    NULL,
+    'platform',
+    'org',
+    sqlc.arg(name),
+    sqlc.arg(display_name),
+    sqlc.arg(description),
+    'scim',
+    sqlc.arg(external_id),
+    'active',
+    NULL
+)
+ON CONFLICT (external_id) WHERE source = 'scim' AND external_id IS NOT NULL AND deleted_at IS NULL DO UPDATE
+SET display_name = EXCLUDED.display_name,
+    description = EXCLUDED.description,
+    status = 'active',
+    updated_at = now()
+RETURNING *;
+
 -- name: ListPlatformIAMGroups :many
 SELECT *
 FROM iam_groups
@@ -108,6 +164,41 @@ JOIN users u ON u.id = gm.user_id
 WHERE gm.group_id = sqlc.arg(group_id)
   AND gm.deleted_at IS NULL
 ORDER BY u.email ASC, gm.id ASC;
+
+-- name: ReplaceIAMGroupMembers :exec
+WITH requested_members AS (
+    SELECT DISTINCT unnest(sqlc.arg(user_ids)::bigint[]) AS user_id
+),
+inserted_members AS (
+    INSERT INTO iam_group_members (
+        group_id,
+        user_id,
+        added_by_user_id
+    )
+    SELECT
+        sqlc.arg(group_id),
+        requested_members.user_id,
+        sqlc.narg(added_by_user_id)
+    FROM requested_members
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM iam_group_members existing
+        WHERE existing.group_id = sqlc.arg(group_id)
+          AND existing.user_id = requested_members.user_id
+          AND existing.deleted_at IS NULL
+    )
+    RETURNING id
+)
+UPDATE iam_group_members existing
+SET deleted_at = COALESCE(existing.deleted_at, now()),
+    updated_at = now()
+WHERE existing.group_id = sqlc.arg(group_id)
+  AND existing.deleted_at IS NULL
+  AND NOT EXISTS (
+      SELECT 1
+      FROM requested_members
+      WHERE requested_members.user_id = existing.user_id
+  );
 
 -- name: AddIAMGroupOwner :one
 INSERT INTO iam_group_owners (

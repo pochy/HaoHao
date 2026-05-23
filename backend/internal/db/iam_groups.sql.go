@@ -229,6 +229,70 @@ func (q *Queries) GetIAMGroupByPublicID(ctx context.Context, publicID uuid.UUID)
 	return i, err
 }
 
+const getSCIMIAMGroupByExternalID = `-- name: GetSCIMIAMGroupByExternalID :one
+SELECT id, public_id, tenant_id, scope_type, group_type, name, display_name, description, source, external_id, status, created_by_user_id, deleted_at, created_at, updated_at
+FROM iam_groups
+WHERE source = 'scim'
+  AND external_id = $1
+  AND deleted_at IS NULL
+LIMIT 1
+`
+
+func (q *Queries) GetSCIMIAMGroupByExternalID(ctx context.Context, externalID pgtype.Text) (IamGroup, error) {
+	row := q.db.QueryRow(ctx, getSCIMIAMGroupByExternalID, externalID)
+	var i IamGroup
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.TenantID,
+		&i.ScopeType,
+		&i.GroupType,
+		&i.Name,
+		&i.DisplayName,
+		&i.Description,
+		&i.Source,
+		&i.ExternalID,
+		&i.Status,
+		&i.CreatedByUserID,
+		&i.DeletedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getSCIMIAMGroupByPublicID = `-- name: GetSCIMIAMGroupByPublicID :one
+SELECT id, public_id, tenant_id, scope_type, group_type, name, display_name, description, source, external_id, status, created_by_user_id, deleted_at, created_at, updated_at
+FROM iam_groups
+WHERE source = 'scim'
+  AND public_id = $1
+  AND deleted_at IS NULL
+LIMIT 1
+`
+
+func (q *Queries) GetSCIMIAMGroupByPublicID(ctx context.Context, publicID uuid.UUID) (IamGroup, error) {
+	row := q.db.QueryRow(ctx, getSCIMIAMGroupByPublicID, publicID)
+	var i IamGroup
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.TenantID,
+		&i.ScopeType,
+		&i.GroupType,
+		&i.Name,
+		&i.DisplayName,
+		&i.Description,
+		&i.Source,
+		&i.ExternalID,
+		&i.Status,
+		&i.CreatedByUserID,
+		&i.DeletedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const listIAMGroupMembers = `-- name: ListIAMGroupMembers :many
 SELECT
     gm.id,
@@ -389,6 +453,57 @@ func (q *Queries) ListPlatformIAMGroups(ctx context.Context, limitCount int32) (
 	return items, nil
 }
 
+const listSCIMIAMGroups = `-- name: ListSCIMIAMGroups :many
+SELECT id, public_id, tenant_id, scope_type, group_type, name, display_name, description, source, external_id, status, created_by_user_id, deleted_at, created_at, updated_at
+FROM iam_groups
+WHERE source = 'scim'
+  AND deleted_at IS NULL
+ORDER BY id ASC
+LIMIT $2
+OFFSET $1
+`
+
+type ListSCIMIAMGroupsParams struct {
+	OffsetCount int32 `json:"offset_count"`
+	LimitCount  int32 `json:"limit_count"`
+}
+
+func (q *Queries) ListSCIMIAMGroups(ctx context.Context, arg ListSCIMIAMGroupsParams) ([]IamGroup, error) {
+	rows, err := q.db.Query(ctx, listSCIMIAMGroups, arg.OffsetCount, arg.LimitCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []IamGroup
+	for rows.Next() {
+		var i IamGroup
+		if err := rows.Scan(
+			&i.ID,
+			&i.PublicID,
+			&i.TenantID,
+			&i.ScopeType,
+			&i.GroupType,
+			&i.Name,
+			&i.DisplayName,
+			&i.Description,
+			&i.Source,
+			&i.ExternalID,
+			&i.Status,
+			&i.CreatedByUserID,
+			&i.DeletedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTenantIAMGroups = `-- name: ListTenantIAMGroups :many
 SELECT id, public_id, tenant_id, scope_type, group_type, name, display_name, description, source, external_id, status, created_by_user_id, deleted_at, created_at, updated_at
 FROM iam_groups
@@ -503,6 +618,53 @@ func (q *Queries) RemoveIAMGroupOwner(ctx context.Context, arg RemoveIAMGroupOwn
 	return i, err
 }
 
+const replaceIAMGroupMembers = `-- name: ReplaceIAMGroupMembers :exec
+WITH requested_members AS (
+    SELECT DISTINCT unnest($2::bigint[]) AS user_id
+),
+inserted_members AS (
+    INSERT INTO iam_group_members (
+        group_id,
+        user_id,
+        added_by_user_id
+    )
+    SELECT
+        $1,
+        requested_members.user_id,
+        $3
+    FROM requested_members
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM iam_group_members existing
+        WHERE existing.group_id = $1
+          AND existing.user_id = requested_members.user_id
+          AND existing.deleted_at IS NULL
+    )
+    RETURNING id
+)
+UPDATE iam_group_members existing
+SET deleted_at = COALESCE(existing.deleted_at, now()),
+    updated_at = now()
+WHERE existing.group_id = $1
+  AND existing.deleted_at IS NULL
+  AND NOT EXISTS (
+      SELECT 1
+      FROM requested_members
+      WHERE requested_members.user_id = existing.user_id
+  )
+`
+
+type ReplaceIAMGroupMembersParams struct {
+	GroupID       int64       `json:"group_id"`
+	UserIds       []int64     `json:"user_ids"`
+	AddedByUserID pgtype.Int8 `json:"added_by_user_id"`
+}
+
+func (q *Queries) ReplaceIAMGroupMembers(ctx context.Context, arg ReplaceIAMGroupMembersParams) error {
+	_, err := q.db.Exec(ctx, replaceIAMGroupMembers, arg.GroupID, arg.UserIds, arg.AddedByUserID)
+	return err
+}
+
 const updateIAMGroup = `-- name: UpdateIAMGroup :one
 UPDATE iam_groups
 SET
@@ -532,6 +694,73 @@ func (q *Queries) UpdateIAMGroup(ctx context.Context, arg UpdateIAMGroupParams) 
 		arg.DisplayName,
 		arg.Description,
 		arg.ID,
+	)
+	var i IamGroup
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.TenantID,
+		&i.ScopeType,
+		&i.GroupType,
+		&i.Name,
+		&i.DisplayName,
+		&i.Description,
+		&i.Source,
+		&i.ExternalID,
+		&i.Status,
+		&i.CreatedByUserID,
+		&i.DeletedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const upsertSCIMPlatformIAMGroup = `-- name: UpsertSCIMPlatformIAMGroup :one
+INSERT INTO iam_groups (
+    tenant_id,
+    scope_type,
+    group_type,
+    name,
+    display_name,
+    description,
+    source,
+    external_id,
+    status,
+    created_by_user_id
+) VALUES (
+    NULL,
+    'platform',
+    'org',
+    $1,
+    $2,
+    $3,
+    'scim',
+    $4,
+    'active',
+    NULL
+)
+ON CONFLICT (external_id) WHERE source = 'scim' AND external_id IS NOT NULL AND deleted_at IS NULL DO UPDATE
+SET display_name = EXCLUDED.display_name,
+    description = EXCLUDED.description,
+    status = 'active',
+    updated_at = now()
+RETURNING id, public_id, tenant_id, scope_type, group_type, name, display_name, description, source, external_id, status, created_by_user_id, deleted_at, created_at, updated_at
+`
+
+type UpsertSCIMPlatformIAMGroupParams struct {
+	Name        string      `json:"name"`
+	DisplayName string      `json:"display_name"`
+	Description string      `json:"description"`
+	ExternalID  pgtype.Text `json:"external_id"`
+}
+
+func (q *Queries) UpsertSCIMPlatformIAMGroup(ctx context.Context, arg UpsertSCIMPlatformIAMGroupParams) (IamGroup, error) {
+	row := q.db.QueryRow(ctx, upsertSCIMPlatformIAMGroup,
+		arg.Name,
+		arg.DisplayName,
+		arg.Description,
+		arg.ExternalID,
 	)
 	var i IamGroup
 	err := row.Scan(

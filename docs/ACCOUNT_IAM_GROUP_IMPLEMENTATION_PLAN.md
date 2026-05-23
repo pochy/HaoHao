@@ -771,6 +771,8 @@ scripts/smoke-effective-permissions.sh
 
 ## Phase 7: SCIM Groups
 
+Status: Phase 7A の最小 API は実装済み。SCIM `/Groups` と discovery endpoints を追加し、SCIM group を platform IAM group として同期する。SCIM group への tenant role / resource binding 自体は既存 IAM group binding API を使う。OpenFGA tuple drift repair と domain group 統合は後続。
+
 ### 目的
 
 外部 IdP の group lifecycle を HaoHao IAM group に同期する。
@@ -785,6 +787,30 @@ scripts/smoke-effective-permissions.sh
 - IdP group rename handling
 - SCIM source group の local manual edit 制限
 
+実装済みの範囲:
+
+- `GET /api/scim/v2/ServiceProviderConfig`
+- `GET /api/scim/v2/ResourceTypes`
+- `GET /api/scim/v2/Schemas`
+- `POST /api/scim/v2/Groups`
+- `GET /api/scim/v2/Groups`
+- `GET /api/scim/v2/Groups/{id}`
+- `PUT /api/scim/v2/Groups/{id}`
+- `PATCH /api/scim/v2/Groups/{id}`
+- `DELETE /api/scim/v2/Groups/{id}`
+- SCIM group は `iam_groups.scope_type = platform`、`source = scim`、`group_type = org` として保存する。
+- `externalId` は `iam_groups.external_id` に保存し、IdP rename では stable key として維持する。
+- `members[].value` は SCIM User の `id`、つまり HaoHao `users.public_id` として扱う。
+- PATCH / PUT の `members` は replace semantics とし、差分は `iam_group_members` に反映する。
+
+後続に残す範囲:
+
+- SCIM source group の browser admin UI からの manual edit 制限
+- SCIM user deactivation 時の IAM group membership removal
+- SCIM group archive 時の OpenFGA tuple repair / cleanup
+- tenant-scoped SCIM group policy
+- IdP group と tenant role binding の self-service mapping UI
+
 ### 完了条件
 
 - SCIM group 作成で `iam_groups.source = scim` の group が作られる。
@@ -796,6 +822,7 @@ scripts/smoke-effective-permissions.sh
 
 ```shell
 GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api
+GOCACHE=/tmp/haohao-go-build PATH=/tmp/haohao-tools:$PATH make gen
 ```
 
 追加 smoke の候補:

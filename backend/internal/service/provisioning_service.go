@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -34,6 +36,27 @@ type ProvisionedUser struct {
 	UserName    string
 	DisplayName string
 	Active      bool
+}
+
+type ProvisionedGroupInput struct {
+	ExternalID  string
+	DisplayName string
+	Members     []string
+}
+
+type ProvisionedGroup struct {
+	ID          int64
+	PublicID    string
+	ExternalID  string
+	DisplayName string
+	Active      bool
+	Members     []ProvisionedGroupMember
+}
+
+type ProvisionedGroupMember struct {
+	UserID       int64
+	UserPublicID string
+	DisplayName  string
 }
 
 type ProvisioningService struct {
@@ -192,6 +215,121 @@ func (s *ProvisioningService) DeactivateUser(ctx context.Context, publicID strin
 	}, nil
 }
 
+func (s *ProvisioningService) UpsertGroup(ctx context.Context, input ProvisionedGroupInput) (ProvisionedGroup, error) {
+	normalized, err := normalizeProvisionedGroup(input)
+	if err != nil {
+		return ProvisionedGroup{}, err
+	}
+	userIDs, err := s.resolveSCIMGroupMemberIDs(ctx, normalized.Members)
+	if err != nil {
+		return ProvisionedGroup{}, err
+	}
+
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return ProvisionedGroup{}, fmt.Errorf("begin scim group transaction: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(context.Background())
+	}()
+	qtx := s.queries.WithTx(tx)
+	group, err := qtx.UpsertSCIMPlatformIAMGroup(ctx, db.UpsertSCIMPlatformIAMGroupParams{
+		Name:        scimGroupName(normalized.ExternalID),
+		DisplayName: normalized.DisplayName,
+		Description: "SCIM managed group",
+		ExternalID:  pgtype.Text{String: normalized.ExternalID, Valid: true},
+	})
+	if err != nil {
+		return ProvisionedGroup{}, fmt.Errorf("upsert scim iam group: %w", err)
+	}
+	if err := qtx.ReplaceIAMGroupMembers(ctx, db.ReplaceIAMGroupMembersParams{
+		GroupID:       group.ID,
+		UserIds:       userIDs,
+		AddedByUserID: pgtype.Int8{},
+	}); err != nil {
+		return ProvisionedGroup{}, fmt.Errorf("replace scim iam group members: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return ProvisionedGroup{}, fmt.Errorf("commit scim group transaction: %w", err)
+	}
+	return s.GetGroup(ctx, group.PublicID.String())
+}
+
+func (s *ProvisioningService) GetGroup(ctx context.Context, publicID string) (ProvisionedGroup, error) {
+	id, err := uuid.Parse(strings.TrimSpace(publicID))
+	if err != nil {
+		return ProvisionedGroup{}, ErrInvalidSCIMUser
+	}
+	group, err := s.queries.GetSCIMIAMGroupByPublicID(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ProvisionedGroup{}, ErrUnauthorized
+	}
+	if err != nil {
+		return ProvisionedGroup{}, fmt.Errorf("load scim group: %w", err)
+	}
+	return s.provisionedGroupFromRow(ctx, group)
+}
+
+func (s *ProvisioningService) GetGroupByExternalID(ctx context.Context, externalID string) (ProvisionedGroup, error) {
+	group, err := s.queries.GetSCIMIAMGroupByExternalID(ctx, pgtype.Text{String: strings.TrimSpace(externalID), Valid: true})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ProvisionedGroup{}, ErrUnauthorized
+	}
+	if err != nil {
+		return ProvisionedGroup{}, fmt.Errorf("load scim group by external id: %w", err)
+	}
+	return s.provisionedGroupFromRow(ctx, group)
+}
+
+func (s *ProvisioningService) ListGroups(ctx context.Context, startIndex, count int32) ([]ProvisionedGroup, error) {
+	if startIndex < 1 {
+		startIndex = 1
+	}
+	if count <= 0 || count > 100 {
+		count = 100
+	}
+	rows, err := s.queries.ListSCIMIAMGroups(ctx, db.ListSCIMIAMGroupsParams{
+		LimitCount:  count,
+		OffsetCount: startIndex - 1,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list scim groups: %w", err)
+	}
+	groups := make([]ProvisionedGroup, 0, len(rows))
+	for _, row := range rows {
+		group, err := s.provisionedGroupFromRow(ctx, row)
+		if err != nil {
+			return nil, err
+		}
+		groups = append(groups, group)
+	}
+	return groups, nil
+}
+
+func (s *ProvisioningService) DeactivateGroup(ctx context.Context, publicID string) (ProvisionedGroup, error) {
+	id, err := uuid.Parse(strings.TrimSpace(publicID))
+	if err != nil {
+		return ProvisionedGroup{}, ErrInvalidSCIMUser
+	}
+	group, err := s.queries.GetSCIMIAMGroupByPublicID(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ProvisionedGroup{}, ErrUnauthorized
+	}
+	if err != nil {
+		return ProvisionedGroup{}, fmt.Errorf("load scim group before archive: %w", err)
+	}
+	archived, err := s.queries.ArchiveIAMGroup(ctx, group.ID)
+	if err != nil {
+		return ProvisionedGroup{}, fmt.Errorf("archive scim group: %w", err)
+	}
+	out, err := s.provisionedGroupFromRow(ctx, archived)
+	if err != nil {
+		return ProvisionedGroup{}, err
+	}
+	out.Active = false
+	return out, nil
+}
+
 func (s *ProvisioningService) createProvisionedUser(ctx context.Context, qtx *db.Queries, input ProvisionedUserInput) (db.GetProvisionedUserByExternalIDRow, error) {
 	existing, err := qtx.GetUserByEmail(ctx, input.UserName)
 	if err == nil {
@@ -306,6 +444,99 @@ func normalizeProvisionedUser(input ProvisionedUserInput) (ProvisionedUserInput,
 		Active:      input.Active,
 		Groups:      input.Groups,
 	}, nil
+}
+
+func normalizeProvisionedGroup(input ProvisionedGroupInput) (ProvisionedGroupInput, error) {
+	externalID := strings.TrimSpace(input.ExternalID)
+	displayName := strings.TrimSpace(input.DisplayName)
+	if externalID == "" || displayName == "" {
+		return ProvisionedGroupInput{}, ErrInvalidSCIMUser
+	}
+	members := make([]string, 0, len(input.Members))
+	seen := make(map[string]struct{}, len(input.Members))
+	for _, member := range input.Members {
+		member = strings.TrimSpace(member)
+		if member == "" {
+			continue
+		}
+		if _, ok := seen[member]; ok {
+			continue
+		}
+		seen[member] = struct{}{}
+		members = append(members, member)
+	}
+	return ProvisionedGroupInput{ExternalID: externalID, DisplayName: displayName, Members: members}, nil
+}
+
+func (s *ProvisioningService) resolveSCIMGroupMemberIDs(ctx context.Context, publicIDs []string) ([]int64, error) {
+	userIDs := make([]int64, 0, len(publicIDs))
+	for _, publicID := range publicIDs {
+		parsed, err := uuid.Parse(strings.TrimSpace(publicID))
+		if err != nil {
+			return nil, ErrInvalidSCIMUser
+		}
+		user, err := s.queries.GetUserByPublicID(ctx, parsed)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrInvalidSCIMUser
+		}
+		if err != nil {
+			return nil, fmt.Errorf("load scim group member: %w", err)
+		}
+		if user.DeactivatedAt.Valid {
+			return nil, ErrInvalidSCIMUser
+		}
+		userIDs = append(userIDs, user.ID)
+	}
+	return userIDs, nil
+}
+
+func (s *ProvisioningService) provisionedGroupFromRow(ctx context.Context, row db.IamGroup) (ProvisionedGroup, error) {
+	members, err := s.queries.ListIAMGroupMembers(ctx, row.ID)
+	if err != nil {
+		return ProvisionedGroup{}, fmt.Errorf("list scim group members: %w", err)
+	}
+	out := ProvisionedGroup{
+		ID:          row.ID,
+		PublicID:    row.PublicID.String(),
+		DisplayName: row.DisplayName,
+		Active:      row.Status == IAMGroupStatusActive && !row.DeletedAt.Valid,
+		Members:     make([]ProvisionedGroupMember, 0, len(members)),
+	}
+	if row.ExternalID.Valid {
+		out.ExternalID = row.ExternalID.String
+	}
+	for _, member := range members {
+		out.Members = append(out.Members, ProvisionedGroupMember{
+			UserID:       member.UserID,
+			UserPublicID: member.UserPublicID.String(),
+			DisplayName:  member.DisplayName,
+		})
+	}
+	return out, nil
+}
+
+func scimGroupName(externalID string) string {
+	normalized := strings.ToLower(strings.TrimSpace(externalID))
+	var b strings.Builder
+	for _, r := range normalized {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' {
+			b.WriteRune(r)
+			continue
+		}
+		b.WriteByte('-')
+	}
+	name := strings.Trim(b.String(), "-._")
+	if name == "" {
+		name = "group"
+	}
+	const prefix = "scim-"
+	sum := sha256.Sum256([]byte(normalized))
+	suffix := "-" + hex.EncodeToString(sum[:4])
+	limit := maxIAMGroupNameLength - len(prefix) - len(suffix)
+	if len(name) > limit {
+		name = name[:limit]
+	}
+	return prefix + name + suffix
 }
 
 func deactivatedAtForActive(active bool) pgtype.Timestamptz {

@@ -11870,6 +11870,7 @@ CREATE TABLE public.iam_groups (
 
 CREATE UNIQUE INDEX iam_groups_public_id_key ON public.iam_groups USING btree (public_id);
 CREATE UNIQUE INDEX iam_groups_platform_active_name_key ON public.iam_groups USING btree (lower(name)) WHERE ((scope_type = 'platform'::text) AND (status = 'active'::text) AND (deleted_at IS NULL));
+CREATE UNIQUE INDEX iam_groups_scim_external_id_key ON public.iam_groups USING btree (external_id) WHERE ((source = 'scim'::text) AND (external_id IS NOT NULL) AND (deleted_at IS NULL));
 CREATE UNIQUE INDEX iam_groups_tenant_active_name_key ON public.iam_groups USING btree (tenant_id, lower(name)) WHERE ((scope_type = 'tenant'::text) AND (status = 'active'::text) AND (deleted_at IS NULL));
 CREATE INDEX iam_groups_platform_list_idx ON public.iam_groups USING btree (name, id) WHERE ((scope_type = 'platform'::text) AND (status = 'active'::text) AND (deleted_at IS NULL));
 CREATE INDEX iam_groups_tenant_list_idx ON public.iam_groups USING btree (tenant_id, name, id) WHERE ((scope_type = 'tenant'::text) AND (status = 'active'::text) AND (deleted_at IS NULL));
