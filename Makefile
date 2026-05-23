@@ -27,11 +27,15 @@ GO_BINARY_BASE_FLAGS := -buildvcs=false -trimpath -tags "$(GO_BINARY_TAGS)" -ldf
 GO_BINARY_BUILD_FLAGS := $(GO_BINARY_BASE_FLAGS) -gcflags=all=-l
 GO_BINARY_FAST_BUILD_FLAGS := $(GO_BINARY_BASE_FLAGS)
 
-up:
-	$(DOCKER_COMPOSE) up -d
+up: zitadel-env
+	$(DOCKER_COMPOSE) --profile seaweedfs --profile caddy up -d
+	$(ZITADEL_COMPOSE) up -d --wait
 
-down:
+down: zitadel-env
+	$(DOCKER_COMPOSE) --profile seaweedfs --profile caddy --profile openwebui stop seaweedfs caddy postgres-ui redis-ui open-webui infinity
+	$(DOCKER_COMPOSE) --profile seaweedfs --profile caddy --profile openwebui rm -f seaweedfs caddy postgres-ui redis-ui open-webui infinity
 	$(DOCKER_COMPOSE) down
+	$(ZITADEL_COMPOSE) down
 
 seaweedfs-up:
 	$(DOCKER_COMPOSE) --profile seaweedfs up -d seaweedfs
@@ -114,7 +118,7 @@ db-down:
 # Prefer Homebrew postgresql@18's psql-18 when on PATH; override with make psql PSQL=psql
 PSQL ?= $(shell command -v psql-18 2>/dev/null || command -v psql 2>/dev/null || echo psql)
 
-.PHONY: caddy-up caddy-down caddy-logs caddy-config psql sql seed-schema-mapping-columns validate-vector-rag-eval eval-vector-rag-retrieval smoke-data-pipeline smoke-data-pipeline-json smoke-data-pipeline-typed-output smoke-data-pipeline-partition smoke-data-pipeline-watermark-previous smoke-data-pipeline-snapshot-scd2 smoke-data-pipeline-snapshot-append smoke-data-pipeline-snapshot-merge smoke-data-pipeline-snapshot-merge-delete smoke-data-pipeline-snapshot-merge-conflict smoke-data-pipeline-snapshot-merge-composite smoke-data-pipeline-snapshot-merge-backfill smoke-data-pipeline-union smoke-data-pipeline-excel smoke-data-pipeline-text smoke-data-pipeline-quarantine smoke-data-pipeline-route smoke-data-pipeline-review smoke-data-pipeline-field-review smoke-data-pipeline-table-review smoke-data-pipeline-schema-mapping-review smoke-data-pipeline-product-review smoke-data-pipeline-llm-extract-fields smoke-data-pipeline-validation smoke-data-pipeline-suite smoke-lmstudio-vector-api smoke-lmstudio-drive-rag air-check backend-dev backend-run backend-stop backend-restart frontend-dev frontend-stop frontend-restart binary binary-fast binary-package binary-package-zstd binary-size-report binary-size-check clickhouse-wait
+.PHONY: up down seaweedfs-up seaweedfs-config seaweedfs-down seaweedfs-logs openwebui-up openwebui-stack-up openwebui-config openwebui-down openwebui-logs infinity-up infinity-down infinity-build infinity-logs caddy-up caddy-down caddy-logs caddy-config zitadel-env zitadel-up zitadel-down zitadel-ps zitadel-logs db-wait psql sql seed-schema-mapping-columns validate-vector-rag-eval eval-vector-rag-retrieval smoke-data-pipeline smoke-data-pipeline-json smoke-data-pipeline-typed-output smoke-data-pipeline-partition smoke-data-pipeline-watermark-previous smoke-data-pipeline-snapshot-scd2 smoke-data-pipeline-snapshot-append smoke-data-pipeline-snapshot-merge smoke-data-pipeline-snapshot-merge-delete smoke-data-pipeline-snapshot-merge-conflict smoke-data-pipeline-snapshot-merge-composite smoke-data-pipeline-snapshot-merge-backfill smoke-data-pipeline-union smoke-data-pipeline-excel smoke-data-pipeline-text smoke-data-pipeline-quarantine smoke-data-pipeline-route smoke-data-pipeline-review smoke-data-pipeline-field-review smoke-data-pipeline-table-review smoke-data-pipeline-schema-mapping-review smoke-data-pipeline-product-review smoke-data-pipeline-llm-extract-fields smoke-data-pipeline-validation smoke-data-pipeline-suite smoke-lmstudio-vector-api smoke-lmstudio-drive-rag air-check backend-dev backend-run backend-stop backend-restart frontend-dev frontend-stop frontend-restart binary binary-fast binary-package binary-package-zstd binary-size-report binary-size-check clickhouse-wait
 psql:
 	$(export-env) && $(PSQL) "$$DATABASE_URL" $(ARGS)
 

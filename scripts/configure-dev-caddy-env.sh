@@ -103,8 +103,7 @@ Add this hosts entry on this machine and any client PC:
   <dev-machine-ip> $HAOHAO_HOST $ZITADEL_HOST $POSTGRES_HOST $REDIS_HOST $MAILPIT_HOST $CLICKHOUSE_HOST $SEAWEEDFS_MASTER_HOST $SEAWEEDFS_FILER_HOST
 
 Then run:
-  make zitadel-up
+  make up
   make backend-dev
   make frontend-dev
-  make caddy-up
 EOF

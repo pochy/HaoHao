@@ -347,13 +347,13 @@ cd frontend && npm run openapi-ts
 
 開発時はフロントとバックを分ける。
 
-- `make up` で `compose.yaml` を起動（postgres / redis / clickhouse / openfga / seaweedfs はオプション profile）
+- `make up` で `compose.yaml` と開発用 Zitadel を起動（postgres / redis / clickhouse / openfga / seaweedfs / caddy）
 - `make db-up` で migration を適用
 - `make backend-dev` で `Air` を使って backend をホットリロード起動（DB migration drift を `DB_MIGRATION_CHECK_MODE` で検知）
 - `make frontend-dev` で Vite dev server 起動
 - `vite.config.ts` の proxy で `/api` を Go に流す
 - Huma の docs と spec は `/docs`、`/openapi.json`、`/openapi.yaml` で確認する
-- `make zitadel-up` で開発用 Zitadel を起動できる（`AUTH_MODE=local` のままでも動く）
+- `make zitadel-up` で開発用 Zitadel だけを個別起動できる（`AUTH_MODE=local` のままでも動く）
 
 `compose.yaml` で起動するもの。
 
@@ -361,8 +361,8 @@ cd frontend && npm run openapi-ts
 - Redis 7（セッション・idempotency・rate limit）
 - ClickHouse（dataset 分析）
 - OpenFGA + 専用 PostgreSQL（認可）
-- SeaweedFS（profile=`seaweedfs`、開発で S3 を試したいときに起動）
-- 別途 `dev/zitadel/docker-compose.yml` で Zitadel
+- SeaweedFS（profile=`seaweedfs`、`make up` で起動。個別には `make seaweedfs-up`）
+- `dev/zitadel/docker-compose.yml` の Zitadel（`make up` で起動。個別には `make zitadel-up`）
 
 ### 本番環境
 

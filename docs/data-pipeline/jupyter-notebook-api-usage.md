@@ -1340,6 +1340,126 @@ WHERE email IS NOT NULL;
 
 したがって、永続性不要の SQL-only preview や SDK / Notebook の概念実証だけなら、DuckDB in-memory が有力です。SQLite in-memory でも成立しますが、CSV 中心・分析 SQL 中心なら DuckDB の方が自然です。一方、本番の HaoHao runtime としては、preview cache、tenant 分離、run 履歴、query stats、output table 管理、Drive / Dataset import との統合が必要になるため、単に in-memory DB に置き換えればよいわけではありません。
 
+### 巨大入力に対する preview window
+
+`input_sample` が実際には 1 億件の full table を指している場合、CTE の最後に `LIMIT 100` を付けても preview は軽くなるとは限りません。`LIMIT 100` は返却件数の制限であり、読み取り件数の上限ではありません。特に `sort`、`join`、`deduplicate`、`aggregate`、複雑な filter があると、engine は 100 件を決めるために多くの行を読む可能性があります。
+
+そのため、HaoHao の preview では `input_sample` を「全量 dataset」ではなく「preview 用に先に切った小さい入力」として扱います。
+
+```text
+full dataset / raw file
+  ↓
+source_row / key_anchor / error location で preview window を選ぶ
+  ↓
+input_sample として DuckDB :memory: や temporary table に読み込む
+  ↓
+CTE chain を実行する
+  ↓
+最後に LIMIT 100 で UI に返す
+```
+
+たとえば元 CSV の 120523 行目から問題があると分かっている場合、まず入力側で `__row_number` を使って window を切ります。
+
+```sql
+WITH
+step_input AS (
+  SELECT *
+  FROM input_rows
+  WHERE __row_number >= 120523
+  ORDER BY __row_number
+  LIMIT 1000
+),
+step_clean AS (
+  SELECT *
+  FROM step_input
+  WHERE email IS NOT NULL
+),
+step_output AS (
+  SELECT
+    __row_number,
+    name,
+    lower(email) AS email
+  FROM step_clean
+)
+SELECT *
+FROM step_output
+ORDER BY __row_number
+LIMIT 100;
+```
+
+この方式は、ユーザーの直感に近い「最初に指定位置から 100 件、または少し多めに 1000 件取ってから pipeline を試す」preview です。条件を変えるたびに 1 億件へ query するのではなく、同じ小さい window に対して SQL を再生成して実行します。
+
+ただし、これは **source row preview** です。意味は「元ファイルの 120523 行目から取った入力 window を処理した結果」であり、「変換後の結果セットの 120523 件目から 100 件」ではありません。
+
+```sql
+-- source row preview: 元ファイルの行番号で先に切る
+WITH step_input AS (
+  SELECT *
+  FROM input_rows
+  WHERE __row_number >= 120523
+  ORDER BY __row_number
+  LIMIT 1000
+)
+SELECT *
+FROM step_input
+LIMIT 100;
+```
+
+```sql
+-- output offset preview: 変換後の結果セットを paging する
+WITH step_clean AS (
+  SELECT *
+  FROM input_rows
+  WHERE email IS NOT NULL
+),
+step_sorted AS (
+  SELECT *
+  FROM step_clean
+  ORDER BY created_at DESC
+)
+SELECT *
+FROM step_sorted
+OFFSET 120522
+LIMIT 100;
+```
+
+`output offset preview` は、filter や sort 後の「現在 node の 120523 件目」を見たいときに必要です。しかし、この場合は変換後の順序や件数を確定する必要があるため、source row preview より重くなりやすいです。必要なら、前段結果を materialize して cache する、BigQuery で実行する、または keyset pagination に寄せる設計を選びます。
+
+preview window は最終表示件数の 100 件と同じである必要はありません。途中の filter で行が減ることを考えると、入力 window は 100 件より大きく、たとえば 1000 件程度を読み、最後の UI 表示だけ `LIMIT 100` にする方が扱いやすいです。
+
+### WITH / CTE を学ぶための参考資料
+
+HaoHao の pipeline preview を理解するうえで、`WITH` / CTE は重要な実装手段です。ただし、`WITH` だけを独立して丸ごと扱う参考書は多くありません。一般には、SQL 設計、分析 SQL、PostgreSQL / DuckDB / ClickHouse の query optimization、data engineering の文脈で CTE が説明されます。
+
+最初に読むべきなのは、参考書よりも各 DB の公式ドキュメントです。理由は、CTE の構文自体は SQL 標準に近くても、**inline されるか、materialize されるか、親 query の filter や limit が push down されるか** は DB ごとに違うためです。
+
+| 資料 | 位置づけ | HaoHao で参考になる点 |
+| --- | --- | --- |
+| [PostgreSQL: WITH Queries](https://www.postgresql.org/docs/current/queries-with.html) | CTE の基本、recursive CTE、`MATERIALIZED` / `NOT MATERIALIZED` の公式説明 | CTE が「1 query 内だけの temporary table のような名前」であること、materialization が optimizer に与える影響 |
+| [DuckDB: WITH Clause](https://duckdb.org/docs/current/sql/query_syntax/with) | DuckDB の CTE と materialization 方針 | 将来の DuckDB in-memory preview を考える場合、CTE が materialized by default であり、条件により inline される点 |
+| [ClickHouse CTE video / docs](https://clickhouse.com/videos/how-common-table-engines-work-in-clickhouse) | ClickHouse 文脈の CTE 解説 | 現行 HaoHao runtime が ClickHouse に CTE SQL を投げるため、方言差や挙動確認の入口になる |
+| [Use The Index, Luke!](https://use-the-index-luke.com/) | SQL performance / index / execution plan の学習資料 | `LIMIT 100` でも必ず 100 行だけ読むわけではないこと、filter / sort / index / scan の考え方 |
+| [SQL Antipatterns](https://pragprog.com/titles/bksap1/sql-antipatterns-volume-1/) | SQL 設計の失敗パターンを扱う書籍 | 複雑な query、メタデータ設計、正規化、階層構造など、pipeline graph の設計で避けたい考え方 |
+| [PostgreSQL Query Optimization](https://www.oreilly.com/library/view/postgresql-query-optimization/9781484268858/) | PostgreSQL の query optimization 書籍 | CTE、subquery、join、execution plan、optimizer の実務的理解 |
+
+HaoHao の文脈では、読む順番は次がよいです。
+
+1. PostgreSQL 公式の `WITH Queries` で CTE の概念を押さえる。
+2. DuckDB 公式の `WITH Clause` で in-memory preview engine としての挙動を見る。
+3. ClickHouse の CTE 解説で現行 runtime の方言を確認する。
+4. Use The Index, Luke! で `LIMIT`、index、scan、sort のコスト感を学ぶ。
+5. Query optimization 系の本で、CTE と optimizer の関係を深掘りする。
+
+HaoHao の実装に直結する観点は、次の 5 つです。
+
+- `WITH` は graph node に名前を付けて 1 本の SQL にするための表現手段である。
+- CTE は原則として永続 table ではなく、SQL 文の中だけの名前である。
+- CTE が実際に inline されるか materialize されるかは DB と query 形状に依存する。
+- `LIMIT 100` は preview の返却件数を制限するが、読み取り件数を必ず 100 件にする保証ではない。
+- 巨大入力では、CTE の末尾に `LIMIT` を付けるだけでなく、`source_row` / `key_anchor` で入力 window を先に切る設計が必要になる。
+
+したがって、HaoHao で `WITH` を学ぶ目的は、単に SQL の書き方を覚えることではありません。Graph DSL がどのように logical plan になり、それが SQL-only preview では CTE chain に、hybrid preview では materialized step に変換されるかを理解することです。
+
 ### 用語まとめ
 
 この実行モデルでは似た言葉が多いため、次のように分けて使います。

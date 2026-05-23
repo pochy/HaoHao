@@ -48,7 +48,7 @@ ZITADEL_POST_LOGOUT_REDIRECT_URI=http://haohao.local/login
 
 ## 構成
 
-Caddy は `compose.yaml` の `caddy` profile で起動する。既定の `make up` には含めない。
+Caddy は `compose.yaml` の `caddy` profile で起動する。現在の `make up` には Caddy profile も含める。
 
 - `haohao.local` の `/api*`, `/schemas*`, `/openapi*`, `/docs*`, `/_docs*`, `/readyz`, `/healthz`, `/metrics` は backend へ転送する。
 - それ以外の `haohao.local` request は Vite frontend へ転送する。
@@ -58,7 +58,7 @@ Caddy は `compose.yaml` の `caddy` profile で起動する。既定の `make u
 - `mailpit.haohao.local` は Mailpit UI (`8025`) へ転送する。
 - `clickhouse.haohao.local` は ClickHouse HTTP interface (`8123`) へ転送する。
 - `seaweedfs.haohao.local` は SeaweedFS master UI (`9333`) へ転送する。
-- `seaweedfs-filer.haohao.local` は SeaweedFS filer UI (`8888`) へ転送する。SeaweedFS は `seaweedfs` profile のため、必要な場合は `make seaweedfs-up` で起動する。
+- `seaweedfs-filer.haohao.local` は SeaweedFS filer UI (`8888`) へ転送する。SeaweedFS は `make up` で起動する。個別に起動する場合は `make seaweedfs-up` を使う。
 - Caddy container から host process へは `host.docker.internal` を使う。
 - 開発用途なので HTTP 固定。HTTPS はこの runbook では扱わない。
 
@@ -96,10 +96,10 @@ scripts/configure-dev-caddy-env.sh
 
 ## 起動手順
 
-Zitadel を起動または再起動する。
+Docker 開発サービス、SeaweedFS、Caddy、Zitadel を起動する。
 
 ```bash
-make zitadel-up
+make up
 ```
 
 backend と frontend を起動する。
@@ -109,13 +109,13 @@ make backend-dev
 make frontend-dev
 ```
 
-Caddy を起動する。
+Caddy だけを個別に起動する場合:
 
 ```bash
 make caddy-up
 ```
 
-`make caddy-up` は Caddy profile の補助 UI として pgweb と redis-commander も起動する。SeaweedFS UI も Caddy 経由で使う場合は、別途 SeaweedFS を起動する。
+`make caddy-up` は Caddy profile の補助 UI として pgweb と redis-commander も起動する。SeaweedFS UI も Caddy 経由で使う場合は、`make up` または `make seaweedfs-up` で SeaweedFS を起動しておく。
 
 ```bash
 make seaweedfs-up

@@ -104,7 +104,7 @@ npm ci
 cd ..
 ```
 
-3. PostgreSQL / Redis / ClickHouse / OpenFGA を起動し、DB を準備します。
+3. PostgreSQL / Redis / ClickHouse / OpenFGA / SeaweedFS / Caddy / Zitadel を起動し、DB を準備します。
 
 ```bash
 make up
@@ -112,7 +112,7 @@ make db-up
 make seed-demo-user
 ```
 
-`make up` は Mailpit も起動します。ローカルで招待メールや password reset メールを実配送せずに確認する場合は、`.env` を次のように切り替えて backend を再起動します。
+`make up` は Mailpit、SeaweedFS、Caddy、Zitadel も起動します。ローカルで招待メールや password reset メールを実配送せずに確認する場合は、`.env` を次のように切り替えて backend を再起動します。
 
 ```dotenv
 EMAIL_DELIVERY_MODE=smtp
@@ -146,10 +146,9 @@ OPENFGA_TIMEOUT=2s
 OPENFGA_FAIL_CLOSED=true
 ```
 
-6. SeaweedFS を起動し、Drive 用 bucket を作成します。
+6. SeaweedFS に Drive 用 bucket を作成します。
 
 ```bash
-make seaweedfs-up
 docker exec haohao-seaweedfs sh -lc \
   'printf "s3.bucket.create -name haohao-drive-dev\ns3.bucket.list\n" | weed shell -master=localhost:9333 -filer=localhost:8888'
 ```
@@ -166,11 +165,7 @@ FILE_S3_SECRET_ACCESS_KEY=haohao-secret
 FILE_S3_FORCE_PATH_STYLE=true
 ```
 
-7. Zitadel を起動します。
-
-```bash
-make zitadel-up
-```
+7. Zitadel のローカル redirect 設定を調整します。
 
 `dev/zitadel/.env` に次を設定してから再度 `make zitadel-up` すると、ローカル backend callback と redirect 設定が揃います。
 

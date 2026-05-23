@@ -660,6 +660,24 @@ FROM step_normalize
 LIMIT 100;
 ```
 
+ここでの `input_sample` は、1 億件の full table ではなく、preview 用に小さく切り出した入力を指します。`LIMIT 100` は最終的に返す行数を 100 件にするだけで、query engine が必ず 100 件しか読まないという意味ではありません。途中に `sort`、`join`、`deduplicate`、`aggregate` があれば、100 件を返すために多くの行を読む可能性があります。
+
+そのため、巨大ファイルでは次の順番にします。
+
+```text
+Cloud Storage 上の raw file / full dataset
+  ↓
+source row / key / error location で preview window を先に切る
+  ↓
+DuckDB :memory: に 100〜数千件だけ読み込む
+  ↓
+CTE で SQL-only preview を実行する
+  ↓
+UI に 100 件返す
+```
+
+つまり、プレビューの基本方針は「1 億件の `input_sample` に対して `WITH ... LIMIT 100` を投げる」ではありません。「指定位置の周辺だけを先に `input_sample` として作り、その小さい入力に対して CTE chain を試す」です。
+
 ### Preview の開始位置を変えたい場合
 
 通常の preview は先頭 100 件を返します。ただし、パイプライン構築中に「最初の 100 件では問題が見えないが、120523 件目あたりからデータが壊れている」と分かった場合は、preview の開始位置を指定できる設計にします。
@@ -689,7 +707,10 @@ LIMIT 100;
 WITH
 step_input AS (
   SELECT *
-  FROM input_sample
+  FROM input_rows
+  WHERE __row_number >= 120523
+  ORDER BY __row_number
+  LIMIT 1000
 ),
 step_filter AS (
   SELECT *
@@ -705,10 +726,15 @@ step_normalize AS (
 )
 SELECT *
 FROM step_normalize
-WHERE __row_number >= 120523
 ORDER BY __row_number
 LIMIT 100;
 ```
+
+この例では、最初の `step_input` で元ファイルの 120523 行目から 1000 件だけを preview window として切り出しています。その後の `step_filter` や `step_normalize` は、その小さい window にだけ適用されます。ユーザーが条件を変えてトライアンドエラーするときも、同じ window に対して SQL を再生成して実行すればよいため、体感速度を保ちやすくなります。
+
+`LIMIT 1000` のように preview window を最終表示件数の 100 件より少し大きくする理由は、途中の filter / validation / null 除外で行が減る可能性があるためです。たとえば元ファイルの 120523 行目から 100 件だけ読み、後続 filter で 60 件落ちると、画面には 40 件しか出ません。100 件の表示を維持したい場合は、入力 window を 100 件より大きく取り、最後に `LIMIT 100` します。
+
+ただし、この方式の意味は「元ファイルの 120523 行目から 1000 件を処理した結果」です。「clean / filter / sort 後の結果セットにおける 120523 件目から 100 件」ではありません。後者が必要な場合は `output_offset` preview であり、前段の変換結果を広く計算する必要があるため、materialize、cache、BigQuery 側の query などを検討します。
 
 UI / API の指定は、概念的には次のようにします。
 

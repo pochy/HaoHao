@@ -259,7 +259,7 @@ set -a
 source .env
 set +a
 
-info "Docker 開発サービスを起動します (PostgreSQL / Redis / ClickHouse / OpenFGA)"
+info "Docker 開発サービスを起動します (PostgreSQL / Redis / ClickHouse / OpenFGA / SeaweedFS / Caddy / Zitadel)"
 make up
 
 info "DB migration とデモユーザー seed を適用します"
@@ -286,8 +286,7 @@ set_env_value .env OPENFGA_STORE_ID "$openfga_store_id"
 set_env_value .env OPENFGA_AUTHORIZATION_MODEL_ID "$openfga_model_id"
 ok "OpenFGA 設定を .env に反映しました"
 
-info "SeaweedFS を起動し、Drive 用 bucket を作成します"
-make seaweedfs-up
+info "SeaweedFS に Drive 用 bucket を作成します"
 docker exec haohao-seaweedfs sh -lc \
   'printf "s3.bucket.create -name haohao-drive-dev\ns3.bucket.list\n" | weed shell -master=localhost:9333 -filer=localhost:8888' || true
 set_env_value .env FILE_STORAGE_DRIVER seaweedfs_s3
