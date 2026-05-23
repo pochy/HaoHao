@@ -29,6 +29,27 @@ ON CONFLICT (tenant_id, system_key) WHERE system_key IS NOT NULL AND deleted_at 
 SET updated_at = dataset_permission_groups.updated_at
 RETURNING *;
 
+-- name: EnsureIAMDatasetPermissionGroup :one
+INSERT INTO dataset_permission_groups (
+    tenant_id,
+    name,
+    description,
+    system_key,
+    created_by_user_id
+) VALUES (
+    sqlc.arg(tenant_id),
+    sqlc.arg(name),
+    sqlc.arg(description),
+    sqlc.arg(system_key),
+    sqlc.narg(created_by_user_id)
+)
+ON CONFLICT (tenant_id, system_key) WHERE system_key IS NOT NULL AND deleted_at IS NULL DO UPDATE
+SET
+    name = EXCLUDED.name,
+    description = EXCLUDED.description,
+    updated_at = now()
+RETURNING *;
+
 -- name: CreateDatasetPermissionGroup :one
 INSERT INTO dataset_permission_groups (
     tenant_id,
@@ -147,6 +168,40 @@ FROM (
 ON CONFLICT (group_id, user_id) WHERE deleted_at IS NULL DO UPDATE
 SET deleted_at = NULL;
 
+-- name: SyncIAMGroupMembersToDatasetPermissionGroup :exec
+WITH active_members AS (
+    SELECT m.user_id
+    FROM iam_group_members m
+    JOIN users u ON u.id = m.user_id
+    WHERE m.group_id = sqlc.arg(iam_group_id)
+      AND m.deleted_at IS NULL
+      AND u.deactivated_at IS NULL
+),
+inserted AS (
+    INSERT INTO dataset_permission_group_members (
+        group_id,
+        user_id,
+        added_by_user_id
+    )
+    SELECT
+        sqlc.arg(dataset_group_id),
+        active_members.user_id,
+        sqlc.narg(added_by_user_id)
+    FROM active_members
+    ON CONFLICT (group_id, user_id) WHERE deleted_at IS NULL DO UPDATE
+    SET deleted_at = NULL
+    RETURNING user_id
+)
+UPDATE dataset_permission_group_members dgm
+SET deleted_at = COALESCE(dgm.deleted_at, now())
+WHERE dgm.group_id = sqlc.arg(dataset_group_id)
+  AND dgm.deleted_at IS NULL
+  AND NOT EXISTS (
+      SELECT 1
+      FROM active_members
+      WHERE active_members.user_id = dgm.user_id
+  );
+
 -- name: ListDatasetPermissionGrants :many
 SELECT
     g.id,
@@ -190,6 +245,20 @@ WHERE tenant_id = sqlc.arg(tenant_id)
       (sqlc.narg(subject_user_id)::bigint IS NOT NULL AND subject_user_id = sqlc.narg(subject_user_id)::bigint)
       OR (sqlc.narg(subject_group_id)::bigint IS NOT NULL AND subject_group_id = sqlc.narg(subject_group_id)::bigint)
   )
+  AND revoked_at IS NULL;
+
+-- name: RevokeDatasetPermissionGrantForGroupAction :exec
+UPDATE dataset_permission_grants
+SET revoked_at = COALESCE(revoked_at, now())
+WHERE tenant_id = sqlc.arg(tenant_id)
+  AND resource_type = sqlc.arg(resource_type)
+  AND (
+      (sqlc.narg(resource_public_id)::uuid IS NULL AND resource_public_id IS NULL)
+      OR resource_public_id = sqlc.narg(resource_public_id)::uuid
+  )
+  AND subject_type = 'group'
+  AND subject_group_id = sqlc.arg(subject_group_id)
+  AND action = sqlc.arg(action)
   AND revoked_at IS NULL;
 
 -- name: CreateDatasetPermissionGrant :one

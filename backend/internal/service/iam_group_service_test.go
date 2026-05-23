@@ -174,6 +174,46 @@ func TestNormalizeIAMGroupDriveBindingInput(t *testing.T) {
 	}
 }
 
+func TestNormalizeIAMGroupDataAccessBindingInput(t *testing.T) {
+	got, err := normalizeIAMGroupDataAccessBindingInput(IAMGroupDataAccessBindingInput{
+		ScopeType:        " Dataset ",
+		ResourcePublicID: " 019e54e2-752a-7d0c-bdea-3421fd550577 ",
+		RoleCode:         " Can_Query ",
+	})
+	if err != nil {
+		t.Fatalf("normalizeIAMGroupDataAccessBindingInput() error = %v", err)
+	}
+	if got.ScopeType != IAMGroupScopeDataset || got.RoleCode != DataActionQuery || got.ResourcePublicID != "019e54e2-752a-7d0c-bdea-3421fd550577" {
+		t.Fatalf("normalized data access binding = %#v", got)
+	}
+
+	got, err = normalizeIAMGroupDataAccessBindingInput(IAMGroupDataAccessBindingInput{
+		ScopeType: IAMGroupScopeDataPipeline,
+		RoleCode:  "can_manage",
+	})
+	if !errors.Is(err, ErrIAMGroupDataResource) {
+		t.Fatalf("normalizeIAMGroupDataAccessBindingInput() error = %v, want %v", err, ErrIAMGroupDataResource)
+	}
+	got, err = normalizeIAMGroupDataAccessBindingInput(IAMGroupDataAccessBindingInput{
+		ScopeType:        IAMGroupScopeDataPipeline,
+		ResourcePublicID: "019e54e2-752a-7d0c-bdea-3421fd550577",
+		RoleCode:         "can_manage",
+	})
+	if err != nil {
+		t.Fatalf("normalizeIAMGroupDataAccessBindingInput() can_manage error = %v", err)
+	}
+	if got.RoleCode != DataActionManagePermissions {
+		t.Fatalf("pipeline can_manage alias normalized to %q, want %q", got.RoleCode, DataActionManagePermissions)
+	}
+
+	if _, err := normalizeIAMGroupDataAccessBindingInput(IAMGroupDataAccessBindingInput{ScopeType: IAMGroupScopeDataset, ResourcePublicID: "x", RoleCode: DataActionRun}); !errors.Is(err, ErrIAMGroupBindingRole) {
+		t.Fatalf("normalizeIAMGroupDataAccessBindingInput() error = %v, want %v", err, ErrIAMGroupBindingRole)
+	}
+	if _, err := normalizeIAMGroupDataAccessBindingInput(IAMGroupDataAccessBindingInput{ScopeType: IAMGroupScopeDataScope, ResourcePublicID: "x", RoleCode: DataActionView}); !errors.Is(err, ErrIAMGroupDataResource) {
+		t.Fatalf("normalizeIAMGroupDataAccessBindingInput() error = %v, want %v", err, ErrIAMGroupDataResource)
+	}
+}
+
 func TestIAMGroupDriveBindingTuple(t *testing.T) {
 	group := IAMGroup{PublicID: "group-public-id"}
 	binding := IAMGroupDriveBinding{

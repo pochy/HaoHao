@@ -104,6 +104,37 @@ type IAMGroupDriveBindingOutput struct {
 	Body IAMGroupDriveBindingBody
 }
 
+type IAMGroupDataAccessBindingBody struct {
+	PublicID                       string     `json:"publicId" format:"uuid"`
+	ScopeType                      string     `json:"scopeType" enum:"data_scope,dataset,work_table,data_pipeline"`
+	ScopeTenantID                  int64      `json:"scopeTenantId"`
+	ScopeTenantSlug                string     `json:"scopeTenantSlug,omitempty"`
+	ScopeTenantDisplayName         string     `json:"scopeTenantDisplayName,omitempty"`
+	ResourcePublicID               string     `json:"resourcePublicId,omitempty" format:"uuid"`
+	ResourceName                   string     `json:"resourceName,omitempty"`
+	DatasetPermissionGroupPublicID string     `json:"datasetPermissionGroupPublicId,omitempty" format:"uuid"`
+	DatasetPermissionGroupName     string     `json:"datasetPermissionGroupName,omitempty"`
+	RoleCode                       string     `json:"roleCode" enum:"can_view,can_query,can_export,can_run,can_manage_permissions,can_create_dataset,can_create_work_table,can_create_pipeline"`
+	Status                         string     `json:"status" enum:"pending_sync,active,revoked"`
+	SyncError                      string     `json:"syncError,omitempty"`
+	SyncedAt                       *time.Time `json:"syncedAt,omitempty" format:"date-time"`
+	CreatedByUserID                *int64     `json:"createdByUserId,omitempty"`
+	RevokedByUserID                *int64     `json:"revokedByUserId,omitempty"`
+	RevokedAt                      *time.Time `json:"revokedAt,omitempty" format:"date-time"`
+	CreatedAt                      time.Time  `json:"createdAt" format:"date-time"`
+	UpdatedAt                      time.Time  `json:"updatedAt" format:"date-time"`
+}
+
+type IAMGroupDataAccessBindingListOutput struct {
+	Body struct {
+		Items []IAMGroupDataAccessBindingBody `json:"items"`
+	}
+}
+
+type IAMGroupDataAccessBindingOutput struct {
+	Body IAMGroupDataAccessBindingBody
+}
+
 type IAMGroupNoContentOutput struct{}
 
 type IAMGroupCreateBody struct {
@@ -147,6 +178,17 @@ type IAMGroupDriveBindingCreateBody struct {
 type PlatformIAMGroupDriveBindingCreateBody struct {
 	TenantSlug string `json:"tenantSlug"`
 	IAMGroupDriveBindingCreateBody
+}
+
+type IAMGroupDataAccessBindingCreateBody struct {
+	ScopeType        string `json:"scopeType" enum:"data_scope,dataset,work_table,data_pipeline"`
+	ResourcePublicID string `json:"resourcePublicId,omitempty" format:"uuid"`
+	RoleCode         string `json:"roleCode" enum:"can_view,can_query,can_export,can_run,can_manage,can_manage_permissions,can_create_dataset,can_create_work_table,can_create_pipeline"`
+}
+
+type PlatformIAMGroupDataAccessBindingCreateBody struct {
+	TenantSlug string `json:"tenantSlug"`
+	IAMGroupDataAccessBindingCreateBody
 }
 
 type ListPlatformIAMGroupsInput struct {
@@ -214,6 +256,20 @@ type CreatePlatformIAMGroupDriveBindingInput struct {
 }
 
 type DeletePlatformIAMGroupDriveBindingInput struct {
+	SessionCookie   http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken       string      `header:"X-CSRF-Token" required:"true"`
+	GroupPublicID   string      `path:"groupPublicId" format:"uuid"`
+	BindingPublicID string      `path:"bindingPublicId" format:"uuid"`
+}
+
+type CreatePlatformIAMGroupDataAccessBindingInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+	Body          PlatformIAMGroupDataAccessBindingCreateBody
+}
+
+type DeletePlatformIAMGroupDataAccessBindingInput struct {
 	SessionCookie   http.Cookie `cookie:"SESSION_ID"`
 	CSRFToken       string      `header:"X-CSRF-Token" required:"true"`
 	GroupPublicID   string      `path:"groupPublicId" format:"uuid"`
@@ -295,6 +351,22 @@ type CreateTenantIAMGroupDriveBindingInput struct {
 }
 
 type DeleteTenantIAMGroupDriveBindingInput struct {
+	SessionCookie   http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken       string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug      string      `path:"tenantSlug"`
+	GroupPublicID   string      `path:"groupPublicId" format:"uuid"`
+	BindingPublicID string      `path:"bindingPublicId" format:"uuid"`
+}
+
+type CreateTenantIAMGroupDataAccessBindingInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug    string      `path:"tenantSlug"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+	Body          IAMGroupDataAccessBindingCreateBody
+}
+
+type DeleteTenantIAMGroupDataAccessBindingInput struct {
 	SessionCookie   http.Cookie `cookie:"SESSION_ID"`
 	CSRFToken       string      `header:"X-CSRF-Token" required:"true"`
 	TenantSlug      string      `path:"tenantSlug"`
@@ -522,6 +594,7 @@ func registerPlatformIAMGroupBindingRoutes(api huma.API, deps Dependencies) {
 	})
 
 	registerPlatformIAMGroupDriveBindingRoutes(api, deps)
+	registerPlatformIAMGroupDataAccessBindingRoutes(api, deps)
 }
 
 func registerPlatformIAMGroupDriveBindingRoutes(api huma.API, deps Dependencies) {
@@ -569,6 +642,58 @@ func registerPlatformIAMGroupDriveBindingRoutes(api huma.API, deps Dependencies)
 			return nil, err
 		}
 		if _, err := deps.IAMGroupService.RevokeDriveBinding(ctx, current.User.ID, input.GroupPublicID, input.BindingPublicID, sessionAuditContext(ctx, current, nil)); err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupNoContentOutput{}, nil
+	})
+}
+
+func registerPlatformIAMGroupDataAccessBindingRoutes(api huma.API, deps Dependencies) {
+	huma.Register(api, huma.Operation{OperationID: "listPlatformIAMGroupDataAccessBindings", Method: http.MethodGet, Path: "/api/v1/admin/iam/groups/{groupPublicId}/data-access-bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *PlatformIAMGroupInput) (*IAMGroupDataAccessBindingListOutput, error) {
+		if _, err := requirePlatformIAMGroupAdmin(ctx, deps, input.SessionCookie.Value, ""); err != nil {
+			return nil, err
+		}
+		group, bindings, err := deps.IAMGroupService.ListDataAccessBindings(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if group.ScopeType != service.IAMGroupScopePlatform {
+			return nil, huma.Error404NotFound("iam group not found")
+		}
+		out := &IAMGroupDataAccessBindingListOutput{}
+		out.Body.Items = iamGroupDataAccessBindingBodies(bindings)
+		return out, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "createPlatformIAMGroupDataAccessBinding", Method: http.MethodPost, Path: "/api/v1/admin/iam/groups/{groupPublicId}/data-access-bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *CreatePlatformIAMGroupDataAccessBindingInput) (*IAMGroupDataAccessBindingOutput, error) {
+		current, err := requirePlatformIAMGroupAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
+		if err != nil {
+			return nil, err
+		}
+		tenant, err := tenantForIAMBinding(ctx, deps, input.Body.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		binding, err := deps.IAMGroupService.CreateDataAccessBinding(ctx, current.User.ID, input.GroupPublicID, tenant.ID, iamGroupDataAccessBindingInput(input.Body.IAMGroupDataAccessBindingCreateBody), sessionAuditContext(ctx, current, &tenant.ID))
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupDataAccessBindingOutput{Body: toIAMGroupDataAccessBindingBody(binding)}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "deletePlatformIAMGroupDataAccessBinding", Method: http.MethodDelete, Path: "/api/v1/admin/iam/groups/{groupPublicId}/data-access-bindings/{bindingPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DeletePlatformIAMGroupDataAccessBindingInput) (*IAMGroupNoContentOutput, error) {
+		current, err := requirePlatformIAMGroupAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
+		if err != nil {
+			return nil, err
+		}
+		group, _, _, err := deps.IAMGroupService.GetGroup(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if group.ScopeType != service.IAMGroupScopePlatform {
+			return nil, huma.Error404NotFound("iam group not found")
+		}
+		if _, err := deps.IAMGroupService.RevokeDataAccessBinding(ctx, current.User.ID, input.GroupPublicID, input.BindingPublicID, sessionAuditContext(ctx, current, nil)); err != nil {
 			return nil, toIAMGroupHTTPError(ctx, deps, err)
 		}
 		return &IAMGroupNoContentOutput{}, nil
@@ -811,6 +936,7 @@ func registerTenantIAMGroupBindingRoutes(api huma.API, deps Dependencies) {
 	})
 
 	registerTenantIAMGroupDriveBindingRoutes(api, deps)
+	registerTenantIAMGroupDataAccessBindingRoutes(api, deps)
 }
 
 func registerTenantIAMGroupDriveBindingRoutes(api huma.API, deps Dependencies) {
@@ -863,6 +989,62 @@ func registerTenantIAMGroupDriveBindingRoutes(api huma.API, deps Dependencies) {
 			return nil, huma.Error404NotFound("iam group drive binding not found")
 		}
 		if _, err := deps.IAMGroupService.RevokeDriveBinding(ctx, current.User.ID, input.GroupPublicID, input.BindingPublicID, sessionAuditContext(ctx, current, &tenant.ID)); err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupNoContentOutput{}, nil
+	})
+}
+
+func registerTenantIAMGroupDataAccessBindingRoutes(api huma.API, deps Dependencies) {
+	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroupDataAccessBindings", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupInput) (*IAMGroupDataAccessBindingListOutput, error) {
+		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		group, bindings, err := deps.IAMGroupService.ListDataAccessBindings(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if !iamGroupBelongsToTenant(group, tenant.ID) {
+			return nil, huma.Error404NotFound("iam group not found")
+		}
+		out := &IAMGroupDataAccessBindingListOutput{}
+		out.Body.Items = iamGroupDataAccessBindingBodies(filterIAMGroupDataAccessBindingsForTenant(bindings, tenant.ID))
+		return out, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "createTenantIAMGroupDataAccessBinding", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *CreateTenantIAMGroupDataAccessBindingInput) (*IAMGroupDataAccessBindingOutput, error) {
+		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		group, _, _, err := deps.IAMGroupService.GetGroup(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if !iamGroupBelongsToTenant(group, tenant.ID) {
+			return nil, huma.Error404NotFound("iam group not found")
+		}
+		binding, err := deps.IAMGroupService.CreateDataAccessBinding(ctx, current.User.ID, input.GroupPublicID, tenant.ID, iamGroupDataAccessBindingInput(input.Body), sessionAuditContext(ctx, current, &tenant.ID))
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupDataAccessBindingOutput{Body: toIAMGroupDataAccessBindingBody(binding)}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "deleteTenantIAMGroupDataAccessBinding", Method: http.MethodDelete, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings/{bindingPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DeleteTenantIAMGroupDataAccessBindingInput) (*IAMGroupNoContentOutput, error) {
+		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		group, bindings, err := deps.IAMGroupService.ListDataAccessBindings(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if !iamGroupBelongsToTenant(group, tenant.ID) || !iamGroupDataAccessBindingBelongsToTenant(bindings, input.BindingPublicID, tenant.ID) {
+			return nil, huma.Error404NotFound("iam group binding not found")
+		}
+		if _, err := deps.IAMGroupService.RevokeDataAccessBinding(ctx, current.User.ID, input.GroupPublicID, input.BindingPublicID, sessionAuditContext(ctx, current, &tenant.ID)); err != nil {
 			return nil, toIAMGroupHTTPError(ctx, deps, err)
 		}
 		return &IAMGroupNoContentOutput{}, nil
@@ -1080,10 +1262,26 @@ func iamGroupDriveBindingInput(body IAMGroupDriveBindingCreateBody) service.IAMG
 	}
 }
 
+func iamGroupDataAccessBindingInput(body IAMGroupDataAccessBindingCreateBody) service.IAMGroupDataAccessBindingInput {
+	return service.IAMGroupDataAccessBindingInput{
+		ScopeType:        body.ScopeType,
+		ResourcePublicID: body.ResourcePublicID,
+		RoleCode:         body.RoleCode,
+	}
+}
+
 func iamGroupDriveBindingBodies(items []service.IAMGroupDriveBinding) []IAMGroupDriveBindingBody {
 	out := make([]IAMGroupDriveBindingBody, 0, len(items))
 	for _, item := range items {
 		out = append(out, toIAMGroupDriveBindingBody(item))
+	}
+	return out
+}
+
+func iamGroupDataAccessBindingBodies(items []service.IAMGroupDataAccessBinding) []IAMGroupDataAccessBindingBody {
+	out := make([]IAMGroupDataAccessBindingBody, 0, len(items))
+	for _, item := range items {
+		out = append(out, toIAMGroupDataAccessBindingBody(item))
 	}
 	return out
 }
@@ -1106,6 +1304,29 @@ func toIAMGroupDriveBindingBody(item service.IAMGroupDriveBinding) IAMGroupDrive
 		RevokedAt:              item.RevokedAt,
 		CreatedAt:              item.CreatedAt.Time,
 		UpdatedAt:              item.UpdatedAt.Time,
+	}
+}
+
+func toIAMGroupDataAccessBindingBody(item service.IAMGroupDataAccessBinding) IAMGroupDataAccessBindingBody {
+	return IAMGroupDataAccessBindingBody{
+		PublicID:                       item.PublicID,
+		ScopeType:                      item.ScopeType,
+		ScopeTenantID:                  item.ScopeTenantID,
+		ScopeTenantSlug:                item.ScopeTenantSlug,
+		ScopeTenantDisplayName:         item.ScopeTenantDisplayName,
+		ResourcePublicID:               item.ScopeResourcePublicID,
+		ResourceName:                   item.ScopeResourceName,
+		DatasetPermissionGroupPublicID: item.DatasetPermissionGroupPublicID,
+		DatasetPermissionGroupName:     item.DatasetPermissionGroupName,
+		RoleCode:                       item.RoleCode,
+		Status:                         item.Status,
+		SyncError:                      item.SyncError,
+		SyncedAt:                       item.SyncedAt,
+		CreatedByUserID:                item.CreatedByUserID,
+		RevokedByUserID:                item.RevokedByUserID,
+		RevokedAt:                      item.RevokedAt,
+		CreatedAt:                      item.CreatedAt.Time,
+		UpdatedAt:                      item.UpdatedAt.Time,
 	}
 }
 
@@ -1138,7 +1359,26 @@ func filterIAMGroupDriveBindingsForTenant(items []service.IAMGroupDriveBinding, 
 	return out
 }
 
+func filterIAMGroupDataAccessBindingsForTenant(items []service.IAMGroupDataAccessBinding, tenantID int64) []service.IAMGroupDataAccessBinding {
+	out := make([]service.IAMGroupDataAccessBinding, 0, len(items))
+	for _, item := range items {
+		if item.ScopeTenantID == tenantID {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
 func iamGroupDriveBindingBelongsToTenant(items []service.IAMGroupDriveBinding, bindingPublicID string, tenantID int64) bool {
+	for _, item := range items {
+		if item.PublicID == bindingPublicID && item.ScopeTenantID == tenantID {
+			return true
+		}
+	}
+	return false
+}
+
+func iamGroupDataAccessBindingBelongsToTenant(items []service.IAMGroupDataAccessBinding, bindingPublicID string, tenantID int64) bool {
 	for _, item := range items {
 		if item.PublicID == bindingPublicID && item.ScopeTenantID == tenantID {
 			return true
@@ -1175,6 +1415,8 @@ func toIAMGroupHTTPError(ctx context.Context, deps Dependencies, err error) erro
 		return huma.Error403Forbidden("iam group binding scope is not allowed")
 	case errors.Is(err, service.ErrIAMGroupDriveResource):
 		return huma.Error404NotFound("drive resource not found")
+	case errors.Is(err, service.ErrIAMGroupDataResource):
+		return huma.Error404NotFound("data access resource not found")
 	case errors.Is(err, service.ErrIAMGroupBindingSync):
 		return huma.Error503ServiceUnavailable("iam group binding sync failed")
 	default:

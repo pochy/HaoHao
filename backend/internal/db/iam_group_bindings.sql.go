@@ -32,7 +32,7 @@ ON CONFLICT (group_id, scope_tenant_id, role_code) WHERE status = 'active' DO UP
 SET
     expires_at = EXCLUDED.expires_at,
     updated_at = now()
-RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, dataset_permission_group_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 `
 
 type CreateIAMGroupBindingParams struct {
@@ -59,6 +59,155 @@ func (q *Queries) CreateIAMGroupBinding(ctx context.Context, arg CreateIAMGroupB
 		&i.ScopeType,
 		&i.ScopeTenantID,
 		&i.ScopeResourceID,
+		&i.DatasetPermissionGroupID,
+		&i.RoleCode,
+		&i.Status,
+		&i.ExpiresAt,
+		&i.SyncError,
+		&i.SyncedAt,
+		&i.CreatedByUserID,
+		&i.RevokedByUserID,
+		&i.RevokedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createIAMGroupDataResourceBinding = `-- name: CreateIAMGroupDataResourceBinding :one
+INSERT INTO iam_group_bindings (
+    group_id,
+    scope_type,
+    scope_tenant_id,
+    scope_resource_id,
+    dataset_permission_group_id,
+    role_code,
+    status,
+    created_by_user_id
+) VALUES (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    'pending_sync',
+    $7
+)
+ON CONFLICT (group_id, scope_type, scope_tenant_id, scope_resource_id, role_code)
+    WHERE status IN ('pending_sync', 'active') AND scope_type IN ('dataset', 'work_table', 'data_pipeline')
+DO UPDATE
+SET
+    dataset_permission_group_id = EXCLUDED.dataset_permission_group_id,
+    status = 'pending_sync',
+    sync_error = '',
+    synced_at = NULL,
+    revoked_by_user_id = NULL,
+    revoked_at = NULL,
+    updated_at = now()
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, dataset_permission_group_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+`
+
+type CreateIAMGroupDataResourceBindingParams struct {
+	GroupID                  int64       `json:"group_id"`
+	ScopeType                string      `json:"scope_type"`
+	ScopeTenantID            int64       `json:"scope_tenant_id"`
+	ScopeResourceID          pgtype.Int8 `json:"scope_resource_id"`
+	DatasetPermissionGroupID pgtype.Int8 `json:"dataset_permission_group_id"`
+	RoleCode                 string      `json:"role_code"`
+	CreatedByUserID          pgtype.Int8 `json:"created_by_user_id"`
+}
+
+func (q *Queries) CreateIAMGroupDataResourceBinding(ctx context.Context, arg CreateIAMGroupDataResourceBindingParams) (IamGroupBinding, error) {
+	row := q.db.QueryRow(ctx, createIAMGroupDataResourceBinding,
+		arg.GroupID,
+		arg.ScopeType,
+		arg.ScopeTenantID,
+		arg.ScopeResourceID,
+		arg.DatasetPermissionGroupID,
+		arg.RoleCode,
+		arg.CreatedByUserID,
+	)
+	var i IamGroupBinding
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.GroupID,
+		&i.ScopeType,
+		&i.ScopeTenantID,
+		&i.ScopeResourceID,
+		&i.DatasetPermissionGroupID,
+		&i.RoleCode,
+		&i.Status,
+		&i.ExpiresAt,
+		&i.SyncError,
+		&i.SyncedAt,
+		&i.CreatedByUserID,
+		&i.RevokedByUserID,
+		&i.RevokedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createIAMGroupDataScopeBinding = `-- name: CreateIAMGroupDataScopeBinding :one
+INSERT INTO iam_group_bindings (
+    group_id,
+    scope_type,
+    scope_tenant_id,
+    dataset_permission_group_id,
+    role_code,
+    status,
+    created_by_user_id
+) VALUES (
+    $1,
+    'data_scope',
+    $2,
+    $3,
+    $4,
+    'pending_sync',
+    $5
+)
+ON CONFLICT (group_id, scope_type, scope_tenant_id, role_code)
+    WHERE status IN ('pending_sync', 'active') AND scope_type = 'data_scope'
+DO UPDATE
+SET
+    dataset_permission_group_id = EXCLUDED.dataset_permission_group_id,
+    status = 'pending_sync',
+    sync_error = '',
+    synced_at = NULL,
+    revoked_by_user_id = NULL,
+    revoked_at = NULL,
+    updated_at = now()
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, dataset_permission_group_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+`
+
+type CreateIAMGroupDataScopeBindingParams struct {
+	GroupID                  int64       `json:"group_id"`
+	ScopeTenantID            int64       `json:"scope_tenant_id"`
+	DatasetPermissionGroupID pgtype.Int8 `json:"dataset_permission_group_id"`
+	RoleCode                 string      `json:"role_code"`
+	CreatedByUserID          pgtype.Int8 `json:"created_by_user_id"`
+}
+
+func (q *Queries) CreateIAMGroupDataScopeBinding(ctx context.Context, arg CreateIAMGroupDataScopeBindingParams) (IamGroupBinding, error) {
+	row := q.db.QueryRow(ctx, createIAMGroupDataScopeBinding,
+		arg.GroupID,
+		arg.ScopeTenantID,
+		arg.DatasetPermissionGroupID,
+		arg.RoleCode,
+		arg.CreatedByUserID,
+	)
+	var i IamGroupBinding
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.GroupID,
+		&i.ScopeType,
+		&i.ScopeTenantID,
+		&i.ScopeResourceID,
+		&i.DatasetPermissionGroupID,
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
@@ -101,7 +250,7 @@ SET
     revoked_by_user_id = NULL,
     revoked_at = NULL,
     updated_at = now()
-RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, dataset_permission_group_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 `
 
 type CreateIAMGroupDriveBindingParams struct {
@@ -130,6 +279,7 @@ func (q *Queries) CreateIAMGroupDriveBinding(ctx context.Context, arg CreateIAMG
 		&i.ScopeType,
 		&i.ScopeTenantID,
 		&i.ScopeResourceID,
+		&i.DatasetPermissionGroupID,
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
@@ -145,7 +295,7 @@ func (q *Queries) CreateIAMGroupDriveBinding(ctx context.Context, arg CreateIAMG
 }
 
 const getIAMGroupBindingByPublicID = `-- name: GetIAMGroupBindingByPublicID :one
-SELECT id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+SELECT id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, dataset_permission_group_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 FROM iam_group_bindings
 WHERE public_id = $1
 `
@@ -160,9 +310,111 @@ func (q *Queries) GetIAMGroupBindingByPublicID(ctx context.Context, publicID uui
 		&i.ScopeType,
 		&i.ScopeTenantID,
 		&i.ScopeResourceID,
+		&i.DatasetPermissionGroupID,
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
+		&i.SyncError,
+		&i.SyncedAt,
+		&i.CreatedByUserID,
+		&i.RevokedByUserID,
+		&i.RevokedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getIAMGroupDataAccessBindingByPublicIDForGroup = `-- name: GetIAMGroupDataAccessBindingByPublicIDForGroup :one
+SELECT
+    b.id,
+    b.public_id,
+    b.group_id,
+    b.scope_type,
+    b.scope_tenant_id,
+    t.slug AS scope_tenant_slug,
+    t.display_name AS scope_tenant_display_name,
+    b.scope_resource_id,
+    CASE
+        WHEN b.scope_type = 'data_scope' THEN NULL::uuid
+        ELSE COALESCE(d.public_id, wt.public_id, dp.public_id)::uuid
+    END AS scope_resource_public_id,
+    CASE
+        WHEN b.scope_type = 'data_scope' THEN 'Tenant data scope'
+        ELSE COALESCE(d.name, wt.display_name, dp.name, '')
+    END AS scope_resource_name,
+    b.dataset_permission_group_id,
+    pg.public_id AS dataset_permission_group_public_id,
+    pg.name AS dataset_permission_group_name,
+    b.role_code,
+    b.status,
+    b.sync_error,
+    b.synced_at,
+    b.created_by_user_id,
+    b.revoked_by_user_id,
+    b.revoked_at,
+    b.created_at,
+    b.updated_at
+FROM iam_group_bindings b
+JOIN tenants t ON t.id = b.scope_tenant_id
+LEFT JOIN datasets d ON b.scope_type = 'dataset' AND d.id = b.scope_resource_id AND d.tenant_id = b.scope_tenant_id
+LEFT JOIN dataset_work_tables wt ON b.scope_type = 'work_table' AND wt.id = b.scope_resource_id AND wt.tenant_id = b.scope_tenant_id
+LEFT JOIN data_pipelines dp ON b.scope_type = 'data_pipeline' AND dp.id = b.scope_resource_id AND dp.tenant_id = b.scope_tenant_id
+LEFT JOIN dataset_permission_groups pg ON pg.id = b.dataset_permission_group_id
+WHERE b.public_id = $1
+  AND b.group_id = $2
+  AND b.scope_type IN ('data_scope', 'dataset', 'work_table', 'data_pipeline')
+`
+
+type GetIAMGroupDataAccessBindingByPublicIDForGroupParams struct {
+	PublicID uuid.UUID `json:"public_id"`
+	GroupID  int64     `json:"group_id"`
+}
+
+type GetIAMGroupDataAccessBindingByPublicIDForGroupRow struct {
+	ID                             int64              `json:"id"`
+	PublicID                       uuid.UUID          `json:"public_id"`
+	GroupID                        int64              `json:"group_id"`
+	ScopeType                      string             `json:"scope_type"`
+	ScopeTenantID                  int64              `json:"scope_tenant_id"`
+	ScopeTenantSlug                string             `json:"scope_tenant_slug"`
+	ScopeTenantDisplayName         string             `json:"scope_tenant_display_name"`
+	ScopeResourceID                pgtype.Int8        `json:"scope_resource_id"`
+	ScopeResourcePublicID          uuid.UUID          `json:"scope_resource_public_id"`
+	ScopeResourceName              interface{}        `json:"scope_resource_name"`
+	DatasetPermissionGroupID       pgtype.Int8        `json:"dataset_permission_group_id"`
+	DatasetPermissionGroupPublicID pgtype.UUID        `json:"dataset_permission_group_public_id"`
+	DatasetPermissionGroupName     pgtype.Text        `json:"dataset_permission_group_name"`
+	RoleCode                       string             `json:"role_code"`
+	Status                         string             `json:"status"`
+	SyncError                      string             `json:"sync_error"`
+	SyncedAt                       pgtype.Timestamptz `json:"synced_at"`
+	CreatedByUserID                pgtype.Int8        `json:"created_by_user_id"`
+	RevokedByUserID                pgtype.Int8        `json:"revoked_by_user_id"`
+	RevokedAt                      pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt                      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt                      pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) GetIAMGroupDataAccessBindingByPublicIDForGroup(ctx context.Context, arg GetIAMGroupDataAccessBindingByPublicIDForGroupParams) (GetIAMGroupDataAccessBindingByPublicIDForGroupRow, error) {
+	row := q.db.QueryRow(ctx, getIAMGroupDataAccessBindingByPublicIDForGroup, arg.PublicID, arg.GroupID)
+	var i GetIAMGroupDataAccessBindingByPublicIDForGroupRow
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.GroupID,
+		&i.ScopeType,
+		&i.ScopeTenantID,
+		&i.ScopeTenantSlug,
+		&i.ScopeTenantDisplayName,
+		&i.ScopeResourceID,
+		&i.ScopeResourcePublicID,
+		&i.ScopeResourceName,
+		&i.DatasetPermissionGroupID,
+		&i.DatasetPermissionGroupPublicID,
+		&i.DatasetPermissionGroupName,
+		&i.RoleCode,
+		&i.Status,
 		&i.SyncError,
 		&i.SyncedAt,
 		&i.CreatedByUserID,
@@ -260,7 +512,7 @@ func (q *Queries) GetIAMGroupDriveBindingByPublicIDForGroup(ctx context.Context,
 }
 
 const listActiveIAMGroupBindingsForGroupTenant = `-- name: ListActiveIAMGroupBindingsForGroupTenant :many
-SELECT id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+SELECT id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, dataset_permission_group_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 FROM iam_group_bindings
 WHERE group_id = $1
   AND scope_type = 'tenant'
@@ -290,6 +542,54 @@ func (q *Queries) ListActiveIAMGroupBindingsForGroupTenant(ctx context.Context, 
 			&i.ScopeType,
 			&i.ScopeTenantID,
 			&i.ScopeResourceID,
+			&i.DatasetPermissionGroupID,
+			&i.RoleCode,
+			&i.Status,
+			&i.ExpiresAt,
+			&i.SyncError,
+			&i.SyncedAt,
+			&i.CreatedByUserID,
+			&i.RevokedByUserID,
+			&i.RevokedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActiveIAMGroupDataAccessBindingsForGroup = `-- name: ListActiveIAMGroupDataAccessBindingsForGroup :many
+SELECT id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, dataset_permission_group_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+FROM iam_group_bindings
+WHERE group_id = $1
+  AND scope_type IN ('data_scope', 'dataset', 'work_table', 'data_pipeline')
+  AND status = 'active'
+ORDER BY scope_type ASC, scope_resource_id ASC NULLS FIRST, role_code ASC, id ASC
+`
+
+func (q *Queries) ListActiveIAMGroupDataAccessBindingsForGroup(ctx context.Context, groupID int64) ([]IamGroupBinding, error) {
+	rows, err := q.db.Query(ctx, listActiveIAMGroupDataAccessBindingsForGroup, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []IamGroupBinding
+	for rows.Next() {
+		var i IamGroupBinding
+		if err := rows.Scan(
+			&i.ID,
+			&i.PublicID,
+			&i.GroupID,
+			&i.ScopeType,
+			&i.ScopeTenantID,
+			&i.ScopeResourceID,
+			&i.DatasetPermissionGroupID,
 			&i.RoleCode,
 			&i.Status,
 			&i.ExpiresAt,
@@ -312,7 +612,7 @@ func (q *Queries) ListActiveIAMGroupBindingsForGroupTenant(ctx context.Context, 
 }
 
 const listActiveIAMGroupDriveBindingsForGroup = `-- name: ListActiveIAMGroupDriveBindingsForGroup :many
-SELECT id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+SELECT id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, dataset_permission_group_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 FROM iam_group_bindings
 WHERE group_id = $1
   AND scope_type IN ('drive_workspace', 'drive_folder', 'drive_file')
@@ -336,6 +636,7 @@ func (q *Queries) ListActiveIAMGroupDriveBindingsForGroup(ctx context.Context, g
 			&i.ScopeType,
 			&i.ScopeTenantID,
 			&i.ScopeResourceID,
+			&i.DatasetPermissionGroupID,
 			&i.RoleCode,
 			&i.Status,
 			&i.ExpiresAt,
@@ -464,6 +765,115 @@ func (q *Queries) ListIAMGroupBindingsForGroup(ctx context.Context, groupID int6
 			&i.RoleCode,
 			&i.Status,
 			&i.ExpiresAt,
+			&i.CreatedByUserID,
+			&i.RevokedByUserID,
+			&i.RevokedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listIAMGroupDataAccessBindingsForGroup = `-- name: ListIAMGroupDataAccessBindingsForGroup :many
+SELECT
+    b.id,
+    b.public_id,
+    b.group_id,
+    b.scope_type,
+    b.scope_tenant_id,
+    t.slug AS scope_tenant_slug,
+    t.display_name AS scope_tenant_display_name,
+    b.scope_resource_id,
+    CASE
+        WHEN b.scope_type = 'data_scope' THEN NULL::uuid
+        ELSE COALESCE(d.public_id, wt.public_id, dp.public_id)::uuid
+    END AS scope_resource_public_id,
+    CASE
+        WHEN b.scope_type = 'data_scope' THEN 'Tenant data scope'
+        ELSE COALESCE(d.name, wt.display_name, dp.name, '')
+    END AS scope_resource_name,
+    b.dataset_permission_group_id,
+    pg.public_id AS dataset_permission_group_public_id,
+    pg.name AS dataset_permission_group_name,
+    b.role_code,
+    b.status,
+    b.sync_error,
+    b.synced_at,
+    b.created_by_user_id,
+    b.revoked_by_user_id,
+    b.revoked_at,
+    b.created_at,
+    b.updated_at
+FROM iam_group_bindings b
+JOIN tenants t ON t.id = b.scope_tenant_id
+LEFT JOIN datasets d ON b.scope_type = 'dataset' AND d.id = b.scope_resource_id AND d.tenant_id = b.scope_tenant_id
+LEFT JOIN dataset_work_tables wt ON b.scope_type = 'work_table' AND wt.id = b.scope_resource_id AND wt.tenant_id = b.scope_tenant_id
+LEFT JOIN data_pipelines dp ON b.scope_type = 'data_pipeline' AND dp.id = b.scope_resource_id AND dp.tenant_id = b.scope_tenant_id
+LEFT JOIN dataset_permission_groups pg ON pg.id = b.dataset_permission_group_id
+WHERE b.group_id = $1
+  AND b.scope_type IN ('data_scope', 'dataset', 'work_table', 'data_pipeline')
+ORDER BY b.status ASC, t.slug ASC, b.scope_type ASC, scope_resource_name ASC, b.role_code ASC, b.id ASC
+`
+
+type ListIAMGroupDataAccessBindingsForGroupRow struct {
+	ID                             int64              `json:"id"`
+	PublicID                       uuid.UUID          `json:"public_id"`
+	GroupID                        int64              `json:"group_id"`
+	ScopeType                      string             `json:"scope_type"`
+	ScopeTenantID                  int64              `json:"scope_tenant_id"`
+	ScopeTenantSlug                string             `json:"scope_tenant_slug"`
+	ScopeTenantDisplayName         string             `json:"scope_tenant_display_name"`
+	ScopeResourceID                pgtype.Int8        `json:"scope_resource_id"`
+	ScopeResourcePublicID          uuid.UUID          `json:"scope_resource_public_id"`
+	ScopeResourceName              interface{}        `json:"scope_resource_name"`
+	DatasetPermissionGroupID       pgtype.Int8        `json:"dataset_permission_group_id"`
+	DatasetPermissionGroupPublicID pgtype.UUID        `json:"dataset_permission_group_public_id"`
+	DatasetPermissionGroupName     pgtype.Text        `json:"dataset_permission_group_name"`
+	RoleCode                       string             `json:"role_code"`
+	Status                         string             `json:"status"`
+	SyncError                      string             `json:"sync_error"`
+	SyncedAt                       pgtype.Timestamptz `json:"synced_at"`
+	CreatedByUserID                pgtype.Int8        `json:"created_by_user_id"`
+	RevokedByUserID                pgtype.Int8        `json:"revoked_by_user_id"`
+	RevokedAt                      pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt                      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt                      pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ListIAMGroupDataAccessBindingsForGroup(ctx context.Context, groupID int64) ([]ListIAMGroupDataAccessBindingsForGroupRow, error) {
+	rows, err := q.db.Query(ctx, listIAMGroupDataAccessBindingsForGroup, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListIAMGroupDataAccessBindingsForGroupRow
+	for rows.Next() {
+		var i ListIAMGroupDataAccessBindingsForGroupRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.PublicID,
+			&i.GroupID,
+			&i.ScopeType,
+			&i.ScopeTenantID,
+			&i.ScopeTenantSlug,
+			&i.ScopeTenantDisplayName,
+			&i.ScopeResourceID,
+			&i.ScopeResourcePublicID,
+			&i.ScopeResourceName,
+			&i.DatasetPermissionGroupID,
+			&i.DatasetPermissionGroupPublicID,
+			&i.DatasetPermissionGroupName,
+			&i.RoleCode,
+			&i.Status,
+			&i.SyncError,
+			&i.SyncedAt,
 			&i.CreatedByUserID,
 			&i.RevokedByUserID,
 			&i.RevokedAt,
@@ -652,7 +1062,7 @@ SET
     updated_at = now()
 WHERE id = $1
   AND status = 'pending_sync'
-RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, dataset_permission_group_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 `
 
 func (q *Queries) MarkIAMGroupBindingActive(ctx context.Context, id int64) (IamGroupBinding, error) {
@@ -665,6 +1075,7 @@ func (q *Queries) MarkIAMGroupBindingActive(ctx context.Context, id int64) (IamG
 		&i.ScopeType,
 		&i.ScopeTenantID,
 		&i.ScopeResourceID,
+		&i.DatasetPermissionGroupID,
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
@@ -686,7 +1097,7 @@ SET
     updated_at = now()
 WHERE id = $2
   AND status = 'pending_sync'
-RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, dataset_permission_group_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 `
 
 type MarkIAMGroupBindingSyncErrorParams struct {
@@ -704,6 +1115,7 @@ func (q *Queries) MarkIAMGroupBindingSyncError(ctx context.Context, arg MarkIAMG
 		&i.ScopeType,
 		&i.ScopeTenantID,
 		&i.ScopeResourceID,
+		&i.DatasetPermissionGroupID,
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
@@ -715,6 +1127,49 @@ func (q *Queries) MarkIAMGroupBindingSyncError(ctx context.Context, arg MarkIAMG
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
+	return i, err
+}
+
+const resolveIAMGroupDataAccessResource = `-- name: ResolveIAMGroupDataAccessResource :one
+SELECT id, public_id, name
+FROM datasets
+WHERE $1::text = 'dataset'
+  AND datasets.tenant_id = $2
+  AND datasets.public_id = $3
+  AND deleted_at IS NULL
+UNION ALL
+SELECT id, public_id, display_name AS name
+FROM dataset_work_tables
+WHERE $1::text = 'work_table'
+  AND dataset_work_tables.tenant_id = $2
+  AND dataset_work_tables.public_id = $3
+  AND dropped_at IS NULL
+UNION ALL
+SELECT id, public_id, name
+FROM data_pipelines
+WHERE $1::text = 'data_pipeline'
+  AND data_pipelines.tenant_id = $2
+  AND data_pipelines.public_id = $3
+  AND archived_at IS NULL
+LIMIT 1
+`
+
+type ResolveIAMGroupDataAccessResourceParams struct {
+	ScopeType string    `json:"scope_type"`
+	TenantID  int64     `json:"tenant_id"`
+	PublicID  uuid.UUID `json:"public_id"`
+}
+
+type ResolveIAMGroupDataAccessResourceRow struct {
+	ID       int64     `json:"id"`
+	PublicID uuid.UUID `json:"public_id"`
+	Name     string    `json:"name"`
+}
+
+func (q *Queries) ResolveIAMGroupDataAccessResource(ctx context.Context, arg ResolveIAMGroupDataAccessResourceParams) (ResolveIAMGroupDataAccessResourceRow, error) {
+	row := q.db.QueryRow(ctx, resolveIAMGroupDataAccessResource, arg.ScopeType, arg.TenantID, arg.PublicID)
+	var i ResolveIAMGroupDataAccessResourceRow
+	err := row.Scan(&i.ID, &i.PublicID, &i.Name)
 	return i, err
 }
 
@@ -772,7 +1227,7 @@ SET
 WHERE public_id = $2
   AND group_id = $3
   AND status = 'active'
-RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, dataset_permission_group_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 `
 
 type RevokeIAMGroupBindingParams struct {
@@ -791,6 +1246,7 @@ func (q *Queries) RevokeIAMGroupBinding(ctx context.Context, arg RevokeIAMGroupB
 		&i.ScopeType,
 		&i.ScopeTenantID,
 		&i.ScopeResourceID,
+		&i.DatasetPermissionGroupID,
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
@@ -839,6 +1295,48 @@ func (q *Queries) RevokeIAMGroupBindingsForGroupTenantExceptRoles(ctx context.Co
 	return result.RowsAffected(), nil
 }
 
+const revokeIAMGroupDataAccessBindingByID = `-- name: RevokeIAMGroupDataAccessBindingByID :one
+UPDATE iam_group_bindings
+SET
+    status = 'revoked',
+    revoked_by_user_id = $1,
+    revoked_at = now(),
+    updated_at = now()
+WHERE id = $2
+  AND status IN ('pending_sync', 'active')
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, dataset_permission_group_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+`
+
+type RevokeIAMGroupDataAccessBindingByIDParams struct {
+	RevokedByUserID pgtype.Int8 `json:"revoked_by_user_id"`
+	ID              int64       `json:"id"`
+}
+
+func (q *Queries) RevokeIAMGroupDataAccessBindingByID(ctx context.Context, arg RevokeIAMGroupDataAccessBindingByIDParams) (IamGroupBinding, error) {
+	row := q.db.QueryRow(ctx, revokeIAMGroupDataAccessBindingByID, arg.RevokedByUserID, arg.ID)
+	var i IamGroupBinding
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.GroupID,
+		&i.ScopeType,
+		&i.ScopeTenantID,
+		&i.ScopeResourceID,
+		&i.DatasetPermissionGroupID,
+		&i.RoleCode,
+		&i.Status,
+		&i.ExpiresAt,
+		&i.SyncError,
+		&i.SyncedAt,
+		&i.CreatedByUserID,
+		&i.RevokedByUserID,
+		&i.RevokedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const revokeIAMGroupDriveBindingByID = `-- name: RevokeIAMGroupDriveBindingByID :one
 UPDATE iam_group_bindings
 SET
@@ -848,7 +1346,7 @@ SET
     updated_at = now()
 WHERE id = $2
   AND status IN ('pending_sync', 'active')
-RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, dataset_permission_group_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 `
 
 type RevokeIAMGroupDriveBindingByIDParams struct {
@@ -866,6 +1364,7 @@ func (q *Queries) RevokeIAMGroupDriveBindingByID(ctx context.Context, arg Revoke
 		&i.ScopeType,
 		&i.ScopeTenantID,
 		&i.ScopeResourceID,
+		&i.DatasetPermissionGroupID,
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,

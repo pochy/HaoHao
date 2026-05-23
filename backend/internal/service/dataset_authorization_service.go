@@ -248,6 +248,60 @@ func (s *DatasetAuthorizationService) CreateGroup(ctx context.Context, tenantID,
 	return datasetPermissionGroupFromDB(row), nil
 }
 
+func (s *DatasetAuthorizationService) EnsureIAMGroup(ctx context.Context, tenantID, actorUserID, iamGroupID int64, iamGroupPublicID, iamGroupName string) (DatasetPermissionGroup, error) {
+	name := strings.TrimSpace(iamGroupName)
+	if name == "" {
+		name = strings.TrimSpace(iamGroupPublicID)
+	}
+	row, err := s.queries.EnsureIAMDatasetPermissionGroup(ctx, db.EnsureIAMDatasetPermissionGroupParams{
+		TenantID:        tenantID,
+		Name:            "IAM: " + name,
+		Description:     "System-managed Data Access group synced from IAM group " + strings.TrimSpace(iamGroupPublicID) + ".",
+		SystemKey:       textFromString("iam_group:" + strings.TrimSpace(iamGroupPublicID)),
+		CreatedByUserID: pgtype.Int8{Int64: actorUserID, Valid: actorUserID > 0},
+	})
+	if err != nil {
+		return DatasetPermissionGroup{}, fmt.Errorf("ensure iam dataset permission group: %w", err)
+	}
+	existingMembers, err := s.listGroupMembers(ctx, row.ID)
+	if err != nil {
+		return DatasetPermissionGroup{}, err
+	}
+	if err := s.queries.SyncIAMGroupMembersToDatasetPermissionGroup(ctx, db.SyncIAMGroupMembersToDatasetPermissionGroupParams{
+		IamGroupID:     iamGroupID,
+		DatasetGroupID: row.ID,
+		AddedByUserID:  pgtype.Int8{Int64: actorUserID, Valid: actorUserID > 0},
+	}); err != nil {
+		return DatasetPermissionGroup{}, fmt.Errorf("sync iam group members to dataset permission group: %w", err)
+	}
+	members, err := s.listGroupMembers(ctx, row.ID)
+	if err != nil {
+		return DatasetPermissionGroup{}, err
+	}
+	tuples := make([]OpenFGATuple, 0, len(members))
+	for _, member := range members {
+		tuples = append(tuples, OpenFGATuple{User: openFGAUser(member.PublicID), Relation: "member", Object: openFGADataGroup(row.PublicID.String())})
+	}
+	if err := s.writeTuples(ctx, tuples); err != nil {
+		return DatasetPermissionGroup{}, err
+	}
+	current := make(map[string]struct{}, len(members))
+	for _, member := range members {
+		current[member.PublicID] = struct{}{}
+	}
+	deleteTuples := make([]OpenFGATuple, 0)
+	for _, member := range existingMembers {
+		if _, ok := current[member.PublicID]; ok {
+			continue
+		}
+		deleteTuples = append(deleteTuples, OpenFGATuple{User: openFGAUser(member.PublicID), Relation: "member", Object: openFGADataGroup(row.PublicID.String())})
+	}
+	if err := s.deleteTuples(ctx, deleteTuples); err != nil {
+		return DatasetPermissionGroup{}, err
+	}
+	return datasetPermissionGroupFromDB(row), nil
+}
+
 func (s *DatasetAuthorizationService) GetGroup(ctx context.Context, tenantID int64, groupPublicID string) (DatasetPermissionGroup, []DatasetPermissionGroupMember, error) {
 	group, err := s.getGroupRow(ctx, tenantID, groupPublicID)
 	if err != nil {
@@ -404,6 +458,78 @@ func (s *DatasetAuthorizationService) PutPermissionGrants(ctx context.Context, t
 		}
 	}
 	return s.writeTuples(ctx, tuples)
+}
+
+func (s *DatasetAuthorizationService) GrantGroupPermission(ctx context.Context, tenantID, actorUserID, subjectGroupID int64, subjectGroupPublicID, resourceType, resourcePublicID, action string) error {
+	if err := validateDataResourceTarget(resourceType, resourcePublicID); err != nil {
+		return err
+	}
+	object := openFGADataResource(resourceType, resourcePublicID)
+	resourcePublicUUID := pgDataPermissionUUID(resourcePublicID, resourceType != DataResourceScope)
+	if resourceType == DataResourceScope {
+		scope, err := s.ensureScope(ctx, tenantID)
+		if err != nil {
+			return err
+		}
+		object = openFGADataScope(scope.PublicID.String())
+	}
+	relations, err := relationsForDataAction(resourceType, action)
+	if err != nil {
+		return err
+	}
+	if _, err := s.queries.CreateDatasetPermissionGrant(ctx, db.CreateDatasetPermissionGrantParams{
+		TenantID:         tenantID,
+		ResourceType:     resourceType,
+		ResourcePublicID: resourcePublicUUID,
+		SubjectType:      "group",
+		SubjectUserID:    pgtype.Int8{},
+		SubjectGroupID:   pgtype.Int8{Int64: subjectGroupID, Valid: true},
+		Action:           action,
+		CreatedByUserID:  pgtype.Int8{Int64: actorUserID, Valid: actorUserID > 0},
+	}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("create dataset permission grant: %w", err)
+	}
+	tuples := make([]OpenFGATuple, 0, len(relations))
+	for _, relation := range relations {
+		tuples = append(tuples, OpenFGATuple{User: openFGADataGroupMember(subjectGroupPublicID), Relation: relation, Object: object})
+	}
+	return s.writeTuples(ctx, tuples)
+}
+
+func (s *DatasetAuthorizationService) RevokeGroupPermission(ctx context.Context, tenantID, subjectGroupID int64, subjectGroupPublicID, resourceType, resourcePublicID, action string) error {
+	if err := validateDataResourceTarget(resourceType, resourcePublicID); err != nil {
+		return err
+	}
+	object := openFGADataResource(resourceType, resourcePublicID)
+	resourcePublicUUID := pgDataPermissionUUID(resourcePublicID, resourceType != DataResourceScope)
+	if resourceType == DataResourceScope {
+		scope, err := s.ensureScope(ctx, tenantID)
+		if err != nil {
+			return err
+		}
+		object = openFGADataScope(scope.PublicID.String())
+	}
+	relations, err := relationsForDataAction(resourceType, action)
+	if err != nil {
+		return err
+	}
+	tuples := make([]OpenFGATuple, 0, len(relations))
+	for _, relation := range relations {
+		tuples = append(tuples, OpenFGATuple{User: openFGADataGroupMember(subjectGroupPublicID), Relation: relation, Object: object})
+	}
+	if err := s.deleteTuples(ctx, tuples); err != nil {
+		return err
+	}
+	if err := s.queries.RevokeDatasetPermissionGrantForGroupAction(ctx, db.RevokeDatasetPermissionGrantForGroupActionParams{
+		TenantID:         tenantID,
+		ResourceType:     resourceType,
+		ResourcePublicID: resourcePublicUUID,
+		SubjectGroupID:   pgtype.Int8{Int64: subjectGroupID, Valid: true},
+		Action:           action,
+	}); err != nil {
+		return fmt.Errorf("revoke dataset permission grant: %w", err)
+	}
+	return nil
 }
 
 func (s *DatasetAuthorizationService) WritePermissionTuples(ctx context.Context, tenantID int64, resourceType, resourcePublicID, subjectType, subjectPublicID string, actions []string) error {

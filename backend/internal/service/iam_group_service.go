@@ -24,6 +24,11 @@ const (
 	IAMGroupScopeDriveFolder    = "drive_folder"
 	IAMGroupScopeDriveFile      = "drive_file"
 
+	IAMGroupScopeDataScope    = "data_scope"
+	IAMGroupScopeDataset      = "dataset"
+	IAMGroupScopeWorkTable    = "work_table"
+	IAMGroupScopeDataPipeline = "data_pipeline"
+
 	IAMGroupTypeOrg           = "org"
 	IAMGroupTypeAccess        = "access"
 	IAMGroupTypeCollaboration = "collaboration"
@@ -59,6 +64,7 @@ var (
 	ErrIAMGroupBindingRole   = errors.New("unsupported iam group binding role")
 	ErrIAMGroupBindingScope  = errors.New("invalid iam group binding scope")
 	ErrIAMGroupDriveResource = errors.New("iam group drive resource not found")
+	ErrIAMGroupDataResource  = errors.New("iam group data access resource not found")
 	ErrIAMGroupBindingSync   = errors.New("iam group binding sync failed")
 )
 
@@ -139,6 +145,37 @@ type IAMGroupDriveBindingInput struct {
 	RoleCode         string
 }
 
+type IAMGroupDataAccessBinding struct {
+	ID                             int64
+	PublicID                       string
+	GroupID                        int64
+	ScopeType                      string
+	ScopeTenantID                  int64
+	ScopeTenantSlug                string
+	ScopeTenantDisplayName         string
+	ScopeResourceID                *int64
+	ScopeResourcePublicID          string
+	ScopeResourceName              string
+	DatasetPermissionGroupID       *int64
+	DatasetPermissionGroupPublicID string
+	DatasetPermissionGroupName     string
+	RoleCode                       string
+	Status                         string
+	SyncError                      string
+	SyncedAt                       *time.Time
+	CreatedByUserID                *int64
+	RevokedByUserID                *int64
+	RevokedAt                      *time.Time
+	CreatedAt                      pgtype.Timestamptz
+	UpdatedAt                      pgtype.Timestamptz
+}
+
+type IAMGroupDataAccessBindingInput struct {
+	ScopeType        string
+	ResourcePublicID string
+	RoleCode         string
+}
+
 type IAMGroupInput struct {
 	TenantID    *int64
 	ScopeType   string
@@ -155,6 +192,7 @@ type IAMGroupService struct {
 	queries *db.Queries
 	audit   AuditRecorder
 	openfga OpenFGAClient
+	data    *DatasetAuthorizationService
 }
 
 func NewIAMGroupService(pool *pgxpool.Pool, queries *db.Queries, audit AuditRecorder) *IAMGroupService {
@@ -166,6 +204,13 @@ func (s *IAMGroupService) SetOpenFGAClient(client OpenFGAClient) {
 		return
 	}
 	s.openfga = client
+}
+
+func (s *IAMGroupService) SetDatasetAuthorizationService(data *DatasetAuthorizationService) {
+	if s == nil {
+		return
+	}
+	s.data = data
 }
 
 func (s *IAMGroupService) ListPlatformGroups(ctx context.Context, limit int32) ([]IAMGroup, error) {
@@ -659,6 +704,179 @@ func (s *IAMGroupService) RevokeDriveBinding(ctx context.Context, actorUserID in
 	return binding, nil
 }
 
+func (s *IAMGroupService) ListDataAccessBindings(ctx context.Context, groupPublicID string) (IAMGroup, []IAMGroupDataAccessBinding, error) {
+	if err := s.ensureConfigured(false); err != nil {
+		return IAMGroup{}, nil, err
+	}
+	group, err := s.getGroupByPublicID(ctx, groupPublicID)
+	if err != nil {
+		return IAMGroup{}, nil, err
+	}
+	rows, err := s.queries.ListIAMGroupDataAccessBindingsForGroup(ctx, group.ID)
+	if err != nil {
+		return IAMGroup{}, nil, fmt.Errorf("list iam group data access bindings: %w", err)
+	}
+	items := make([]IAMGroupDataAccessBinding, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, iamGroupDataAccessBindingFromListRow(row))
+	}
+	return group, items, nil
+}
+
+func (s *IAMGroupService) CreateDataAccessBinding(ctx context.Context, actorUserID int64, groupPublicID string, scopeTenantID int64, input IAMGroupDataAccessBindingInput, auditCtx AuditContext) (IAMGroupDataAccessBinding, error) {
+	if err := s.ensureConfigured(true); err != nil {
+		return IAMGroupDataAccessBinding{}, err
+	}
+	if s.data == nil {
+		return IAMGroupDataAccessBinding{}, fmt.Errorf("%w: dataset authorization service is not configured", ErrIAMGroupBindingSync)
+	}
+	group, err := s.getGroupByPublicID(ctx, groupPublicID)
+	if err != nil {
+		return IAMGroupDataAccessBinding{}, err
+	}
+	if err := validateIAMGroupDataAccessBindingScope(group, scopeTenantID); err != nil {
+		return IAMGroupDataAccessBinding{}, err
+	}
+	normalized, err := normalizeIAMGroupDataAccessBindingInput(input)
+	if err != nil {
+		return IAMGroupDataAccessBinding{}, err
+	}
+	var resource db.ResolveIAMGroupDataAccessResourceRow
+	if normalized.ScopeType != IAMGroupScopeDataScope {
+		resource, err = s.resolveDataAccessBindingResource(ctx, scopeTenantID, normalized.ScopeType, normalized.ResourcePublicID)
+		if err != nil {
+			return IAMGroupDataAccessBinding{}, err
+		}
+	}
+	dataGroup, err := s.data.EnsureIAMGroup(ctx, scopeTenantID, actorUserID, group.ID, group.PublicID, group.DisplayName)
+	if err != nil {
+		return IAMGroupDataAccessBinding{}, fmt.Errorf("%w: %v", ErrIAMGroupBindingSync, err)
+	}
+	var row db.IamGroupBinding
+	if normalized.ScopeType == IAMGroupScopeDataScope {
+		row, err = s.queries.CreateIAMGroupDataScopeBinding(ctx, db.CreateIAMGroupDataScopeBindingParams{
+			GroupID:                  group.ID,
+			ScopeTenantID:            scopeTenantID,
+			DatasetPermissionGroupID: pgtype.Int8{Int64: dataGroup.ID, Valid: true},
+			RoleCode:                 normalized.RoleCode,
+			CreatedByUserID:          pgtype.Int8{Int64: actorUserID, Valid: true},
+		})
+	} else {
+		row, err = s.queries.CreateIAMGroupDataResourceBinding(ctx, db.CreateIAMGroupDataResourceBindingParams{
+			GroupID:                  group.ID,
+			ScopeType:                normalized.ScopeType,
+			ScopeTenantID:            scopeTenantID,
+			ScopeResourceID:          pgtype.Int8{Int64: resource.ID, Valid: true},
+			DatasetPermissionGroupID: pgtype.Int8{Int64: dataGroup.ID, Valid: true},
+			RoleCode:                 normalized.RoleCode,
+			CreatedByUserID:          pgtype.Int8{Int64: actorUserID, Valid: true},
+		})
+	}
+	if err != nil {
+		return IAMGroupDataAccessBinding{}, fmt.Errorf("create iam group data access binding: %w", err)
+	}
+	binding := iamGroupDataAccessBindingFromDB(row, dataGroup.PublicID, dataGroup.Name, resource.PublicID.String(), resource.Name)
+	if err := s.writeDataAccessBinding(ctx, binding); err != nil {
+		synced := s.markDataAccessBindingSyncError(ctx, binding, err)
+		auditCtx.TenantID = &scopeTenantID
+		s.audit.RecordBestEffort(ctx, AuditEventInput{
+			AuditContext: auditCtx,
+			Action:       "iam_group_data_access_binding.sync_failed",
+			TargetType:   "iam_group_binding",
+			TargetID:     binding.PublicID,
+			Metadata: map[string]any{
+				"groupPublicId":      group.PublicID,
+				"scopeType":          binding.ScopeType,
+				"scopeResourceId":    binding.ScopeResourcePublicID,
+				"roleCode":           binding.RoleCode,
+				"syncErrorTruncated": synced.SyncError,
+			},
+		})
+		return synced, nil
+	}
+	active, err := s.queries.MarkIAMGroupBindingActive(ctx, binding.ID)
+	if err != nil {
+		_ = s.deleteDataAccessBinding(context.Background(), binding)
+		return IAMGroupDataAccessBinding{}, fmt.Errorf("mark iam group data access binding active: %w", err)
+	}
+	binding = iamGroupDataAccessBindingFromDB(active, dataGroup.PublicID, dataGroup.Name, resource.PublicID.String(), resource.Name)
+	auditCtx.TenantID = &scopeTenantID
+	s.audit.RecordBestEffort(ctx, AuditEventInput{
+		AuditContext: auditCtx,
+		Action:       "iam_group_data_access_binding.create",
+		TargetType:   "iam_group_binding",
+		TargetID:     binding.PublicID,
+		Metadata: map[string]any{
+			"groupPublicId":   group.PublicID,
+			"scopeType":       binding.ScopeType,
+			"scopeResourceId": binding.ScopeResourcePublicID,
+			"roleCode":        binding.RoleCode,
+		},
+	})
+	return binding, nil
+}
+
+func (s *IAMGroupService) RevokeDataAccessBinding(ctx context.Context, actorUserID int64, groupPublicID, bindingPublicID string, auditCtx AuditContext) (IAMGroupDataAccessBinding, error) {
+	if err := s.ensureConfigured(true); err != nil {
+		return IAMGroupDataAccessBinding{}, err
+	}
+	if s.data == nil {
+		return IAMGroupDataAccessBinding{}, fmt.Errorf("%w: dataset authorization service is not configured", ErrIAMGroupBindingSync)
+	}
+	group, err := s.getGroupByPublicID(ctx, groupPublicID)
+	if err != nil {
+		return IAMGroupDataAccessBinding{}, err
+	}
+	bindingID, err := uuid.Parse(strings.TrimSpace(bindingPublicID))
+	if err != nil {
+		return IAMGroupDataAccessBinding{}, ErrIAMGroupNotFound
+	}
+	row, err := s.queries.GetIAMGroupDataAccessBindingByPublicIDForGroup(ctx, db.GetIAMGroupDataAccessBindingByPublicIDForGroupParams{
+		PublicID: bindingID,
+		GroupID:  group.ID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return IAMGroupDataAccessBinding{}, ErrIAMGroupNotFound
+	}
+	if err != nil {
+		return IAMGroupDataAccessBinding{}, fmt.Errorf("get iam group data access binding: %w", err)
+	}
+	binding := iamGroupDataAccessBindingFromGetRow(row)
+	if binding.Status == IAMGroupBindingStatusActive {
+		if err := s.deleteDataAccessBinding(ctx, binding); err != nil {
+			return IAMGroupDataAccessBinding{}, err
+		}
+	}
+	revoked, err := s.queries.RevokeIAMGroupDataAccessBindingByID(ctx, db.RevokeIAMGroupDataAccessBindingByIDParams{
+		RevokedByUserID: pgtype.Int8{Int64: actorUserID, Valid: true},
+		ID:              binding.ID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return IAMGroupDataAccessBinding{}, ErrIAMGroupNotFound
+	}
+	if err != nil {
+		return IAMGroupDataAccessBinding{}, fmt.Errorf("revoke iam group data access binding: %w", err)
+	}
+	binding.Status = revoked.Status
+	binding.RevokedByUserID = int64PtrFromInt8(revoked.RevokedByUserID)
+	binding.RevokedAt = timePtrFromTimestamptz(revoked.RevokedAt)
+	binding.UpdatedAt = revoked.UpdatedAt
+	auditCtx.TenantID = &binding.ScopeTenantID
+	s.audit.RecordBestEffort(ctx, AuditEventInput{
+		AuditContext: auditCtx,
+		Action:       "iam_group_data_access_binding.revoke",
+		TargetType:   "iam_group_binding",
+		TargetID:     binding.PublicID,
+		Metadata: map[string]any{
+			"groupPublicId":   group.PublicID,
+			"scopeType":       binding.ScopeType,
+			"scopeResourceId": binding.ScopeResourcePublicID,
+			"roleCode":        binding.RoleCode,
+		},
+	})
+	return binding, nil
+}
+
 func (s *IAMGroupService) IsOwner(ctx context.Context, groupPublicID string, userID int64) (bool, error) {
 	if err := s.ensureConfigured(false); err != nil {
 		return false, err
@@ -712,6 +930,10 @@ func (s *IAMGroupService) addPrincipal(ctx context.Context, actorUserID int64, g
 			_, _ = s.queries.RemoveIAMGroupMember(context.Background(), db.RemoveIAMGroupMemberParams{GroupID: group.ID, UserID: userID})
 			return err
 		}
+		if err := s.syncDataAccessGroupMembersIfNeeded(ctx, actorUserID, group); err != nil {
+			_, _ = s.queries.RemoveIAMGroupMember(context.Background(), db.RemoveIAMGroupMemberParams{GroupID: group.ID, UserID: userID})
+			return err
+		}
 	}
 	s.audit.RecordBestEffort(ctx, AuditEventInput{
 		AuditContext: auditCtx,
@@ -755,6 +977,9 @@ func (s *IAMGroupService) removePrincipal(ctx context.Context, actorUserID int64
 			return err
 		}
 		_, err = s.queries.RemoveIAMGroupMember(ctx, db.RemoveIAMGroupMemberParams{GroupID: group.ID, UserID: userID})
+		if err == nil {
+			err = s.syncDataAccessGroupMembersIfNeeded(ctx, actorUserID, group)
+		}
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrIAMGroupNotFound
@@ -901,6 +1126,25 @@ func (s *IAMGroupService) resolveDriveBindingResource(ctx context.Context, tenan
 	return row, nil
 }
 
+func (s *IAMGroupService) resolveDataAccessBindingResource(ctx context.Context, tenantID int64, scopeType, resourcePublicID string) (db.ResolveIAMGroupDataAccessResourceRow, error) {
+	id, err := uuid.Parse(strings.TrimSpace(resourcePublicID))
+	if err != nil {
+		return db.ResolveIAMGroupDataAccessResourceRow{}, ErrIAMGroupDataResource
+	}
+	row, err := s.queries.ResolveIAMGroupDataAccessResource(ctx, db.ResolveIAMGroupDataAccessResourceParams{
+		ScopeType: scopeType,
+		TenantID:  tenantID,
+		PublicID:  id,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return db.ResolveIAMGroupDataAccessResourceRow{}, ErrIAMGroupDataResource
+	}
+	if err != nil {
+		return db.ResolveIAMGroupDataAccessResourceRow{}, fmt.Errorf("resolve iam group data access resource: %w", err)
+	}
+	return row, nil
+}
+
 func (s *IAMGroupService) writeDriveBindingTuples(ctx context.Context, group IAMGroup, binding IAMGroupDriveBinding) error {
 	tuples := []OpenFGATuple{iamGroupDriveBindingTuple(group, binding)}
 	members, err := s.queries.ListIAMGroupActiveMembers(ctx, group.ID)
@@ -939,6 +1183,43 @@ func (s *IAMGroupService) deleteDriveGroupMemberTupleIfNeeded(ctx context.Contex
 	return s.deleteOpenFGATuples(ctx, []OpenFGATuple{iamGroupMemberTuple(group, userPublicID)})
 }
 
+func (s *IAMGroupService) syncDataAccessGroupMembersIfNeeded(ctx context.Context, actorUserID int64, group IAMGroup) error {
+	if s.data == nil {
+		return nil
+	}
+	bindings, err := s.queries.ListActiveIAMGroupDataAccessBindingsForGroup(ctx, group.ID)
+	if err != nil {
+		return fmt.Errorf("list active iam group data access bindings: %w", err)
+	}
+	if len(bindings) == 0 {
+		return nil
+	}
+	tenantIDs := make(map[int64]struct{})
+	for _, binding := range bindings {
+		tenantIDs[binding.ScopeTenantID] = struct{}{}
+	}
+	for tenantID := range tenantIDs {
+		if _, err := s.data.EnsureIAMGroup(ctx, tenantID, actorUserID, group.ID, group.PublicID, group.DisplayName); err != nil {
+			return fmt.Errorf("%w: %v", ErrIAMGroupBindingSync, err)
+		}
+	}
+	return nil
+}
+
+func (s *IAMGroupService) writeDataAccessBinding(ctx context.Context, binding IAMGroupDataAccessBinding) error {
+	if binding.DatasetPermissionGroupID == nil || binding.DatasetPermissionGroupPublicID == "" {
+		return fmt.Errorf("%w: dataset permission group is not configured", ErrIAMGroupBindingSync)
+	}
+	return s.data.GrantGroupPermission(ctx, binding.ScopeTenantID, 0, *binding.DatasetPermissionGroupID, binding.DatasetPermissionGroupPublicID, dataAccessResourceType(binding.ScopeType), binding.ScopeResourcePublicID, binding.RoleCode)
+}
+
+func (s *IAMGroupService) deleteDataAccessBinding(ctx context.Context, binding IAMGroupDataAccessBinding) error {
+	if binding.DatasetPermissionGroupID == nil || binding.DatasetPermissionGroupPublicID == "" {
+		return fmt.Errorf("%w: dataset permission group is not configured", ErrIAMGroupBindingSync)
+	}
+	return s.data.RevokeGroupPermission(ctx, binding.ScopeTenantID, *binding.DatasetPermissionGroupID, binding.DatasetPermissionGroupPublicID, dataAccessResourceType(binding.ScopeType), binding.ScopeResourcePublicID, binding.RoleCode)
+}
+
 func (s *IAMGroupService) writeOpenFGATuples(ctx context.Context, tuples []OpenFGATuple) error {
 	if len(tuples) == 0 {
 		return nil
@@ -966,6 +1247,22 @@ func (s *IAMGroupService) deleteOpenFGATuples(ctx context.Context, tuples []Open
 }
 
 func (s *IAMGroupService) markDriveBindingSyncError(ctx context.Context, binding IAMGroupDriveBinding, syncErr error) IAMGroupDriveBinding {
+	msg := strings.TrimSpace(syncErr.Error())
+	if len(msg) > 2000 {
+		msg = msg[:2000]
+	}
+	row, err := s.queries.MarkIAMGroupBindingSyncError(ctx, db.MarkIAMGroupBindingSyncErrorParams{ID: binding.ID, SyncError: msg})
+	if err != nil {
+		binding.SyncError = msg
+		return binding
+	}
+	binding.Status = row.Status
+	binding.SyncError = row.SyncError
+	binding.UpdatedAt = row.UpdatedAt
+	return binding
+}
+
+func (s *IAMGroupService) markDataAccessBindingSyncError(ctx context.Context, binding IAMGroupDataAccessBinding, syncErr error) IAMGroupDataAccessBinding {
 	msg := strings.TrimSpace(syncErr.Error())
 	if len(msg) > 2000 {
 		msg = msg[:2000]
@@ -1091,6 +1388,23 @@ func validateIAMGroupDriveBindingScope(group IAMGroup, scopeTenantID int64) erro
 	}
 }
 
+func validateIAMGroupDataAccessBindingScope(group IAMGroup, scopeTenantID int64) error {
+	if group.Status != IAMGroupStatusActive {
+		return ErrIAMGroupNotFound
+	}
+	switch group.ScopeType {
+	case IAMGroupScopePlatform:
+		return nil
+	case IAMGroupScopeTenant:
+		if group.TenantID == nil || *group.TenantID != scopeTenantID {
+			return ErrIAMGroupBindingScope
+		}
+		return nil
+	default:
+		return ErrIAMGroupBindingScope
+	}
+}
+
 func normalizeIAMGroupBindingInputs(inputs []IAMGroupBindingInput) ([]IAMGroupBindingInput, error) {
 	byRole := make(map[string]IAMGroupBindingInput, len(inputs))
 	for _, input := range inputs {
@@ -1132,6 +1446,62 @@ func normalizeIAMGroupDriveBindingInput(input IAMGroupDriveBindingInput) (IAMGro
 		return IAMGroupDriveBindingInput{}, ErrIAMGroupDriveResource
 	}
 	return input, nil
+}
+
+func normalizeIAMGroupDataAccessBindingInput(input IAMGroupDataAccessBindingInput) (IAMGroupDataAccessBindingInput, error) {
+	input.ScopeType = strings.ToLower(strings.TrimSpace(input.ScopeType))
+	input.ResourcePublicID = strings.TrimSpace(input.ResourcePublicID)
+	input.RoleCode = strings.ToLower(strings.TrimSpace(input.RoleCode))
+	if input.RoleCode == "can_manage" {
+		input.RoleCode = DataActionManagePermissions
+	}
+	switch input.ScopeType {
+	case IAMGroupScopeDataScope:
+		if input.ResourcePublicID != "" {
+			return IAMGroupDataAccessBindingInput{}, ErrIAMGroupDataResource
+		}
+		switch input.RoleCode {
+		case DataActionView, DataActionCreateDataset, DataActionCreateWorkTable, DataActionCreatePipeline:
+		default:
+			return IAMGroupDataAccessBindingInput{}, ErrIAMGroupBindingRole
+		}
+	case IAMGroupScopeDataset, IAMGroupScopeWorkTable:
+		switch input.RoleCode {
+		case DataActionView, DataActionQuery, DataActionExport:
+		default:
+			return IAMGroupDataAccessBindingInput{}, ErrIAMGroupBindingRole
+		}
+		if input.ResourcePublicID == "" {
+			return IAMGroupDataAccessBindingInput{}, ErrIAMGroupDataResource
+		}
+	case IAMGroupScopeDataPipeline:
+		switch input.RoleCode {
+		case DataActionView, DataActionRun, DataActionManagePermissions:
+		default:
+			return IAMGroupDataAccessBindingInput{}, ErrIAMGroupBindingRole
+		}
+		if input.ResourcePublicID == "" {
+			return IAMGroupDataAccessBindingInput{}, ErrIAMGroupDataResource
+		}
+	default:
+		return IAMGroupDataAccessBindingInput{}, ErrIAMGroupBindingScope
+	}
+	return input, nil
+}
+
+func dataAccessResourceType(scopeType string) string {
+	switch scopeType {
+	case IAMGroupScopeDataScope:
+		return DataResourceScope
+	case IAMGroupScopeDataset:
+		return DataResourceDataset
+	case IAMGroupScopeWorkTable:
+		return DataResourceWorkTable
+	case IAMGroupScopeDataPipeline:
+		return DataResourceDataPipeline
+	default:
+		return scopeType
+	}
 }
 
 func iamGroupMemberTuple(group IAMGroup, userPublicID string) OpenFGATuple {
@@ -1298,6 +1668,89 @@ func iamGroupDriveBindingFromGetRow(row db.GetIAMGroupDriveBindingByPublicIDForG
 	}
 }
 
+func iamGroupDataAccessBindingFromDB(row db.IamGroupBinding, dataGroupPublicID, dataGroupName, resourcePublicID, resourceName string) IAMGroupDataAccessBinding {
+	if row.ScopeType == IAMGroupScopeDataScope {
+		resourcePublicID = ""
+		resourceName = "Tenant data scope"
+	}
+	return IAMGroupDataAccessBinding{
+		ID:                             row.ID,
+		PublicID:                       row.PublicID.String(),
+		GroupID:                        row.GroupID,
+		ScopeType:                      row.ScopeType,
+		ScopeTenantID:                  row.ScopeTenantID,
+		ScopeResourceID:                int64PtrFromInt8(row.ScopeResourceID),
+		ScopeResourcePublicID:          resourcePublicID,
+		ScopeResourceName:              resourceName,
+		DatasetPermissionGroupID:       int64PtrFromInt8(row.DatasetPermissionGroupID),
+		DatasetPermissionGroupPublicID: dataGroupPublicID,
+		DatasetPermissionGroupName:     dataGroupName,
+		RoleCode:                       row.RoleCode,
+		Status:                         row.Status,
+		SyncError:                      row.SyncError,
+		SyncedAt:                       timePtrFromTimestamptz(row.SyncedAt),
+		CreatedByUserID:                int64PtrFromInt8(row.CreatedByUserID),
+		RevokedByUserID:                int64PtrFromInt8(row.RevokedByUserID),
+		RevokedAt:                      timePtrFromTimestamptz(row.RevokedAt),
+		CreatedAt:                      row.CreatedAt,
+		UpdatedAt:                      row.UpdatedAt,
+	}
+}
+
+func iamGroupDataAccessBindingFromListRow(row db.ListIAMGroupDataAccessBindingsForGroupRow) IAMGroupDataAccessBinding {
+	return IAMGroupDataAccessBinding{
+		ID:                             row.ID,
+		PublicID:                       row.PublicID.String(),
+		GroupID:                        row.GroupID,
+		ScopeType:                      row.ScopeType,
+		ScopeTenantID:                  row.ScopeTenantID,
+		ScopeTenantSlug:                row.ScopeTenantSlug,
+		ScopeTenantDisplayName:         row.ScopeTenantDisplayName,
+		ScopeResourceID:                int64PtrFromInt8(row.ScopeResourceID),
+		ScopeResourcePublicID:          googleUUIDString(row.ScopeResourcePublicID),
+		ScopeResourceName:              fmt.Sprint(row.ScopeResourceName),
+		DatasetPermissionGroupID:       int64PtrFromInt8(row.DatasetPermissionGroupID),
+		DatasetPermissionGroupPublicID: uuidString(row.DatasetPermissionGroupPublicID),
+		DatasetPermissionGroupName:     pgTextString(row.DatasetPermissionGroupName),
+		RoleCode:                       row.RoleCode,
+		Status:                         row.Status,
+		SyncError:                      row.SyncError,
+		SyncedAt:                       timePtrFromTimestamptz(row.SyncedAt),
+		CreatedByUserID:                int64PtrFromInt8(row.CreatedByUserID),
+		RevokedByUserID:                int64PtrFromInt8(row.RevokedByUserID),
+		RevokedAt:                      timePtrFromTimestamptz(row.RevokedAt),
+		CreatedAt:                      row.CreatedAt,
+		UpdatedAt:                      row.UpdatedAt,
+	}
+}
+
+func iamGroupDataAccessBindingFromGetRow(row db.GetIAMGroupDataAccessBindingByPublicIDForGroupRow) IAMGroupDataAccessBinding {
+	return IAMGroupDataAccessBinding{
+		ID:                             row.ID,
+		PublicID:                       row.PublicID.String(),
+		GroupID:                        row.GroupID,
+		ScopeType:                      row.ScopeType,
+		ScopeTenantID:                  row.ScopeTenantID,
+		ScopeTenantSlug:                row.ScopeTenantSlug,
+		ScopeTenantDisplayName:         row.ScopeTenantDisplayName,
+		ScopeResourceID:                int64PtrFromInt8(row.ScopeResourceID),
+		ScopeResourcePublicID:          googleUUIDString(row.ScopeResourcePublicID),
+		ScopeResourceName:              fmt.Sprint(row.ScopeResourceName),
+		DatasetPermissionGroupID:       int64PtrFromInt8(row.DatasetPermissionGroupID),
+		DatasetPermissionGroupPublicID: uuidString(row.DatasetPermissionGroupPublicID),
+		DatasetPermissionGroupName:     pgTextString(row.DatasetPermissionGroupName),
+		RoleCode:                       row.RoleCode,
+		Status:                         row.Status,
+		SyncError:                      row.SyncError,
+		SyncedAt:                       timePtrFromTimestamptz(row.SyncedAt),
+		CreatedByUserID:                int64PtrFromInt8(row.CreatedByUserID),
+		RevokedByUserID:                int64PtrFromInt8(row.RevokedByUserID),
+		RevokedAt:                      timePtrFromTimestamptz(row.RevokedAt),
+		CreatedAt:                      row.CreatedAt,
+		UpdatedAt:                      row.UpdatedAt,
+	}
+}
+
 func iamGroupAuditMetadata(group IAMGroup) map[string]any {
 	return map[string]any{
 		"scopeType": group.ScopeType,
@@ -1328,6 +1781,13 @@ func int8Value(value pgtype.Int8) int64 {
 		return 0
 	}
 	return value.Int64
+}
+
+func googleUUIDString(value uuid.UUID) string {
+	if value == uuid.Nil {
+		return ""
+	}
+	return value.String()
 }
 
 func textFromString(value string) pgtype.Text {

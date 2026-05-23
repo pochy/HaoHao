@@ -230,6 +230,60 @@ func (q *Queries) EnsureDatasetManagersGroup(ctx context.Context, arg EnsureData
 	return i, err
 }
 
+const ensureIAMDatasetPermissionGroup = `-- name: EnsureIAMDatasetPermissionGroup :one
+INSERT INTO dataset_permission_groups (
+    tenant_id,
+    name,
+    description,
+    system_key,
+    created_by_user_id
+) VALUES (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5
+)
+ON CONFLICT (tenant_id, system_key) WHERE system_key IS NOT NULL AND deleted_at IS NULL DO UPDATE
+SET
+    name = EXCLUDED.name,
+    description = EXCLUDED.description,
+    updated_at = now()
+RETURNING id, public_id, tenant_id, name, description, system_key, created_by_user_id, created_at, updated_at, deleted_at
+`
+
+type EnsureIAMDatasetPermissionGroupParams struct {
+	TenantID        int64       `json:"tenant_id"`
+	Name            string      `json:"name"`
+	Description     string      `json:"description"`
+	SystemKey       pgtype.Text `json:"system_key"`
+	CreatedByUserID pgtype.Int8 `json:"created_by_user_id"`
+}
+
+func (q *Queries) EnsureIAMDatasetPermissionGroup(ctx context.Context, arg EnsureIAMDatasetPermissionGroupParams) (DatasetPermissionGroup, error) {
+	row := q.db.QueryRow(ctx, ensureIAMDatasetPermissionGroup,
+		arg.TenantID,
+		arg.Name,
+		arg.Description,
+		arg.SystemKey,
+		arg.CreatedByUserID,
+	)
+	var i DatasetPermissionGroup
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.TenantID,
+		&i.Name,
+		&i.Description,
+		&i.SystemKey,
+		&i.CreatedByUserID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const ensureTenantDataAccessScope = `-- name: EnsureTenantDataAccessScope :one
 INSERT INTO tenant_data_access_scopes (tenant_id)
 VALUES ($1)
@@ -595,6 +649,40 @@ func (q *Queries) RemoveDatasetPermissionGroupMember(ctx context.Context, arg Re
 	return i, err
 }
 
+const revokeDatasetPermissionGrantForGroupAction = `-- name: RevokeDatasetPermissionGrantForGroupAction :exec
+UPDATE dataset_permission_grants
+SET revoked_at = COALESCE(revoked_at, now())
+WHERE tenant_id = $1
+  AND resource_type = $2
+  AND (
+      ($3::uuid IS NULL AND resource_public_id IS NULL)
+      OR resource_public_id = $3::uuid
+  )
+  AND subject_type = 'group'
+  AND subject_group_id = $4
+  AND action = $5
+  AND revoked_at IS NULL
+`
+
+type RevokeDatasetPermissionGrantForGroupActionParams struct {
+	TenantID         int64       `json:"tenant_id"`
+	ResourceType     string      `json:"resource_type"`
+	ResourcePublicID pgtype.UUID `json:"resource_public_id"`
+	SubjectGroupID   pgtype.Int8 `json:"subject_group_id"`
+	Action           string      `json:"action"`
+}
+
+func (q *Queries) RevokeDatasetPermissionGrantForGroupAction(ctx context.Context, arg RevokeDatasetPermissionGrantForGroupActionParams) error {
+	_, err := q.db.Exec(ctx, revokeDatasetPermissionGrantForGroupAction,
+		arg.TenantID,
+		arg.ResourceType,
+		arg.ResourcePublicID,
+		arg.SubjectGroupID,
+		arg.Action,
+	)
+	return err
+}
+
 const revokeDatasetPermissionGrantsForSubject = `-- name: RevokeDatasetPermissionGrantsForSubject :exec
 UPDATE dataset_permission_grants
 SET revoked_at = COALESCE(revoked_at, now())
@@ -665,6 +753,52 @@ func (q *Queries) SoftDeleteDatasetPermissionGroup(ctx context.Context, arg Soft
 		&i.DeletedAt,
 	)
 	return i, err
+}
+
+const syncIAMGroupMembersToDatasetPermissionGroup = `-- name: SyncIAMGroupMembersToDatasetPermissionGroup :exec
+WITH active_members AS (
+    SELECT m.user_id
+    FROM iam_group_members m
+    JOIN users u ON u.id = m.user_id
+    WHERE m.group_id = $2
+      AND m.deleted_at IS NULL
+      AND u.deactivated_at IS NULL
+),
+inserted AS (
+    INSERT INTO dataset_permission_group_members (
+        group_id,
+        user_id,
+        added_by_user_id
+    )
+    SELECT
+        $1,
+        active_members.user_id,
+        $3
+    FROM active_members
+    ON CONFLICT (group_id, user_id) WHERE deleted_at IS NULL DO UPDATE
+    SET deleted_at = NULL
+    RETURNING user_id
+)
+UPDATE dataset_permission_group_members dgm
+SET deleted_at = COALESCE(dgm.deleted_at, now())
+WHERE dgm.group_id = $1
+  AND dgm.deleted_at IS NULL
+  AND NOT EXISTS (
+      SELECT 1
+      FROM active_members
+      WHERE active_members.user_id = dgm.user_id
+  )
+`
+
+type SyncIAMGroupMembersToDatasetPermissionGroupParams struct {
+	DatasetGroupID int64       `json:"dataset_group_id"`
+	IamGroupID     int64       `json:"iam_group_id"`
+	AddedByUserID  pgtype.Int8 `json:"added_by_user_id"`
+}
+
+func (q *Queries) SyncIAMGroupMembersToDatasetPermissionGroup(ctx context.Context, arg SyncIAMGroupMembersToDatasetPermissionGroupParams) error {
+	_, err := q.db.Exec(ctx, syncIAMGroupMembersToDatasetPermissionGroup, arg.DatasetGroupID, arg.IamGroupID, arg.AddedByUserID)
+	return err
 }
 
 const updateDatasetPermissionGroup = `-- name: UpdateDatasetPermissionGroup :one

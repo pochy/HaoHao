@@ -64,6 +64,70 @@ SET
     updated_at = now()
 RETURNING *;
 
+-- name: CreateIAMGroupDataScopeBinding :one
+INSERT INTO iam_group_bindings (
+    group_id,
+    scope_type,
+    scope_tenant_id,
+    dataset_permission_group_id,
+    role_code,
+    status,
+    created_by_user_id
+) VALUES (
+    sqlc.arg(group_id),
+    'data_scope',
+    sqlc.arg(scope_tenant_id),
+    sqlc.arg(dataset_permission_group_id),
+    sqlc.arg(role_code),
+    'pending_sync',
+    sqlc.arg(created_by_user_id)
+)
+ON CONFLICT (group_id, scope_type, scope_tenant_id, role_code)
+    WHERE status IN ('pending_sync', 'active') AND scope_type = 'data_scope'
+DO UPDATE
+SET
+    dataset_permission_group_id = EXCLUDED.dataset_permission_group_id,
+    status = 'pending_sync',
+    sync_error = '',
+    synced_at = NULL,
+    revoked_by_user_id = NULL,
+    revoked_at = NULL,
+    updated_at = now()
+RETURNING *;
+
+-- name: CreateIAMGroupDataResourceBinding :one
+INSERT INTO iam_group_bindings (
+    group_id,
+    scope_type,
+    scope_tenant_id,
+    scope_resource_id,
+    dataset_permission_group_id,
+    role_code,
+    status,
+    created_by_user_id
+) VALUES (
+    sqlc.arg(group_id),
+    sqlc.arg(scope_type),
+    sqlc.arg(scope_tenant_id),
+    sqlc.arg(scope_resource_id),
+    sqlc.arg(dataset_permission_group_id),
+    sqlc.arg(role_code),
+    'pending_sync',
+    sqlc.arg(created_by_user_id)
+)
+ON CONFLICT (group_id, scope_type, scope_tenant_id, scope_resource_id, role_code)
+    WHERE status IN ('pending_sync', 'active') AND scope_type IN ('dataset', 'work_table', 'data_pipeline')
+DO UPDATE
+SET
+    dataset_permission_group_id = EXCLUDED.dataset_permission_group_id,
+    status = 'pending_sync',
+    sync_error = '',
+    synced_at = NULL,
+    revoked_by_user_id = NULL,
+    revoked_at = NULL,
+    updated_at = now()
+RETURNING *;
+
 -- name: MarkIAMGroupBindingActive :one
 UPDATE iam_group_bindings
 SET
@@ -91,6 +155,14 @@ WHERE group_id = sqlc.arg(group_id)
   AND scope_type IN ('drive_workspace', 'drive_folder', 'drive_file')
   AND status = 'active'
 ORDER BY scope_type ASC, scope_resource_id ASC, role_code ASC, id ASC;
+
+-- name: ListActiveIAMGroupDataAccessBindingsForGroup :many
+SELECT *
+FROM iam_group_bindings
+WHERE group_id = sqlc.arg(group_id)
+  AND scope_type IN ('data_scope', 'dataset', 'work_table', 'data_pipeline')
+  AND status = 'active'
+ORDER BY scope_type ASC, scope_resource_id ASC NULLS FIRST, role_code ASC, id ASC;
 
 -- name: ListIAMGroupDriveBindingsForGroup :many
 SELECT
@@ -152,7 +224,98 @@ WHERE b.public_id = sqlc.arg(public_id)
   AND b.group_id = sqlc.arg(group_id)
   AND b.scope_type IN ('drive_workspace', 'drive_folder', 'drive_file');
 
+-- name: ListIAMGroupDataAccessBindingsForGroup :many
+SELECT
+    b.id,
+    b.public_id,
+    b.group_id,
+    b.scope_type,
+    b.scope_tenant_id,
+    t.slug AS scope_tenant_slug,
+    t.display_name AS scope_tenant_display_name,
+    b.scope_resource_id,
+    CASE
+        WHEN b.scope_type = 'data_scope' THEN NULL::uuid
+        ELSE COALESCE(d.public_id, wt.public_id, dp.public_id)::uuid
+    END AS scope_resource_public_id,
+    CASE
+        WHEN b.scope_type = 'data_scope' THEN 'Tenant data scope'
+        ELSE COALESCE(d.name, wt.display_name, dp.name, '')
+    END AS scope_resource_name,
+    b.dataset_permission_group_id,
+    pg.public_id AS dataset_permission_group_public_id,
+    pg.name AS dataset_permission_group_name,
+    b.role_code,
+    b.status,
+    b.sync_error,
+    b.synced_at,
+    b.created_by_user_id,
+    b.revoked_by_user_id,
+    b.revoked_at,
+    b.created_at,
+    b.updated_at
+FROM iam_group_bindings b
+JOIN tenants t ON t.id = b.scope_tenant_id
+LEFT JOIN datasets d ON b.scope_type = 'dataset' AND d.id = b.scope_resource_id AND d.tenant_id = b.scope_tenant_id
+LEFT JOIN dataset_work_tables wt ON b.scope_type = 'work_table' AND wt.id = b.scope_resource_id AND wt.tenant_id = b.scope_tenant_id
+LEFT JOIN data_pipelines dp ON b.scope_type = 'data_pipeline' AND dp.id = b.scope_resource_id AND dp.tenant_id = b.scope_tenant_id
+LEFT JOIN dataset_permission_groups pg ON pg.id = b.dataset_permission_group_id
+WHERE b.group_id = sqlc.arg(group_id)
+  AND b.scope_type IN ('data_scope', 'dataset', 'work_table', 'data_pipeline')
+ORDER BY b.status ASC, t.slug ASC, b.scope_type ASC, scope_resource_name ASC, b.role_code ASC, b.id ASC;
+
+-- name: GetIAMGroupDataAccessBindingByPublicIDForGroup :one
+SELECT
+    b.id,
+    b.public_id,
+    b.group_id,
+    b.scope_type,
+    b.scope_tenant_id,
+    t.slug AS scope_tenant_slug,
+    t.display_name AS scope_tenant_display_name,
+    b.scope_resource_id,
+    CASE
+        WHEN b.scope_type = 'data_scope' THEN NULL::uuid
+        ELSE COALESCE(d.public_id, wt.public_id, dp.public_id)::uuid
+    END AS scope_resource_public_id,
+    CASE
+        WHEN b.scope_type = 'data_scope' THEN 'Tenant data scope'
+        ELSE COALESCE(d.name, wt.display_name, dp.name, '')
+    END AS scope_resource_name,
+    b.dataset_permission_group_id,
+    pg.public_id AS dataset_permission_group_public_id,
+    pg.name AS dataset_permission_group_name,
+    b.role_code,
+    b.status,
+    b.sync_error,
+    b.synced_at,
+    b.created_by_user_id,
+    b.revoked_by_user_id,
+    b.revoked_at,
+    b.created_at,
+    b.updated_at
+FROM iam_group_bindings b
+JOIN tenants t ON t.id = b.scope_tenant_id
+LEFT JOIN datasets d ON b.scope_type = 'dataset' AND d.id = b.scope_resource_id AND d.tenant_id = b.scope_tenant_id
+LEFT JOIN dataset_work_tables wt ON b.scope_type = 'work_table' AND wt.id = b.scope_resource_id AND wt.tenant_id = b.scope_tenant_id
+LEFT JOIN data_pipelines dp ON b.scope_type = 'data_pipeline' AND dp.id = b.scope_resource_id AND dp.tenant_id = b.scope_tenant_id
+LEFT JOIN dataset_permission_groups pg ON pg.id = b.dataset_permission_group_id
+WHERE b.public_id = sqlc.arg(public_id)
+  AND b.group_id = sqlc.arg(group_id)
+  AND b.scope_type IN ('data_scope', 'dataset', 'work_table', 'data_pipeline');
+
 -- name: RevokeIAMGroupDriveBindingByID :one
+UPDATE iam_group_bindings
+SET
+    status = 'revoked',
+    revoked_by_user_id = sqlc.arg(revoked_by_user_id),
+    revoked_at = now(),
+    updated_at = now()
+WHERE id = sqlc.arg(id)
+  AND status IN ('pending_sync', 'active')
+RETURNING *;
+
+-- name: RevokeIAMGroupDataAccessBindingByID :one
 UPDATE iam_group_bindings
 SET
     status = 'revoked',
@@ -185,6 +348,29 @@ WHERE sqlc.arg(scope_type)::text = 'drive_file'
   AND file_objects.public_id = sqlc.arg(public_id)
   AND purpose = 'drive'
   AND deleted_at IS NULL
+LIMIT 1;
+
+-- name: ResolveIAMGroupDataAccessResource :one
+SELECT id, public_id, name
+FROM datasets
+WHERE sqlc.arg(scope_type)::text = 'dataset'
+  AND datasets.tenant_id = sqlc.arg(tenant_id)
+  AND datasets.public_id = sqlc.arg(public_id)
+  AND deleted_at IS NULL
+UNION ALL
+SELECT id, public_id, display_name AS name
+FROM dataset_work_tables
+WHERE sqlc.arg(scope_type)::text = 'work_table'
+  AND dataset_work_tables.tenant_id = sqlc.arg(tenant_id)
+  AND dataset_work_tables.public_id = sqlc.arg(public_id)
+  AND dropped_at IS NULL
+UNION ALL
+SELECT id, public_id, name
+FROM data_pipelines
+WHERE sqlc.arg(scope_type)::text = 'data_pipeline'
+  AND data_pipelines.tenant_id = sqlc.arg(tenant_id)
+  AND data_pipelines.public_id = sqlc.arg(public_id)
+  AND archived_at IS NULL
 LIMIT 1;
 
 -- name: ListIAMGroupActiveMembers :many
