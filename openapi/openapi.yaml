@@ -4983,6 +4983,178 @@ components:
         - historyRows
         - keyCount
       type: object
+    DirectGrantReportBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/DirectGrantReportBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/DirectGrantReportItemBody"
+          type:
+            - array
+            - "null"
+        summary:
+          $ref: "#/components/schemas/DirectGrantReportSummaryBody"
+          examples:
+            - example
+        tenant:
+          $ref: "#/components/schemas/EffectivePermissionTenantBody"
+          examples:
+            - example
+      required:
+        - tenant
+        - summary
+        - items
+      type: object
+    DirectGrantReportItemBody:
+      additionalProperties: false
+      properties:
+        action:
+          examples:
+            - example
+          type: string
+        createdAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        deactivated:
+          examples:
+            - true
+          type: boolean
+        displayName:
+          description: 画面表示や検索で使う名前です。
+          examples:
+            - Acme
+          type: string
+        effective:
+          examples:
+            - true
+          type: boolean
+        email:
+          description: user または invitee の email address です。
+          examples:
+            - demo@example.com
+          format: email
+          type: string
+        grantKind:
+          enum:
+            - tenant_role
+            - tenant_role_override
+            - drive_share
+            - data_access_grant
+          examples:
+            - tenant_role
+          type: string
+        permissionId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          type: string
+        reason:
+          examples:
+            - example
+          type: string
+        resourceName:
+          examples:
+            - support
+          type: string
+        resourcePublicId:
+          description: 対象 resource の public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        resourceType:
+          description: "`file` や `folder` など、対象 resource の種類です。"
+          examples:
+            - support
+          type: string
+        revokedAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        roleCode:
+          description: resource に対して付与する role または tenant role code です。
+          examples:
+            - viewer
+          type: string
+        source:
+          description: record の発生元または permission の由来です。
+          examples:
+            - support
+          type: string
+        status:
+          description: 現在の lifecycle status です。
+          examples:
+            - active
+          type: string
+        updatedAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        userPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+      required:
+        - grantKind
+        - userPublicId
+        - email
+        - displayName
+        - deactivated
+        - source
+        - status
+        - effective
+        - reason
+      type: object
+    DirectGrantReportSummaryBody:
+      additionalProperties: false
+      properties:
+        dataAccessGrantCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        driveShareCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        tenantRoleCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        tenantRoleOverrideCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        total:
+          examples:
+            - 1
+          format: int32
+          type: integer
+      required:
+        - total
+        - tenantRoleCount
+        - tenantRoleOverrideCount
+        - driveShareCount
+        - dataAccessGrantCount
+      type: object
     DriveAIClassificationBody:
       additionalProperties: false
       properties:
@@ -24858,6 +25030,131 @@ paths:
       summary: ready tenant data export を download する
       tags:
         - Data & Datasets
+  /api/v1/admin/tenants/{tenantSlug}/iam/governance/direct-grants:
+    get:
+      description: |-
+        tenant admin 用 direct grant detection report を返す。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: getTenantDirectGrantReport
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            maxLength: 64
+            minLength: 3
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `kind` です。
+          example: all
+          explode: false
+          in: query
+          name: kind
+          schema:
+            default: all
+            enum:
+              - all
+              - tenant_role
+              - tenant_role_override
+              - drive_share
+              - data_access_grant
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `includeInactive` です。
+          example: true
+          explode: false
+          in: query
+          name: includeInactive
+          schema:
+            default: false
+            type: boolean
+        - description: 返却件数の上限です。大量の結果は pagination で分割してください。
+          example: 50
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 200
+            format: int32
+            maximum: 1000
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    items:
+                      - action: example
+                        createdAt: "2026-01-15T09:30:00Z"
+                        deactivated: true
+                        displayName: Acme
+                        effective: true
+                        email: demo@example.com
+                        grantKind: tenant_role
+                        permissionId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        reason: example
+                        resourceName: support
+                        resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        resourceType: support
+                        revokedAt: "2026-01-15T09:30:00Z"
+                        roleCode: viewer
+                        source: support
+                        status: active
+                        updatedAt: "2026-01-15T09:30:00Z"
+                        userPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    summary:
+                      dataAccessGrantCount: 3
+                      driveShareCount: 3
+                      tenantRoleCount: 3
+                      tenantRoleOverrideCount: 3
+                      total: 1
+                    tenant:
+                      displayName: Acme
+                      id: 1
+                      slug: example
+              schema:
+                $ref: "#/components/schemas/DirectGrantReportBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: tenant admin 用 direct grant detection report を返す
+      tags:
+        - Tenant Administration
   /api/v1/admin/tenants/{tenantSlug}/iam/groups:
     get:
       description: |-

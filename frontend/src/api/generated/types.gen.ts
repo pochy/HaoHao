@@ -1848,6 +1848,72 @@ export type DatasetWorkTableScd2SummaryBody = {
     totalRows: number;
 };
 
+export type DirectGrantReportBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<DirectGrantReportItemBody> | null;
+    summary: DirectGrantReportSummaryBody;
+    tenant: EffectivePermissionTenantBody;
+};
+
+export type DirectGrantReportItemBody = {
+    action?: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt?: string;
+    deactivated: boolean;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName: string;
+    effective: boolean;
+    /**
+     * user または invitee の email address です。
+     */
+    email: string;
+    grantKind: 'tenant_role' | 'tenant_role_override' | 'drive_share' | 'data_access_grant';
+    permissionId?: string;
+    reason: string;
+    resourceName?: string;
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId?: string;
+    /**
+     * `file` や `folder` など、対象 resource の種類です。
+     */
+    resourceType?: string;
+    revokedAt?: string;
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCode?: string;
+    /**
+     * record の発生元または permission の由来です。
+     */
+    source: string;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt?: string;
+    userPublicId: string;
+};
+
+export type DirectGrantReportSummaryBody = {
+    dataAccessGrantCount: number;
+    driveShareCount: number;
+    tenantRoleCount: number;
+    tenantRoleOverrideCount: number;
+    total: number;
+};
+
 export type DriveAiClassificationBody = {
     confidence: number;
     /**
@@ -6888,6 +6954,12 @@ export type DatasetWorkTableScd2HistoryBodyWritable = {
     keyValue: string;
     keyValues?: Array<string> | null;
     table: string;
+};
+
+export type DirectGrantReportBodyWritable = {
+    items: Array<DirectGrantReportItemBody> | null;
+    summary: DirectGrantReportSummaryBody;
+    tenant: EffectivePermissionTenantBody;
 };
 
 export type DriveAiClassificationsOutputBodyWritable = {
@@ -12822,6 +12894,49 @@ export type DownloadTenantDataExportResponses = {
 };
 
 export type DownloadTenantDataExportResponse = DownloadTenantDataExportResponses[keyof DownloadTenantDataExportResponses];
+
+export type GetTenantDirectGrantReportData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `kind` です。
+         */
+        kind?: 'all' | 'tenant_role' | 'tenant_role_override' | 'drive_share' | 'data_access_grant';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `includeInactive` です。
+         */
+        includeInactive?: boolean;
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/direct-grants';
+};
+
+export type GetTenantDirectGrantReportErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantDirectGrantReportError = GetTenantDirectGrantReportErrors[keyof GetTenantDirectGrantReportErrors];
+
+export type GetTenantDirectGrantReportResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: DirectGrantReportBody;
+};
+
+export type GetTenantDirectGrantReportResponse = GetTenantDirectGrantReportResponses[keyof GetTenantDirectGrantReportResponses];
 
 export type ListTenantIamGroupsData = {
     body?: never;

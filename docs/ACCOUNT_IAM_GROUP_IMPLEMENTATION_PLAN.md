@@ -594,11 +594,8 @@ Phase 5B Data Access:
 
 未実装の範囲:
 
-- Drive binding の `expires_at`
-- Data Access binding の `expires_at`
 - IAM group と既存 Drive group / Dataset permission group の統合 migration
 - Data Access binding の drift check / repair 専用 API
-- Effective permission explanation への resource binding 表示
 
 追加 API:
 
@@ -840,7 +837,7 @@ scripts/smoke-scim-groups.sh
 
 ## Phase 8: Governance / review / expiry
 
-Status: Phase 8A の expiry enforcement は実装済み。IAM group membership、tenant role binding、Drive binding、Data Access binding は `expires_at` を持ち、期限切れは runtime authorization と effective permission で無効扱いにする。OpenFGA tuple は `not_expired` condition を使い、Drive / Data Access の resource permission も期限に従う。
+Status: Phase 8A の expiry enforcement は実装済み。IAM group membership、tenant role binding、Drive binding、Data Access binding は `expires_at` を持ち、期限切れは runtime authorization と effective permission で無効扱いにする。OpenFGA tuple は `not_expired` condition を使い、Drive / Data Access の resource permission も期限に従う。Phase 8B では Direct grant detection report API を追加し、tenant 内の user 直接付与を tenant admin / platform system admin が棚卸しできるようにする。
 
 ### 目的
 
@@ -866,13 +863,15 @@ Enterprise 運用に必要な棚卸し、期限、申請、レビューを追加
 - tenant role inheritance と effective permission preview の membership expiry 判定
 - OpenFGA `group#member` / `dataset_group#member` / group binding tuple の `not_expired` condition
 - Dataset authorization check / batch check の `current_time` context
+- `GET /api/v1/admin/tenants/{tenantSlug}/iam/governance/direct-grants`
+- Direct tenant role、tenant role override、Drive user share、Data Access user grant の検出
+- `kind` / `includeInactive` / `limit` による Direct grant report filter
 
 後続に残す範囲:
 
 - Join request
 - Approval workflow
 - Periodic access review UI / API
-- Direct grant detection report
 - Unused group detection report
 - Sensitive permission report
 

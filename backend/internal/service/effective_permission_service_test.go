@@ -55,3 +55,38 @@ func TestValidDataCheckAction(t *testing.T) {
 		t.Fatal("data_scope can_view should be invalid in Phase 6 check")
 	}
 }
+
+func TestNormalizeDirectGrantReportFilter(t *testing.T) {
+	got := normalizeDirectGrantReportFilter(DirectGrantReportFilter{})
+	if got.Kind != "all" || got.Limit != 200 || got.IncludeInactive {
+		t.Fatalf("default direct grant filter = %#v", got)
+	}
+
+	got = normalizeDirectGrantReportFilter(DirectGrantReportFilter{Kind: "drive_share", Limit: 2000, IncludeInactive: true})
+	if got.Kind != "drive_share" || got.Limit != 1000 || !got.IncludeInactive {
+		t.Fatalf("bounded direct grant filter = %#v", got)
+	}
+
+	got = normalizeDirectGrantReportFilter(DirectGrantReportFilter{Kind: "unknown", Limit: -1})
+	if got.Kind != "all" || got.Limit != 200 {
+		t.Fatalf("fallback direct grant filter = %#v", got)
+	}
+}
+
+func TestDirectGrantReportSummary(t *testing.T) {
+	items := []DirectGrantReportItem{
+		{GrantKind: "tenant_role"},
+		{GrantKind: "tenant_role_override"},
+		{GrantKind: "drive_share"},
+		{GrantKind: "data_access_grant"},
+		{GrantKind: "data_access_grant"},
+	}
+	got := summarizeDirectGrantReportItems(items)
+	if got.Total != 5 ||
+		got.TenantRoleCount != 1 ||
+		got.TenantRoleOverrideCount != 1 ||
+		got.DriveShareCount != 1 ||
+		got.DataAccessGrantCount != 2 {
+		t.Fatalf("direct grant summary = %#v", got)
+	}
+}

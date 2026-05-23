@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 var (
@@ -32,6 +33,50 @@ type EffectivePermissionReport struct {
 	TenantRoles         []EffectiveRoleSource
 	ResourcePermissions []EffectiveResourcePermissionSource
 	Check               *EffectivePermissionCheck
+}
+
+type DirectGrantReportFilter struct {
+	Kind            string
+	IncludeInactive bool
+	Limit           int32
+}
+
+type DirectGrantReport struct {
+	Tenant  EffectivePermissionTenant
+	Summary DirectGrantReportSummary
+	Items   []DirectGrantReportItem
+}
+
+type DirectGrantReportSummary struct {
+	Total                   int32
+	TenantRoleCount         int32
+	TenantRoleOverrideCount int32
+	DriveShareCount         int32
+	DataAccessGrantCount    int32
+}
+
+type DirectGrantReportItem struct {
+	GrantKind          string
+	PermissionID       string
+	UserPublicID       string
+	Email              string
+	DisplayName        string
+	Deactivated        bool
+	RoleCode           string
+	Action             string
+	Source             string
+	Status             string
+	Effective          bool
+	Reason             string
+	ResourceType       string
+	ResourcePublicID   string
+	ResourceName       string
+	CreatedAt          *time.Time
+	UpdatedAt          *time.Time
+	RevokedAt          *time.Time
+	sortCreatedAt      time.Time
+	sortResourceName   string
+	sortResourcePublic string
 }
 
 type EffectivePermissionUser struct {
@@ -113,6 +158,49 @@ type EffectivePermissionCheck struct {
 
 func NewEffectivePermissionService(queries *db.Queries, openFGA OpenFGAClient) *EffectivePermissionService {
 	return &EffectivePermissionService{queries: queries, openFGA: openFGA, now: time.Now}
+}
+
+func (s *EffectivePermissionService) DirectGrantReport(ctx context.Context, tenantSlug string, filter DirectGrantReportFilter) (DirectGrantReport, error) {
+	if s == nil || s.queries == nil {
+		return DirectGrantReport{}, fmt.Errorf("effective permission service is not configured")
+	}
+	filter = normalizeDirectGrantReportFilter(filter)
+	tenant, err := s.queries.GetTenantBySlug(ctx, strings.ToLower(strings.TrimSpace(tenantSlug)))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return DirectGrantReport{}, ErrEffectivePermissionNotFound
+		}
+		return DirectGrantReport{}, fmt.Errorf("load tenant: %w", err)
+	}
+	report := DirectGrantReport{
+		Tenant: EffectivePermissionTenant{ID: tenant.ID, Slug: tenant.Slug, DisplayName: tenant.DisplayName},
+	}
+	if directGrantKindMatches(filter.Kind, "tenant_role") {
+		if err := s.appendDirectGrantTenantRoles(ctx, tenant.ID, filter.IncludeInactive, &report); err != nil {
+			return DirectGrantReport{}, err
+		}
+	}
+	if directGrantKindMatches(filter.Kind, "tenant_role_override") {
+		if err := s.appendDirectGrantTenantRoleOverrides(ctx, tenant.ID, filter.IncludeInactive, &report); err != nil {
+			return DirectGrantReport{}, err
+		}
+	}
+	if directGrantKindMatches(filter.Kind, "drive_share") {
+		if err := s.appendDirectGrantDriveShares(ctx, tenant.ID, filter.IncludeInactive, &report); err != nil {
+			return DirectGrantReport{}, err
+		}
+	}
+	if directGrantKindMatches(filter.Kind, "data_access_grant") {
+		if err := s.appendDirectGrantDataAccessGrants(ctx, tenant.ID, filter.IncludeInactive, &report); err != nil {
+			return DirectGrantReport{}, err
+		}
+	}
+	sortDirectGrantReportItems(report.Items)
+	if int32(len(report.Items)) > filter.Limit {
+		report.Items = report.Items[:filter.Limit]
+	}
+	report.Summary = summarizeDirectGrantReportItems(report.Items)
+	return report, nil
 }
 
 func (s *EffectivePermissionService) Report(ctx context.Context, userPublicID string, tenantSlug string, checkInput *EffectivePermissionCheckInput) (EffectivePermissionReport, error) {
@@ -372,6 +460,162 @@ func (s *EffectivePermissionService) appendResourcePermissions(ctx context.Conte
 	return nil
 }
 
+func (s *EffectivePermissionService) appendDirectGrantTenantRoles(ctx context.Context, tenantID int64, includeInactive bool, report *DirectGrantReport) error {
+	rows, err := s.queries.ListDirectGrantTenantRoleReportRows(ctx, tenantID)
+	if err != nil {
+		return fmt.Errorf("list direct tenant role grants: %w", err)
+	}
+	for _, row := range rows {
+		userActive := !row.DeactivatedAt.Valid
+		active := userActive && row.Active
+		if !includeInactive && !active {
+			continue
+		}
+		report.Items = append(report.Items, DirectGrantReportItem{
+			GrantKind:     "tenant_role",
+			UserPublicID:  row.UserPublicID.String(),
+			Email:         row.Email,
+			DisplayName:   row.DisplayName,
+			Deactivated:   !userActive,
+			RoleCode:      row.RoleCode,
+			Source:        row.Source,
+			Status:        directGrantBoolStatus(row.Active),
+			Effective:     active,
+			Reason:        tenantRoleReason(userActive, true, row.Active),
+			CreatedAt:     effectiveTimePtr(row.CreatedAt.Time, row.CreatedAt.Valid),
+			UpdatedAt:     effectiveTimePtr(row.UpdatedAt.Time, row.UpdatedAt.Valid),
+			sortCreatedAt: directGrantSortTime(row.CreatedAt),
+		})
+	}
+	return nil
+}
+
+func (s *EffectivePermissionService) appendDirectGrantTenantRoleOverrides(ctx context.Context, tenantID int64, includeInactive bool, report *DirectGrantReport) error {
+	rows, err := s.queries.ListDirectGrantTenantRoleOverrideReportRows(ctx, tenantID)
+	if err != nil {
+		return fmt.Errorf("list direct tenant role overrides: %w", err)
+	}
+	for _, row := range rows {
+		userActive := !row.DeactivatedAt.Valid
+		active := userActive && row.Effect == "allow"
+		if !includeInactive && !active {
+			continue
+		}
+		reason := "override_allow"
+		if !userActive {
+			reason = "user_deactivated"
+		} else if row.Effect == "deny" {
+			reason = "override_deny"
+		}
+		report.Items = append(report.Items, DirectGrantReportItem{
+			GrantKind:     "tenant_role_override",
+			UserPublicID:  row.UserPublicID.String(),
+			Email:         row.Email,
+			DisplayName:   row.DisplayName,
+			Deactivated:   !userActive,
+			RoleCode:      row.RoleCode,
+			Source:        "tenant_role_override",
+			Status:        row.Effect,
+			Effective:     active,
+			Reason:        reason,
+			CreatedAt:     effectiveTimePtr(row.CreatedAt.Time, row.CreatedAt.Valid),
+			UpdatedAt:     effectiveTimePtr(row.UpdatedAt.Time, row.UpdatedAt.Valid),
+			sortCreatedAt: directGrantSortTime(row.CreatedAt),
+		})
+	}
+	return nil
+}
+
+func (s *EffectivePermissionService) appendDirectGrantDriveShares(ctx context.Context, tenantID int64, includeInactive bool, report *DirectGrantReport) error {
+	rows, err := s.queries.ListDirectGrantDriveShareReportRows(ctx, tenantID)
+	if err != nil {
+		return fmt.Errorf("list direct drive shares: %w", err)
+	}
+	for _, row := range rows {
+		userActive := !row.DeactivatedAt.Valid
+		active := userActive && row.Status == "active"
+		if !includeInactive && !active {
+			continue
+		}
+		reason := "active"
+		if !userActive {
+			reason = "user_deactivated"
+		} else if row.Status != "active" {
+			reason = row.Status
+		}
+		resourceType := driveScopeType(row.ResourceType)
+		resourcePublicID := fmt.Sprint(row.ResourcePublicID)
+		report.Items = append(report.Items, DirectGrantReportItem{
+			GrantKind:          "drive_share",
+			PermissionID:       row.SharePublicID.String(),
+			UserPublicID:       row.UserPublicID.String(),
+			Email:              row.Email,
+			DisplayName:        row.DisplayName,
+			Deactivated:        !userActive,
+			RoleCode:           row.Role,
+			Source:             "direct",
+			Status:             row.Status,
+			Effective:          active,
+			Reason:             reason,
+			ResourceType:       resourceType,
+			ResourcePublicID:   resourcePublicID,
+			ResourceName:       row.ResourceName,
+			CreatedAt:          effectiveTimePtr(row.CreatedAt.Time, row.CreatedAt.Valid),
+			UpdatedAt:          effectiveTimePtr(row.UpdatedAt.Time, row.UpdatedAt.Valid),
+			RevokedAt:          effectiveTimePtr(row.RevokedAt.Time, row.RevokedAt.Valid),
+			sortCreatedAt:      directGrantSortTime(row.CreatedAt),
+			sortResourceName:   row.ResourceName,
+			sortResourcePublic: resourcePublicID,
+		})
+	}
+	return nil
+}
+
+func (s *EffectivePermissionService) appendDirectGrantDataAccessGrants(ctx context.Context, tenantID int64, includeInactive bool, report *DirectGrantReport) error {
+	rows, err := s.queries.ListDirectGrantDataAccessReportRows(ctx, tenantID)
+	if err != nil {
+		return fmt.Errorf("list direct data access grants: %w", err)
+	}
+	for _, row := range rows {
+		userActive := !row.DeactivatedAt.Valid
+		active := userActive && !row.RevokedAt.Valid
+		if !includeInactive && !active {
+			continue
+		}
+		reason := "active"
+		if !userActive {
+			reason = "user_deactivated"
+		} else if row.RevokedAt.Valid {
+			reason = "revoked"
+		}
+		resourcePublicID := fmt.Sprint(row.ResourcePublicID)
+		resourceName := fmt.Sprint(row.ResourceName)
+		report.Items = append(report.Items, DirectGrantReportItem{
+			GrantKind:          "data_access_grant",
+			PermissionID:       fmt.Sprint(row.GrantID),
+			UserPublicID:       row.UserPublicID.String(),
+			Email:              row.Email,
+			DisplayName:        row.DisplayName,
+			Deactivated:        !userActive,
+			RoleCode:           row.Action,
+			Action:             row.Action,
+			Source:             "direct",
+			Status:             directGrantRevokedStatus(row.RevokedAt.Valid),
+			Effective:          active,
+			Reason:             reason,
+			ResourceType:       row.ResourceType,
+			ResourcePublicID:   resourcePublicID,
+			ResourceName:       resourceName,
+			CreatedAt:          effectiveTimePtr(row.CreatedAt.Time, row.CreatedAt.Valid),
+			RevokedAt:          effectiveTimePtr(row.RevokedAt.Time, row.RevokedAt.Valid),
+			sortCreatedAt:      directGrantSortTime(row.CreatedAt),
+			sortResourceName:   resourceName,
+			sortResourcePublic: resourcePublicID,
+		})
+	}
+	return nil
+}
+
 func (s *EffectivePermissionService) check(ctx context.Context, user EffectivePermissionUser, tenantFilter *db.Tenant, input EffectivePermissionCheckInput, sources []EffectiveResourcePermissionSource) (EffectivePermissionCheck, error) {
 	normalized, tenant, object, err := s.normalizeCheck(ctx, tenantFilter, input)
 	if err != nil {
@@ -603,6 +847,95 @@ func validDataCheckAction(resourceType, action string) bool {
 	default:
 		return false
 	}
+}
+
+func normalizeDirectGrantReportFilter(filter DirectGrantReportFilter) DirectGrantReportFilter {
+	filter.Kind = strings.ToLower(strings.TrimSpace(filter.Kind))
+	if filter.Kind == "" {
+		filter.Kind = "all"
+	}
+	if filter.Kind != "all" &&
+		filter.Kind != "tenant_role" &&
+		filter.Kind != "tenant_role_override" &&
+		filter.Kind != "drive_share" &&
+		filter.Kind != "data_access_grant" {
+		filter.Kind = "all"
+	}
+	if filter.Limit <= 0 {
+		filter.Limit = 200
+	}
+	if filter.Limit > 1000 {
+		filter.Limit = 1000
+	}
+	return filter
+}
+
+func directGrantKindMatches(filterKind, itemKind string) bool {
+	filterKind = strings.ToLower(strings.TrimSpace(filterKind))
+	itemKind = strings.ToLower(strings.TrimSpace(itemKind))
+	return filterKind == "" || filterKind == "all" || filterKind == itemKind
+}
+
+func directGrantBoolStatus(active bool) string {
+	if active {
+		return "active"
+	}
+	return "inactive"
+}
+
+func directGrantRevokedStatus(revoked bool) string {
+	if revoked {
+		return "revoked"
+	}
+	return "active"
+}
+
+func directGrantSortTime(value pgtype.Timestamptz) time.Time {
+	if value.Valid {
+		return value.Time
+	}
+	return time.Time{}
+}
+
+func sortDirectGrantReportItems(items []DirectGrantReportItem) {
+	sort.SliceStable(items, func(i, j int) bool {
+		if !items[i].sortCreatedAt.Equal(items[j].sortCreatedAt) {
+			return items[i].sortCreatedAt.After(items[j].sortCreatedAt)
+		}
+		if items[i].GrantKind != items[j].GrantKind {
+			return items[i].GrantKind < items[j].GrantKind
+		}
+		if items[i].Email != items[j].Email {
+			return items[i].Email < items[j].Email
+		}
+		if items[i].RoleCode != items[j].RoleCode {
+			return items[i].RoleCode < items[j].RoleCode
+		}
+		if items[i].ResourceType != items[j].ResourceType {
+			return items[i].ResourceType < items[j].ResourceType
+		}
+		if items[i].sortResourceName != items[j].sortResourceName {
+			return items[i].sortResourceName < items[j].sortResourceName
+		}
+		return items[i].sortResourcePublic < items[j].sortResourcePublic
+	})
+}
+
+func summarizeDirectGrantReportItems(items []DirectGrantReportItem) DirectGrantReportSummary {
+	summary := DirectGrantReportSummary{Total: int32(len(items))}
+	for _, item := range items {
+		switch item.GrantKind {
+		case "tenant_role":
+			summary.TenantRoleCount++
+		case "tenant_role_override":
+			summary.TenantRoleOverrideCount++
+		case "drive_share":
+			summary.DriveShareCount++
+		case "data_access_grant":
+			summary.DataAccessGrantCount++
+		}
+	}
+	return summary
 }
 
 func tenantMatches(filter *db.Tenant, tenantID int64) bool {

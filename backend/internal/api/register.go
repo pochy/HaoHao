@@ -82,6 +82,7 @@ func RegisterSurface(api huma.API, deps Dependencies, surface Surface) {
 		registerTenantRoutes(api, deps)
 		registerTenantAdminRoutes(api, deps)
 		registerIAMGroupRoutes(api, deps)
+		registerIAMGovernanceRoutes(api, deps)
 		registerEffectivePermissionRoutes(api, deps)
 		registerTenantAdminDataAccessRoutes(api, deps)
 		registerCustomerSignalRoutes(api, deps)

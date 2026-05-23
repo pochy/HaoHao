@@ -135,3 +135,84 @@ LEFT JOIN data_pipelines dp ON g.resource_type = 'data_pipeline' AND dp.public_i
 WHERE g.subject_type = 'user'
   AND g.subject_user_id = sqlc.arg(user_id)::bigint
 ORDER BY t.slug ASC, g.resource_type ASC, resource_name ASC, g.action ASC, g.id ASC;
+
+-- name: ListDirectGrantTenantRoleReportRows :many
+SELECT
+    u.public_id AS user_public_id,
+    u.email,
+    u.display_name,
+    u.deactivated_at,
+    r.code AS role_code,
+    tm.source,
+    tm.active,
+    tm.created_at,
+    tm.updated_at
+FROM tenant_memberships tm
+JOIN users u ON u.id = tm.user_id
+JOIN roles r ON r.id = tm.role_id
+WHERE tm.tenant_id = sqlc.arg(tenant_id)
+ORDER BY tm.created_at DESC, u.email ASC, r.code ASC, tm.source ASC;
+
+-- name: ListDirectGrantTenantRoleOverrideReportRows :many
+SELECT
+    u.public_id AS user_public_id,
+    u.email,
+    u.display_name,
+    u.deactivated_at,
+    r.code AS role_code,
+    tro.effect,
+    tro.created_at,
+    tro.updated_at
+FROM tenant_role_overrides tro
+JOIN users u ON u.id = tro.user_id
+JOIN roles r ON r.id = tro.role_id
+WHERE tro.tenant_id = sqlc.arg(tenant_id)
+ORDER BY tro.created_at DESC, u.email ASC, r.code ASC, tro.effect ASC;
+
+-- name: ListDirectGrantDriveShareReportRows :many
+SELECT
+    s.public_id AS share_public_id,
+    u.public_id AS user_public_id,
+    u.email,
+    u.display_name,
+    u.deactivated_at,
+    s.resource_type,
+    COALESCE(df.public_id::text, fo.public_id::text, '') AS resource_public_id,
+    COALESCE(df.name, fo.original_filename, '') AS resource_name,
+    s.role,
+    s.status,
+    s.created_at,
+    s.updated_at,
+    s.revoked_at
+FROM drive_resource_shares s
+JOIN users u ON u.id = s.subject_id
+LEFT JOIN drive_folders df ON s.resource_type = 'folder' AND df.id = s.resource_id AND df.tenant_id = s.tenant_id
+LEFT JOIN file_objects fo ON s.resource_type = 'file' AND fo.id = s.resource_id AND fo.tenant_id = s.tenant_id AND fo.purpose = 'drive'
+WHERE s.tenant_id = sqlc.arg(tenant_id)
+  AND s.subject_type = 'user'
+ORDER BY s.created_at DESC, u.email ASC, s.resource_type ASC, resource_name ASC, s.role ASC;
+
+-- name: ListDirectGrantDataAccessReportRows :many
+SELECT
+    g.id AS grant_id,
+    u.public_id AS user_public_id,
+    u.email,
+    u.display_name,
+    u.deactivated_at,
+    g.resource_type,
+    COALESCE(g.resource_public_id::text, '') AS resource_public_id,
+    CASE
+        WHEN g.resource_type = 'data_scope' THEN 'Tenant data scope'
+        ELSE COALESCE(d.name, wt.display_name, dp.name, '')
+    END AS resource_name,
+    g.action,
+    g.created_at,
+    g.revoked_at
+FROM dataset_permission_grants g
+JOIN users u ON u.id = g.subject_user_id
+LEFT JOIN datasets d ON g.resource_type = 'dataset' AND d.public_id = g.resource_public_id AND d.tenant_id = g.tenant_id
+LEFT JOIN dataset_work_tables wt ON g.resource_type = 'work_table' AND wt.public_id = g.resource_public_id AND wt.tenant_id = g.tenant_id
+LEFT JOIN data_pipelines dp ON g.resource_type = 'data_pipeline' AND dp.public_id = g.resource_public_id AND dp.tenant_id = g.tenant_id
+WHERE g.tenant_id = sqlc.arg(tenant_id)
+  AND g.subject_type = 'user'
+ORDER BY g.created_at DESC, u.email ASC, g.resource_type ASC, resource_name ASC, g.action ASC;
