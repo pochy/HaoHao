@@ -70,6 +70,15 @@ func TestNormalizeIAMGroupInputRejectsSystemGroup(t *testing.T) {
 	}
 }
 
+func TestEnsureIAMGroupMutableRejectsExternallyManagedGroup(t *testing.T) {
+	if err := ensureIAMGroupMutable(IAMGroup{Source: IAMGroupSourceSCIM}); !errors.Is(err, ErrIAMGroupExternal) {
+		t.Fatalf("ensureIAMGroupMutable() error = %v, want %v", err, ErrIAMGroupExternal)
+	}
+	if err := ensureIAMGroupMutable(IAMGroup{Source: IAMGroupSourceLocal}); err != nil {
+		t.Fatalf("ensureIAMGroupMutable() local error = %v", err)
+	}
+}
+
 func TestValidateIAMGroupTenantBindingScope(t *testing.T) {
 	tenantID := int64(10)
 	tests := []struct {

@@ -1407,6 +1407,8 @@ func toIAMGroupHTTPError(ctx context.Context, deps Dependencies, err error) erro
 		return huma.Error403Forbidden("user is not an active tenant member")
 	case errors.Is(err, service.ErrIAMGroupSystem):
 		return huma.Error403Forbidden("system iam group cannot be modified")
+	case errors.Is(err, service.ErrIAMGroupExternal):
+		return huma.Error403Forbidden("externally managed iam group cannot be modified locally")
 	case errors.Is(err, service.ErrIAMGroupLastOwner):
 		return huma.Error409Conflict("cannot remove the last iam group owner")
 	case errors.Is(err, service.ErrIAMGroupBindingRole):

@@ -771,7 +771,7 @@ scripts/smoke-effective-permissions.sh
 
 ## Phase 7: SCIM Groups
 
-Status: Phase 7A の最小 API は実装済み。SCIM `/Groups` と discovery endpoints を追加し、SCIM group を platform IAM group として同期する。SCIM group への tenant role / resource binding 自体は既存 IAM group binding API を使う。OpenFGA tuple drift repair と domain group 統合は後続。
+Status: Phase 7A の最小 API は実装済み。SCIM `/Groups` と discovery endpoints を追加し、SCIM group を platform IAM group として同期する。SCIM source group は通常 IAM group API からの group metadata / member / owner 変更を禁止し、tenant role / resource binding だけ既存 IAM group binding API で付与できる。OpenFGA tuple drift repair と domain group 統合は後続。
 
 ### 目的
 
@@ -802,10 +802,11 @@ Status: Phase 7A の最小 API は実装済み。SCIM `/Groups` と discovery en
 - `externalId` は `iam_groups.external_id` に保存し、IdP rename では stable key として維持する。
 - `members[].value` は SCIM User の `id`、つまり HaoHao `users.public_id` として扱う。
 - PATCH / PUT の `members` は replace semantics とし、差分は `iam_group_members` に反映する。
+- SCIM source group は external IdP が source of truth なので、browser/admin IAM group API からの update / archive / member add/remove / owner add/remove は拒否する。
+- SCIM source group への tenant role binding / Drive binding / data access binding は許可する。これは IdP group を HaoHao resource permission に割り当てるための運用操作として扱う。
 
 後続に残す範囲:
 
-- SCIM source group の browser admin UI からの manual edit 制限
 - SCIM user deactivation 時の IAM group membership removal
 - SCIM group archive 時の OpenFGA tuple repair / cleanup
 - tenant-scoped SCIM group policy

@@ -60,6 +60,7 @@ var (
 	ErrIAMGroupUserInactive  = errors.New("iam group user inactive")
 	ErrIAMGroupTenantUser    = errors.New("iam group user is not an active tenant member")
 	ErrIAMGroupSystem        = errors.New("system iam group cannot be modified")
+	ErrIAMGroupExternal      = errors.New("externally managed iam group cannot be modified locally")
 	ErrIAMGroupLastOwner     = errors.New("cannot remove the last iam group owner")
 	ErrIAMGroupBindingRole   = errors.New("unsupported iam group binding role")
 	ErrIAMGroupBindingScope  = errors.New("invalid iam group binding scope")
@@ -896,6 +897,9 @@ func (s *IAMGroupService) addPrincipal(ctx context.Context, actorUserID int64, g
 	if err != nil {
 		return err
 	}
+	if err := ensureIAMGroupMutable(group); err != nil {
+		return err
+	}
 	if group.Status != IAMGroupStatusActive {
 		return ErrIAMGroupNotFound
 	}
@@ -953,6 +957,9 @@ func (s *IAMGroupService) removePrincipal(ctx context.Context, actorUserID int64
 	}
 	group, err := s.getGroupByPublicID(ctx, groupPublicID)
 	if err != nil {
+		return err
+	}
+	if err := ensureIAMGroupMutable(group); err != nil {
 		return err
 	}
 	userID, err := s.userIDForPublicID(ctx, group.TenantID, userPublicID)
@@ -1350,6 +1357,9 @@ func validIAMGroupSource(value string) bool {
 func ensureIAMGroupMutable(group IAMGroup) error {
 	if group.Source == IAMGroupSourceSystem || group.GroupType == IAMGroupTypeSystem {
 		return ErrIAMGroupSystem
+	}
+	if group.Source == IAMGroupSourceSCIM {
+		return ErrIAMGroupExternal
 	}
 	return nil
 }
