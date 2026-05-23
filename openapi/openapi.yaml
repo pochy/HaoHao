@@ -10003,6 +10003,94 @@ components:
       required:
         - userPublicId
       type: object
+    IAMGroupTenantPolicyBody:
+      additionalProperties: false
+      properties:
+        createdAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        createdByUserId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        publicId:
+          description: client や URL path で参照する public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        revokedAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        revokedByUserId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        status:
+          description: 現在の lifecycle status です。
+          enum:
+            - active
+            - revoked
+          examples:
+            - active
+          type: string
+        tenantDisplayName:
+          examples:
+            - Acme
+          type: string
+        tenantId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        tenantSlug:
+          description: tenant を識別する slug です。
+          examples:
+            - acme
+          type: string
+        updatedAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+      required:
+        - publicId
+        - tenantId
+        - tenantSlug
+        - tenantDisplayName
+        - status
+        - createdAt
+        - updatedAt
+      type: object
+    IAMGroupTenantPolicyListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/IAMGroupTenantPolicyListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/IAMGroupTenantPolicyBody"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
     IAMGroupUpdateBody:
       additionalProperties: false
       properties:
@@ -11143,6 +11231,27 @@ components:
         - scopeType
         - resourcePublicId
         - roleCode
+      type: object
+    PlatformIAMGroupTenantPolicyReplaceBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/PlatformIAMGroupTenantPolicyReplaceBody.json
+          format: uri
+          readOnly: true
+          type: string
+        tenantSlugs:
+          examples:
+            - - acme
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - tenantSlugs
       type: object
     PublicDriveShareLinkOutputBody:
       additionalProperties: false
@@ -18647,6 +18756,163 @@ paths:
       responses:
         "204":
           description: 操作に成功しました。response body はありません。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+  /api/v1/admin/iam/groups/{groupPublicId}/tenant-policies:
+    get:
+      description: |-
+        GET /api/v1/admin/iam/groups/{groupPublicId}/tenant-policies。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: listPlatformIAMGroupTenantPolicies
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: path 内の `groupPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: groupPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    items:
+                      - createdAt: "2026-01-15T09:30:00Z"
+                        createdByUserId: 1
+                        publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        revokedAt: "2026-01-15T09:30:00Z"
+                        revokedByUserId: 1
+                        status: active
+                        tenantDisplayName: Acme
+                        tenantId: 1
+                        tenantSlug: acme
+                        updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/IAMGroupTenantPolicyListOutputBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+    put:
+      description: |-
+        PUT /api/v1/admin/iam/groups/{groupPublicId}/tenant-policies。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: replacePlatformIAMGroupTenantPolicies
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: path 内の `groupPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: groupPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  tenantSlugs:
+                    - acme
+            schema:
+              $ref: "#/components/schemas/PlatformIAMGroupTenantPolicyReplaceBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/IAMGroupTenantPolicyListOutputBody.json
+                    items:
+                      - example
+              schema:
+                $ref: "#/components/schemas/IAMGroupTenantPolicyListOutputBody"
+          description: 操作に成功し、response body に結果を返します。
         default:
           content:
             application/problem+json:

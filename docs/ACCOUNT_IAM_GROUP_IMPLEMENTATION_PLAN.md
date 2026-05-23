@@ -771,7 +771,7 @@ scripts/smoke-effective-permissions.sh
 
 ## Phase 7: SCIM Groups
 
-Status: Phase 7A の最小 API は実装済み。SCIM `/Groups` と discovery endpoints を追加し、SCIM group を platform IAM group として同期する。SCIM source group は通常 IAM group API からの group metadata / member / owner 変更を禁止し、tenant role / resource binding だけ既存 IAM group binding API で付与できる。SCIM user deactivation 時は active IAM group membership も soft delete する。SCIM group archive 時は active / pending binding を revoke し、Drive / Data Access の runtime tuple も削除する。Domain group 統合は後続。
+Status: Phase 7A の最小 API は実装済み。SCIM `/Groups` と discovery endpoints を追加し、SCIM group を platform IAM group として同期する。SCIM source group は通常 IAM group API からの group metadata / member / owner 変更を禁止し、tenant role / resource binding だけ既存 IAM group binding API で付与できる。SCIM user deactivation 時は active IAM group membership も soft delete する。SCIM group archive 時は active / pending binding を revoke し、Drive / Data Access の runtime tuple も削除する。SCIM group は明示許可された tenant にだけ binding できる。Domain group 統合は後続。
 
 ### 目的
 
@@ -806,10 +806,10 @@ Status: Phase 7A の最小 API は実装済み。SCIM `/Groups` と discovery en
 - SCIM source group への tenant role binding / Drive binding / data access binding は許可する。これは IdP group を HaoHao resource permission に割り当てるための運用操作として扱う。
 - SCIM User `active=false` または `DELETE /Users/{id}` では、対象 user の active IAM group membership を soft delete する。
 - SCIM Group `DELETE /Groups/{id}` では、group archive 前に tenant role binding、Drive binding、Data Access binding を revoke する。active Drive / Data Access binding は OpenFGA / dataset permission の runtime tuple も削除する。
+- SCIM Group は HaoHao platform admin が明示許可した tenant にだけ tenant role / Drive / Data Access binding できる。既存 SCIM group binding は migration で allowlist に backfill する。
 
 後続に残す範囲:
 
-- tenant-scoped SCIM group policy
 - IdP group と tenant role binding の self-service mapping UI
 
 ### 完了条件

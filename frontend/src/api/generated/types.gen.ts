@@ -3999,6 +3999,42 @@ export type IamGroupPrincipalWriteBody = {
     userPublicId: string;
 };
 
+export type IamGroupTenantPolicyBody = {
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    createdByUserId?: number;
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    revokedAt?: string;
+    revokedByUserId?: number;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: 'active' | 'revoked';
+    tenantDisplayName: string;
+    tenantId: number;
+    /**
+     * tenant を識別する slug です。
+     */
+    tenantSlug: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type IamGroupTenantPolicyListOutputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<IamGroupTenantPolicyBody> | null;
+};
+
 export type IamGroupUpdateBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -4413,6 +4449,14 @@ export type PlatformIamGroupDriveBindingCreateBody = {
      * tenant を識別する slug です。
      */
     tenantSlug: string;
+};
+
+export type PlatformIamGroupTenantPolicyReplaceBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    tenantSlugs: Array<string> | null;
 };
 
 export type PublicDriveShareLinkOutputBody = {
@@ -7993,6 +8037,10 @@ export type IamGroupPrincipalWriteBodyWritable = {
     userPublicId: string;
 };
 
+export type IamGroupTenantPolicyListOutputBodyWritable = {
+    items: Array<IamGroupTenantPolicyBody> | null;
+};
+
 export type IamGroupUpdateBodyWritable = {
     /**
      * resource の説明文です。
@@ -8228,6 +8276,10 @@ export type PlatformIamGroupDriveBindingCreateBodyWritable = {
      * tenant を識別する slug です。
      */
     tenantSlug: string;
+};
+
+export type PlatformIamGroupTenantPolicyReplaceBodyWritable = {
+    tenantSlugs: Array<string> | null;
 };
 
 export type PublicDriveShareLinkOutputBodyWritable = {
@@ -9965,6 +10017,75 @@ export type RemovePlatformIamGroupOwnerResponses = {
 };
 
 export type RemovePlatformIamGroupOwnerResponse = RemovePlatformIamGroupOwnerResponses[keyof RemovePlatformIamGroupOwnerResponses];
+
+export type ListPlatformIamGroupTenantPoliciesData = {
+    body?: never;
+    path: {
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/iam/groups/{groupPublicId}/tenant-policies';
+};
+
+export type ListPlatformIamGroupTenantPoliciesErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListPlatformIamGroupTenantPoliciesError = ListPlatformIamGroupTenantPoliciesErrors[keyof ListPlatformIamGroupTenantPoliciesErrors];
+
+export type ListPlatformIamGroupTenantPoliciesResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupTenantPolicyListOutputBody;
+};
+
+export type ListPlatformIamGroupTenantPoliciesResponse = ListPlatformIamGroupTenantPoliciesResponses[keyof ListPlatformIamGroupTenantPoliciesResponses];
+
+export type ReplacePlatformIamGroupTenantPoliciesData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: PlatformIamGroupTenantPolicyReplaceBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/iam/groups/{groupPublicId}/tenant-policies';
+};
+
+export type ReplacePlatformIamGroupTenantPoliciesErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ReplacePlatformIamGroupTenantPoliciesError = ReplacePlatformIamGroupTenantPoliciesErrors[keyof ReplacePlatformIamGroupTenantPoliciesErrors];
+
+export type ReplacePlatformIamGroupTenantPoliciesResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupTenantPolicyListOutputBody;
+};
+
+export type ReplacePlatformIamGroupTenantPoliciesResponse = ReplacePlatformIamGroupTenantPoliciesResponses[keyof ReplacePlatformIamGroupTenantPoliciesResponses];
 
 export type ListTenantAdminTenantsData = {
     body?: never;

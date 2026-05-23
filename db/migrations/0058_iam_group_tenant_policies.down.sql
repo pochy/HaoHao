@@ -1,0 +1,4 @@
+DROP INDEX IF EXISTS iam_group_tenant_policies_group_idx;
+DROP INDEX IF EXISTS iam_group_tenant_policies_active_group_tenant_key;
+DROP INDEX IF EXISTS iam_group_tenant_policies_public_id_key;
+DROP TABLE IF EXISTS iam_group_tenant_policies;

@@ -90,6 +90,19 @@ func TestIAMGroupBindingRevocable(t *testing.T) {
 	}
 }
 
+func TestNormalizeInt64Set(t *testing.T) {
+	got := normalizeInt64Set([]int64{3, 0, 2, 3, -1, 1})
+	want := []int64{1, 2, 3}
+	if len(got) != len(want) {
+		t.Fatalf("normalizeInt64Set() = %#v, want %#v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("normalizeInt64Set() = %#v, want %#v", got, want)
+		}
+	}
+}
+
 func TestValidateIAMGroupTenantBindingScope(t *testing.T) {
 	tenantID := int64(10)
 	tests := []struct {

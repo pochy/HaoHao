@@ -61,6 +61,7 @@ var (
 	ErrIAMGroupTenantUser    = errors.New("iam group user is not an active tenant member")
 	ErrIAMGroupSystem        = errors.New("system iam group cannot be modified")
 	ErrIAMGroupExternal      = errors.New("externally managed iam group cannot be modified locally")
+	ErrIAMGroupTenantPolicy  = errors.New("iam group tenant policy does not allow this tenant")
 	ErrIAMGroupLastOwner     = errors.New("cannot remove the last iam group owner")
 	ErrIAMGroupBindingRole   = errors.New("unsupported iam group binding role")
 	ErrIAMGroupBindingScope  = errors.New("invalid iam group binding scope")
@@ -116,6 +117,21 @@ type IAMGroupBinding struct {
 type IAMGroupBindingInput struct {
 	RoleCode  string
 	ExpiresAt *time.Time
+}
+
+type IAMGroupTenantPolicy struct {
+	ID                int64
+	PublicID          string
+	GroupID           int64
+	TenantID          int64
+	TenantSlug        string
+	TenantDisplayName string
+	Status            string
+	CreatedByUserID   *int64
+	RevokedByUserID   *int64
+	RevokedAt         *time.Time
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
 }
 
 type IAMGroupDriveBinding struct {
@@ -455,6 +471,11 @@ func (s *IAMGroupService) ReplaceTenantRoleBindings(ctx context.Context, actorUs
 	if err != nil {
 		return nil, err
 	}
+	if len(normalized) > 0 {
+		if err := s.ensureSCIMGroupTenantAllowed(ctx, group, scopeTenantID); err != nil {
+			return nil, err
+		}
+	}
 
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -584,6 +605,9 @@ func (s *IAMGroupService) CreateDriveBinding(ctx context.Context, actorUserID in
 		return IAMGroupDriveBinding{}, err
 	}
 	if err := validateIAMGroupDriveBindingScope(group, scopeTenantID); err != nil {
+		return IAMGroupDriveBinding{}, err
+	}
+	if err := s.ensureSCIMGroupTenantAllowed(ctx, group, scopeTenantID); err != nil {
 		return IAMGroupDriveBinding{}, err
 	}
 	normalized, err := normalizeIAMGroupDriveBindingInput(input)
@@ -738,6 +762,9 @@ func (s *IAMGroupService) CreateDataAccessBinding(ctx context.Context, actorUser
 	if err := validateIAMGroupDataAccessBindingScope(group, scopeTenantID); err != nil {
 		return IAMGroupDataAccessBinding{}, err
 	}
+	if err := s.ensureSCIMGroupTenantAllowed(ctx, group, scopeTenantID); err != nil {
+		return IAMGroupDataAccessBinding{}, err
+	}
 	normalized, err := normalizeIAMGroupDataAccessBindingInput(input)
 	if err != nil {
 		return IAMGroupDataAccessBinding{}, err
@@ -878,6 +905,84 @@ func (s *IAMGroupService) RevokeDataAccessBinding(ctx context.Context, actorUser
 	return binding, nil
 }
 
+func (s *IAMGroupService) ListSCIMGroupTenantPolicies(ctx context.Context, groupPublicID string) (IAMGroup, []IAMGroupTenantPolicy, error) {
+	if err := s.ensureConfigured(false); err != nil {
+		return IAMGroup{}, nil, err
+	}
+	group, err := s.getGroupByPublicID(ctx, groupPublicID)
+	if err != nil {
+		return IAMGroup{}, nil, err
+	}
+	if group.Source != IAMGroupSourceSCIM {
+		return IAMGroup{}, nil, ErrIAMGroupInvalidInput
+	}
+	rows, err := s.queries.ListIAMGroupTenantPolicies(ctx, group.ID)
+	if err != nil {
+		return IAMGroup{}, nil, fmt.Errorf("list iam group tenant policies: %w", err)
+	}
+	return group, iamGroupTenantPoliciesFromRows(rows), nil
+}
+
+func (s *IAMGroupService) ReplaceSCIMGroupTenantPolicies(ctx context.Context, actorUserID int64, groupPublicID string, tenantIDs []int64, auditCtx AuditContext) ([]IAMGroupTenantPolicy, error) {
+	if err := s.ensureConfigured(true); err != nil {
+		return nil, err
+	}
+	group, err := s.getGroupByPublicID(ctx, groupPublicID)
+	if err != nil {
+		return nil, err
+	}
+	if group.Source != IAMGroupSourceSCIM {
+		return nil, ErrIAMGroupInvalidInput
+	}
+	tenantIDs = normalizeInt64Set(tenantIDs)
+
+	before, err := s.queries.ListIAMGroupTenantPolicies(ctx, group.ID)
+	if err != nil {
+		return nil, fmt.Errorf("list existing iam group tenant policies: %w", err)
+	}
+	next := make(map[int64]struct{}, len(tenantIDs))
+	for _, tenantID := range tenantIDs {
+		next[tenantID] = struct{}{}
+		if _, err := s.queries.UpsertIAMGroupTenantPolicy(ctx, db.UpsertIAMGroupTenantPolicyParams{
+			GroupID:         group.ID,
+			TenantID:        tenantID,
+			CreatedByUserID: pgtype.Int8{Int64: actorUserID, Valid: true},
+		}); err != nil {
+			return nil, fmt.Errorf("upsert iam group tenant policy: %w", err)
+		}
+	}
+	if _, err := s.queries.RevokeIAMGroupTenantPoliciesExcept(ctx, db.RevokeIAMGroupTenantPoliciesExceptParams{
+		RevokedByUserID: pgtype.Int8{Int64: actorUserID, Valid: true},
+		GroupID:         group.ID,
+		TenantIds:       tenantIDs,
+	}); err != nil {
+		return nil, fmt.Errorf("revoke stale iam group tenant policies: %w", err)
+	}
+	for _, row := range before {
+		if _, ok := next[row.TenantID]; ok {
+			continue
+		}
+		if err := s.cleanupExternallyManagedGroupBindingsForTenant(ctx, group, row.TenantID); err != nil {
+			return nil, err
+		}
+	}
+
+	rows, err := s.queries.ListIAMGroupTenantPolicies(ctx, group.ID)
+	if err != nil {
+		return nil, fmt.Errorf("list updated iam group tenant policies: %w", err)
+	}
+	s.audit.RecordBestEffort(ctx, AuditEventInput{
+		AuditContext: auditCtx,
+		Action:       "iam_group_tenant_policy.replace",
+		TargetType:   "iam_group",
+		TargetID:     group.PublicID,
+		Metadata: map[string]any{
+			"tenantIds": tenantIDs,
+		},
+	})
+	return iamGroupTenantPoliciesFromRows(rows), nil
+}
+
 func (s *IAMGroupService) CleanupExternallyManagedGroupBindings(ctx context.Context, groupPublicID string) error {
 	if err := s.ensureConfigured(true); err != nil {
 		return err
@@ -974,6 +1079,112 @@ func (s *IAMGroupService) CleanupExternallyManagedGroupBindings(ctx context.Cont
 			GroupID:         group.ID,
 		}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("revoke iam group tenant binding for cleanup: %w", err)
+		}
+	}
+	return nil
+}
+
+func (s *IAMGroupService) ensureSCIMGroupTenantAllowed(ctx context.Context, group IAMGroup, tenantID int64) error {
+	if group.Source != IAMGroupSourceSCIM {
+		return nil
+	}
+	allowed, err := s.queries.IAMGroupTenantPolicyAllows(ctx, db.IAMGroupTenantPolicyAllowsParams{
+		GroupID:  group.ID,
+		TenantID: tenantID,
+	})
+	if err != nil {
+		return fmt.Errorf("check iam group tenant policy: %w", err)
+	}
+	if !allowed {
+		return ErrIAMGroupTenantPolicy
+	}
+	return nil
+}
+
+func (s *IAMGroupService) cleanupExternallyManagedGroupBindingsForTenant(ctx context.Context, group IAMGroup, tenantID int64) error {
+	driveBindings, err := s.queries.ListIAMGroupDriveBindingsForGroup(ctx, group.ID)
+	if err != nil {
+		return fmt.Errorf("list iam group drive bindings for tenant cleanup: %w", err)
+	}
+	for _, row := range driveBindings {
+		binding := iamGroupDriveBindingFromListRow(row)
+		if binding.ScopeTenantID != tenantID || !iamGroupBindingRevocable(binding.Status) {
+			continue
+		}
+		if binding.Status == IAMGroupBindingStatusActive {
+			if err := s.deleteDriveBindingTuples(ctx, group, binding); err != nil {
+				return err
+			}
+		}
+		if _, err := s.queries.RevokeIAMGroupDriveBindingByID(ctx, db.RevokeIAMGroupDriveBindingByIDParams{
+			RevokedByUserID: pgtype.Int8{},
+			ID:              binding.ID,
+		}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("revoke iam group drive binding for tenant cleanup: %w", err)
+		}
+	}
+	activeDriveBindings, err := s.queries.ListActiveIAMGroupDriveBindingsForGroup(ctx, group.ID)
+	if err != nil {
+		return fmt.Errorf("list remaining active iam group drive bindings: %w", err)
+	}
+	if len(activeDriveBindings) == 0 {
+		members, err := s.listMembers(ctx, group.ID)
+		if err != nil {
+			return err
+		}
+		tuples := make([]OpenFGATuple, 0, len(members))
+		for _, member := range members {
+			tuples = append(tuples, iamGroupMemberTuple(group, member.UserPublicID))
+		}
+		if err := s.deleteOpenFGATuples(ctx, tuples); err != nil {
+			return err
+		}
+	}
+
+	dataBindings, err := s.queries.ListIAMGroupDataAccessBindingsForGroup(ctx, group.ID)
+	if err != nil {
+		return fmt.Errorf("list iam group data access bindings for tenant cleanup: %w", err)
+	}
+	for _, row := range dataBindings {
+		binding := iamGroupDataAccessBindingFromListRow(row)
+		if binding.ScopeTenantID != tenantID || !iamGroupBindingRevocable(binding.Status) {
+			continue
+		}
+		if binding.Status == IAMGroupBindingStatusActive {
+			if s.data == nil {
+				return fmt.Errorf("%w: dataset authorization service is not configured", ErrIAMGroupBindingSync)
+			}
+			if err := s.deleteDataAccessBinding(ctx, binding); err != nil {
+				return err
+			}
+		}
+		if _, err := s.queries.RevokeIAMGroupDataAccessBindingByID(ctx, db.RevokeIAMGroupDataAccessBindingByIDParams{
+			RevokedByUserID: pgtype.Int8{},
+			ID:              binding.ID,
+		}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("revoke iam group data access binding for tenant cleanup: %w", err)
+		}
+	}
+
+	tenantBindings, err := s.queries.ListIAMGroupBindingsForGroup(ctx, group.ID)
+	if err != nil {
+		return fmt.Errorf("list iam group tenant bindings for tenant cleanup: %w", err)
+	}
+	for _, row := range tenantBindings {
+		binding := iamGroupBindingFromListRow(row)
+		if binding.ScopeType != IAMGroupScopeTenant || binding.ScopeTenantID != tenantID || !iamGroupBindingRevocable(binding.Status) {
+			continue
+		}
+		bindingID, err := uuid.Parse(binding.PublicID)
+		if err != nil {
+			return fmt.Errorf("parse iam group binding public id for tenant cleanup: %w", err)
+		}
+		if _, err := s.queries.RevokeIAMGroupBinding(ctx, db.RevokeIAMGroupBindingParams{
+			RevokedByUserID: pgtype.Int8{},
+			PublicID:        bindingID,
+			GroupID:         group.ID,
+		}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("revoke iam group tenant binding for tenant cleanup: %w", err)
 		}
 	}
 	return nil
@@ -1543,6 +1754,23 @@ func normalizeIAMGroupBindingInputs(inputs []IAMGroupBindingInput) ([]IAMGroupBi
 	return out, nil
 }
 
+func normalizeInt64Set(values []int64) []int64 {
+	seen := make(map[int64]struct{}, len(values))
+	out := make([]int64, 0, len(values))
+	for _, value := range values {
+		if value <= 0 {
+			continue
+		}
+		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
+		out = append(out, value)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
+}
+
 func normalizeIAMGroupDriveBindingInput(input IAMGroupDriveBindingInput) (IAMGroupDriveBindingInput, error) {
 	input.ScopeType = strings.ToLower(strings.TrimSpace(input.ScopeType))
 	input.ResourcePublicID = strings.TrimSpace(input.ResourcePublicID)
@@ -1711,6 +1939,27 @@ func iamGroupBindingFromListRow(row db.ListIAMGroupBindingsForGroupRow) IAMGroup
 		CreatedAt:              row.CreatedAt,
 		UpdatedAt:              row.UpdatedAt,
 	}
+}
+
+func iamGroupTenantPoliciesFromRows(rows []db.ListIAMGroupTenantPoliciesRow) []IAMGroupTenantPolicy {
+	items := make([]IAMGroupTenantPolicy, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, IAMGroupTenantPolicy{
+			ID:                row.ID,
+			PublicID:          row.PublicID.String(),
+			GroupID:           row.GroupID,
+			TenantID:          row.TenantID,
+			TenantSlug:        row.TenantSlug,
+			TenantDisplayName: row.TenantDisplayName,
+			Status:            row.Status,
+			CreatedByUserID:   int64PtrFromInt8(row.CreatedByUserID),
+			RevokedByUserID:   int64PtrFromInt8(row.RevokedByUserID),
+			RevokedAt:         timePtrFromTimestamptz(row.RevokedAt),
+			CreatedAt:         row.CreatedAt,
+			UpdatedAt:         row.UpdatedAt,
+		})
+	}
+	return items
 }
 
 func iamGroupDriveBindingFromDB(row db.IamGroupBinding, resourcePublicID, resourceName string) IAMGroupDriveBinding {

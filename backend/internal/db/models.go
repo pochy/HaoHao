@@ -1690,6 +1690,19 @@ type IamGroupOwner struct {
 	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
 }
 
+type IamGroupTenantPolicy struct {
+	ID              int64              `json:"id"`
+	PublicID        uuid.UUID          `json:"public_id"`
+	GroupID         int64              `json:"group_id"`
+	TenantID        int64              `json:"tenant_id"`
+	Status          string             `json:"status"`
+	CreatedByUserID pgtype.Int8        `json:"created_by_user_id"`
+	RevokedByUserID pgtype.Int8        `json:"revoked_by_user_id"`
+	RevokedAt       pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+}
+
 type IdempotencyKey struct {
 	ID                 int64              `json:"id"`
 	PublicID           uuid.UUID          `json:"public_id"`

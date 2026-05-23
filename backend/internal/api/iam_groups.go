@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"example.com/haohao/backend/internal/service"
@@ -72,6 +73,25 @@ type IAMGroupBindingBody struct {
 type IAMGroupBindingListOutput struct {
 	Body struct {
 		Items []IAMGroupBindingBody `json:"items"`
+	}
+}
+
+type IAMGroupTenantPolicyBody struct {
+	PublicID          string     `json:"publicId" format:"uuid"`
+	TenantID          int64      `json:"tenantId"`
+	TenantSlug        string     `json:"tenantSlug"`
+	TenantDisplayName string     `json:"tenantDisplayName"`
+	Status            string     `json:"status" enum:"active,revoked"`
+	CreatedByUserID   *int64     `json:"createdByUserId,omitempty"`
+	RevokedByUserID   *int64     `json:"revokedByUserId,omitempty"`
+	RevokedAt         *time.Time `json:"revokedAt,omitempty" format:"date-time"`
+	CreatedAt         time.Time  `json:"createdAt" format:"date-time"`
+	UpdatedAt         time.Time  `json:"updatedAt" format:"date-time"`
+}
+
+type IAMGroupTenantPolicyListOutput struct {
+	Body struct {
+		Items []IAMGroupTenantPolicyBody `json:"items"`
 	}
 }
 
@@ -165,6 +185,10 @@ type PlatformIAMGroupBindingReplaceBody struct {
 	Items      []IAMGroupBindingWriteBody `json:"items"`
 }
 
+type PlatformIAMGroupTenantPolicyReplaceBody struct {
+	TenantSlugs []string `json:"tenantSlugs"`
+}
+
 type TenantIAMGroupBindingReplaceBody struct {
 	Items []IAMGroupBindingWriteBody `json:"items"`
 }
@@ -246,6 +270,13 @@ type DeletePlatformIAMGroupBindingInput struct {
 	CSRFToken       string      `header:"X-CSRF-Token" required:"true"`
 	GroupPublicID   string      `path:"groupPublicId" format:"uuid"`
 	BindingPublicID string      `path:"bindingPublicId" format:"uuid"`
+}
+
+type ReplacePlatformIAMGroupTenantPoliciesInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+	Body          PlatformIAMGroupTenantPolicyReplaceBody
 }
 
 type CreatePlatformIAMGroupDriveBindingInput struct {
@@ -555,6 +586,43 @@ func registerPlatformIAMGroupBindingRoutes(api huma.API, deps Dependencies) {
 		}
 		out := &IAMGroupBindingListOutput{}
 		out.Body.Items = iamGroupBindingBodies(bindings)
+		return out, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "listPlatformIAMGroupTenantPolicies", Method: http.MethodGet, Path: "/api/v1/admin/iam/groups/{groupPublicId}/tenant-policies", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *PlatformIAMGroupInput) (*IAMGroupTenantPolicyListOutput, error) {
+		if _, err := requirePlatformIAMGroupAdmin(ctx, deps, input.SessionCookie.Value, ""); err != nil {
+			return nil, err
+		}
+		group, policies, err := deps.IAMGroupService.ListSCIMGroupTenantPolicies(ctx, input.GroupPublicID)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		if group.ScopeType != service.IAMGroupScopePlatform {
+			return nil, huma.Error404NotFound("iam group not found")
+		}
+		out := &IAMGroupTenantPolicyListOutput{}
+		out.Body.Items = iamGroupTenantPolicyBodies(policies)
+		return out, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "replacePlatformIAMGroupTenantPolicies", Method: http.MethodPut, Path: "/api/v1/admin/iam/groups/{groupPublicId}/tenant-policies", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ReplacePlatformIAMGroupTenantPoliciesInput) (*IAMGroupTenantPolicyListOutput, error) {
+		current, err := requirePlatformIAMGroupAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
+		if err != nil {
+			return nil, err
+		}
+		if err := requirePlatformIAMGroupScope(ctx, deps, input.GroupPublicID); err != nil {
+			return nil, err
+		}
+		tenantIDs, err := tenantIDsForIAMTenantPolicies(ctx, deps, input.Body.TenantSlugs)
+		if err != nil {
+			return nil, err
+		}
+		policies, err := deps.IAMGroupService.ReplaceSCIMGroupTenantPolicies(ctx, current.User.ID, input.GroupPublicID, tenantIDs, sessionAuditContext(ctx, current, nil))
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		out := &IAMGroupTenantPolicyListOutput{}
+		out.Body.Items = iamGroupTenantPolicyBodies(policies)
 		return out, nil
 	})
 
@@ -1217,12 +1285,52 @@ func tenantForIAMBinding(ctx context.Context, deps Dependencies, tenantSlug stri
 	return detail.Tenant, nil
 }
 
+func tenantIDsForIAMTenantPolicies(ctx context.Context, deps Dependencies, tenantSlugs []string) ([]int64, error) {
+	seen := make(map[string]struct{}, len(tenantSlugs))
+	tenantIDs := make([]int64, 0, len(tenantSlugs))
+	for _, slug := range tenantSlugs {
+		slug = strings.TrimSpace(slug)
+		if slug == "" {
+			continue
+		}
+		if _, ok := seen[slug]; ok {
+			continue
+		}
+		seen[slug] = struct{}{}
+		tenant, err := tenantForIAMBinding(ctx, deps, slug)
+		if err != nil {
+			return nil, err
+		}
+		tenantIDs = append(tenantIDs, tenant.ID)
+	}
+	return tenantIDs, nil
+}
+
 func iamGroupBindingInputs(items []IAMGroupBindingWriteBody) []service.IAMGroupBindingInput {
 	out := make([]service.IAMGroupBindingInput, 0, len(items))
 	for _, item := range items {
 		out = append(out, service.IAMGroupBindingInput{
 			RoleCode:  item.RoleCode,
 			ExpiresAt: item.ExpiresAt,
+		})
+	}
+	return out
+}
+
+func iamGroupTenantPolicyBodies(items []service.IAMGroupTenantPolicy) []IAMGroupTenantPolicyBody {
+	out := make([]IAMGroupTenantPolicyBody, 0, len(items))
+	for _, item := range items {
+		out = append(out, IAMGroupTenantPolicyBody{
+			PublicID:          item.PublicID,
+			TenantID:          item.TenantID,
+			TenantSlug:        item.TenantSlug,
+			TenantDisplayName: item.TenantDisplayName,
+			Status:            item.Status,
+			CreatedByUserID:   item.CreatedByUserID,
+			RevokedByUserID:   item.RevokedByUserID,
+			RevokedAt:         item.RevokedAt,
+			CreatedAt:         item.CreatedAt.Time,
+			UpdatedAt:         item.UpdatedAt.Time,
 		})
 	}
 	return out
@@ -1405,6 +1513,8 @@ func toIAMGroupHTTPError(ctx context.Context, deps Dependencies, err error) erro
 		return huma.Error409Conflict("user is inactive")
 	case errors.Is(err, service.ErrIAMGroupTenantUser):
 		return huma.Error403Forbidden("user is not an active tenant member")
+	case errors.Is(err, service.ErrIAMGroupTenantPolicy):
+		return huma.Error403Forbidden("iam group tenant policy does not allow this tenant")
 	case errors.Is(err, service.ErrIAMGroupSystem):
 		return huma.Error403Forbidden("system iam group cannot be modified")
 	case errors.Is(err, service.ErrIAMGroupExternal):

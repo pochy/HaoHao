@@ -11936,6 +11936,25 @@ CREATE UNIQUE INDEX iam_group_bindings_active_data_scope_role_key ON public.iam_
 CREATE UNIQUE INDEX iam_group_bindings_active_data_resource_role_key ON public.iam_group_bindings USING btree (group_id, scope_type, scope_tenant_id, scope_resource_id, role_code) WHERE ((status = ANY (ARRAY['pending_sync'::text, 'active'::text])) AND (scope_type = ANY (ARRAY['dataset'::text, 'work_table'::text, 'data_pipeline'::text])));
 CREATE INDEX iam_group_bindings_data_access_resource_idx ON public.iam_group_bindings USING btree (scope_type, scope_tenant_id, scope_resource_id, status) WHERE (scope_type = ANY (ARRAY['data_scope'::text, 'dataset'::text, 'work_table'::text, 'data_pipeline'::text]));
 
+CREATE TABLE public.iam_group_tenant_policies (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    public_id uuid DEFAULT uuidv7() NOT NULL,
+    group_id bigint NOT NULL REFERENCES public.iam_groups(id) ON DELETE CASCADE,
+    tenant_id bigint NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+    status text DEFAULT 'active'::text NOT NULL,
+    created_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    revoked_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    revoked_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT iam_group_tenant_policies_status_check CHECK ((status = ANY (ARRAY['active'::text, 'revoked'::text]))),
+    CONSTRAINT iam_group_tenant_policies_revoked_shape_check CHECK ((((status = 'active'::text) AND (revoked_at IS NULL)) OR ((status = 'revoked'::text) AND (revoked_at IS NOT NULL))))
+);
+
+CREATE UNIQUE INDEX iam_group_tenant_policies_public_id_key ON public.iam_group_tenant_policies USING btree (public_id);
+CREATE UNIQUE INDEX iam_group_tenant_policies_active_group_tenant_key ON public.iam_group_tenant_policies USING btree (group_id, tenant_id) WHERE (status = 'active'::text);
+CREATE INDEX iam_group_tenant_policies_group_idx ON public.iam_group_tenant_policies USING btree (group_id, status, tenant_id);
+
 --
 -- PostgreSQL database dump complete
 --
