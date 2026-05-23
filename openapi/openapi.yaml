@@ -8578,6 +8578,386 @@ components:
       required:
         - items
       type: object
+    EffectiveOpenFGATupleBody:
+      additionalProperties: false
+      properties:
+        object:
+          examples:
+            - example
+          type: string
+        relation:
+          examples:
+            - example
+          type: string
+        user:
+          examples:
+            - example
+          type: string
+      required:
+        - user
+        - relation
+        - object
+      type: object
+    EffectivePermissionCheckBody:
+      additionalProperties: false
+      properties:
+        action:
+          examples:
+            - example
+          type: string
+        allowed:
+          examples:
+            - true
+          type: boolean
+        decision:
+          examples:
+            - example
+          type: string
+        matchedSources:
+          examples:
+            - - support
+          items:
+            $ref: "#/components/schemas/EffectiveResourcePermissionBody"
+          type:
+            - array
+            - "null"
+        openfgaError:
+          examples:
+            - example
+          type: string
+        reason:
+          examples:
+            - example
+          type: string
+        requested:
+          examples:
+            - true
+          type: boolean
+        resourcePublicId:
+          description: 対象 resource の public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        resourceType:
+          description: "`file` や `folder` など、対象 resource の種類です。"
+          examples:
+            - support
+          type: string
+        tenant:
+          $ref: "#/components/schemas/EffectivePermissionTenantBody"
+          examples:
+            - example
+        tuple:
+          $ref: "#/components/schemas/EffectiveOpenFGATupleBody"
+          examples:
+            - example
+      required:
+        - requested
+        - allowed
+        - decision
+        - reason
+        - resourceType
+        - action
+        - matchedSources
+      type: object
+    EffectivePermissionReportBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/EffectivePermissionReportBody.json
+          format: uri
+          readOnly: true
+          type: string
+        check:
+          $ref: "#/components/schemas/EffectivePermissionCheckBody"
+          examples:
+            - example
+        platformRoles:
+          examples:
+            - - viewer
+          items:
+            $ref: "#/components/schemas/EffectiveRoleSourceBody"
+          type:
+            - array
+            - "null"
+        resourcePermissions:
+          examples:
+            - - support
+          items:
+            $ref: "#/components/schemas/EffectiveResourcePermissionBody"
+          type:
+            - array
+            - "null"
+        tenant:
+          $ref: "#/components/schemas/EffectivePermissionTenantBody"
+          examples:
+            - example
+        tenantRoles:
+          examples:
+            - - viewer
+          items:
+            $ref: "#/components/schemas/EffectiveRoleSourceBody"
+          type:
+            - array
+            - "null"
+        user:
+          $ref: "#/components/schemas/EffectivePermissionUserBody"
+          examples:
+            - example
+      required:
+        - user
+        - platformRoles
+        - tenantRoles
+        - resourcePermissions
+      type: object
+    EffectivePermissionTenantBody:
+      additionalProperties: false
+      properties:
+        displayName:
+          description: 画面表示や検索で使う名前です。
+          examples:
+            - Acme
+          type: string
+        id:
+          description: 内部 ID または protocol 上の識別子です。
+          examples:
+            - 1
+          format: int64
+          type: integer
+        slug:
+          examples:
+            - example
+          type: string
+      required:
+        - id
+        - slug
+        - displayName
+      type: object
+    EffectivePermissionUserBody:
+      additionalProperties: false
+      properties:
+        deactivated:
+          examples:
+            - true
+          type: boolean
+        displayName:
+          description: 画面表示や検索で使う名前です。
+          examples:
+            - Acme
+          type: string
+        email:
+          description: user または invitee の email address です。
+          examples:
+            - demo@example.com
+          format: email
+          type: string
+        publicId:
+          description: client や URL path で参照する public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+      required:
+        - publicId
+        - email
+        - displayName
+        - deactivated
+      type: object
+    EffectiveResourcePermissionBody:
+      additionalProperties: false
+      properties:
+        action:
+          examples:
+            - example
+          type: string
+        bindingPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        createdAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        effective:
+          examples:
+            - true
+          type: boolean
+        expiresAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        groupName:
+          examples:
+            - Acme
+          type: string
+        groupPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        openfgaObject:
+          examples:
+            - example
+          type: string
+        openfgaRelation:
+          examples:
+            - example
+          type: string
+        openfgaUser:
+          examples:
+            - example
+          type: string
+        permissionId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          type: string
+        permissionKind:
+          examples:
+            - example
+          type: string
+        reason:
+          examples:
+            - example
+          type: string
+        resourceName:
+          examples:
+            - support
+          type: string
+        resourcePublicId:
+          description: 対象 resource の public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        resourceType:
+          description: "`file` や `folder` など、対象 resource の種類です。"
+          examples:
+            - support
+          type: string
+        revokedAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        roleCode:
+          description: resource に対して付与する role または tenant role code です。
+          examples:
+            - viewer
+          type: string
+        scopeType:
+          examples:
+            - example
+          type: string
+        source:
+          description: record の発生元または permission の由来です。
+          examples:
+            - support
+          type: string
+        syncedAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        tenant:
+          $ref: "#/components/schemas/EffectivePermissionTenantBody"
+          examples:
+            - example
+        updatedAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+      required:
+        - permissionId
+        - permissionKind
+        - scopeType
+        - tenant
+        - resourceType
+        - source
+        - effective
+        - reason
+      type: object
+    EffectiveRoleSourceBody:
+      additionalProperties: false
+      properties:
+        bindingPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        createdAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        effect:
+          examples:
+            - example
+          type: string
+        effective:
+          examples:
+            - true
+          type: boolean
+        expiresAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        groupName:
+          examples:
+            - Acme
+          type: string
+        groupPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        reason:
+          examples:
+            - example
+          type: string
+        roleCode:
+          description: resource に対して付与する role または tenant role code です。
+          examples:
+            - viewer
+          type: string
+        scopeType:
+          examples:
+            - example
+          type: string
+        source:
+          description: record の発生元または permission の由来です。
+          examples:
+            - support
+          type: string
+        tenant:
+          $ref: "#/components/schemas/EffectivePermissionTenantBody"
+          examples:
+            - example
+        updatedAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+      required:
+        - roleCode
+        - scopeType
+        - source
+        - effective
+        - reason
+      type: object
     EntitlementBody:
       additionalProperties: false
       properties:
@@ -25851,6 +26231,134 @@ paths:
       summary: tenant settings を更新する
       tags:
         - Tenant Workspace
+  /api/v1/admin/tenants/{tenantSlug}/users/{userPublicId}/effective-permissions:
+    get:
+      description: |-
+        tenant admin 用 effective permission preview を返す。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: getTenantEffectivePermissions
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            maxLength: 64
+            minLength: 3
+            type: string
+        - description: path 内の `userPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: userPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `checkResourceType` です。
+          example: support
+          explode: false
+          in: query
+          name: checkResourceType
+          schema:
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `checkResourcePublicId` です。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          explode: false
+          in: query
+          name: checkResourcePublicId
+          schema:
+            format: uuid
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `checkAction` です。
+          example: example
+          explode: false
+          in: query
+          name: checkAction
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/EffectivePermissionReportBody.json
+                    check:
+                      action: example
+                      allowed: true
+                      decision: example
+                      matchedSources:
+                        - support
+                      openfgaError: example
+                      reason: example
+                      requested: true
+                      resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                      resourceType: support
+                      tenant:
+                        displayName: Acme
+                        id: 1
+                        slug: example
+                      tuple:
+                        object: example
+                        relation: example
+                        user: example
+                    platformRoles:
+                      - viewer
+                    resourcePermissions:
+                      - support
+                    tenant:
+                      displayName: Acme
+                      id: 1
+                      slug: example
+                    tenantRoles:
+                      - viewer
+                    user:
+                      deactivated: true
+                      displayName: Acme
+                      email: demo@example.com
+                      publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+              schema:
+                $ref: "#/components/schemas/EffectivePermissionReportBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: tenant admin 用 effective permission preview を返す
+      tags:
+        - Tenant Administration
   /api/v1/admin/tenants/{tenantSlug}/webhooks:
     get:
       description: |-
@@ -26545,6 +27053,177 @@ paths:
       summary: webhook secret を rotate する
       tags:
         - Platform Integrations
+  /api/v1/admin/users/{userPublicId}/effective-permissions:
+    get:
+      description: |-
+        platform admin 用 effective permission preview を返す。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: getPlatformEffectivePermissions
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: path 内の `userPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: userPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `checkTenantSlug` です。
+          example: acme
+          explode: false
+          in: query
+          name: checkTenantSlug
+          schema:
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `checkResourceType` です。
+          example: support
+          explode: false
+          in: query
+          name: checkResourceType
+          schema:
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `checkResourcePublicId` です。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          explode: false
+          in: query
+          name: checkResourcePublicId
+          schema:
+            format: uuid
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `checkAction` です。
+          example: example
+          explode: false
+          in: query
+          name: checkAction
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    check:
+                      action: example
+                      allowed: true
+                      decision: example
+                      matchedSources:
+                        - {}
+                      openfgaError: example
+                      reason: example
+                      requested: true
+                      resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                      resourceType: support
+                      tenant:
+                        displayName: Acme
+                        id: 1
+                        slug: example
+                      tuple:
+                        object: example
+                        relation: example
+                        user: example
+                    platformRoles:
+                      - bindingPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        createdAt: "2026-01-15T09:30:00Z"
+                        effect: example
+                        effective: true
+                        expiresAt: "2026-01-15T09:30:00Z"
+                        groupName: Acme
+                        groupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        reason: example
+                        roleCode: viewer
+                        scopeType: example
+                        source: support
+                        tenant: {}
+                        updatedAt: "2026-01-15T09:30:00Z"
+                    resourcePermissions:
+                      - action: example
+                        bindingPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        createdAt: "2026-01-15T09:30:00Z"
+                        effective: true
+                        expiresAt: "2026-01-15T09:30:00Z"
+                        groupName: Acme
+                        groupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        openfgaObject: example
+                        openfgaRelation: example
+                        openfgaUser: example
+                        permissionId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        permissionKind: example
+                        reason: example
+                        resourceName: support
+                        resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        resourceType: support
+                        revokedAt: "2026-01-15T09:30:00Z"
+                        roleCode: viewer
+                        scopeType: example
+                        source: support
+                        syncedAt: "2026-01-15T09:30:00Z"
+                        tenant: {}
+                        updatedAt: "2026-01-15T09:30:00Z"
+                    tenant:
+                      displayName: Acme
+                      id: 1
+                      slug: example
+                    tenantRoles:
+                      - bindingPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        createdAt: "2026-01-15T09:30:00Z"
+                        effect: example
+                        effective: true
+                        expiresAt: "2026-01-15T09:30:00Z"
+                        groupName: Acme
+                        groupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        reason: example
+                        roleCode: viewer
+                        scopeType: example
+                        source: support
+                        tenant: {}
+                        updatedAt: "2026-01-15T09:30:00Z"
+                    user:
+                      deactivated: true
+                      displayName: Acme
+                      email: demo@example.com
+                      publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+              schema:
+                $ref: "#/components/schemas/EffectivePermissionReportBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: platform admin 用 effective permission preview を返す
+      tags:
+        - Tenant Administration
   /api/v1/auth/callback:
     get:
       description: |-

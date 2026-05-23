@@ -692,6 +692,8 @@ scripts/smoke-iam-group-data-access-bindings.sh
 
 ## Phase 6: Effective permission preview
 
+Status: API の最小実装は完了。UI と既存 Drive group / Dataset permission group 経由の説明は後続。
+
 ### 目的
 
 管理者が「この user はなぜ許可 / 拒否されたか」を説明できるようにする。
@@ -705,17 +707,45 @@ GET /api/v1/admin/users/{userPublicId}/effective-permissions
 GET /api/v1/admin/tenants/{tenantSlug}/users/{userPublicId}/effective-permissions
 ```
 
+任意 check query:
+
+```text
+checkTenantSlug
+checkResourceType
+checkResourcePublicId
+checkAction
+```
+
+`checkTenantSlug` は platform endpoint で resource check を行う場合に使う。tenant endpoint では path の `tenantSlug` を使う。
+
 返す情報:
 
 - direct global roles
 - direct tenant roles
-- group inherited platform roles
 - group inherited tenant roles
 - group inherited resource permissions
 - OpenFGA check result
 - expired / revoked / denied / pending_sync
 - permission source
 - audit-friendly explanation
+
+実装済みの範囲:
+
+- `EffectivePermissionService` を追加した。
+- Platform admin 用 endpoint と tenant admin 用 endpoint を追加した。
+- direct platform role、direct tenant role、tenant role override を説明に含める。
+- IAM group tenant role binding を説明に含める。
+- IAM group Drive / Data Access resource binding を説明に含める。
+- direct Drive share と direct Data Access grant を説明に含める。
+- OpenFGA check は API 全体を失敗させず、`allowed` / `denied` / `unavailable` として返す。
+- `pending_sync`、`revoked`、`expired`、`sync_error`、`member_removed`、`group_inactive` を effective=false の理由として返す。
+
+後続に残す範囲:
+
+- 管理画面 UI
+- 既存 Drive group 経由の share explanation
+- 既存 Dataset permission group 経由の grant explanation
+- OpenFGA inheritance path の完全な説明
 
 ### 完了条件
 
@@ -727,13 +757,15 @@ GET /api/v1/admin/tenants/{tenantSlug}/users/{userPublicId}/effective-permission
 ### 動作確認
 
 ```shell
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service -run 'TestDriveRoleAllowsAction|TestMatchingSourcesIncludesEffectiveExactResource|TestValidDataCheckAction'
 GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api
 npm --prefix frontend run build
+scripts/smoke-effective-permissions.sh
 ```
 
 手動確認:
 
-- tenant admin 画面で user の effective permission を確認する。
+- tenant admin API で user の effective permission を確認する。
 - group 経由の許可を外すと explanation から消える。
 - OpenFGA denial の場合、resource permission 不足として説明される。
 

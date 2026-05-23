@@ -1,0 +1,136 @@
+-- name: ListEffectivePlatformRoleRows :many
+SELECT
+    r.code AS role_code,
+    ur.created_at
+FROM user_roles ur
+JOIN roles r ON r.id = ur.role_id
+WHERE ur.user_id = sqlc.arg(user_id)
+ORDER BY r.code ASC;
+
+-- name: ListEffectiveTenantRoleRows :many
+SELECT
+    t.id AS tenant_id,
+    t.slug AS tenant_slug,
+    t.display_name AS tenant_display_name,
+    t.active AS tenant_active,
+    r.code AS role_code,
+    tm.source,
+    tm.active AS membership_active,
+    tm.created_at,
+    tm.updated_at
+FROM tenant_memberships tm
+JOIN tenants t ON t.id = tm.tenant_id
+JOIN roles r ON r.id = tm.role_id
+WHERE tm.user_id = sqlc.arg(user_id)
+ORDER BY t.slug ASC, r.code ASC, tm.source ASC;
+
+-- name: ListEffectiveTenantRoleOverrideRows :many
+SELECT
+    t.id AS tenant_id,
+    t.slug AS tenant_slug,
+    t.display_name AS tenant_display_name,
+    r.code AS role_code,
+    tro.effect,
+    tro.created_at,
+    tro.updated_at
+FROM tenant_role_overrides tro
+JOIN tenants t ON t.id = tro.tenant_id
+JOIN roles r ON r.id = tro.role_id
+WHERE tro.user_id = sqlc.arg(user_id)
+ORDER BY t.slug ASC, r.code ASC, tro.effect ASC;
+
+-- name: ListEffectiveIAMGroupBindingRows :many
+SELECT
+    g.id AS group_id,
+    g.public_id AS group_public_id,
+    g.name AS group_name,
+    g.display_name AS group_display_name,
+    g.scope_type AS group_scope_type,
+    g.tenant_id AS group_tenant_id,
+    g.status AS group_status,
+    g.deleted_at AS group_deleted_at,
+    gm.deleted_at AS member_deleted_at,
+    b.public_id AS binding_public_id,
+    b.scope_type,
+    b.scope_tenant_id,
+    t.slug AS scope_tenant_slug,
+    t.display_name AS scope_tenant_display_name,
+    b.scope_resource_id,
+    CASE
+        WHEN b.scope_type = 'tenant' THEN ''
+        WHEN b.scope_type = 'data_scope' THEN COALESCE(tas.public_id::text, '')
+        ELSE COALESCE(w.public_id::text, df.public_id::text, fo.public_id::text, d.public_id::text, wt.public_id::text, dp.public_id::text, '')
+    END AS scope_resource_public_id,
+    CASE
+        WHEN b.scope_type = 'tenant' THEN t.display_name
+        WHEN b.scope_type = 'data_scope' THEN 'Tenant data scope'
+        ELSE COALESCE(w.name, df.name, fo.original_filename, d.name, wt.display_name, dp.name, '')
+    END AS scope_resource_name,
+    b.role_code,
+    b.status,
+    b.expires_at,
+    b.sync_error,
+    b.synced_at,
+    b.created_at,
+    b.updated_at,
+    b.revoked_at
+FROM iam_group_members gm
+JOIN iam_groups g ON g.id = gm.group_id
+JOIN iam_group_bindings b ON b.group_id = g.id
+JOIN tenants t ON t.id = b.scope_tenant_id
+LEFT JOIN drive_workspaces w ON b.scope_type = 'drive_workspace' AND w.id = b.scope_resource_id AND w.tenant_id = b.scope_tenant_id
+LEFT JOIN drive_folders df ON b.scope_type = 'drive_folder' AND df.id = b.scope_resource_id AND df.tenant_id = b.scope_tenant_id
+LEFT JOIN file_objects fo ON b.scope_type = 'drive_file' AND fo.id = b.scope_resource_id AND fo.tenant_id = b.scope_tenant_id AND fo.purpose = 'drive'
+LEFT JOIN datasets d ON b.scope_type = 'dataset' AND d.id = b.scope_resource_id AND d.tenant_id = b.scope_tenant_id
+LEFT JOIN dataset_work_tables wt ON b.scope_type = 'work_table' AND wt.id = b.scope_resource_id AND wt.tenant_id = b.scope_tenant_id
+LEFT JOIN data_pipelines dp ON b.scope_type = 'data_pipeline' AND dp.id = b.scope_resource_id AND dp.tenant_id = b.scope_tenant_id
+LEFT JOIN tenant_data_access_scopes tas ON b.scope_type = 'data_scope' AND tas.tenant_id = b.scope_tenant_id
+WHERE gm.user_id = sqlc.arg(user_id)
+ORDER BY t.slug ASC, b.scope_type ASC, scope_resource_name ASC, b.role_code ASC, b.id ASC;
+
+-- name: ListEffectiveDirectDriveShareRows :many
+SELECT
+    s.public_id AS share_public_id,
+    s.tenant_id,
+    t.slug AS tenant_slug,
+    t.display_name AS tenant_display_name,
+    s.resource_type,
+    s.resource_id,
+    COALESCE(df.public_id::text, fo.public_id::text, '') AS resource_public_id,
+    COALESCE(df.name, fo.original_filename, '') AS resource_name,
+    s.role,
+    s.status,
+    s.created_at,
+    s.updated_at,
+    s.revoked_at
+FROM drive_resource_shares s
+JOIN tenants t ON t.id = s.tenant_id
+LEFT JOIN drive_folders df ON s.resource_type = 'folder' AND df.id = s.resource_id AND df.tenant_id = s.tenant_id
+LEFT JOIN file_objects fo ON s.resource_type = 'file' AND fo.id = s.resource_id AND fo.tenant_id = s.tenant_id AND fo.purpose = 'drive'
+WHERE s.subject_type = 'user'
+  AND s.subject_id = sqlc.arg(user_id)
+ORDER BY t.slug ASC, s.resource_type ASC, resource_name ASC, s.role ASC, s.id ASC;
+
+-- name: ListEffectiveDirectDataGrantRows :many
+SELECT
+    g.id AS grant_id,
+    g.tenant_id,
+    t.slug AS tenant_slug,
+    t.display_name AS tenant_display_name,
+    g.resource_type,
+    COALESCE(g.resource_public_id::text, '') AS resource_public_id,
+    CASE
+        WHEN g.resource_type = 'data_scope' THEN 'Tenant data scope'
+        ELSE COALESCE(d.name, wt.display_name, dp.name, '')
+    END AS resource_name,
+    g.action,
+    g.created_at,
+    g.revoked_at
+FROM dataset_permission_grants g
+JOIN tenants t ON t.id = g.tenant_id
+LEFT JOIN datasets d ON g.resource_type = 'dataset' AND d.public_id = g.resource_public_id AND d.tenant_id = g.tenant_id
+LEFT JOIN dataset_work_tables wt ON g.resource_type = 'work_table' AND wt.public_id = g.resource_public_id AND wt.tenant_id = g.tenant_id
+LEFT JOIN data_pipelines dp ON g.resource_type = 'data_pipeline' AND dp.public_id = g.resource_public_id AND dp.tenant_id = g.tenant_id
+WHERE g.subject_type = 'user'
+  AND g.subject_user_id = sqlc.arg(user_id)::bigint
+ORDER BY t.slug ASC, g.resource_type ASC, resource_name ASC, g.action ASC, g.id ASC;

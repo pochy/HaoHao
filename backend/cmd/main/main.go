@@ -154,6 +154,7 @@ func main() {
 		Metrics:    metrics,
 	})
 	iamGroupService.SetOpenFGAClient(openFGAClient)
+	effectivePermissionService := service.NewEffectivePermissionService(queries, openFGAClient)
 	driveService := service.NewDriveService(pool, queries, fileService, fileStorage, driveAuthorizationService, tenantSettingsService, auditService)
 	driveService.SetOutboxService(outboxService)
 	driveOCRService := service.NewDriveOCRService(pool, queries, driveService, fileStorage, tenantSettingsService, auditService, nil, nil)
@@ -323,7 +324,7 @@ func main() {
 	shutdownCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	appExtras := []any{accountService, entitlementService, webhookService, customerSignalImportService, customerSignalSavedFilterService, supportAccessService, iamGroupService, driveService, driveOCRService, datasetService, datasetAuthorizationService, medallionCatalogService, dataPipelineService, localSearchService, systemJobService, realtimeService}
+	appExtras := []any{accountService, entitlementService, webhookService, customerSignalImportService, customerSignalSavedFilterService, supportAccessService, iamGroupService, effectivePermissionService, driveService, driveOCRService, datasetService, datasetAuthorizationService, medallionCatalogService, dataPipelineService, localSearchService, systemJobService, realtimeService}
 	markdownDocsFS, err := backendweb.MarkdownDocsFS()
 	if err != nil {
 		logger.Warn("markdown docs unavailable", "error", err)

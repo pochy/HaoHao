@@ -3441,6 +3441,151 @@ export type DriveWorkspaceListOutputBody = {
     items: Array<DriveWorkspaceBody> | null;
 };
 
+export type EffectiveOpenFgaTupleBody = {
+    object: string;
+    relation: string;
+    user: string;
+};
+
+export type EffectivePermissionCheckBody = {
+    action: string;
+    allowed: boolean;
+    decision: string;
+    matchedSources: Array<EffectiveResourcePermissionBody> | null;
+    openfgaError?: string;
+    reason: string;
+    requested: boolean;
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId?: string;
+    /**
+     * `file` や `folder` など、対象 resource の種類です。
+     */
+    resourceType: string;
+    tenant?: EffectivePermissionTenantBody;
+    tuple?: EffectiveOpenFgaTupleBody;
+};
+
+export type EffectivePermissionReportBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    check?: EffectivePermissionCheckBody;
+    platformRoles: Array<EffectiveRoleSourceBody> | null;
+    resourcePermissions: Array<EffectiveResourcePermissionBody> | null;
+    tenant?: EffectivePermissionTenantBody;
+    tenantRoles: Array<EffectiveRoleSourceBody> | null;
+    user: EffectivePermissionUserBody;
+};
+
+export type EffectivePermissionTenantBody = {
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName: string;
+    /**
+     * 内部 ID または protocol 上の識別子です。
+     */
+    id: number;
+    slug: string;
+};
+
+export type EffectivePermissionUserBody = {
+    deactivated: boolean;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName: string;
+    /**
+     * user または invitee の email address です。
+     */
+    email: string;
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+};
+
+export type EffectiveResourcePermissionBody = {
+    action?: string;
+    bindingPublicId?: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt?: string;
+    effective: boolean;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
+    groupName?: string;
+    groupPublicId?: string;
+    openfgaObject?: string;
+    openfgaRelation?: string;
+    openfgaUser?: string;
+    permissionId: string;
+    permissionKind: string;
+    reason: string;
+    resourceName?: string;
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId?: string;
+    /**
+     * `file` や `folder` など、対象 resource の種類です。
+     */
+    resourceType: string;
+    revokedAt?: string;
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCode?: string;
+    scopeType: string;
+    /**
+     * record の発生元または permission の由来です。
+     */
+    source: string;
+    syncedAt?: string;
+    tenant: EffectivePermissionTenantBody;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt?: string;
+};
+
+export type EffectiveRoleSourceBody = {
+    bindingPublicId?: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt?: string;
+    effect?: string;
+    effective: boolean;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
+    groupName?: string;
+    groupPublicId?: string;
+    reason: string;
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCode: string;
+    scopeType: string;
+    /**
+     * record の発生元または permission の由来です。
+     */
+    source: string;
+    tenant?: EffectivePermissionTenantBody;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt?: string;
+};
+
 export type EntitlementBody = {
     /**
      * resource の説明文です。
@@ -7620,6 +7765,15 @@ export type DriveWorkspaceBodyWritable = {
 
 export type DriveWorkspaceListOutputBodyWritable = {
     items: Array<DriveWorkspaceBodyWritable> | null;
+};
+
+export type EffectivePermissionReportBodyWritable = {
+    check?: EffectivePermissionCheckBody;
+    platformRoles: Array<EffectiveRoleSourceBody> | null;
+    resourcePermissions: Array<EffectiveResourcePermissionBody> | null;
+    tenant?: EffectivePermissionTenantBody;
+    tenantRoles: Array<EffectiveRoleSourceBody> | null;
+    user: EffectivePermissionUserBody;
 };
 
 export type EntitlementListOutputBodyWritable = {
@@ -13646,6 +13800,53 @@ export type UpdateTenantSettingsResponses = {
 
 export type UpdateTenantSettingsResponse = UpdateTenantSettingsResponses[keyof UpdateTenantSettingsResponses];
 
+export type GetTenantEffectivePermissionsData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `userPublicId` を指定します。
+         */
+        userPublicId: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `checkResourceType` です。
+         */
+        checkResourceType?: string;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `checkResourcePublicId` です。
+         */
+        checkResourcePublicId?: string;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `checkAction` です。
+         */
+        checkAction?: string;
+    };
+    url: '/api/v1/admin/tenants/{tenantSlug}/users/{userPublicId}/effective-permissions';
+};
+
+export type GetTenantEffectivePermissionsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantEffectivePermissionsError = GetTenantEffectivePermissionsErrors[keyof GetTenantEffectivePermissionsErrors];
+
+export type GetTenantEffectivePermissionsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: EffectivePermissionReportBody;
+};
+
+export type GetTenantEffectivePermissionsResponse = GetTenantEffectivePermissionsResponses[keyof GetTenantEffectivePermissionsResponses];
+
 export type ListWebhooksData = {
     body?: never;
     path: {
@@ -13949,6 +14150,53 @@ export type RotateWebhookSecretResponses = {
 };
 
 export type RotateWebhookSecretResponse = RotateWebhookSecretResponses[keyof RotateWebhookSecretResponses];
+
+export type GetPlatformEffectivePermissionsData = {
+    body?: never;
+    path: {
+        /**
+         * path 内の `userPublicId` を指定します。
+         */
+        userPublicId: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `checkTenantSlug` です。
+         */
+        checkTenantSlug?: string;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `checkResourceType` です。
+         */
+        checkResourceType?: string;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `checkResourcePublicId` です。
+         */
+        checkResourcePublicId?: string;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `checkAction` です。
+         */
+        checkAction?: string;
+    };
+    url: '/api/v1/admin/users/{userPublicId}/effective-permissions';
+};
+
+export type GetPlatformEffectivePermissionsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetPlatformEffectivePermissionsError = GetPlatformEffectivePermissionsErrors[keyof GetPlatformEffectivePermissionsErrors];
+
+export type GetPlatformEffectivePermissionsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: EffectivePermissionReportBody;
+};
+
+export type GetPlatformEffectivePermissionsResponse = GetPlatformEffectivePermissionsResponses[keyof GetPlatformEffectivePermissionsResponses];
 
 export type FinishOidcLoginData = {
     body?: never;
