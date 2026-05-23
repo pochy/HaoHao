@@ -79,6 +79,17 @@ func TestEnsureIAMGroupMutableRejectsExternallyManagedGroup(t *testing.T) {
 	}
 }
 
+func TestIAMGroupBindingRevocable(t *testing.T) {
+	for _, status := range []string{IAMGroupBindingStatusActive, IAMGroupBindingStatusPendingSync} {
+		if !iamGroupBindingRevocable(status) {
+			t.Fatalf("iamGroupBindingRevocable(%q) = false, want true", status)
+		}
+	}
+	if iamGroupBindingRevocable(IAMGroupBindingStatusRevoked) {
+		t.Fatalf("iamGroupBindingRevocable(%q) = true, want false", IAMGroupBindingStatusRevoked)
+	}
+}
+
 func TestValidateIAMGroupTenantBindingScope(t *testing.T) {
 	tenantID := int64(10)
 	tests := []struct {

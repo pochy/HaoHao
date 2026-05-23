@@ -878,6 +878,107 @@ func (s *IAMGroupService) RevokeDataAccessBinding(ctx context.Context, actorUser
 	return binding, nil
 }
 
+func (s *IAMGroupService) CleanupExternallyManagedGroupBindings(ctx context.Context, groupPublicID string) error {
+	if err := s.ensureConfigured(true); err != nil {
+		return err
+	}
+	group, err := s.getGroupByPublicID(ctx, groupPublicID)
+	if err != nil {
+		return err
+	}
+	if group.Source != IAMGroupSourceSCIM {
+		return ErrIAMGroupInvalidInput
+	}
+
+	driveBindings, err := s.queries.ListIAMGroupDriveBindingsForGroup(ctx, group.ID)
+	if err != nil {
+		return fmt.Errorf("list iam group drive bindings for cleanup: %w", err)
+	}
+	deleteMemberTuples := false
+	for _, row := range driveBindings {
+		binding := iamGroupDriveBindingFromListRow(row)
+		if !iamGroupBindingRevocable(binding.Status) {
+			continue
+		}
+		if binding.Status == IAMGroupBindingStatusActive {
+			if err := s.deleteDriveBindingTuples(ctx, group, binding); err != nil {
+				return err
+			}
+			deleteMemberTuples = true
+		}
+		if _, err := s.queries.RevokeIAMGroupDriveBindingByID(ctx, db.RevokeIAMGroupDriveBindingByIDParams{
+			RevokedByUserID: pgtype.Int8{},
+			ID:              binding.ID,
+		}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("revoke iam group drive binding for cleanup: %w", err)
+		}
+	}
+	if deleteMemberTuples {
+		members, err := s.listMembers(ctx, group.ID)
+		if err != nil {
+			return err
+		}
+		tuples := make([]OpenFGATuple, 0, len(members))
+		for _, member := range members {
+			tuples = append(tuples, iamGroupMemberTuple(group, member.UserPublicID))
+		}
+		if err := s.deleteOpenFGATuples(ctx, tuples); err != nil {
+			return err
+		}
+	}
+
+	dataBindings, err := s.queries.ListIAMGroupDataAccessBindingsForGroup(ctx, group.ID)
+	if err != nil {
+		return fmt.Errorf("list iam group data access bindings for cleanup: %w", err)
+	}
+	for _, row := range dataBindings {
+		binding := iamGroupDataAccessBindingFromListRow(row)
+		if !iamGroupBindingRevocable(binding.Status) {
+			continue
+		}
+		if binding.Status == IAMGroupBindingStatusActive {
+			if s.data == nil {
+				return fmt.Errorf("%w: dataset authorization service is not configured", ErrIAMGroupBindingSync)
+			}
+			if err := s.deleteDataAccessBinding(ctx, binding); err != nil {
+				return err
+			}
+		}
+		if _, err := s.queries.RevokeIAMGroupDataAccessBindingByID(ctx, db.RevokeIAMGroupDataAccessBindingByIDParams{
+			RevokedByUserID: pgtype.Int8{},
+			ID:              binding.ID,
+		}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("revoke iam group data access binding for cleanup: %w", err)
+		}
+	}
+
+	tenantBindings, err := s.queries.ListIAMGroupBindingsForGroup(ctx, group.ID)
+	if err != nil {
+		return fmt.Errorf("list iam group tenant bindings for cleanup: %w", err)
+	}
+	for _, row := range tenantBindings {
+		binding := iamGroupBindingFromListRow(row)
+		if binding.ScopeType != IAMGroupScopeTenant {
+			continue
+		}
+		if !iamGroupBindingRevocable(binding.Status) {
+			continue
+		}
+		bindingID, err := uuid.Parse(binding.PublicID)
+		if err != nil {
+			return fmt.Errorf("parse iam group binding public id for cleanup: %w", err)
+		}
+		if _, err := s.queries.RevokeIAMGroupBinding(ctx, db.RevokeIAMGroupBindingParams{
+			RevokedByUserID: pgtype.Int8{},
+			PublicID:        bindingID,
+			GroupID:         group.ID,
+		}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("revoke iam group tenant binding for cleanup: %w", err)
+		}
+	}
+	return nil
+}
+
 func (s *IAMGroupService) IsOwner(ctx context.Context, groupPublicID string, userID int64) (bool, error) {
 	if err := s.ensureConfigured(false); err != nil {
 		return false, err
@@ -1362,6 +1463,10 @@ func ensureIAMGroupMutable(group IAMGroup) error {
 		return ErrIAMGroupExternal
 	}
 	return nil
+}
+
+func iamGroupBindingRevocable(status string) bool {
+	return status == IAMGroupBindingStatusActive || status == IAMGroupBindingStatusPendingSync
 }
 
 func validateIAMGroupTenantBindingScope(group IAMGroup, scopeTenantID int64) error {

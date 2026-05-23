@@ -65,6 +65,7 @@ type ProvisioningService struct {
 	sessionService    *SessionService
 	delegationService *DelegationService
 	authzService      *AuthzService
+	iamGroupService   *IAMGroupService
 }
 
 func NewProvisioningService(pool *pgxpool.Pool, queries *db.Queries, sessionService *SessionService, delegationService *DelegationService, authzService *AuthzService) *ProvisioningService {
@@ -75,6 +76,13 @@ func NewProvisioningService(pool *pgxpool.Pool, queries *db.Queries, sessionServ
 		delegationService: delegationService,
 		authzService:      authzService,
 	}
+}
+
+func (s *ProvisioningService) SetIAMGroupService(iamGroups *IAMGroupService) {
+	if s == nil {
+		return
+	}
+	s.iamGroupService = iamGroups
 }
 
 func (s *ProvisioningService) UpsertUser(ctx context.Context, input ProvisionedUserInput) (ProvisionedUser, error) {
@@ -317,6 +325,11 @@ func (s *ProvisioningService) DeactivateGroup(ctx context.Context, publicID stri
 	}
 	if err != nil {
 		return ProvisionedGroup{}, fmt.Errorf("load scim group before archive: %w", err)
+	}
+	if s.iamGroupService != nil {
+		if err := s.iamGroupService.CleanupExternallyManagedGroupBindings(ctx, group.PublicID.String()); err != nil {
+			return ProvisionedGroup{}, err
+		}
 	}
 	archived, err := s.queries.ArchiveIAMGroup(ctx, group.ID)
 	if err != nil {

@@ -282,6 +282,7 @@ func main() {
 	}
 
 	provisioningService := service.NewProvisioningService(pool, queries, sessionService, delegationService, authzService)
+	provisioningService.SetIAMGroupService(iamGroupService)
 	reconcileJob := jobs.NewProvisioningReconcileJob(queries, sessionService, delegationService)
 	reconcileScheduler := jobs.NewReconcileScheduler(reconcileJob, jobs.ReconcileSchedulerConfig{
 		Enabled:      cfg.SCIMReconcileEnabled,
