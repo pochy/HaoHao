@@ -12,6 +12,66 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const completeExternalIdentitySyncRun = `-- name: CompleteExternalIdentitySyncRun :one
+UPDATE external_identity_sync_runs
+SET status = $1,
+    group_count = $2,
+    member_count = $3,
+    role_assignment_count = $4,
+    drift_count = $5,
+    repaired_count = $6,
+    sync_error = $7,
+    completed_at = now(),
+    updated_at = now()
+WHERE id = $8
+  AND status = 'running'
+RETURNING id, public_id, provider, trigger, status, group_count, member_count, role_assignment_count, drift_count, repaired_count, sync_error, created_by_user_id, started_at, completed_at, created_at, updated_at
+`
+
+type CompleteExternalIdentitySyncRunParams struct {
+	Status              string `json:"status"`
+	GroupCount          int32  `json:"group_count"`
+	MemberCount         int32  `json:"member_count"`
+	RoleAssignmentCount int32  `json:"role_assignment_count"`
+	DriftCount          int32  `json:"drift_count"`
+	RepairedCount       int32  `json:"repaired_count"`
+	SyncError           string `json:"sync_error"`
+	ID                  int64  `json:"id"`
+}
+
+func (q *Queries) CompleteExternalIdentitySyncRun(ctx context.Context, arg CompleteExternalIdentitySyncRunParams) (ExternalIdentitySyncRun, error) {
+	row := q.db.QueryRow(ctx, completeExternalIdentitySyncRun,
+		arg.Status,
+		arg.GroupCount,
+		arg.MemberCount,
+		arg.RoleAssignmentCount,
+		arg.DriftCount,
+		arg.RepairedCount,
+		arg.SyncError,
+		arg.ID,
+	)
+	var i ExternalIdentitySyncRun
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.Provider,
+		&i.Trigger,
+		&i.Status,
+		&i.GroupCount,
+		&i.MemberCount,
+		&i.RoleAssignmentCount,
+		&i.DriftCount,
+		&i.RepairedCount,
+		&i.SyncError,
+		&i.CreatedByUserID,
+		&i.StartedAt,
+		&i.CompletedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const countUsersWithRoleCode = `-- name: CountUsersWithRoleCode :one
 SELECT count(*)::bigint
 FROM user_roles ur
@@ -26,6 +86,107 @@ func (q *Queries) CountUsersWithRoleCode(ctx context.Context, roleCode string) (
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const createExternalIdentitySyncRun = `-- name: CreateExternalIdentitySyncRun :one
+INSERT INTO external_identity_sync_runs (
+    provider,
+    trigger,
+    created_by_user_id
+) VALUES (
+    $1,
+    $2,
+    $3
+)
+RETURNING id, public_id, provider, trigger, status, group_count, member_count, role_assignment_count, drift_count, repaired_count, sync_error, created_by_user_id, started_at, completed_at, created_at, updated_at
+`
+
+type CreateExternalIdentitySyncRunParams struct {
+	Provider        string      `json:"provider"`
+	Trigger         string      `json:"trigger"`
+	CreatedByUserID pgtype.Int8 `json:"created_by_user_id"`
+}
+
+func (q *Queries) CreateExternalIdentitySyncRun(ctx context.Context, arg CreateExternalIdentitySyncRunParams) (ExternalIdentitySyncRun, error) {
+	row := q.db.QueryRow(ctx, createExternalIdentitySyncRun, arg.Provider, arg.Trigger, arg.CreatedByUserID)
+	var i ExternalIdentitySyncRun
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.Provider,
+		&i.Trigger,
+		&i.Status,
+		&i.GroupCount,
+		&i.MemberCount,
+		&i.RoleAssignmentCount,
+		&i.DriftCount,
+		&i.RepairedCount,
+		&i.SyncError,
+		&i.CreatedByUserID,
+		&i.StartedAt,
+		&i.CompletedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createExternalRoleMapping = `-- name: CreateExternalRoleMapping :one
+INSERT INTO external_role_mappings (
+    provider,
+    external_project_id,
+    external_role_key,
+    target_scope,
+    target_role_code,
+    created_by_user_id
+) VALUES (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6
+)
+RETURNING id, public_id, provider, external_project_id, external_role_key, target_scope, target_role_code, status, last_synced_at, sync_error, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+`
+
+type CreateExternalRoleMappingParams struct {
+	Provider          string      `json:"provider"`
+	ExternalProjectID string      `json:"external_project_id"`
+	ExternalRoleKey   string      `json:"external_role_key"`
+	TargetScope       string      `json:"target_scope"`
+	TargetRoleCode    string      `json:"target_role_code"`
+	CreatedByUserID   pgtype.Int8 `json:"created_by_user_id"`
+}
+
+func (q *Queries) CreateExternalRoleMapping(ctx context.Context, arg CreateExternalRoleMappingParams) (ExternalRoleMapping, error) {
+	row := q.db.QueryRow(ctx, createExternalRoleMapping,
+		arg.Provider,
+		arg.ExternalProjectID,
+		arg.ExternalRoleKey,
+		arg.TargetScope,
+		arg.TargetRoleCode,
+		arg.CreatedByUserID,
+	)
+	var i ExternalRoleMapping
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.Provider,
+		&i.ExternalProjectID,
+		&i.ExternalRoleKey,
+		&i.TargetScope,
+		&i.TargetRoleCode,
+		&i.Status,
+		&i.LastSyncedAt,
+		&i.SyncError,
+		&i.CreatedByUserID,
+		&i.RevokedByUserID,
+		&i.RevokedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const createTenantIdentityMapping = `-- name: CreateTenantIdentityMapping :one
@@ -81,6 +242,69 @@ func (q *Queries) CreateTenantIdentityMapping(ctx context.Context, arg CreateTen
 	return i, err
 }
 
+const deactivateZitadelTenantMembershipIfNoActiveExternalOwner = `-- name: DeactivateZitadelTenantMembershipIfNoActiveExternalOwner :exec
+UPDATE tenant_memberships tm
+SET active = false,
+    updated_at = now()
+WHERE tm.user_id = $1
+  AND tm.tenant_id = $2
+  AND tm.role_id = $3
+  AND tm.source = 'zitadel'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM external_role_assignments era
+      WHERE era.provider = $4
+        AND era.user_id = tm.user_id
+        AND era.tenant_id = tm.tenant_id
+        AND era.role_id = tm.role_id
+        AND era.target_scope = 'tenant'
+        AND era.status = 'active'
+  )
+`
+
+type DeactivateZitadelTenantMembershipIfNoActiveExternalOwnerParams struct {
+	UserID   int64  `json:"user_id"`
+	TenantID int64  `json:"tenant_id"`
+	RoleID   int64  `json:"role_id"`
+	Provider string `json:"provider"`
+}
+
+func (q *Queries) DeactivateZitadelTenantMembershipIfNoActiveExternalOwner(ctx context.Context, arg DeactivateZitadelTenantMembershipIfNoActiveExternalOwnerParams) error {
+	_, err := q.db.Exec(ctx, deactivateZitadelTenantMembershipIfNoActiveExternalOwner,
+		arg.UserID,
+		arg.TenantID,
+		arg.RoleID,
+		arg.Provider,
+	)
+	return err
+}
+
+const deleteUserRoleIfNoActiveExternalOwner = `-- name: DeleteUserRoleIfNoActiveExternalOwner :exec
+DELETE FROM user_roles ur
+WHERE ur.user_id = $1
+  AND ur.role_id = $2
+  AND NOT EXISTS (
+      SELECT 1
+      FROM external_role_assignments era
+      WHERE era.provider = $3
+        AND era.user_id = ur.user_id
+        AND era.role_id = ur.role_id
+        AND era.target_scope = 'platform'
+        AND era.status = 'active'
+  )
+`
+
+type DeleteUserRoleIfNoActiveExternalOwnerParams struct {
+	UserID   int64  `json:"user_id"`
+	RoleID   int64  `json:"role_id"`
+	Provider string `json:"provider"`
+}
+
+func (q *Queries) DeleteUserRoleIfNoActiveExternalOwner(ctx context.Context, arg DeleteUserRoleIfNoActiveExternalOwnerParams) error {
+	_, err := q.db.Exec(ctx, deleteUserRoleIfNoActiveExternalOwner, arg.UserID, arg.RoleID, arg.Provider)
+	return err
+}
+
 const ensureRoleCode = `-- name: EnsureRoleCode :exec
 INSERT INTO roles (code)
 VALUES ($1)
@@ -108,6 +332,262 @@ type GrantExistingRoleByCodeToUserParams struct {
 func (q *Queries) GrantExistingRoleByCodeToUser(ctx context.Context, arg GrantExistingRoleByCodeToUserParams) error {
 	_, err := q.db.Exec(ctx, grantExistingRoleByCodeToUser, arg.UserID, arg.RoleCode)
 	return err
+}
+
+const listActiveExternalRoleAssignments = `-- name: ListActiveExternalRoleAssignments :many
+SELECT id, public_id, provider, external_assignment_id, external_project_id, external_org_id, external_user_id, external_role_key, role_mapping_id, user_id, tenant_id, role_id, target_scope, status, last_synced_at, sync_error, revoked_at, created_at, updated_at
+FROM external_role_assignments
+WHERE provider = $1
+  AND status = 'active'
+ORDER BY id ASC
+`
+
+func (q *Queries) ListActiveExternalRoleAssignments(ctx context.Context, provider string) ([]ExternalRoleAssignment, error) {
+	rows, err := q.db.Query(ctx, listActiveExternalRoleAssignments, provider)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExternalRoleAssignment
+	for rows.Next() {
+		var i ExternalRoleAssignment
+		if err := rows.Scan(
+			&i.ID,
+			&i.PublicID,
+			&i.Provider,
+			&i.ExternalAssignmentID,
+			&i.ExternalProjectID,
+			&i.ExternalOrgID,
+			&i.ExternalUserID,
+			&i.ExternalRoleKey,
+			&i.RoleMappingID,
+			&i.UserID,
+			&i.TenantID,
+			&i.RoleID,
+			&i.TargetScope,
+			&i.Status,
+			&i.LastSyncedAt,
+			&i.SyncError,
+			&i.RevokedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActiveExternalRoleMappings = `-- name: ListActiveExternalRoleMappings :many
+SELECT id, public_id, provider, external_project_id, external_role_key, target_scope, target_role_code, status, last_synced_at, sync_error, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+FROM external_role_mappings
+WHERE provider = $1
+  AND status = 'active'
+ORDER BY external_project_id, external_role_key, target_scope, target_role_code, id
+`
+
+func (q *Queries) ListActiveExternalRoleMappings(ctx context.Context, provider string) ([]ExternalRoleMapping, error) {
+	rows, err := q.db.Query(ctx, listActiveExternalRoleMappings, provider)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExternalRoleMapping
+	for rows.Next() {
+		var i ExternalRoleMapping
+		if err := rows.Scan(
+			&i.ID,
+			&i.PublicID,
+			&i.Provider,
+			&i.ExternalProjectID,
+			&i.ExternalRoleKey,
+			&i.TargetScope,
+			&i.TargetRoleCode,
+			&i.Status,
+			&i.LastSyncedAt,
+			&i.SyncError,
+			&i.CreatedByUserID,
+			&i.RevokedByUserID,
+			&i.RevokedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActiveTenantIdentityMappings = `-- name: ListActiveTenantIdentityMappings :many
+SELECT
+    m.id, m.public_id, m.provider, m.tenant_id, m.external_org_id, m.external_org_domain, m.status, m.last_synced_at, m.sync_error, m.created_by_user_id, m.revoked_by_user_id, m.revoked_at, m.created_at, m.updated_at,
+    t.slug AS tenant_slug,
+    t.display_name AS tenant_display_name
+FROM tenant_identity_mappings m
+JOIN tenants t ON t.id = m.tenant_id
+WHERE m.provider = $1
+  AND m.status = 'active'
+ORDER BY m.id ASC
+`
+
+type ListActiveTenantIdentityMappingsRow struct {
+	ID                int64              `json:"id"`
+	PublicID          uuid.UUID          `json:"public_id"`
+	Provider          string             `json:"provider"`
+	TenantID          int64              `json:"tenant_id"`
+	ExternalOrgID     string             `json:"external_org_id"`
+	ExternalOrgDomain string             `json:"external_org_domain"`
+	Status            string             `json:"status"`
+	LastSyncedAt      pgtype.Timestamptz `json:"last_synced_at"`
+	SyncError         string             `json:"sync_error"`
+	CreatedByUserID   pgtype.Int8        `json:"created_by_user_id"`
+	RevokedByUserID   pgtype.Int8        `json:"revoked_by_user_id"`
+	RevokedAt         pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+	TenantSlug        string             `json:"tenant_slug"`
+	TenantDisplayName string             `json:"tenant_display_name"`
+}
+
+func (q *Queries) ListActiveTenantIdentityMappings(ctx context.Context, provider string) ([]ListActiveTenantIdentityMappingsRow, error) {
+	rows, err := q.db.Query(ctx, listActiveTenantIdentityMappings, provider)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActiveTenantIdentityMappingsRow
+	for rows.Next() {
+		var i ListActiveTenantIdentityMappingsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.PublicID,
+			&i.Provider,
+			&i.TenantID,
+			&i.ExternalOrgID,
+			&i.ExternalOrgDomain,
+			&i.Status,
+			&i.LastSyncedAt,
+			&i.SyncError,
+			&i.CreatedByUserID,
+			&i.RevokedByUserID,
+			&i.RevokedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.TenantSlug,
+			&i.TenantDisplayName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActiveZitadelIAMGroups = `-- name: ListActiveZitadelIAMGroups :many
+SELECT id, public_id, tenant_id, scope_type, group_type, name, display_name, description, source, external_id, status, created_by_user_id, deleted_at, created_at, updated_at
+FROM iam_groups
+WHERE source = 'zitadel'
+  AND status = 'active'
+  AND deleted_at IS NULL
+ORDER BY id ASC
+`
+
+func (q *Queries) ListActiveZitadelIAMGroups(ctx context.Context) ([]IamGroup, error) {
+	rows, err := q.db.Query(ctx, listActiveZitadelIAMGroups)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []IamGroup
+	for rows.Next() {
+		var i IamGroup
+		if err := rows.Scan(
+			&i.ID,
+			&i.PublicID,
+			&i.TenantID,
+			&i.ScopeType,
+			&i.GroupType,
+			&i.Name,
+			&i.DisplayName,
+			&i.Description,
+			&i.Source,
+			&i.ExternalID,
+			&i.Status,
+			&i.CreatedByUserID,
+			&i.DeletedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExternalRoleMappings = `-- name: ListExternalRoleMappings :many
+SELECT id, public_id, provider, external_project_id, external_role_key, target_scope, target_role_code, status, last_synced_at, sync_error, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+FROM external_role_mappings
+WHERE provider = $1
+  AND ($2::boolean OR status = 'active')
+ORDER BY created_at DESC, id DESC
+LIMIT $3
+`
+
+type ListExternalRoleMappingsParams struct {
+	Provider       string `json:"provider"`
+	IncludeRevoked bool   `json:"include_revoked"`
+	LimitCount     int32  `json:"limit_count"`
+}
+
+func (q *Queries) ListExternalRoleMappings(ctx context.Context, arg ListExternalRoleMappingsParams) ([]ExternalRoleMapping, error) {
+	rows, err := q.db.Query(ctx, listExternalRoleMappings, arg.Provider, arg.IncludeRevoked, arg.LimitCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExternalRoleMapping
+	for rows.Next() {
+		var i ExternalRoleMapping
+		if err := rows.Scan(
+			&i.ID,
+			&i.PublicID,
+			&i.Provider,
+			&i.ExternalProjectID,
+			&i.ExternalRoleKey,
+			&i.TargetScope,
+			&i.TargetRoleCode,
+			&i.Status,
+			&i.LastSyncedAt,
+			&i.SyncError,
+			&i.CreatedByUserID,
+			&i.RevokedByUserID,
+			&i.RevokedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listTenantIdentityMappings = `-- name: ListTenantIdentityMappings :many
@@ -228,6 +708,166 @@ func (q *Queries) ListUsersByZitadelSubjectOrExternalID(ctx context.Context, ext
 	return items, nil
 }
 
+const listZitadelGroupMembers = `-- name: ListZitadelGroupMembers :many
+SELECT
+    ig.external_id AS external_group_id,
+    gm.group_id,
+    gm.user_id
+FROM iam_group_members gm
+JOIN iam_groups ig ON ig.id = gm.group_id
+WHERE ig.source = 'zitadel'
+  AND ig.status = 'active'
+  AND ig.deleted_at IS NULL
+  AND gm.deleted_at IS NULL
+ORDER BY ig.external_id, gm.user_id
+`
+
+type ListZitadelGroupMembersRow struct {
+	ExternalGroupID pgtype.Text `json:"external_group_id"`
+	GroupID         int64       `json:"group_id"`
+	UserID          int64       `json:"user_id"`
+}
+
+func (q *Queries) ListZitadelGroupMembers(ctx context.Context) ([]ListZitadelGroupMembersRow, error) {
+	rows, err := q.db.Query(ctx, listZitadelGroupMembers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListZitadelGroupMembersRow
+	for rows.Next() {
+		var i ListZitadelGroupMembersRow
+		if err := rows.Scan(&i.ExternalGroupID, &i.GroupID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listZitadelUserIdentityLinks = `-- name: ListZitadelUserIdentityLinks :many
+SELECT
+    u.id AS user_id,
+    ui.subject,
+    ui.external_id
+FROM users u
+JOIN user_identities ui ON ui.user_id = u.id
+WHERE ui.provider = 'zitadel'
+  AND u.deactivated_at IS NULL
+  AND (
+      ui.subject = ANY($1::text[])
+      OR ui.external_id = ANY($1::text[])
+  )
+ORDER BY u.id
+`
+
+type ListZitadelUserIdentityLinksRow struct {
+	UserID     int64       `json:"user_id"`
+	Subject    string      `json:"subject"`
+	ExternalID pgtype.Text `json:"external_id"`
+}
+
+func (q *Queries) ListZitadelUserIdentityLinks(ctx context.Context, externalIds []string) ([]ListZitadelUserIdentityLinksRow, error) {
+	rows, err := q.db.Query(ctx, listZitadelUserIdentityLinks, externalIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListZitadelUserIdentityLinksRow
+	for rows.Next() {
+		var i ListZitadelUserIdentityLinksRow
+		if err := rows.Scan(&i.UserID, &i.Subject, &i.ExternalID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const revokeExternalRoleAssignmentByID = `-- name: RevokeExternalRoleAssignmentByID :one
+UPDATE external_role_assignments
+SET status = 'revoked',
+    revoked_at = now(),
+    updated_at = now()
+WHERE id = $1
+  AND status = 'active'
+RETURNING id, public_id, provider, external_assignment_id, external_project_id, external_org_id, external_user_id, external_role_key, role_mapping_id, user_id, tenant_id, role_id, target_scope, status, last_synced_at, sync_error, revoked_at, created_at, updated_at
+`
+
+func (q *Queries) RevokeExternalRoleAssignmentByID(ctx context.Context, id int64) (ExternalRoleAssignment, error) {
+	row := q.db.QueryRow(ctx, revokeExternalRoleAssignmentByID, id)
+	var i ExternalRoleAssignment
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.Provider,
+		&i.ExternalAssignmentID,
+		&i.ExternalProjectID,
+		&i.ExternalOrgID,
+		&i.ExternalUserID,
+		&i.ExternalRoleKey,
+		&i.RoleMappingID,
+		&i.UserID,
+		&i.TenantID,
+		&i.RoleID,
+		&i.TargetScope,
+		&i.Status,
+		&i.LastSyncedAt,
+		&i.SyncError,
+		&i.RevokedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const revokeExternalRoleMapping = `-- name: RevokeExternalRoleMapping :one
+UPDATE external_role_mappings
+SET status = 'revoked',
+    revoked_by_user_id = $1,
+    revoked_at = now(),
+    updated_at = now()
+WHERE public_id = $2
+  AND provider = $3
+  AND status = 'active'
+RETURNING id, public_id, provider, external_project_id, external_role_key, target_scope, target_role_code, status, last_synced_at, sync_error, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+`
+
+type RevokeExternalRoleMappingParams struct {
+	RevokedByUserID pgtype.Int8 `json:"revoked_by_user_id"`
+	PublicID        uuid.UUID   `json:"public_id"`
+	Provider        string      `json:"provider"`
+}
+
+func (q *Queries) RevokeExternalRoleMapping(ctx context.Context, arg RevokeExternalRoleMappingParams) (ExternalRoleMapping, error) {
+	row := q.db.QueryRow(ctx, revokeExternalRoleMapping, arg.RevokedByUserID, arg.PublicID, arg.Provider)
+	var i ExternalRoleMapping
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.Provider,
+		&i.ExternalProjectID,
+		&i.ExternalRoleKey,
+		&i.TargetScope,
+		&i.TargetRoleCode,
+		&i.Status,
+		&i.LastSyncedAt,
+		&i.SyncError,
+		&i.CreatedByUserID,
+		&i.RevokedByUserID,
+		&i.RevokedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const revokeTenantIdentityMapping = `-- name: RevokeTenantIdentityMapping :one
 UPDATE tenant_identity_mappings
 SET status = 'revoked',
@@ -261,6 +901,120 @@ func (q *Queries) RevokeTenantIdentityMapping(ctx context.Context, arg RevokeTen
 		&i.SyncError,
 		&i.CreatedByUserID,
 		&i.RevokedByUserID,
+		&i.RevokedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateTenantIdentityMappingSyncState = `-- name: UpdateTenantIdentityMappingSyncState :exec
+UPDATE tenant_identity_mappings
+SET last_synced_at = CASE WHEN $1::text = '' THEN now() ELSE last_synced_at END,
+    sync_error = $1,
+    updated_at = now()
+WHERE id = $2
+`
+
+type UpdateTenantIdentityMappingSyncStateParams struct {
+	SyncError string `json:"sync_error"`
+	ID        int64  `json:"id"`
+}
+
+func (q *Queries) UpdateTenantIdentityMappingSyncState(ctx context.Context, arg UpdateTenantIdentityMappingSyncStateParams) error {
+	_, err := q.db.Exec(ctx, updateTenantIdentityMappingSyncState, arg.SyncError, arg.ID)
+	return err
+}
+
+const upsertExternalRoleAssignment = `-- name: UpsertExternalRoleAssignment :one
+INSERT INTO external_role_assignments (
+    provider,
+    external_assignment_id,
+    external_project_id,
+    external_org_id,
+    external_user_id,
+    external_role_key,
+    role_mapping_id,
+    user_id,
+    tenant_id,
+    role_id,
+    target_scope,
+    status,
+    last_synced_at,
+    sync_error
+) VALUES (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    $8,
+    $9,
+    $10,
+    $11,
+    'active',
+    now(),
+    ''
+)
+ON CONFLICT (provider, external_project_id, external_org_id, external_user_id, external_role_key, target_scope, COALESCE(tenant_id, 0), role_id)
+WHERE status = 'active'
+DO UPDATE
+SET external_assignment_id = EXCLUDED.external_assignment_id,
+    role_mapping_id = EXCLUDED.role_mapping_id,
+    last_synced_at = now(),
+    sync_error = '',
+    updated_at = now()
+RETURNING id, public_id, provider, external_assignment_id, external_project_id, external_org_id, external_user_id, external_role_key, role_mapping_id, user_id, tenant_id, role_id, target_scope, status, last_synced_at, sync_error, revoked_at, created_at, updated_at
+`
+
+type UpsertExternalRoleAssignmentParams struct {
+	Provider             string      `json:"provider"`
+	ExternalAssignmentID string      `json:"external_assignment_id"`
+	ExternalProjectID    string      `json:"external_project_id"`
+	ExternalOrgID        string      `json:"external_org_id"`
+	ExternalUserID       string      `json:"external_user_id"`
+	ExternalRoleKey      string      `json:"external_role_key"`
+	RoleMappingID        pgtype.Int8 `json:"role_mapping_id"`
+	UserID               int64       `json:"user_id"`
+	TenantID             pgtype.Int8 `json:"tenant_id"`
+	RoleID               int64       `json:"role_id"`
+	TargetScope          string      `json:"target_scope"`
+}
+
+func (q *Queries) UpsertExternalRoleAssignment(ctx context.Context, arg UpsertExternalRoleAssignmentParams) (ExternalRoleAssignment, error) {
+	row := q.db.QueryRow(ctx, upsertExternalRoleAssignment,
+		arg.Provider,
+		arg.ExternalAssignmentID,
+		arg.ExternalProjectID,
+		arg.ExternalOrgID,
+		arg.ExternalUserID,
+		arg.ExternalRoleKey,
+		arg.RoleMappingID,
+		arg.UserID,
+		arg.TenantID,
+		arg.RoleID,
+		arg.TargetScope,
+	)
+	var i ExternalRoleAssignment
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.Provider,
+		&i.ExternalAssignmentID,
+		&i.ExternalProjectID,
+		&i.ExternalOrgID,
+		&i.ExternalUserID,
+		&i.ExternalRoleKey,
+		&i.RoleMappingID,
+		&i.UserID,
+		&i.TenantID,
+		&i.RoleID,
+		&i.TargetScope,
+		&i.Status,
+		&i.LastSyncedAt,
+		&i.SyncError,
 		&i.RevokedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,

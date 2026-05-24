@@ -1569,6 +1569,65 @@ type DriveWorkspaceRegionOverride struct {
 	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
 }
 
+type ExternalIdentitySyncRun struct {
+	ID                  int64              `json:"id"`
+	PublicID            uuid.UUID          `json:"public_id"`
+	Provider            string             `json:"provider"`
+	Trigger             string             `json:"trigger"`
+	Status              string             `json:"status"`
+	GroupCount          int32              `json:"group_count"`
+	MemberCount         int32              `json:"member_count"`
+	RoleAssignmentCount int32              `json:"role_assignment_count"`
+	DriftCount          int32              `json:"drift_count"`
+	RepairedCount       int32              `json:"repaired_count"`
+	SyncError           string             `json:"sync_error"`
+	CreatedByUserID     pgtype.Int8        `json:"created_by_user_id"`
+	StartedAt           pgtype.Timestamptz `json:"started_at"`
+	CompletedAt         pgtype.Timestamptz `json:"completed_at"`
+	CreatedAt           pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
+}
+
+type ExternalRoleAssignment struct {
+	ID                   int64              `json:"id"`
+	PublicID             uuid.UUID          `json:"public_id"`
+	Provider             string             `json:"provider"`
+	ExternalAssignmentID string             `json:"external_assignment_id"`
+	ExternalProjectID    string             `json:"external_project_id"`
+	ExternalOrgID        string             `json:"external_org_id"`
+	ExternalUserID       string             `json:"external_user_id"`
+	ExternalRoleKey      string             `json:"external_role_key"`
+	RoleMappingID        pgtype.Int8        `json:"role_mapping_id"`
+	UserID               int64              `json:"user_id"`
+	TenantID             pgtype.Int8        `json:"tenant_id"`
+	RoleID               int64              `json:"role_id"`
+	TargetScope          string             `json:"target_scope"`
+	Status               string             `json:"status"`
+	LastSyncedAt         pgtype.Timestamptz `json:"last_synced_at"`
+	SyncError            string             `json:"sync_error"`
+	RevokedAt            pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt            pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt            pgtype.Timestamptz `json:"updated_at"`
+}
+
+type ExternalRoleMapping struct {
+	ID                int64              `json:"id"`
+	PublicID          uuid.UUID          `json:"public_id"`
+	Provider          string             `json:"provider"`
+	ExternalProjectID string             `json:"external_project_id"`
+	ExternalRoleKey   string             `json:"external_role_key"`
+	TargetScope       string             `json:"target_scope"`
+	TargetRoleCode    string             `json:"target_role_code"`
+	Status            string             `json:"status"`
+	LastSyncedAt      pgtype.Timestamptz `json:"last_synced_at"`
+	SyncError         string             `json:"sync_error"`
+	CreatedByUserID   pgtype.Int8        `json:"created_by_user_id"`
+	RevokedByUserID   pgtype.Int8        `json:"revoked_by_user_id"`
+	RevokedAt         pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+}
+
 type FeatureDefinition struct {
 	Code           string             `json:"code"`
 	DisplayName    string             `json:"display_name"`

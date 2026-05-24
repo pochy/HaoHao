@@ -4812,7 +4812,7 @@ CREATE TABLE public.tenant_memberships (
     active boolean DEFAULT true NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT tenant_memberships_source_check CHECK ((source = ANY (ARRAY['provider_claim'::text, 'scim'::text, 'local_override'::text])))
+    CONSTRAINT tenant_memberships_source_check CHECK ((source = ANY (ARRAY['provider_claim'::text, 'scim'::text, 'local_override'::text, 'zitadel'::text])))
 );
 
 
@@ -12062,6 +12062,94 @@ CREATE UNIQUE INDEX tenant_identity_mappings_public_id_key ON public.tenant_iden
 CREATE UNIQUE INDEX tenant_identity_mappings_active_provider_org_key ON public.tenant_identity_mappings USING btree (provider, external_org_id) WHERE (status = 'active'::text);
 CREATE UNIQUE INDEX tenant_identity_mappings_active_provider_tenant_key ON public.tenant_identity_mappings USING btree (provider, tenant_id) WHERE (status = 'active'::text);
 CREATE INDEX tenant_identity_mappings_tenant_idx ON public.tenant_identity_mappings USING btree (tenant_id, status, id);
+
+CREATE TABLE public.external_role_mappings (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    public_id uuid DEFAULT public.uuidv7() NOT NULL,
+    provider text NOT NULL,
+    external_project_id text DEFAULT ''::text NOT NULL,
+    external_role_key text NOT NULL,
+    target_scope text NOT NULL,
+    target_role_code text NOT NULL,
+    status text DEFAULT 'active'::text NOT NULL,
+    last_synced_at timestamp with time zone,
+    sync_error text DEFAULT ''::text NOT NULL,
+    created_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    revoked_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    revoked_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT external_role_mappings_provider_check CHECK ((provider = 'zitadel'::text)),
+    CONSTRAINT external_role_mappings_external_role_key_check CHECK ((btrim(external_role_key) <> ''::text)),
+    CONSTRAINT external_role_mappings_target_scope_check CHECK ((target_scope = ANY (ARRAY['platform'::text, 'tenant'::text]))),
+    CONSTRAINT external_role_mappings_target_role_code_check CHECK ((btrim(target_role_code) <> ''::text)),
+    CONSTRAINT external_role_mappings_status_check CHECK ((status = ANY (ARRAY['active'::text, 'revoked'::text]))),
+    CONSTRAINT external_role_mappings_revoked_shape_check CHECK ((((status = 'active'::text) AND (revoked_at IS NULL)) OR ((status = 'revoked'::text) AND (revoked_at IS NOT NULL))))
+);
+
+CREATE UNIQUE INDEX external_role_mappings_public_id_key ON public.external_role_mappings USING btree (public_id);
+CREATE UNIQUE INDEX external_role_mappings_active_key ON public.external_role_mappings USING btree (provider, external_project_id, external_role_key, target_scope, target_role_code) WHERE (status = 'active'::text);
+CREATE INDEX external_role_mappings_provider_status_idx ON public.external_role_mappings USING btree (provider, status, id);
+
+CREATE TABLE public.external_role_assignments (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    public_id uuid DEFAULT public.uuidv7() NOT NULL,
+    provider text NOT NULL,
+    external_assignment_id text NOT NULL,
+    external_project_id text DEFAULT ''::text NOT NULL,
+    external_org_id text DEFAULT ''::text NOT NULL,
+    external_user_id text NOT NULL,
+    external_role_key text NOT NULL,
+    role_mapping_id bigint REFERENCES public.external_role_mappings(id) ON DELETE SET NULL,
+    user_id bigint NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    tenant_id bigint REFERENCES public.tenants(id) ON DELETE CASCADE,
+    role_id bigint NOT NULL REFERENCES public.roles(id) ON DELETE CASCADE,
+    target_scope text NOT NULL,
+    status text DEFAULT 'active'::text NOT NULL,
+    last_synced_at timestamp with time zone,
+    sync_error text DEFAULT ''::text NOT NULL,
+    revoked_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT external_role_assignments_provider_check CHECK ((provider = 'zitadel'::text)),
+    CONSTRAINT external_role_assignments_external_user_id_check CHECK ((btrim(external_user_id) <> ''::text)),
+    CONSTRAINT external_role_assignments_external_role_key_check CHECK ((btrim(external_role_key) <> ''::text)),
+    CONSTRAINT external_role_assignments_target_scope_check CHECK ((target_scope = ANY (ARRAY['platform'::text, 'tenant'::text]))),
+    CONSTRAINT external_role_assignments_status_check CHECK ((status = ANY (ARRAY['active'::text, 'revoked'::text]))),
+    CONSTRAINT external_role_assignments_scope_tenant_check CHECK ((((target_scope = 'platform'::text) AND (tenant_id IS NULL)) OR ((target_scope = 'tenant'::text) AND (tenant_id IS NOT NULL)))),
+    CONSTRAINT external_role_assignments_revoked_shape_check CHECK ((((status = 'active'::text) AND (revoked_at IS NULL)) OR ((status = 'revoked'::text) AND (revoked_at IS NOT NULL))))
+);
+
+CREATE UNIQUE INDEX external_role_assignments_public_id_key ON public.external_role_assignments USING btree (public_id);
+CREATE UNIQUE INDEX external_role_assignments_active_key ON public.external_role_assignments USING btree (provider, external_project_id, external_org_id, external_user_id, external_role_key, target_scope, COALESCE(tenant_id, (0)::bigint), role_id) WHERE (status = 'active'::text);
+CREATE INDEX external_role_assignments_provider_status_idx ON public.external_role_assignments USING btree (provider, status, id);
+
+CREATE TABLE public.external_identity_sync_runs (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    public_id uuid DEFAULT public.uuidv7() NOT NULL,
+    provider text NOT NULL,
+    trigger text NOT NULL,
+    status text DEFAULT 'running'::text NOT NULL,
+    group_count integer DEFAULT 0 NOT NULL,
+    member_count integer DEFAULT 0 NOT NULL,
+    role_assignment_count integer DEFAULT 0 NOT NULL,
+    drift_count integer DEFAULT 0 NOT NULL,
+    repaired_count integer DEFAULT 0 NOT NULL,
+    sync_error text DEFAULT ''::text NOT NULL,
+    created_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    started_at timestamp with time zone DEFAULT now() NOT NULL,
+    completed_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT external_identity_sync_runs_provider_check CHECK ((provider = 'zitadel'::text)),
+    CONSTRAINT external_identity_sync_runs_trigger_check CHECK ((trigger = ANY (ARRAY['manual_sync'::text, 'scheduled_sync'::text, 'manual_repair'::text, 'startup'::text]))),
+    CONSTRAINT external_identity_sync_runs_status_check CHECK ((status = ANY (ARRAY['running'::text, 'succeeded'::text, 'failed'::text]))),
+    CONSTRAINT external_identity_sync_runs_counts_check CHECK (((group_count >= 0) AND (member_count >= 0) AND (role_assignment_count >= 0) AND (drift_count >= 0) AND (repaired_count >= 0))),
+    CONSTRAINT external_identity_sync_runs_completed_shape_check CHECK ((((status = 'running'::text) AND (completed_at IS NULL)) OR ((status <> 'running'::text) AND (completed_at IS NOT NULL))))
+);
+
+CREATE UNIQUE INDEX external_identity_sync_runs_public_id_key ON public.external_identity_sync_runs USING btree (public_id);
+CREATE INDEX external_identity_sync_runs_provider_started_idx ON public.external_identity_sync_runs USING btree (provider, started_at DESC, id DESC);
 
 CREATE TABLE public.iam_group_bindings (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

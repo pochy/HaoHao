@@ -41,6 +41,7 @@ func New(cfg config.Config, logger *slog.Logger, sessionService *service.Session
 	var supportAccessService *service.SupportAccessService
 	var iamGroupService *service.IAMGroupService
 	var externalIdentityService *service.ExternalIdentityService
+	var zitadelIdentitySyncService *service.ZitadelIdentitySyncService
 	var effectivePermissionService *service.EffectivePermissionService
 	var driveService *service.DriveService
 	var driveOCRService *service.DriveOCRService
@@ -70,6 +71,8 @@ func New(cfg config.Config, logger *slog.Logger, sessionService *service.Session
 			iamGroupService = item
 		case *service.ExternalIdentityService:
 			externalIdentityService = item
+		case *service.ZitadelIdentitySyncService:
+			zitadelIdentitySyncService = item
 		case *service.EffectivePermissionService:
 			effectivePermissionService = item
 		case *service.DriveService:
@@ -173,6 +176,7 @@ func New(cfg config.Config, logger *slog.Logger, sessionService *service.Session
 		TenantAdminService:               tenantAdminService,
 		IAMGroupService:                  iamGroupService,
 		ExternalIdentityService:          externalIdentityService,
+		ZitadelIdentitySyncService:       zitadelIdentitySyncService,
 		EffectivePermissionService:       effectivePermissionService,
 		CustomerSignalService:            customerSignalService,
 		TodoService:                      todoService,

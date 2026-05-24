@@ -21,6 +21,7 @@ type Dependencies struct {
 	TenantAdminService               *service.TenantAdminService
 	IAMGroupService                  *service.IAMGroupService
 	ExternalIdentityService          *service.ExternalIdentityService
+	ZitadelIdentitySyncService       *service.ZitadelIdentitySyncService
 	EffectivePermissionService       *service.EffectivePermissionService
 	CustomerSignalService            *service.CustomerSignalService
 	TodoService                      *service.TodoService

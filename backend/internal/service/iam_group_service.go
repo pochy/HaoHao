@@ -1229,7 +1229,7 @@ func (s *IAMGroupService) CleanupExternallyManagedGroupBindings(ctx context.Cont
 	if err != nil {
 		return err
 	}
-	if group.Source != IAMGroupSourceSCIM {
+	if group.Source != IAMGroupSourceSCIM && group.Source != IAMGroupSourceZitadel {
 		return ErrIAMGroupInvalidInput
 	}
 
@@ -1320,6 +1320,61 @@ func (s *IAMGroupService) CleanupExternallyManagedGroupBindings(ctx context.Cont
 		}
 	}
 	return nil
+}
+
+func (s *IAMGroupService) ReplaceExternallyManagedGroupMembers(ctx context.Context, actorUserID int64, groupPublicID string, userIDs []int64) error {
+	if err := s.ensureConfigured(true); err != nil {
+		return err
+	}
+	group, err := s.getGroupByPublicID(ctx, groupPublicID)
+	if err != nil {
+		return err
+	}
+	if group.Source != IAMGroupSourceSCIM && group.Source != IAMGroupSourceZitadel {
+		return ErrIAMGroupExternal
+	}
+	oldMembers, err := s.queries.ListIAMGroupMembers(ctx, group.ID)
+	if err != nil {
+		return fmt.Errorf("list externally managed iam group members: %w", err)
+	}
+	if err := s.queries.ReplaceIAMGroupMembers(ctx, db.ReplaceIAMGroupMembersParams{
+		GroupID:       group.ID,
+		UserIds:       uniqueInt64s(userIDs),
+		AddedByUserID: int8FromPositiveInt64(actorUserID),
+	}); err != nil {
+		return fmt.Errorf("replace externally managed iam group members: %w", err)
+	}
+	for _, member := range oldMembers {
+		if err := s.deleteDriveGroupMemberTupleIfNeeded(ctx, group, member.UserPublicID.String()); err != nil {
+			return err
+		}
+	}
+	currentMembers, err := s.queries.ListIAMGroupMembers(ctx, group.ID)
+	if err != nil {
+		return fmt.Errorf("list refreshed externally managed iam group members: %w", err)
+	}
+	for _, member := range currentMembers {
+		if err := s.writeDriveGroupMemberTupleIfNeeded(ctx, group, member.UserPublicID.String(), timePtrFromTimestamptz(member.ExpiresAt)); err != nil {
+			return err
+		}
+	}
+	return s.syncDataAccessGroupMembersIfNeeded(ctx, actorUserID, group)
+}
+
+func uniqueInt64s(values []int64) []int64 {
+	seen := make(map[int64]struct{}, len(values))
+	out := make([]int64, 0, len(values))
+	for _, value := range values {
+		if value <= 0 {
+			continue
+		}
+		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
+		out = append(out, value)
+	}
+	return out
 }
 
 func (s *IAMGroupService) ensureSCIMGroupTenantAllowed(ctx context.Context, group IAMGroup, tenantID int64) error {

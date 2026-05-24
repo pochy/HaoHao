@@ -46,6 +46,11 @@ type Config struct {
 	ZitadelInviteDeliveryMode            string
 	ZitadelBootstrapSuperadminUserIDs    []string
 	ZitadelBootstrapSuperadminGroupIDs   []string
+	ZitadelSyncEnabled                   bool
+	ZitadelSyncInterval                  time.Duration
+	ZitadelSyncTimeout                   time.Duration
+	ZitadelSyncRunOnStartup              bool
+	ZitadelSyncProjectID                 string
 	ExternalExpectedAudience             string
 	ExternalRequiredScopePrefix          string
 	ExternalRequiredRole                 string
@@ -199,6 +204,14 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	scimReconcileTimeout, err := getEnvPositiveDuration("SCIM_RECONCILE_TIMEOUT", "30s")
+	if err != nil {
+		return Config{}, err
+	}
+	zitadelSyncInterval, err := getEnvPositiveDuration("ZITADEL_SYNC_INTERVAL", "1h")
+	if err != nil {
+		return Config{}, err
+	}
+	zitadelSyncTimeout, err := getEnvPositiveDuration("ZITADEL_SYNC_TIMEOUT", "30s")
 	if err != nil {
 		return Config{}, err
 	}
@@ -376,6 +389,11 @@ func Load() (Config, error) {
 		ZitadelInviteDeliveryMode:            strings.ToLower(strings.TrimSpace(getEnv("ZITADEL_INVITE_DELIVERY_MODE", "email"))),
 		ZitadelBootstrapSuperadminUserIDs:    getEnvCSV("ZITADEL_BOOTSTRAP_SUPERADMIN_USER_IDS"),
 		ZitadelBootstrapSuperadminGroupIDs:   getEnvCSV("ZITADEL_BOOTSTRAP_SUPERADMIN_GROUP_IDS"),
+		ZitadelSyncEnabled:                   getEnvBool("ZITADEL_SYNC_ENABLED", false),
+		ZitadelSyncInterval:                  zitadelSyncInterval,
+		ZitadelSyncTimeout:                   zitadelSyncTimeout,
+		ZitadelSyncRunOnStartup:              getEnvBool("ZITADEL_SYNC_RUN_ON_STARTUP", false),
+		ZitadelSyncProjectID:                 strings.TrimSpace(getEnv("ZITADEL_SYNC_PROJECT_ID", "")),
 		ExternalExpectedAudience:             getEnv("EXTERNAL_EXPECTED_AUDIENCE", "haohao-external"),
 		ExternalRequiredScopePrefix:          getEnv("EXTERNAL_REQUIRED_SCOPE_PREFIX", ""),
 		ExternalRequiredRole:                 getEnv("EXTERNAL_REQUIRED_ROLE", "external_api_user"),

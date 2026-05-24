@@ -115,6 +115,21 @@ func main() {
 	tenantAdminService := service.NewTenantAdminService(pool, queries, auditService)
 	iamGroupService := service.NewIAMGroupService(pool, queries, auditService)
 	externalIdentityService := service.NewExternalIdentityService(pool, queries, auditService)
+	var zitadelIdentitySyncService *service.ZitadelIdentitySyncService
+	if cfg.ZitadelIssuer != "" && cfg.ZitadelManagementAPIToken != "" {
+		zitadelIdentitySyncService = service.NewZitadelIdentitySyncService(
+			pool,
+			queries,
+			iamGroupService,
+			service.NewZitadelDirectoryHTTPClient(service.ZitadelIdentitySyncConfig{
+				Issuer:          cfg.ZitadelIssuer,
+				ManagementToken: cfg.ZitadelManagementAPIToken,
+				ProjectID:       cfg.ZitadelSyncProjectID,
+			}),
+			auditService,
+			cfg.ZitadelSyncProjectID,
+		)
+	}
 	customerSignalService := service.NewCustomerSignalService(pool, queries, auditService, webhookService)
 	todoService := service.NewTodoService(pool, queries, auditService)
 	machineClientService := service.NewMachineClientService(pool, queries, cfg.M2MRequiredScopePrefix, auditService)
@@ -333,6 +348,16 @@ func main() {
 		ItemLimit:           int32(cfg.AccessReviewReminderItemLimit),
 		AttestationInterval: cfg.AccessReviewAttestationInterval,
 	}, logger)
+	zitadelIdentitySyncScheduler := jobs.NewZitadelIdentitySyncScheduler(
+		jobs.NewZitadelIdentitySyncJob(zitadelIdentitySyncService, service.ZitadelSyncTriggerScheduledSync),
+		jobs.ZitadelIdentitySyncSchedulerConfig{
+			Enabled:      cfg.ZitadelSyncEnabled,
+			Interval:     cfg.ZitadelSyncInterval,
+			Timeout:      cfg.ZitadelSyncTimeout,
+			RunOnStartup: cfg.ZitadelSyncRunOnStartup,
+		},
+		logger,
+	)
 
 	bootstrapResult, err := externalIdentityService.BootstrapSuperAdmins(ctx, service.SuperadminBootstrapConfig{
 		UserIDs:  cfg.ZitadelBootstrapSuperadminUserIDs,
@@ -350,7 +375,7 @@ func main() {
 	shutdownCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	appExtras := []any{accountService, entitlementService, webhookService, customerSignalImportService, customerSignalSavedFilterService, supportAccessService, iamGroupService, externalIdentityService, effectivePermissionService, driveService, driveOCRService, datasetService, datasetAuthorizationService, medallionCatalogService, dataPipelineService, localSearchService, systemJobService, realtimeService}
+	appExtras := []any{accountService, entitlementService, webhookService, customerSignalImportService, customerSignalSavedFilterService, supportAccessService, iamGroupService, externalIdentityService, zitadelIdentitySyncService, effectivePermissionService, driveService, driveOCRService, datasetService, datasetAuthorizationService, medallionCatalogService, dataPipelineService, localSearchService, systemJobService, realtimeService}
 	markdownDocsFS, err := backendweb.MarkdownDocsFS()
 	if err != nil {
 		logger.Warn("markdown docs unavailable", "error", err)
@@ -395,6 +420,7 @@ func main() {
 	go workTableExportScheduleJob.Start(shutdownCtx)
 	go dataPipelineScheduleJob.Start(shutdownCtx)
 	go accessReviewReminderJob.Start(shutdownCtx)
+	go zitadelIdentitySyncScheduler.Start(shutdownCtx)
 
 	go func() {
 		logger.Info("listening", "url", fmt.Sprintf("http://127.0.0.1:%d", cfg.HTTPPort))

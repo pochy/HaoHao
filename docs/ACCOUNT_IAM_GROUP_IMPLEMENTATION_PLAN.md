@@ -1162,7 +1162,7 @@ scripts/smoke-zitadel-identity-mapping.sh
 
 ## Phase 10: External group / role sync + drift / repair
 
-Status: Planned。Zitadel を source of truth として、HaoHao DB を同期・修復する。
+Status: Implemented。Zitadel を source of truth として、HaoHao DB を同期・修復する。
 
 ### 目的
 
@@ -1199,6 +1199,7 @@ Zitadel group / role assignment を HaoHao DB に同期し、HaoHao DB と Zitad
   - group membership の完全同期は scheduled sync / repair に寄せる。
 - drift API を追加する。
   - `GET /api/v1/admin/external-identity/zitadel/drift`
+  - `POST /api/v1/admin/external-identity/zitadel/sync`
   - `POST /api/v1/admin/external-identity/zitadel/repair`
 - drift item は少なくとも以下を返す。
   - `missing_tenant_mapping`
@@ -1217,6 +1218,7 @@ Zitadel group / role assignment を HaoHao DB に同期し、HaoHao DB と Zitad
   - `ZITADEL_SYNC_INTERVAL`
   - `ZITADEL_SYNC_TIMEOUT`
   - `ZITADEL_SYNC_RUN_ON_STARTUP`
+  - `ZITADEL_SYNC_PROJECT_ID`
 
 ### 実装判断
 
@@ -1249,7 +1251,6 @@ npm --prefix frontend run build
 
 ```text
 scripts/smoke-zitadel-identity-sync.sh
-scripts/smoke-zitadel-drift-repair.sh
 ```
 
 確認する scenario:

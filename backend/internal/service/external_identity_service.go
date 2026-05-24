@@ -61,6 +61,31 @@ type ZitadelGroupImportInput struct {
 	Description     string
 }
 
+type ExternalRoleMapping struct {
+	ID                int64
+	PublicID          string
+	Provider          string
+	ExternalProjectID string
+	ExternalRoleKey   string
+	TargetScope       string
+	TargetRoleCode    string
+	Status            string
+	LastSyncedAt      *time.Time
+	SyncError         string
+	CreatedByUserID   *int64
+	RevokedByUserID   *int64
+	RevokedAt         *time.Time
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+}
+
+type ExternalRoleMappingInput struct {
+	ExternalProjectID string
+	ExternalRoleKey   string
+	TargetScope       string
+	TargetRoleCode    string
+}
+
 type SuperadminBootstrapConfig struct {
 	UserIDs  []string
 	GroupIDs []string
@@ -237,6 +262,106 @@ func (s *ExternalIdentityService) ImportZitadelGroup(ctx context.Context, actorU
 	return group, nil
 }
 
+func (s *ExternalIdentityService) ListZitadelRoleMappings(ctx context.Context, includeRevoked bool, limit int32) ([]ExternalRoleMapping, error) {
+	if err := s.ensureConfigured(false); err != nil {
+		return nil, err
+	}
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
+	rows, err := s.queries.ListExternalRoleMappings(ctx, db.ListExternalRoleMappingsParams{
+		Provider:       ExternalIdentityProviderZitadel,
+		IncludeRevoked: includeRevoked,
+		LimitCount:     limit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list zitadel role mappings: %w", err)
+	}
+	items := make([]ExternalRoleMapping, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, externalRoleMappingFromDB(row))
+	}
+	return items, nil
+}
+
+func (s *ExternalIdentityService) CreateZitadelRoleMapping(ctx context.Context, actorUserID int64, input ExternalRoleMappingInput, auditCtx AuditContext) (ExternalRoleMapping, error) {
+	if err := s.ensureConfigured(true); err != nil {
+		return ExternalRoleMapping{}, err
+	}
+	normalized, err := normalizeExternalRoleMappingInput(input)
+	if err != nil {
+		return ExternalRoleMapping{}, err
+	}
+	if err := s.queries.EnsureRoleCode(ctx, normalized.TargetRoleCode); err != nil {
+		return ExternalRoleMapping{}, fmt.Errorf("ensure target role code: %w", err)
+	}
+	row, err := s.queries.CreateExternalRoleMapping(ctx, db.CreateExternalRoleMappingParams{
+		Provider:          ExternalIdentityProviderZitadel,
+		ExternalProjectID: normalized.ExternalProjectID,
+		ExternalRoleKey:   normalized.ExternalRoleKey,
+		TargetScope:       normalized.TargetScope,
+		TargetRoleCode:    normalized.TargetRoleCode,
+		CreatedByUserID:   int8FromPositiveInt64(actorUserID),
+	})
+	if isUniqueViolation(err) {
+		return ExternalRoleMapping{}, ErrExternalIdentityDuplicate
+	}
+	if err != nil {
+		return ExternalRoleMapping{}, fmt.Errorf("create zitadel role mapping: %w", err)
+	}
+	mapping := externalRoleMappingFromDB(row)
+	s.audit.RecordBestEffort(ctx, AuditEventInput{
+		AuditContext: auditCtx,
+		Action:       "external_identity.role_mapping.create",
+		TargetType:   "external_role_mapping",
+		TargetID:     mapping.PublicID,
+		Metadata: map[string]any{
+			"provider":            mapping.Provider,
+			"external_project_id": mapping.ExternalProjectID,
+			"external_role_key":   mapping.ExternalRoleKey,
+			"target_scope":        mapping.TargetScope,
+			"target_role_code":    mapping.TargetRoleCode,
+		},
+	})
+	return mapping, nil
+}
+
+func (s *ExternalIdentityService) RevokeZitadelRoleMapping(ctx context.Context, actorUserID int64, mappingPublicID string, auditCtx AuditContext) error {
+	if err := s.ensureConfigured(true); err != nil {
+		return err
+	}
+	parsed, err := uuid.Parse(strings.TrimSpace(mappingPublicID))
+	if err != nil {
+		return fmt.Errorf("%w: invalid mapping public id", ErrExternalIdentityInvalidInput)
+	}
+	row, err := s.queries.RevokeExternalRoleMapping(ctx, db.RevokeExternalRoleMappingParams{
+		PublicID:        parsed,
+		Provider:        ExternalIdentityProviderZitadel,
+		RevokedByUserID: int8FromPositiveInt64(actorUserID),
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrExternalIdentityNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("revoke zitadel role mapping: %w", err)
+	}
+	mapping := externalRoleMappingFromDB(row)
+	s.audit.RecordBestEffort(ctx, AuditEventInput{
+		AuditContext: auditCtx,
+		Action:       "external_identity.role_mapping.revoke",
+		TargetType:   "external_role_mapping",
+		TargetID:     mapping.PublicID,
+		Metadata: map[string]any{
+			"provider":            mapping.Provider,
+			"external_project_id": mapping.ExternalProjectID,
+			"external_role_key":   mapping.ExternalRoleKey,
+			"target_scope":        mapping.TargetScope,
+			"target_role_code":    mapping.TargetRoleCode,
+		},
+	})
+	return nil
+}
+
 func (s *ExternalIdentityService) BootstrapSuperAdmins(ctx context.Context, cfg SuperadminBootstrapConfig) (SuperadminBootstrapResult, error) {
 	if err := s.ensureConfigured(false); err != nil {
 		return SuperadminBootstrapResult{}, err
@@ -362,6 +487,23 @@ func normalizeZitadelGroupImportInput(input ZitadelGroupImportInput) (ZitadelGro
 	return input, nil
 }
 
+func normalizeExternalRoleMappingInput(input ExternalRoleMappingInput) (ExternalRoleMappingInput, error) {
+	input.ExternalProjectID = strings.TrimSpace(input.ExternalProjectID)
+	input.ExternalRoleKey = strings.TrimSpace(input.ExternalRoleKey)
+	input.TargetScope = strings.ToLower(strings.TrimSpace(input.TargetScope))
+	input.TargetRoleCode = strings.ToLower(strings.TrimSpace(input.TargetRoleCode))
+	if input.ExternalRoleKey == "" || input.TargetRoleCode == "" {
+		return ExternalRoleMappingInput{}, fmt.Errorf("%w: external role key and target role code are required", ErrExternalIdentityInvalidInput)
+	}
+	if input.TargetScope != "platform" && input.TargetScope != "tenant" {
+		return ExternalRoleMappingInput{}, fmt.Errorf("%w: target scope must be platform or tenant", ErrExternalIdentityInvalidInput)
+	}
+	if len(input.ExternalProjectID) > 256 || len(input.ExternalRoleKey) > 256 || len(input.TargetRoleCode) > 128 {
+		return ExternalRoleMappingInput{}, fmt.Errorf("%w: role mapping fields are too long", ErrExternalIdentityInvalidInput)
+	}
+	return input, nil
+}
+
 func zitadelGroupName(externalGroupID string) string {
 	name := "zitadel_" + sanitizeIdentifier(externalGroupID)
 	if len([]rune(name)) > maxIAMGroupNameLength {
@@ -450,6 +592,28 @@ func tenantIdentityMappingFromListRow(row db.ListTenantIdentityMappingsRow) Tena
 		UpdatedAt:         row.UpdatedAt,
 	}, row.TenantSlug, row.TenantDisplayName)
 	return item
+}
+
+func externalRoleMappingFromDB(row db.ExternalRoleMapping) ExternalRoleMapping {
+	lastSyncedAt := timestamptzPtr(row.LastSyncedAt)
+	revokedAt := timestamptzPtr(row.RevokedAt)
+	return ExternalRoleMapping{
+		ID:                row.ID,
+		PublicID:          row.PublicID.String(),
+		Provider:          row.Provider,
+		ExternalProjectID: row.ExternalProjectID,
+		ExternalRoleKey:   row.ExternalRoleKey,
+		TargetScope:       row.TargetScope,
+		TargetRoleCode:    row.TargetRoleCode,
+		Status:            row.Status,
+		LastSyncedAt:      timePtrFromTimestamptzPtr(lastSyncedAt),
+		SyncError:         row.SyncError,
+		CreatedByUserID:   int64PtrFromInt8(row.CreatedByUserID),
+		RevokedByUserID:   int64PtrFromInt8(row.RevokedByUserID),
+		RevokedAt:         timePtrFromTimestamptzPtr(revokedAt),
+		CreatedAt:         row.CreatedAt,
+		UpdatedAt:         row.UpdatedAt,
+	}
 }
 
 func int8FromPositiveInt64(value int64) pgtype.Int8 {
