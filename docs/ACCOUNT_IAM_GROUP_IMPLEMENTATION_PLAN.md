@@ -1076,6 +1076,282 @@ LIMIT 20;
 scripts/smoke-iam-governance.sh
 ```
 
+## Phase 9: External identity mapping foundation
+
+Status: Implemented。UI 以外の残タスクを Phase 9-11 で完了させる前提の第 1 段階。
+
+### 目的
+
+Zitadel で管理できる identity / organization / group / coarse role を HaoHao 側で再発明しない。
+
+Zitadel は identity と粗い所属の正本、HaoHao DB は mapping / binding / sync 状態 / audit の正本、OpenFGA は resource authorization index として分離する。
+
+### 実装内容
+
+- Zitadel organization と HaoHao tenant の mapping を永続化する。
+  - `tenant_identity_mappings`
+  - `provider = zitadel`
+  - `tenant_id`
+  - `external_org_id`
+  - `external_org_domain`
+  - `status`
+  - `last_synced_at`
+  - `sync_error`
+- `iam_groups.source` に `zitadel` を追加する。
+- `source = zitadel` group は `external_id = Zitadel group id` を必須にする。
+- `source = zitadel | scim | provider_claim | drive_group | dataset_permission_group` は external / system managed group として扱う。
+- external / system managed group は通常 IAM group API から以下を禁止する。
+  - metadata update
+  - archive
+  - member add / remove
+  - owner add / remove
+- external / system managed group でも、HaoHao 側 binding は許可する。
+  - tenant role binding
+  - Drive binding
+  - Data Access binding
+- superadmin bootstrap を追加する。
+  - `ZITADEL_BOOTSTRAP_SUPERADMIN_USER_IDS`
+  - `ZITADEL_BOOTSTRAP_SUPERADMIN_GROUP_IDS`
+  - Phase 9 では user id / external id 直指定から `platform_system_superadmin` を HaoHao DB に反映する。
+  - group id 指定は `source = zitadel` platform group の登録まで行い、group member 由来の role 反映は Phase 10 の group sync で扱う。
+- mapping / bootstrap / managed group guard の audit event を追加する。
+
+### 実装判断
+
+- Zitadel Group API を Zitadel group の正規同期元とする。
+- Zitadel SCIM は User provisioning 用の入口として扱い、Zitadel group 同期の正規ルートにはしない。
+- `provider_claim` は OIDC / bearer claim からの軽量 role / membership sync の source として残す。
+- `source = zitadel` は Zitadel API で確認できる group lifecycle の source として明示する。
+- HaoHao 側は Zitadel group の member を直接変更しない。権限割当だけを HaoHao 側で管理する。
+
+### 完了条件
+
+- Zitadel org id と HaoHao tenant id の対応を DB で一意に説明できる。
+- 同じ Zitadel org id を複数 tenant に active mapping できない。
+- `source = zitadel` group は external id なしで作成できない。
+- `source = zitadel` group は HaoHao IAM group API から member 変更できない。
+- `source = zitadel` group に tenant role / Drive / Data Access binding を付与できる。
+- `platform_system_superadmin` を Zitadel user 直指定から bootstrap できる。
+- `ZITADEL_BOOTSTRAP_SUPERADMIN_GROUP_IDS` で指定した group は `source = zitadel` group として登録できる。
+- bootstrap 対象が存在しない、または誰も superadmin でない状態を検出できる。
+- mapping / bootstrap / blocked local mutation が audit に残る。
+- docs 上で `local`、`zitadel`、`scim`、`provider_claim`、`drive_group`、`dataset_permission_group`、`system` の責務が説明されている。
+
+### 動作確認
+
+```shell
+PATH=/home/pochy/.asdf/installs/golang/1.26.0/packages/bin:$PATH make sqlc
+PATH=/home/pochy/.asdf/installs/golang/1.26.0/packages/bin:$PATH GOCACHE=/tmp/haohao-go-build make gen
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api ./backend/internal/config ./backend/internal/app ./backend/cmd/main
+npm --prefix frontend run build
+```
+
+追加 smoke:
+
+```text
+scripts/smoke-zitadel-identity-mapping.sh
+```
+
+確認する scenario:
+
+- Zitadel org id を tenant に mapping できる。
+- duplicate active mapping が拒否される。
+- `source = zitadel` group の local member mutation が 403 になる。
+- `source = zitadel` group への binding は成功する。
+- bootstrap 後に `platform_system_superadmin` user が DB に存在する。
+
+## Phase 10: External group / role sync + drift / repair
+
+Status: Planned。Zitadel を source of truth として、HaoHao DB を同期・修復する。
+
+### 目的
+
+Zitadel group / role assignment を HaoHao DB に同期し、HaoHao DB と Zitadel の差分を検出・修復できるようにする。
+
+修復は Zitadel を変更しない。Zitadel を正本として HaoHao DB 側を合わせる。
+
+### 実装内容
+
+- Zitadel client を追加または拡張する。
+  - organization lookup
+  - group list
+  - group members
+  - project role lookup
+  - role assignment lookup
+- Zitadel sync service を追加する。
+  - Zitadel org -> `tenant_identity_mappings`
+  - Zitadel group -> `iam_groups.source = zitadel`
+  - Zitadel group members -> `iam_group_members`
+  - Zitadel project role assignment -> `user_roles` / `tenant_memberships`
+- role mapping table を追加する。
+  - external provider
+  - external role key
+  - target scope: `platform | tenant`
+  - target role code
+  - status
+  - last synced / sync error
+- role mapping の対象:
+  - external role -> `platform_system_superadmin`
+  - external role -> `platform_system_admin`
+  - external role -> tenant role: `tenant_admin`、`tenant_user`、`tenant_viewer`、`tenant_contractor`
+- login 時 claim sync は軽量同期に限定する。
+  - token role claims は即時反映する。
+  - group membership の完全同期は scheduled sync / repair に寄せる。
+- drift API を追加する。
+  - `GET /api/v1/admin/external-identity/zitadel/drift`
+  - `POST /api/v1/admin/external-identity/zitadel/repair`
+- drift item は少なくとも以下を返す。
+  - `missing_tenant_mapping`
+  - `missing_group`
+  - `stale_group`
+  - `missing_member`
+  - `stale_member`
+  - `missing_role_assignment`
+  - `stale_role_assignment`
+  - `missing_bootstrap_superadmin`
+  - `local_mutation_blocked`
+- repair API は HaoHao DB だけを修復する。
+- repair 後に必要な OpenFGA tuple は既存 IAM group sync 経路で反映する。
+- sync job を追加する。
+  - `ZITADEL_SYNC_ENABLED`
+  - `ZITADEL_SYNC_INTERVAL`
+  - `ZITADEL_SYNC_TIMEOUT`
+  - `ZITADEL_SYNC_RUN_ON_STARTUP`
+
+### 実装判断
+
+- HaoHao DB に存在し、Zitadel に存在しない `source = zitadel` member は stale として soft delete する。
+- HaoHao DB に存在し、Zitadel に存在しない `source = zitadel` group は archive する。
+- `source = zitadel` group archive 時は、既存 SCIM group archive と同様に active / pending binding を revoke し、OpenFGA / Data Access runtime permission を消す。
+- role mapping が存在しない external role は無視し、audit / drift に unknown role として残す。
+- sync は fail closed にしない。同期失敗時は既存 runtime permission を即時削除せず、`sync_error` と drift で可視化する。
+
+### 完了条件
+
+- Zitadel group 作成 / rename / member change が HaoHao `iam_groups` / `iam_group_members` に反映される。
+- Zitadel role assignment が HaoHao platform role / tenant role に反映される。
+- HaoHao 側に stale member を手動で作ると drift API で検出できる。
+- repair API 後、Zitadel と HaoHao DB の差分が解消される。
+- synced IAM group member に紐づく Drive / Data Access binding が OpenFGA check で有効になる。
+- repair は Zitadel 側を変更しない。
+- sync source、external id、差分、修復結果が audit に残る。
+- `pending_sync` / `sync_error` が残った binding は active allow として扱われない。
+- scheduled sync と manual repair のどちらでも同じ差分処理を使う。
+
+### 動作確認
+
+```shell
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api ./backend/internal/config ./backend/cmd/main
+npm --prefix frontend run build
+```
+
+追加 smoke:
+
+```text
+scripts/smoke-zitadel-identity-sync.sh
+scripts/smoke-zitadel-drift-repair.sh
+```
+
+確認する scenario:
+
+- Zitadel group を HaoHao IAM group に同期する。
+- Zitadel group member 追加 / 削除を HaoHao DB に反映する。
+- Zitadel role assignment を platform / tenant role に反映する。
+- stale HaoHao member を drift で検出し、repair で削除する。
+- synced group binding による Drive / Data Access permission が OpenFGA check で通る。
+- Zitadel に存在しない group が archive され、runtime permission が消える。
+
+## Phase 11: Zitadel step-up / MFA enforcement
+
+Status: Planned。高リスク操作を Zitadel の認証強度で守る。
+
+### 目的
+
+HaoHao 独自 MFA を作らず、Zitadel の MFA / step-up / recent authentication を使って sensitive operation を保護する。
+
+### 実装内容
+
+- session に Zitadel auth strength 情報を保持する。
+  - `acr`
+  - `amr`
+  - `auth_time`
+  - `sid`
+- step-up guard を追加する。
+  - MFA 済みであること
+  - recent authentication であること
+  - `platform_system_superadmin` role を持つこと
+- `step_up_required` error response を追加する。
+  - required level
+  - current level
+  - reason
+  - optional Zitadel authorization URL hint
+- step-up 対象操作を固定する。
+  - `platform_system_superadmin` 必須操作
+  - tenant create / delete / archive
+  - external identity mapping update
+  - external role mapping update
+  - Zitadel sync repair
+  - OpenFGA repair
+  - Data export / `can_export` grant
+  - high-risk Drive legal / security export
+  - access review attestation submit
+- step-up 成功後は既存 session に fresh auth state を反映する。
+- step-up required / passed / failed を audit に残す。
+
+### 実装判断
+
+- HaoHao DB に MFA secret は保存しない。
+- Zitadel token / session claim に MFA / auth_time がない場合は sensitive operation を拒否する。
+- local auth mode では test / dev 用に explicit override を許可するが、本番設定では無効にする。
+- `platform_system_admin` と `platform_system_superadmin` は分ける。system admin では通せない操作を明確に残す。
+
+### 完了条件
+
+- MFA / step-up なし session では high-risk API が `step_up_required` で拒否される。
+- Zitadel で MFA / step-up 済み session では同じ API が許可される。
+- `platform_system_admin` では足りず、`platform_system_superadmin` が必要な操作を拒否できる。
+- data export / tenant lifecycle / sync repair の対象 API に guard が入っている。
+- audit で「誰が、どの認証強度で、どの sensitive 操作をしたか」を追跡できる。
+- HaoHao 側に MFA 秘密情報が保存されていない。
+- local auth mode の dev override が本番設定で有効にならない。
+
+### 動作確認
+
+```shell
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api ./backend/internal/config ./backend/cmd/main
+npm --prefix frontend run build
+```
+
+追加 smoke:
+
+```text
+scripts/smoke-zitadel-step-up.sh
+```
+
+確認する scenario:
+
+- MFA 不足 session で tenant archive が拒否される。
+- MFA 済み session で tenant archive が許可される。
+- `platform_system_admin` だけでは external identity mapping repair が拒否される。
+- `platform_system_superadmin` + step-up 済みなら repair が許可される。
+- Data export grant 作成時に step-up が要求される。
+
+## UI 以外の完了定義
+
+Phase 9-11 完了後、UI 以外の IAM group / account authorization modernization は完了とみなす。
+
+完了条件:
+
+- Zitadel org / group / role assignment が HaoHao tenant / IAM group / role に同期される。
+- Zitadel managed group の member は HaoHao 側で直接変更できない。
+- HaoHao 側では managed group への binding と resource permission だけを管理する。
+- Zitadel-HaoHao drift / repair を API と smoke で確認できる。
+- OpenFGA drift / repair と Zitadel drift / repair の責務が分離されている。
+- superadmin bootstrap が存在し、誰も superadmin でない状態を検出できる。
+- high-risk API は Zitadel MFA / step-up なしでは通らない。
+- sync / repair / step-up の audit trail が残る。
+- UI 以外の smoke がすべて通る。
+
 ## PR 分割案
 
 大きすぎる PR は避け、次の単位で分ける。
@@ -1090,6 +1366,9 @@ scripts/smoke-iam-governance.sh
 | 6 | Phase 6: effective permission API / UI | 説明機能 |
 | 7 | Phase 7: SCIM Groups | あり |
 | 8 | Phase 8: governance | あり |
+| 9 | Phase 9: External identity mapping foundation | あり |
+| 10 | Phase 10: External group / role sync + drift / repair | あり |
+| 11 | Phase 11: Zitadel step-up / MFA enforcement | あり |
 
 ## 最小リリーススコープ
 
@@ -1164,6 +1443,12 @@ make smoke-common-services
 - Group から member を外すと OpenFGA check が拒否になる。
 - Effective permission に direct / group / OpenFGA の由来が出る。
 - Deprecated `global tenant_admin` fallback が残っていないことを確認できる。
+- Zitadel org と HaoHao tenant の mapping が説明できる。
+- Zitadel group member change が HaoHao IAM group member に反映される。
+- Zitadel role assignment が HaoHao platform / tenant role に反映される。
+- Zitadel-HaoHao drift を検出し、repair で解消できる。
+- superadmin bootstrap が動作し、superadmin 不在を検出できる。
+- sensitive API が Zitadel MFA / step-up なしで拒否される。
 
 ## 参照元
 
@@ -1174,3 +1459,8 @@ make smoke-common-services
 - `./TUTORIAL_OPENFGA_P6_REMAINING_TASKS.md`
 - `../backend/internal/service/authz_service.go`
 - `../openfga/drive.fga`
+- Zitadel: `https://zitadel.com/docs/guides/manage/console/projects-overview`
+- Zitadel: `https://zitadel.com/docs/guides/integrate/retrieve-user-roles`
+- Zitadel: `https://zitadel.com/docs/apis/resources/mgmt/management-service-add-user-grant`
+- Zitadel: `https://zitadel.com/docs/apis/resources/group_service/group-service-list-groups`
+- Zitadel: `https://zitadel.com/docs/guides/manage/user/scim2`

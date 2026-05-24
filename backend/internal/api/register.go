@@ -20,6 +20,7 @@ type Dependencies struct {
 	AuditService                     *service.AuditService
 	TenantAdminService               *service.TenantAdminService
 	IAMGroupService                  *service.IAMGroupService
+	ExternalIdentityService          *service.ExternalIdentityService
 	EffectivePermissionService       *service.EffectivePermissionService
 	CustomerSignalService            *service.CustomerSignalService
 	TodoService                      *service.TodoService
@@ -82,6 +83,7 @@ func RegisterSurface(api huma.API, deps Dependencies, surface Surface) {
 		registerTenantRoutes(api, deps)
 		registerTenantAdminRoutes(api, deps)
 		registerIAMGroupRoutes(api, deps)
+		registerExternalIdentityRoutes(api, deps)
 		registerIAMGovernanceRoutes(api, deps)
 		registerEffectivePermissionRoutes(api, deps)
 		registerTenantAdminDataAccessRoutes(api, deps)

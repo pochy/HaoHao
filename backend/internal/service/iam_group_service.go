@@ -41,6 +41,7 @@ const (
 	IAMGroupSourceSystem        = "system"
 	IAMGroupSourceDriveGroup    = "drive_group"
 	IAMGroupSourceDataGroup     = "dataset_permission_group"
+	IAMGroupSourceZitadel       = "zitadel"
 
 	IAMGroupStatusActive   = "active"
 	IAMGroupStatusArchived = "archived"
@@ -402,6 +403,7 @@ func (s *IAMGroupService) UpdateGroup(ctx context.Context, actorUserID int64, gr
 		return IAMGroup{}, err
 	}
 	if err := ensureIAMGroupMutable(group); err != nil {
+		s.recordIAMGroupBlockedLocalMutation(ctx, group, "update", err, auditCtx)
 		return IAMGroup{}, err
 	}
 	input.ScopeType = group.ScopeType
@@ -449,6 +451,7 @@ func (s *IAMGroupService) ArchiveGroup(ctx context.Context, actorUserID int64, g
 		return err
 	}
 	if err := ensureIAMGroupMutable(group); err != nil {
+		s.recordIAMGroupBlockedLocalMutation(ctx, group, "archive", err, auditCtx)
 		return err
 	}
 	row, err := s.queries.ArchiveIAMGroup(ctx, group.ID)
@@ -611,6 +614,7 @@ func (s *IAMGroupService) UpdateMemberExpiry(ctx context.Context, actorUserID in
 		return IAMGroupPrincipal{}, err
 	}
 	if err := ensureIAMGroupMutable(group); err != nil {
+		s.recordIAMGroupBlockedLocalMutation(ctx, group, "member_expiry_update", err, auditCtx)
 		return IAMGroupPrincipal{}, err
 	}
 	if group.Status != IAMGroupStatusActive {
@@ -1147,7 +1151,7 @@ func (s *IAMGroupService) ListSCIMGroupTenantPolicies(ctx context.Context, group
 	if err != nil {
 		return IAMGroup{}, nil, err
 	}
-	if group.Source != IAMGroupSourceSCIM {
+	if !iamGroupUsesTenantPolicy(group) {
 		return IAMGroup{}, nil, ErrIAMGroupInvalidInput
 	}
 	rows, err := s.queries.ListIAMGroupTenantPolicies(ctx, group.ID)
@@ -1165,7 +1169,7 @@ func (s *IAMGroupService) ReplaceSCIMGroupTenantPolicies(ctx context.Context, ac
 	if err != nil {
 		return nil, err
 	}
-	if group.Source != IAMGroupSourceSCIM {
+	if !iamGroupUsesTenantPolicy(group) {
 		return nil, ErrIAMGroupInvalidInput
 	}
 	tenantIDs = normalizeInt64Set(tenantIDs)
@@ -1319,7 +1323,7 @@ func (s *IAMGroupService) CleanupExternallyManagedGroupBindings(ctx context.Cont
 }
 
 func (s *IAMGroupService) ensureSCIMGroupTenantAllowed(ctx context.Context, group IAMGroup, tenantID int64) error {
-	if group.Source != IAMGroupSourceSCIM {
+	if !iamGroupUsesTenantPolicy(group) {
 		return nil
 	}
 	allowed, err := s.queries.IAMGroupTenantPolicyAllows(ctx, db.IAMGroupTenantPolicyAllowsParams{
@@ -1333,6 +1337,10 @@ func (s *IAMGroupService) ensureSCIMGroupTenantAllowed(ctx context.Context, grou
 		return ErrIAMGroupTenantPolicy
 	}
 	return nil
+}
+
+func iamGroupUsesTenantPolicy(group IAMGroup) bool {
+	return group.Source == IAMGroupSourceSCIM || group.Source == IAMGroupSourceZitadel
 }
 
 func (s *IAMGroupService) cleanupExternallyManagedGroupBindingsForTenant(ctx context.Context, group IAMGroup, tenantID int64) error {
@@ -1444,6 +1452,11 @@ func (s *IAMGroupService) addPrincipal(ctx context.Context, actorUserID int64, g
 		return err
 	}
 	if err := ensureIAMGroupMutable(group); err != nil {
+		if owner {
+			s.recordIAMGroupBlockedLocalMutation(ctx, group, "owner_add", err, auditCtx)
+		} else {
+			s.recordIAMGroupBlockedLocalMutation(ctx, group, "member_add", err, auditCtx)
+		}
 		return err
 	}
 	if group.Status != IAMGroupStatusActive {
@@ -1508,6 +1521,11 @@ func (s *IAMGroupService) removePrincipal(ctx context.Context, actorUserID int64
 		return err
 	}
 	if err := ensureIAMGroupMutable(group); err != nil {
+		if owner {
+			s.recordIAMGroupBlockedLocalMutation(ctx, group, "owner_remove", err, auditCtx)
+		} else {
+			s.recordIAMGroupBlockedLocalMutation(ctx, group, "member_remove", err, auditCtx)
+		}
 		return err
 	}
 	userID, err := s.userIDForPublicID(ctx, group.TenantID, userPublicID)
@@ -2010,7 +2028,7 @@ func normalizeIAMGroupInput(input IAMGroupInput, create bool) (IAMGroupInput, er
 	if input.Source == IAMGroupSourceSystem || input.GroupType == IAMGroupTypeSystem {
 		return IAMGroupInput{}, ErrIAMGroupSystem
 	}
-	if input.Source == IAMGroupSourceDriveGroup || input.Source == IAMGroupSourceDataGroup {
+	if input.Source == IAMGroupSourceDriveGroup || input.Source == IAMGroupSourceDataGroup || input.Source == IAMGroupSourceZitadel {
 		return IAMGroupInput{}, ErrIAMGroupExternal
 	}
 	return input, nil
@@ -2027,7 +2045,7 @@ func validIAMGroupType(value string) bool {
 
 func validIAMGroupSource(value string) bool {
 	switch value {
-	case IAMGroupSourceLocal, IAMGroupSourceSCIM, IAMGroupSourceProviderClaim, IAMGroupSourceSystem, IAMGroupSourceDriveGroup, IAMGroupSourceDataGroup:
+	case IAMGroupSourceLocal, IAMGroupSourceSCIM, IAMGroupSourceProviderClaim, IAMGroupSourceSystem, IAMGroupSourceDriveGroup, IAMGroupSourceDataGroup, IAMGroupSourceZitadel:
 		return true
 	default:
 		return false
@@ -2077,7 +2095,7 @@ func ensureIAMGroupMutable(group IAMGroup) error {
 	if group.Source == IAMGroupSourceSystem || group.GroupType == IAMGroupTypeSystem {
 		return ErrIAMGroupSystem
 	}
-	if group.Source == IAMGroupSourceSCIM || group.Source == IAMGroupSourceDriveGroup || group.Source == IAMGroupSourceDataGroup {
+	if group.Source == IAMGroupSourceSCIM || group.Source == IAMGroupSourceDriveGroup || group.Source == IAMGroupSourceDataGroup || group.Source == IAMGroupSourceZitadel {
 		return ErrIAMGroupExternal
 	}
 	return nil
@@ -2642,6 +2660,23 @@ func iamGroupAuditMetadata(group IAMGroup) map[string]any {
 		"source":    group.Source,
 		"status":    group.Status,
 	}
+}
+
+func (s *IAMGroupService) recordIAMGroupBlockedLocalMutation(ctx context.Context, group IAMGroup, operation string, reason error, auditCtx AuditContext) {
+	if s == nil || s.audit == nil {
+		return
+	}
+	auditCtx.TenantID = group.TenantID
+	metadata := iamGroupAuditMetadata(group)
+	metadata["operation"] = operation
+	metadata["reason"] = reason.Error()
+	s.audit.RecordBestEffort(ctx, AuditEventInput{
+		AuditContext: auditCtx,
+		Action:       "iam_group.local_mutation_blocked",
+		TargetType:   "iam_group",
+		TargetID:     group.PublicID,
+		Metadata:     metadata,
+	})
 }
 
 func int8FromPtr(value *int64) pgtype.Int8 {

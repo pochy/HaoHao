@@ -406,6 +406,19 @@ export type CreateTodoBody = {
     title: string;
 };
 
+export type CreateZitadelTenantMappingBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    externalOrgDomain?: string;
+    externalOrgId: string;
+    /**
+     * tenant を識別する slug です。
+     */
+    tenantSlug: string;
+};
+
 export type CustomerSignalBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -4399,6 +4412,26 @@ export type IamGroupUpdateBody = {
     name: string;
 };
 
+export type ImportZitadelGroupBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * resource の説明文です。
+     */
+    description?: string;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName?: string;
+    externalGroupId: string;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name?: string;
+};
+
 export type IntegrationStatusBody = {
     connected: boolean;
     grantedAt?: string;
@@ -5814,6 +5847,51 @@ export type TenantIamGroupBindingReplaceBody = {
     items: Array<IamGroupBindingWriteBody> | null;
 };
 
+export type TenantIdentityMappingBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    createdByUserId?: number;
+    externalOrgDomain?: string;
+    externalOrgId: string;
+    lastSyncedAt?: string;
+    provider: 'zitadel';
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    revokedAt?: string;
+    revokedByUserId?: number;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: 'active' | 'revoked';
+    syncError?: string;
+    tenantDisplayName: string;
+    tenantId: number;
+    /**
+     * tenant を識別する slug です。
+     */
+    tenantSlug: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type TenantIdentityMappingListOutputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<TenantIdentityMappingBody> | null;
+};
+
 export type TenantInvitationBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -6483,6 +6561,15 @@ export type CreateTenantInvitationRequestBodyWritable = {
 
 export type CreateTodoBodyWritable = {
     title: string;
+};
+
+export type CreateZitadelTenantMappingBodyWritable = {
+    externalOrgDomain?: string;
+    externalOrgId: string;
+    /**
+     * tenant を識別する slug です。
+     */
+    tenantSlug: string;
 };
 
 export type CustomerSignalBodyWritable = {
@@ -8718,6 +8805,22 @@ export type IamGroupUpdateBodyWritable = {
     name: string;
 };
 
+export type ImportZitadelGroupBodyWritable = {
+    /**
+     * resource の説明文です。
+     */
+    description?: string;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName?: string;
+    externalGroupId: string;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name?: string;
+};
+
 export type ListIntegrationsBodyWritable = {
     items: Array<IntegrationStatusBody> | null;
 };
@@ -9401,6 +9504,43 @@ export type TenantIamGroupBindingReplaceBodyWritable = {
     items: Array<IamGroupBindingWriteBody> | null;
 };
 
+export type TenantIdentityMappingBodyWritable = {
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    createdByUserId?: number;
+    externalOrgDomain?: string;
+    externalOrgId: string;
+    lastSyncedAt?: string;
+    provider: 'zitadel';
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    revokedAt?: string;
+    revokedByUserId?: number;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: 'active' | 'revoked';
+    syncError?: string;
+    tenantDisplayName: string;
+    tenantId: number;
+    /**
+     * tenant を識別する slug です。
+     */
+    tenantSlug: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type TenantIdentityMappingListOutputBodyWritable = {
+    items: Array<TenantIdentityMappingBodyWritable> | null;
+};
+
 export type TenantInvitationBodyWritable = {
     acceptUrl?: string;
     /**
@@ -9984,6 +10124,144 @@ export type UpdateAccountProfileResponses = {
 };
 
 export type UpdateAccountProfileResponse = UpdateAccountProfileResponses[keyof UpdateAccountProfileResponses];
+
+export type ImportZitadelIamGroupData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: ImportZitadelGroupBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/external-identity/zitadel/groups/import';
+};
+
+export type ImportZitadelIamGroupErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ImportZitadelIamGroupError = ImportZitadelIamGroupErrors[keyof ImportZitadelIamGroupErrors];
+
+export type ImportZitadelIamGroupResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupBody;
+};
+
+export type ImportZitadelIamGroupResponse = ImportZitadelIamGroupResponses[keyof ImportZitadelIamGroupResponses];
+
+export type ListZitadelTenantIdentityMappingsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `includeRevoked` です。
+         */
+        includeRevoked?: boolean;
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/admin/external-identity/zitadel/tenant-mappings';
+};
+
+export type ListZitadelTenantIdentityMappingsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListZitadelTenantIdentityMappingsError = ListZitadelTenantIdentityMappingsErrors[keyof ListZitadelTenantIdentityMappingsErrors];
+
+export type ListZitadelTenantIdentityMappingsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: TenantIdentityMappingListOutputBody;
+};
+
+export type ListZitadelTenantIdentityMappingsResponse = ListZitadelTenantIdentityMappingsResponses[keyof ListZitadelTenantIdentityMappingsResponses];
+
+export type CreateZitadelTenantIdentityMappingData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: CreateZitadelTenantMappingBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/external-identity/zitadel/tenant-mappings';
+};
+
+export type CreateZitadelTenantIdentityMappingErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type CreateZitadelTenantIdentityMappingError = CreateZitadelTenantIdentityMappingErrors[keyof CreateZitadelTenantIdentityMappingErrors];
+
+export type CreateZitadelTenantIdentityMappingResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: TenantIdentityMappingBody;
+};
+
+export type CreateZitadelTenantIdentityMappingResponse = CreateZitadelTenantIdentityMappingResponses[keyof CreateZitadelTenantIdentityMappingResponses];
+
+export type RevokeZitadelTenantIdentityMappingData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * path 内の `mappingPublicId` を指定します。
+         */
+        mappingPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/external-identity/zitadel/tenant-mappings/{mappingPublicId}';
+};
+
+export type RevokeZitadelTenantIdentityMappingErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type RevokeZitadelTenantIdentityMappingError = RevokeZitadelTenantIdentityMappingErrors[keyof RevokeZitadelTenantIdentityMappingErrors];
+
+export type RevokeZitadelTenantIdentityMappingResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type RevokeZitadelTenantIdentityMappingResponse = RevokeZitadelTenantIdentityMappingResponses[keyof RevokeZitadelTenantIdentityMappingResponses];
 
 export type ListPlatformIamGroupsData = {
     body?: never;

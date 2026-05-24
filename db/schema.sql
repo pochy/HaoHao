@@ -11869,10 +11869,11 @@ CREATE TABLE public.iam_groups (
     CONSTRAINT iam_groups_group_type_check CHECK ((group_type = ANY (ARRAY['org'::text, 'access'::text, 'collaboration'::text, 'enforcement'::text, 'system'::text]))),
     CONSTRAINT iam_groups_name_check CHECK ((btrim(name) <> ''::text)),
     CONSTRAINT iam_groups_display_name_check CHECK ((btrim(display_name) <> ''::text)),
-    CONSTRAINT iam_groups_source_check CHECK ((source = ANY (ARRAY['local'::text, 'scim'::text, 'provider_claim'::text, 'system'::text, 'drive_group'::text, 'dataset_permission_group'::text]))),
+    CONSTRAINT iam_groups_source_check CHECK ((source = ANY (ARRAY['local'::text, 'scim'::text, 'provider_claim'::text, 'system'::text, 'drive_group'::text, 'dataset_permission_group'::text, 'zitadel'::text]))),
     CONSTRAINT iam_groups_status_check CHECK ((status = ANY (ARRAY['active'::text, 'archived'::text]))),
     CONSTRAINT iam_groups_scope_tenant_check CHECK ((((scope_type = 'platform'::text) AND (tenant_id IS NULL)) OR ((scope_type = 'tenant'::text) AND (tenant_id IS NOT NULL)))),
-    CONSTRAINT iam_groups_external_id_check CHECK (((external_id IS NULL) OR (btrim(external_id) <> ''::text)))
+    CONSTRAINT iam_groups_external_id_check CHECK (((external_id IS NULL) OR (btrim(external_id) <> ''::text))),
+    CONSTRAINT iam_groups_zitadel_external_id_check CHECK (((source <> 'zitadel'::text) OR (external_id IS NOT NULL)))
 );
 
 CREATE UNIQUE INDEX iam_groups_public_id_key ON public.iam_groups USING btree (public_id);
@@ -11880,6 +11881,7 @@ CREATE UNIQUE INDEX iam_groups_legacy_external_id_key ON public.iam_groups USING
 CREATE UNIQUE INDEX iam_groups_platform_active_name_key ON public.iam_groups USING btree (lower(name)) WHERE ((scope_type = 'platform'::text) AND (status = 'active'::text) AND (deleted_at IS NULL));
 CREATE UNIQUE INDEX iam_groups_scim_external_id_key ON public.iam_groups USING btree (external_id) WHERE ((source = 'scim'::text) AND (external_id IS NOT NULL) AND (deleted_at IS NULL));
 CREATE UNIQUE INDEX iam_groups_tenant_active_name_key ON public.iam_groups USING btree (tenant_id, lower(name)) WHERE ((scope_type = 'tenant'::text) AND (status = 'active'::text) AND (deleted_at IS NULL));
+CREATE UNIQUE INDEX iam_groups_zitadel_external_id_key ON public.iam_groups USING btree (external_id) WHERE ((source = 'zitadel'::text) AND (external_id IS NOT NULL) AND (deleted_at IS NULL));
 CREATE INDEX iam_groups_platform_list_idx ON public.iam_groups USING btree (name, id) WHERE ((scope_type = 'platform'::text) AND (status = 'active'::text) AND (deleted_at IS NULL));
 CREATE INDEX iam_groups_tenant_list_idx ON public.iam_groups USING btree (tenant_id, name, id) WHERE ((scope_type = 'tenant'::text) AND (status = 'active'::text) AND (deleted_at IS NULL));
 
@@ -12034,6 +12036,32 @@ CREATE UNIQUE INDEX iam_access_review_reminders_public_id_key ON public.iam_acce
 CREATE UNIQUE INDEX iam_access_review_reminders_tenant_recipient_key_idx ON public.iam_access_review_reminders USING btree (tenant_id, recipient_user_id, reminder_key);
 CREATE INDEX iam_access_review_reminders_tenant_created_idx ON public.iam_access_review_reminders USING btree (tenant_id, created_at DESC, id DESC);
 CREATE INDEX iam_access_review_reminders_recipient_created_idx ON public.iam_access_review_reminders USING btree (recipient_user_id, created_at DESC, id DESC);
+
+CREATE TABLE public.tenant_identity_mappings (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    public_id uuid DEFAULT public.uuidv7() NOT NULL,
+    provider text NOT NULL,
+    tenant_id bigint NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+    external_org_id text NOT NULL,
+    external_org_domain text DEFAULT ''::text NOT NULL,
+    status text DEFAULT 'active'::text NOT NULL,
+    last_synced_at timestamp with time zone,
+    sync_error text DEFAULT ''::text NOT NULL,
+    created_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    revoked_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    revoked_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT tenant_identity_mappings_provider_check CHECK ((provider = 'zitadel'::text)),
+    CONSTRAINT tenant_identity_mappings_external_org_id_check CHECK ((btrim(external_org_id) <> ''::text)),
+    CONSTRAINT tenant_identity_mappings_status_check CHECK ((status = ANY (ARRAY['active'::text, 'revoked'::text]))),
+    CONSTRAINT tenant_identity_mappings_revoked_shape_check CHECK ((((status = 'active'::text) AND (revoked_at IS NULL)) OR ((status = 'revoked'::text) AND (revoked_at IS NOT NULL))))
+);
+
+CREATE UNIQUE INDEX tenant_identity_mappings_public_id_key ON public.tenant_identity_mappings USING btree (public_id);
+CREATE UNIQUE INDEX tenant_identity_mappings_active_provider_org_key ON public.tenant_identity_mappings USING btree (provider, external_org_id) WHERE (status = 'active'::text);
+CREATE UNIQUE INDEX tenant_identity_mappings_active_provider_tenant_key ON public.tenant_identity_mappings USING btree (provider, tenant_id) WHERE (status = 'active'::text);
+CREATE INDEX tenant_identity_mappings_tenant_idx ON public.tenant_identity_mappings USING btree (tenant_id, status, id);
 
 CREATE TABLE public.iam_group_bindings (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

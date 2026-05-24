@@ -114,6 +114,7 @@ func main() {
 	webhookService := service.NewWebhookService(queries, outboxService, entitlementService, auditService, webhookSecretBox, cfg.WebhookHTTPTimeout)
 	tenantAdminService := service.NewTenantAdminService(pool, queries, auditService)
 	iamGroupService := service.NewIAMGroupService(pool, queries, auditService)
+	externalIdentityService := service.NewExternalIdentityService(pool, queries, auditService)
 	customerSignalService := service.NewCustomerSignalService(pool, queries, auditService, webhookService)
 	todoService := service.NewTodoService(pool, queries, auditService)
 	machineClientService := service.NewMachineClientService(pool, queries, cfg.M2MRequiredScopePrefix, auditService)
@@ -333,10 +334,23 @@ func main() {
 		AttestationInterval: cfg.AccessReviewAttestationInterval,
 	}, logger)
 
+	bootstrapResult, err := externalIdentityService.BootstrapSuperAdmins(ctx, service.SuperadminBootstrapConfig{
+		UserIDs:  cfg.ZitadelBootstrapSuperadminUserIDs,
+		GroupIDs: cfg.ZitadelBootstrapSuperadminGroupIDs,
+	})
+	if err != nil {
+		logger.Warn("zitadel superadmin bootstrap failed", "error", err)
+	} else {
+		logger.Info("zitadel superadmin bootstrap checked", "configured_user_count", len(bootstrapResult.ConfiguredUserIDs), "configured_group_count", len(bootstrapResult.ConfiguredGroupIDs), "granted_user_count", bootstrapResult.GrantedUserCount, "imported_group_count", bootstrapResult.ImportedGroupCount)
+		if bootstrapResult.MissingSuperadmin {
+			logger.Warn("no active platform_system_superadmin user found; configure ZITADEL_BOOTSTRAP_SUPERADMIN_USER_IDS or grant the role directly")
+		}
+	}
+
 	shutdownCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	appExtras := []any{accountService, entitlementService, webhookService, customerSignalImportService, customerSignalSavedFilterService, supportAccessService, iamGroupService, effectivePermissionService, driveService, driveOCRService, datasetService, datasetAuthorizationService, medallionCatalogService, dataPipelineService, localSearchService, systemJobService, realtimeService}
+	appExtras := []any{accountService, entitlementService, webhookService, customerSignalImportService, customerSignalSavedFilterService, supportAccessService, iamGroupService, externalIdentityService, effectivePermissionService, driveService, driveOCRService, datasetService, datasetAuthorizationService, medallionCatalogService, dataPipelineService, localSearchService, systemJobService, realtimeService}
 	markdownDocsFS, err := backendweb.MarkdownDocsFS()
 	if err != nil {
 		logger.Warn("markdown docs unavailable", "error", err)

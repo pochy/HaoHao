@@ -44,6 +44,8 @@ type Config struct {
 	ZitadelOrganizationID                string
 	ZitadelUserDefaultLanguage           string
 	ZitadelInviteDeliveryMode            string
+	ZitadelBootstrapSuperadminUserIDs    []string
+	ZitadelBootstrapSuperadminGroupIDs   []string
 	ExternalExpectedAudience             string
 	ExternalRequiredScopePrefix          string
 	ExternalRequiredRole                 string
@@ -372,6 +374,8 @@ func Load() (Config, error) {
 		ZitadelOrganizationID:                strings.TrimSpace(getEnv("ZITADEL_ORGANIZATION_ID", "")),
 		ZitadelUserDefaultLanguage:           strings.TrimSpace(getEnv("ZITADEL_USER_DEFAULT_LANGUAGE", "ja")),
 		ZitadelInviteDeliveryMode:            strings.ToLower(strings.TrimSpace(getEnv("ZITADEL_INVITE_DELIVERY_MODE", "email"))),
+		ZitadelBootstrapSuperadminUserIDs:    getEnvCSV("ZITADEL_BOOTSTRAP_SUPERADMIN_USER_IDS"),
+		ZitadelBootstrapSuperadminGroupIDs:   getEnvCSV("ZITADEL_BOOTSTRAP_SUPERADMIN_GROUP_IDS"),
 		ExternalExpectedAudience:             getEnv("EXTERNAL_EXPECTED_AUDIENCE", "haohao-external"),
 		ExternalRequiredScopePrefix:          getEnv("EXTERNAL_REQUIRED_SCOPE_PREFIX", ""),
 		ExternalRequiredRole:                 getEnv("EXTERNAL_REQUIRED_ROLE", "external_api_user"),

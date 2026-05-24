@@ -2113,6 +2113,23 @@ type TenantEntitlement struct {
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
+type TenantIdentityMapping struct {
+	ID                int64              `json:"id"`
+	PublicID          uuid.UUID          `json:"public_id"`
+	Provider          string             `json:"provider"`
+	TenantID          int64              `json:"tenant_id"`
+	ExternalOrgID     string             `json:"external_org_id"`
+	ExternalOrgDomain string             `json:"external_org_domain"`
+	Status            string             `json:"status"`
+	LastSyncedAt      pgtype.Timestamptz `json:"last_synced_at"`
+	SyncError         string             `json:"sync_error"`
+	CreatedByUserID   pgtype.Int8        `json:"created_by_user_id"`
+	RevokedByUserID   pgtype.Int8        `json:"revoked_by_user_id"`
+	RevokedAt         pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+}
+
 type TenantInvitation struct {
 	ID                     int64              `json:"id"`
 	PublicID               uuid.UUID          `json:"public_id"`
