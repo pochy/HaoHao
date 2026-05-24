@@ -461,6 +461,23 @@ if rg "\"name\":\"$UNUSED_GROUP_NAME\"" "$REPORT_FILE" >/dev/null; then
   exit 1
 fi
 
+curl -fsS -c "$ADMIN_COOKIE" -b "$ADMIN_COOKIE" \
+  "$BASE_URL/api/v1/admin/tenants/$TENANT_SLUG/iam/governance/access-review?focus=all&staleDays=90&limit=1000" >"$REPORT_FILE"
+rg '"reviewKind":"sensitive_permission"' "$REPORT_FILE" >/dev/null
+rg '"reviewKind":"unused_group"' "$REPORT_FILE" >/dev/null
+rg '"priority":"high"' "$REPORT_FILE" >/dev/null
+rg '"priority":"medium"' "$REPORT_FILE" >/dev/null
+rg '"recommendation":"review_or_move_direct_grant_to_group"' "$REPORT_FILE" >/dev/null
+rg '"recommendation":"fix_sync_or_revoke_stale_binding"' "$REPORT_FILE" >/dev/null
+
+curl -fsS -c "$ADMIN_COOKIE" -b "$ADMIN_COOKIE" \
+  "$BASE_URL/api/v1/admin/tenants/$TENANT_SLUG/iam/governance/access-review?focus=unused_groups&staleDays=90&limit=1000" >"$REPORT_FILE"
+rg '"reviewKind":"unused_group"' "$REPORT_FILE" >/dev/null
+if rg '"reviewKind":"sensitive_permission"' "$REPORT_FILE" >/dev/null; then
+  echo "focus=unused_groups returned sensitive item: $(cat "$REPORT_FILE")" >&2
+  exit 1
+fi
+
 cleanup
 
 remaining_users="$(psql "$DATABASE_URL" -At -c "SELECT count(*) FROM users WHERE email IN ('$ADMIN_EMAIL', '$TARGET_EMAIL')")"

@@ -252,3 +252,68 @@ func TestUnusedGroupReportSummary(t *testing.T) {
 		t.Fatalf("unused group summary = %#v", got)
 	}
 }
+
+func TestNormalizeAccessReviewReportFilter(t *testing.T) {
+	got := normalizeAccessReviewReportFilter(AccessReviewReportFilter{})
+	if got.Focus != "all" || got.StaleDays != 90 || got.Limit != 200 || got.IncludeSystem {
+		t.Fatalf("default access review filter = %#v", got)
+	}
+
+	got = normalizeAccessReviewReportFilter(AccessReviewReportFilter{Focus: "unused_groups", IncludeSystem: true, StaleDays: 5000, Limit: 2000})
+	if got.Focus != "unused_groups" || !got.IncludeSystem || got.StaleDays != 3650 || got.Limit != 1000 {
+		t.Fatalf("bounded access review filter = %#v", got)
+	}
+
+	got = normalizeAccessReviewReportFilter(AccessReviewReportFilter{Focus: "unknown", StaleDays: -1, Limit: -1})
+	if got.Focus != "all" || got.StaleDays != 90 || got.Limit != 200 {
+		t.Fatalf("fallback access review filter = %#v", got)
+	}
+}
+
+func TestAccessReviewReportSummary(t *testing.T) {
+	items := []AccessReviewReportItem{
+		{ReviewKind: "sensitive_permission", Priority: "high", SubjectType: "user", source: "direct", principalType: "user"},
+		{ReviewKind: "sensitive_permission", Priority: "high", SubjectType: "group", source: "iam_group", principalType: "group"},
+		{ReviewKind: "unused_group", Priority: "medium", SubjectType: "group"},
+	}
+	got := summarizeAccessReviewReportItems(items)
+	if got.Total != 3 ||
+		got.SensitivePermissionItemCount != 2 ||
+		got.UnusedGroupItemCount != 1 ||
+		got.HighPriorityCount != 2 ||
+		got.MediumPriorityCount != 1 ||
+		got.UserSubjectCount != 1 ||
+		got.GroupSubjectCount != 2 ||
+		got.DirectSensitivePrincipalCount != 1 {
+		t.Fatalf("access review summary = %#v", got)
+	}
+}
+
+func TestAccessReviewItemMapping(t *testing.T) {
+	sensitive := accessReviewSensitiveItem(SensitivePermissionReportItem{
+		PermissionKind:    "drive_permission",
+		PrincipalType:     "user",
+		PrincipalPublicID: "user-1",
+		PrincipalName:     "Target User",
+		Source:            "direct",
+		RoleCode:          "editor",
+	})
+	if sensitive.ReviewKind != "sensitive_permission" ||
+		sensitive.Priority != "high" ||
+		sensitive.Recommendation != "review_or_move_direct_grant_to_group" {
+		t.Fatalf("sensitive access review item = %#v", sensitive)
+	}
+
+	unused := accessReviewUnusedGroupItem(UnusedGroupReportItem{
+		GroupPublicID: "group-1",
+		Name:          "sync-error",
+		DisplayName:   "Sync Error",
+		Source:        IAMGroupSourceSCIM,
+		Reasons:       []string{"sync_error"},
+	})
+	if unused.ReviewKind != "unused_group" ||
+		unused.Priority != "high" ||
+		unused.Recommendation != "fix_sync_or_revoke_stale_binding" {
+		t.Fatalf("unused access review item = %#v", unused)
+	}
+}

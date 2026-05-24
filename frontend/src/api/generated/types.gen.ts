@@ -20,6 +20,66 @@ export type AcceptTenantInvitationRequestBody = {
     token: string;
 };
 
+export type AccessReviewReportBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<AccessReviewReportItemBody> | null;
+    summary: AccessReviewReportSummaryBody;
+    tenant: EffectivePermissionTenantBody;
+};
+
+export type AccessReviewReportItemBody = {
+    action?: string;
+    bindingPublicId?: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt?: string;
+    finding: string;
+    groupName?: string;
+    groupPublicId?: string;
+    lastActivityAt?: string;
+    permissionKind?: string;
+    priority: 'high' | 'medium';
+    reasons: Array<string> | null;
+    recommendation: string;
+    resourceName?: string;
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId?: string;
+    /**
+     * `file` や `folder` など、対象 resource の種類です。
+     */
+    resourceType?: string;
+    reviewKind: 'sensitive_permission' | 'unused_group';
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCode?: string;
+    subjectEmail?: string;
+    subjectName: string;
+    subjectPublicId: string;
+    subjectType: 'user' | 'group';
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt?: string;
+};
+
+export type AccessReviewReportSummaryBody = {
+    directSensitivePrincipalCount: number;
+    groupSubjectCount: number;
+    highPriorityCount: number;
+    mediumPriorityCount: number;
+    sensitivePermissionItemCount: number;
+    total: number;
+    unusedGroupItemCount: number;
+    userSubjectCount: number;
+};
+
 export type AccountBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -6023,6 +6083,12 @@ export type AcceptDriveShareInvitationBodyWritable = {
 
 export type AcceptTenantInvitationRequestBodyWritable = {
     token: string;
+};
+
+export type AccessReviewReportBodyWritable = {
+    items: Array<AccessReviewReportItemBody> | null;
+    summary: AccessReviewReportSummaryBody;
+    tenant: EffectivePermissionTenantBody;
 };
 
 export type AccountBodyWritable = {
@@ -13036,6 +13102,53 @@ export type DownloadTenantDataExportResponses = {
 };
 
 export type DownloadTenantDataExportResponse = DownloadTenantDataExportResponses[keyof DownloadTenantDataExportResponses];
+
+export type GetTenantAccessReviewReportData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `focus` です。
+         */
+        focus?: 'all' | 'sensitive_permissions' | 'unused_groups';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
+         */
+        includeSystem?: boolean;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `staleDays` です。
+         */
+        staleDays?: number;
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review';
+};
+
+export type GetTenantAccessReviewReportErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantAccessReviewReportError = GetTenantAccessReviewReportErrors[keyof GetTenantAccessReviewReportErrors];
+
+export type GetTenantAccessReviewReportResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: AccessReviewReportBody;
+};
+
+export type GetTenantAccessReviewReportResponse = GetTenantAccessReviewReportResponses[keyof GetTenantAccessReviewReportResponses];
 
 export type GetTenantDirectGrantReportData = {
     body?: never;

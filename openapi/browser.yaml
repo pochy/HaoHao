@@ -34,6 +34,213 @@ components:
       required:
         - token
       type: object
+    AccessReviewReportBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/AccessReviewReportBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/AccessReviewReportItemBody"
+          type:
+            - array
+            - "null"
+        summary:
+          $ref: "#/components/schemas/AccessReviewReportSummaryBody"
+          examples:
+            - example
+        tenant:
+          $ref: "#/components/schemas/EffectivePermissionTenantBody"
+          examples:
+            - example
+      required:
+        - tenant
+        - summary
+        - items
+      type: object
+    AccessReviewReportItemBody:
+      additionalProperties: false
+      properties:
+        action:
+          examples:
+            - example
+          type: string
+        bindingPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        createdAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        finding:
+          examples:
+            - example
+          type: string
+        groupName:
+          examples:
+            - Acme
+          type: string
+        groupPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        lastActivityAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        permissionKind:
+          examples:
+            - example
+          type: string
+        priority:
+          enum:
+            - high
+            - medium
+          examples:
+            - high
+          type: string
+        reasons:
+          examples:
+            - - example
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        recommendation:
+          examples:
+            - example
+          type: string
+        resourceName:
+          examples:
+            - support
+          type: string
+        resourcePublicId:
+          description: 対象 resource の public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        resourceType:
+          description: "`file` や `folder` など、対象 resource の種類です。"
+          examples:
+            - support
+          type: string
+        reviewKind:
+          enum:
+            - sensitive_permission
+            - unused_group
+          examples:
+            - sensitive_permission
+          type: string
+        roleCode:
+          description: resource に対して付与する role または tenant role code です。
+          examples:
+            - viewer
+          type: string
+        subjectEmail:
+          examples:
+            - demo@example.com
+          format: email
+          type: string
+        subjectName:
+          examples:
+            - Acme
+          type: string
+        subjectPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        subjectType:
+          enum:
+            - user
+            - group
+          examples:
+            - user
+          type: string
+        updatedAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+      required:
+        - reviewKind
+        - priority
+        - subjectType
+        - subjectPublicId
+        - subjectName
+        - finding
+        - recommendation
+        - reasons
+      type: object
+    AccessReviewReportSummaryBody:
+      additionalProperties: false
+      properties:
+        directSensitivePrincipalCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        groupSubjectCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        highPriorityCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        mediumPriorityCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        sensitivePermissionItemCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        total:
+          examples:
+            - 1
+          format: int32
+          type: integer
+        unusedGroupItemCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        userSubjectCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+      required:
+        - total
+        - sensitivePermissionItemCount
+        - unusedGroupItemCount
+        - highPriorityCount
+        - mediumPriorityCount
+        - userSubjectCount
+        - groupSubjectCount
+        - directSensitivePrincipalCount
+      type: object
     AccountBody:
       additionalProperties: false
       properties:
@@ -23357,6 +23564,147 @@ paths:
       summary: ready tenant data export を download する
       tags:
         - Data & Datasets
+  /api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review:
+    get:
+      description: |-
+        tenant admin 用 access review report を返す。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: getTenantAccessReviewReport
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            maxLength: 64
+            minLength: 3
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `focus` です。
+          example: all
+          explode: false
+          in: query
+          name: focus
+          schema:
+            default: all
+            enum:
+              - all
+              - sensitive_permissions
+              - unused_groups
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
+          example: true
+          explode: false
+          in: query
+          name: includeSystem
+          schema:
+            default: false
+            type: boolean
+        - description: 結果の絞り込みや pagination に使う query parameter `staleDays` です。
+          example: 1
+          explode: false
+          in: query
+          name: staleDays
+          schema:
+            default: 90
+            format: int32
+            maximum: 3650
+            minimum: 1
+            type: integer
+        - description: 返却件数の上限です。大量の結果は pagination で分割してください。
+          example: 50
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 200
+            format: int32
+            maximum: 1000
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    items:
+                      - action: example
+                        bindingPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        createdAt: "2026-01-15T09:30:00Z"
+                        finding: example
+                        groupName: Acme
+                        groupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        lastActivityAt: "2026-01-15T09:30:00Z"
+                        permissionKind: example
+                        priority: high
+                        reasons:
+                          - example
+                        recommendation: example
+                        resourceName: support
+                        resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        resourceType: support
+                        reviewKind: sensitive_permission
+                        roleCode: viewer
+                        subjectEmail: demo@example.com
+                        subjectName: Acme
+                        subjectPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        subjectType: user
+                        updatedAt: "2026-01-15T09:30:00Z"
+                    summary:
+                      directSensitivePrincipalCount: 3
+                      groupSubjectCount: 3
+                      highPriorityCount: 3
+                      mediumPriorityCount: 3
+                      sensitivePermissionItemCount: 3
+                      total: 1
+                      unusedGroupItemCount: 3
+                      userSubjectCount: 3
+                    tenant:
+                      displayName: Acme
+                      id: 1
+                      slug: example
+              schema:
+                $ref: "#/components/schemas/AccessReviewReportBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: tenant admin 用 access review report を返す
+      tags:
+        - Tenant Administration
   /api/v1/admin/tenants/{tenantSlug}/iam/governance/direct-grants:
     get:
       description: |-

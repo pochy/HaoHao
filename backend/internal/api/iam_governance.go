@@ -141,6 +141,51 @@ type UnusedGroupReportOutput struct {
 	Body UnusedGroupReportBody
 }
 
+type AccessReviewReportSummaryBody struct {
+	Total                         int32 `json:"total"`
+	SensitivePermissionItemCount  int32 `json:"sensitivePermissionItemCount"`
+	UnusedGroupItemCount          int32 `json:"unusedGroupItemCount"`
+	HighPriorityCount             int32 `json:"highPriorityCount"`
+	MediumPriorityCount           int32 `json:"mediumPriorityCount"`
+	UserSubjectCount              int32 `json:"userSubjectCount"`
+	GroupSubjectCount             int32 `json:"groupSubjectCount"`
+	DirectSensitivePrincipalCount int32 `json:"directSensitivePrincipalCount"`
+}
+
+type AccessReviewReportItemBody struct {
+	ReviewKind       string     `json:"reviewKind" enum:"sensitive_permission,unused_group"`
+	Priority         string     `json:"priority" enum:"high,medium"`
+	SubjectType      string     `json:"subjectType" enum:"user,group"`
+	SubjectPublicID  string     `json:"subjectPublicId" format:"uuid"`
+	SubjectName      string     `json:"subjectName"`
+	SubjectEmail     string     `json:"subjectEmail,omitempty" format:"email"`
+	Finding          string     `json:"finding"`
+	Recommendation   string     `json:"recommendation"`
+	PermissionKind   string     `json:"permissionKind,omitempty"`
+	RoleCode         string     `json:"roleCode,omitempty"`
+	Action           string     `json:"action,omitempty"`
+	ResourceType     string     `json:"resourceType,omitempty"`
+	ResourcePublicID string     `json:"resourcePublicId,omitempty" format:"uuid"`
+	ResourceName     string     `json:"resourceName,omitempty"`
+	GroupPublicID    string     `json:"groupPublicId,omitempty" format:"uuid"`
+	GroupName        string     `json:"groupName,omitempty"`
+	BindingPublicID  string     `json:"bindingPublicId,omitempty" format:"uuid"`
+	Reasons          []string   `json:"reasons"`
+	LastActivityAt   *time.Time `json:"lastActivityAt,omitempty" format:"date-time"`
+	CreatedAt        *time.Time `json:"createdAt,omitempty" format:"date-time"`
+	UpdatedAt        *time.Time `json:"updatedAt,omitempty" format:"date-time"`
+}
+
+type AccessReviewReportBody struct {
+	Tenant  EffectivePermissionTenantBody `json:"tenant"`
+	Summary AccessReviewReportSummaryBody `json:"summary"`
+	Items   []AccessReviewReportItemBody  `json:"items"`
+}
+
+type AccessReviewReportOutput struct {
+	Body AccessReviewReportBody
+}
+
 type GetTenantDirectGrantReportInput struct {
 	SessionCookie   http.Cookie `cookie:"SESSION_ID"`
 	TenantSlug      string      `path:"tenantSlug" minLength:"3" maxLength:"64"`
@@ -163,6 +208,15 @@ type GetTenantUnusedGroupReportInput struct {
 	TenantSlug    string      `path:"tenantSlug" minLength:"3" maxLength:"64"`
 	Reason        string      `query:"reason,omitempty" enum:"all,no_active_members,no_owners,no_bindings,no_effective_bindings,sync_error,stale" default:"all"`
 	Source        string      `query:"source,omitempty" enum:"all,local,scim,provider_claim" default:"all"`
+	IncludeSystem bool        `query:"includeSystem,omitempty" default:"false"`
+	StaleDays     int32       `query:"staleDays,omitempty" minimum:"1" maximum:"3650" default:"90"`
+	Limit         int32       `query:"limit,omitempty" minimum:"1" maximum:"1000" default:"200"`
+}
+
+type GetTenantAccessReviewReportInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	TenantSlug    string      `path:"tenantSlug" minLength:"3" maxLength:"64"`
+	Focus         string      `query:"focus,omitempty" enum:"all,sensitive_permissions,unused_groups" default:"all"`
 	IncludeSystem bool        `query:"includeSystem,omitempty" default:"false"`
 	StaleDays     int32       `query:"staleDays,omitempty" minimum:"1" maximum:"3650" default:"90"`
 	Limit         int32       `query:"limit,omitempty" minimum:"1" maximum:"1000" default:"200"`
@@ -245,6 +299,32 @@ func registerIAMGovernanceRoutes(api huma.API, deps Dependencies) {
 			return nil, toUnusedGroupReportHTTPError(err)
 		}
 		return &UnusedGroupReportOutput{Body: toUnusedGroupReportBody(report)}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "getTenantAccessReviewReport",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review",
+		Summary:     "tenant admin 用 access review report を返す",
+		Tags:        []string{DocTagTenantAdministration},
+		Security:    []map[string][]string{{"cookieAuth": {}}},
+	}, func(ctx context.Context, input *GetTenantAccessReviewReportInput) (*AccessReviewReportOutput, error) {
+		if deps.EffectivePermissionService == nil {
+			return nil, huma.Error503ServiceUnavailable("effective permission service is not configured")
+		}
+		if _, _, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug); err != nil {
+			return nil, err
+		}
+		report, err := deps.EffectivePermissionService.AccessReviewReport(ctx, input.TenantSlug, service.AccessReviewReportFilter{
+			Focus:         input.Focus,
+			IncludeSystem: input.IncludeSystem,
+			StaleDays:     input.StaleDays,
+			Limit:         input.Limit,
+		})
+		if err != nil {
+			return nil, toAccessReviewReportHTTPError(err)
+		}
+		return &AccessReviewReportOutput{Body: toAccessReviewReportBody(report)}, nil
 	})
 }
 
@@ -372,6 +452,49 @@ func toUnusedGroupReportBody(report service.UnusedGroupReport) UnusedGroupReport
 	return body
 }
 
+func toAccessReviewReportBody(report service.AccessReviewReport) AccessReviewReportBody {
+	body := AccessReviewReportBody{
+		Tenant: toEffectivePermissionTenantBody(report.Tenant),
+		Summary: AccessReviewReportSummaryBody{
+			Total:                         report.Summary.Total,
+			SensitivePermissionItemCount:  report.Summary.SensitivePermissionItemCount,
+			UnusedGroupItemCount:          report.Summary.UnusedGroupItemCount,
+			HighPriorityCount:             report.Summary.HighPriorityCount,
+			MediumPriorityCount:           report.Summary.MediumPriorityCount,
+			UserSubjectCount:              report.Summary.UserSubjectCount,
+			GroupSubjectCount:             report.Summary.GroupSubjectCount,
+			DirectSensitivePrincipalCount: report.Summary.DirectSensitivePrincipalCount,
+		},
+		Items: make([]AccessReviewReportItemBody, 0, len(report.Items)),
+	}
+	for _, item := range report.Items {
+		body.Items = append(body.Items, AccessReviewReportItemBody{
+			ReviewKind:       item.ReviewKind,
+			Priority:         item.Priority,
+			SubjectType:      item.SubjectType,
+			SubjectPublicID:  item.SubjectPublicID,
+			SubjectName:      item.SubjectName,
+			SubjectEmail:     item.SubjectEmail,
+			Finding:          item.Finding,
+			Recommendation:   item.Recommendation,
+			PermissionKind:   item.PermissionKind,
+			RoleCode:         item.RoleCode,
+			Action:           item.Action,
+			ResourceType:     item.ResourceType,
+			ResourcePublicID: item.ResourcePublicID,
+			ResourceName:     item.ResourceName,
+			GroupPublicID:    item.GroupPublicID,
+			GroupName:        item.GroupName,
+			BindingPublicID:  item.BindingPublicID,
+			Reasons:          item.Reasons,
+			LastActivityAt:   item.LastActivityAt,
+			CreatedAt:        item.CreatedAt,
+			UpdatedAt:        item.UpdatedAt,
+		})
+	}
+	return body
+}
+
 func toDirectGrantReportHTTPError(err error) error {
 	switch {
 	case errors.Is(err, service.ErrEffectivePermissionNotFound):
@@ -402,5 +525,16 @@ func toUnusedGroupReportHTTPError(err error) error {
 		return huma.Error400BadRequest("invalid unused group report request")
 	default:
 		return huma.Error500InternalServerError("unused group report failed")
+	}
+}
+
+func toAccessReviewReportHTTPError(err error) error {
+	switch {
+	case errors.Is(err, service.ErrEffectivePermissionNotFound):
+		return huma.Error404NotFound("tenant not found")
+	case errors.Is(err, service.ErrEffectivePermissionInvalidInput):
+		return huma.Error400BadRequest("invalid access review report request")
+	default:
+		return huma.Error500InternalServerError("access review report failed")
 	}
 }

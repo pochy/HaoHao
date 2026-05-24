@@ -181,6 +181,60 @@ type UnusedGroupReportItem struct {
 	sortLastActivityAt    time.Time
 }
 
+type AccessReviewReportFilter struct {
+	Focus         string
+	IncludeSystem bool
+	StaleDays     int32
+	Limit         int32
+}
+
+type AccessReviewReport struct {
+	Tenant  EffectivePermissionTenant
+	Summary AccessReviewReportSummary
+	Items   []AccessReviewReportItem
+}
+
+type AccessReviewReportSummary struct {
+	Total                         int32
+	SensitivePermissionItemCount  int32
+	UnusedGroupItemCount          int32
+	HighPriorityCount             int32
+	MediumPriorityCount           int32
+	UserSubjectCount              int32
+	GroupSubjectCount             int32
+	DirectSensitivePrincipalCount int32
+}
+
+type AccessReviewReportItem struct {
+	ReviewKind        string
+	Priority          string
+	SubjectType       string
+	SubjectPublicID   string
+	SubjectName       string
+	SubjectEmail      string
+	Finding           string
+	Recommendation    string
+	PermissionKind    string
+	RoleCode          string
+	Action            string
+	ResourceType      string
+	ResourcePublicID  string
+	ResourceName      string
+	GroupPublicID     string
+	GroupName         string
+	BindingPublicID   string
+	Reasons           []string
+	LastActivityAt    *time.Time
+	CreatedAt         *time.Time
+	UpdatedAt         *time.Time
+	sortPriority      int
+	sortTime          time.Time
+	sortSubjectName   string
+	sortSubjectPublic string
+	source            string
+	principalType     string
+}
+
 type EffectivePermissionUser struct {
 	ID          int64
 	PublicID    string
@@ -382,6 +436,54 @@ func (s *EffectivePermissionService) UnusedGroupReport(ctx context.Context, tena
 	}
 	report.Summary = summarizeUnusedGroupReportItems(report.Items)
 	return report, nil
+}
+
+func (s *EffectivePermissionService) AccessReviewReport(ctx context.Context, tenantSlug string, filter AccessReviewReportFilter) (AccessReviewReport, error) {
+	filter = normalizeAccessReviewReportFilter(filter)
+	var tenant EffectivePermissionTenant
+	items := make([]AccessReviewReportItem, 0, filter.Limit)
+
+	if accessReviewFocusMatches(filter.Focus, "sensitive_permissions") {
+		sensitive, err := s.SensitivePermissionReport(ctx, tenantSlug, SensitivePermissionReportFilter{
+			Kind:          "all",
+			PrincipalType: "all",
+			Limit:         1000,
+		})
+		if err != nil {
+			return AccessReviewReport{}, err
+		}
+		tenant = sensitive.Tenant
+		for _, item := range sensitive.Items {
+			items = append(items, accessReviewSensitiveItem(item))
+		}
+	}
+
+	if accessReviewFocusMatches(filter.Focus, "unused_groups") {
+		unused, err := s.UnusedGroupReport(ctx, tenantSlug, UnusedGroupReportFilter{
+			Reason:        "all",
+			Source:        "all",
+			IncludeSystem: filter.IncludeSystem,
+			StaleDays:     filter.StaleDays,
+			Limit:         1000,
+		})
+		if err != nil {
+			return AccessReviewReport{}, err
+		}
+		tenant = unused.Tenant
+		for _, item := range unused.Items {
+			items = append(items, accessReviewUnusedGroupItem(item))
+		}
+	}
+
+	sortAccessReviewReportItems(items)
+	if int32(len(items)) > filter.Limit {
+		items = items[:filter.Limit]
+	}
+	return AccessReviewReport{
+		Tenant:  tenant,
+		Summary: summarizeAccessReviewReportItems(items),
+		Items:   items,
+	}, nil
 }
 
 func (s *EffectivePermissionService) Report(ctx context.Context, userPublicID string, tenantSlug string, checkInput *EffectivePermissionCheckInput) (EffectivePermissionReport, error) {
@@ -1737,6 +1839,174 @@ func summarizeUnusedGroupReportItems(items []UnusedGroupReportItem) UnusedGroupR
 		}
 	}
 	return summary
+}
+
+func normalizeAccessReviewReportFilter(filter AccessReviewReportFilter) AccessReviewReportFilter {
+	filter.Focus = strings.ToLower(strings.TrimSpace(filter.Focus))
+	if filter.Focus == "" {
+		filter.Focus = "all"
+	}
+	switch filter.Focus {
+	case "all", "sensitive_permissions", "unused_groups":
+	default:
+		filter.Focus = "all"
+	}
+	if filter.StaleDays <= 0 {
+		filter.StaleDays = 90
+	}
+	if filter.StaleDays > 3650 {
+		filter.StaleDays = 3650
+	}
+	if filter.Limit <= 0 {
+		filter.Limit = 200
+	}
+	if filter.Limit > 1000 {
+		filter.Limit = 1000
+	}
+	return filter
+}
+
+func accessReviewFocusMatches(filterFocus, itemFocus string) bool {
+	filterFocus = strings.ToLower(strings.TrimSpace(filterFocus))
+	itemFocus = strings.ToLower(strings.TrimSpace(itemFocus))
+	return filterFocus == "" || filterFocus == "all" || filterFocus == itemFocus
+}
+
+func accessReviewSensitiveItem(item SensitivePermissionReportItem) AccessReviewReportItem {
+	recommendation := "review_group_binding_and_membership"
+	if item.PrincipalType == "user" {
+		recommendation = "review_or_move_direct_grant_to_group"
+	}
+	sortTime := time.Time{}
+	if item.CreatedAt != nil {
+		sortTime = *item.CreatedAt
+	}
+	return AccessReviewReportItem{
+		ReviewKind:        "sensitive_permission",
+		Priority:          "high",
+		SubjectType:       item.PrincipalType,
+		SubjectPublicID:   item.PrincipalPublicID,
+		SubjectName:       item.PrincipalName,
+		SubjectEmail:      item.PrincipalEmail,
+		Finding:           "sensitive_permission",
+		Recommendation:    recommendation,
+		PermissionKind:    item.PermissionKind,
+		RoleCode:          item.RoleCode,
+		Action:            item.Action,
+		ResourceType:      item.ResourceType,
+		ResourcePublicID:  item.ResourcePublicID,
+		ResourceName:      item.ResourceName,
+		GroupPublicID:     item.GroupPublicID,
+		GroupName:         item.GroupName,
+		BindingPublicID:   item.BindingPublicID,
+		Reasons:           []string{"sensitive_permission"},
+		LastActivityAt:    item.UpdatedAt,
+		CreatedAt:         item.CreatedAt,
+		UpdatedAt:         item.UpdatedAt,
+		sortPriority:      0,
+		sortTime:          sortTime,
+		sortSubjectName:   item.PrincipalName,
+		sortSubjectPublic: item.PrincipalPublicID,
+		source:            item.Source,
+		principalType:     item.PrincipalType,
+	}
+}
+
+func accessReviewUnusedGroupItem(item UnusedGroupReportItem) AccessReviewReportItem {
+	priority := "medium"
+	sortPriority := 1
+	recommendation := "review_group_membership_and_bindings"
+	if accessReviewReasonContains(item.Reasons, "sync_error") || accessReviewReasonContains(item.Reasons, "no_effective_bindings") {
+		priority = "high"
+		sortPriority = 0
+		recommendation = "fix_sync_or_revoke_stale_binding"
+	} else if accessReviewReasonContains(item.Reasons, "no_bindings") || accessReviewReasonContains(item.Reasons, "no_active_members") {
+		recommendation = "archive_or_repopulate_group"
+	} else if accessReviewReasonContains(item.Reasons, "no_owners") {
+		recommendation = "assign_group_owner"
+	}
+	sortTime := time.Time{}
+	if item.LastActivityAt != nil {
+		sortTime = *item.LastActivityAt
+	}
+	return AccessReviewReportItem{
+		ReviewKind:        "unused_group",
+		Priority:          priority,
+		SubjectType:       "group",
+		SubjectPublicID:   item.GroupPublicID,
+		SubjectName:       item.DisplayName,
+		Finding:           "unused_group",
+		Recommendation:    recommendation,
+		GroupPublicID:     item.GroupPublicID,
+		GroupName:         item.Name,
+		Reasons:           append([]string(nil), item.Reasons...),
+		LastActivityAt:    item.LastActivityAt,
+		CreatedAt:         item.CreatedAt,
+		UpdatedAt:         item.UpdatedAt,
+		sortPriority:      sortPriority,
+		sortTime:          sortTime,
+		sortSubjectName:   item.DisplayName,
+		sortSubjectPublic: item.GroupPublicID,
+		source:            item.Source,
+		principalType:     "group",
+	}
+}
+
+func sortAccessReviewReportItems(items []AccessReviewReportItem) {
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].sortPriority != items[j].sortPriority {
+			return items[i].sortPriority < items[j].sortPriority
+		}
+		if !items[i].sortTime.Equal(items[j].sortTime) {
+			return items[i].sortTime.Before(items[j].sortTime)
+		}
+		if items[i].ReviewKind != items[j].ReviewKind {
+			return items[i].ReviewKind < items[j].ReviewKind
+		}
+		if items[i].sortSubjectName != items[j].sortSubjectName {
+			return items[i].sortSubjectName < items[j].sortSubjectName
+		}
+		return items[i].sortSubjectPublic < items[j].sortSubjectPublic
+	})
+}
+
+func summarizeAccessReviewReportItems(items []AccessReviewReportItem) AccessReviewReportSummary {
+	summary := AccessReviewReportSummary{Total: int32(len(items))}
+	for _, item := range items {
+		switch item.ReviewKind {
+		case "sensitive_permission":
+			summary.SensitivePermissionItemCount++
+		case "unused_group":
+			summary.UnusedGroupItemCount++
+		}
+		switch item.Priority {
+		case "high":
+			summary.HighPriorityCount++
+		case "medium":
+			summary.MediumPriorityCount++
+		}
+		switch item.SubjectType {
+		case "user":
+			summary.UserSubjectCount++
+		case "group":
+			summary.GroupSubjectCount++
+		}
+		if item.ReviewKind == "sensitive_permission" &&
+			item.principalType == "user" &&
+			(item.source == "direct" || item.source == "local_override" || item.source == "provider_claim" || item.source == "scim" || item.source == "tenant_role_override") {
+			summary.DirectSensitivePrincipalCount++
+		}
+	}
+	return summary
+}
+
+func accessReviewReasonContains(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
 }
 
 func tenantMatches(filter *db.Tenant, tenantID int64) bool {
