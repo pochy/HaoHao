@@ -28,8 +28,7 @@ const (
 type DriveShareSubjectType string
 
 const (
-	DriveShareSubjectUser  DriveShareSubjectType = "user"
-	DriveShareSubjectGroup DriveShareSubjectType = "group"
+	DriveShareSubjectUser DriveShareSubjectType = "user"
 )
 
 type DriveActor struct {
@@ -107,17 +106,6 @@ type DriveWorkspace struct {
 	DeletedAt         *time.Time
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
-}
-
-type DriveGroup struct {
-	ID              int64
-	PublicID        string
-	TenantID        int64
-	Name            string
-	Description     string
-	CreatedByUserID int64
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
 }
 
 type DriveShare struct {
@@ -655,18 +643,5 @@ func driveWorkspaceFromDB(row db.DriveWorkspace) DriveWorkspace {
 		DeletedAt:         optionalPgTime(row.DeletedAt),
 		CreatedAt:         row.CreatedAt.Time,
 		UpdatedAt:         row.UpdatedAt.Time,
-	}
-}
-
-func driveGroupFromDB(row db.DriveGroup) DriveGroup {
-	return DriveGroup{
-		ID:              row.ID,
-		PublicID:        row.PublicID.String(),
-		TenantID:        row.TenantID,
-		Name:            row.Name,
-		Description:     row.Description,
-		CreatedByUserID: row.CreatedByUserID,
-		CreatedAt:       row.CreatedAt.Time,
-		UpdatedAt:       row.UpdatedAt.Time,
 	}
 }

@@ -279,7 +279,7 @@ type GetTenantUnusedGroupReportInput struct {
 	SessionCookie http.Cookie `cookie:"SESSION_ID"`
 	TenantSlug    string      `path:"tenantSlug" minLength:"3" maxLength:"64"`
 	Reason        string      `query:"reason,omitempty" enum:"all,no_active_members,no_owners,no_bindings,no_effective_bindings,sync_error,stale" default:"all"`
-	Source        string      `query:"source,omitempty" enum:"all,local,scim,provider_claim" default:"all"`
+	Source        string      `query:"source,omitempty" enum:"all,local,scim,zitadel" default:"all"`
 	IncludeSystem bool        `query:"includeSystem,omitempty" default:"false"`
 	StaleDays     int32       `query:"staleDays,omitempty" minimum:"1" maximum:"3650" default:"90"`
 	Limit         int32       `query:"limit,omitempty" minimum:"1" maximum:"1000" default:"200"`

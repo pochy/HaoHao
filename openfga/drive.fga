@@ -7,21 +7,17 @@ type group
   relations
     define member: [user, user with not_expired]
 
-type dataset_group
-  relations
-    define member: [user, user with not_expired]
-
 type share_link
 
 type data_scope
   relations
-    define owner: [user, dataset_group#member, dataset_group#member with not_expired]
-    define dataset_creator: [user, dataset_group#member, dataset_group#member with not_expired] or owner
-    define work_table_creator: [user, dataset_group#member, dataset_group#member with not_expired] or owner
-    define pipeline_creator: [user, dataset_group#member, dataset_group#member with not_expired] or owner
-    define dataset_viewer: [user, dataset_group#member, dataset_group#member with not_expired] or owner
-    define work_table_viewer: [user, dataset_group#member, dataset_group#member with not_expired] or owner
-    define pipeline_viewer: [user, dataset_group#member, dataset_group#member with not_expired] or owner
+    define owner: [user, group#member, group#member with not_expired]
+    define dataset_creator: [user, group#member, group#member with not_expired] or owner
+    define work_table_creator: [user, group#member, group#member with not_expired] or owner
+    define pipeline_creator: [user, group#member, group#member with not_expired] or owner
+    define dataset_viewer: [user, group#member, group#member with not_expired] or owner
+    define work_table_viewer: [user, group#member, group#member with not_expired] or owner
+    define pipeline_viewer: [user, group#member, group#member with not_expired] or owner
     define can_create_dataset: dataset_creator
     define can_create_work_table: work_table_creator
     define can_create_pipeline: pipeline_creator
@@ -29,13 +25,13 @@ type data_scope
 type dataset
   relations
     define scope: [data_scope]
-    define owner: [user, dataset_group#member, dataset_group#member with not_expired] or owner from scope
-    define viewer: [user, dataset_group#member, dataset_group#member with not_expired] or owner or dataset_viewer from scope
-    define updater: [user, dataset_group#member, dataset_group#member with not_expired] or owner
-    define deleter: [user, dataset_group#member, dataset_group#member with not_expired] or owner
-    define query_runner: [user, dataset_group#member, dataset_group#member with not_expired] or updater or owner
-    define exporter: [user, dataset_group#member, dataset_group#member with not_expired] or query_runner or owner
-    define permission_manager: [user, dataset_group#member, dataset_group#member with not_expired] or owner
+    define owner: [user, group#member, group#member with not_expired] or owner from scope
+    define viewer: [user, group#member, group#member with not_expired] or owner or dataset_viewer from scope
+    define updater: [user, group#member, group#member with not_expired] or owner
+    define deleter: [user, group#member, group#member with not_expired] or owner
+    define query_runner: [user, group#member, group#member with not_expired] or updater or owner
+    define exporter: [user, group#member, group#member with not_expired] or query_runner or owner
+    define permission_manager: [user, group#member, group#member with not_expired] or owner
     define can_view: viewer
     define can_update: updater
     define can_delete: deleter
@@ -47,13 +43,13 @@ type dataset
 type work_table
   relations
     define scope: [data_scope]
-    define owner: [user, dataset_group#member, dataset_group#member with not_expired] or owner from scope
-    define viewer: [user, dataset_group#member, dataset_group#member with not_expired] or owner or work_table_viewer from scope
-    define updater: [user, dataset_group#member, dataset_group#member with not_expired] or owner
-    define deleter: [user, dataset_group#member, dataset_group#member with not_expired] or owner
-    define query_runner: [user, dataset_group#member, dataset_group#member with not_expired] or updater or owner
-    define exporter: [user, dataset_group#member, dataset_group#member with not_expired] or query_runner or owner
-    define permission_manager: [user, dataset_group#member, dataset_group#member with not_expired] or owner
+    define owner: [user, group#member, group#member with not_expired] or owner from scope
+    define viewer: [user, group#member, group#member with not_expired] or owner or work_table_viewer from scope
+    define updater: [user, group#member, group#member with not_expired] or owner
+    define deleter: [user, group#member, group#member with not_expired] or owner
+    define query_runner: [user, group#member, group#member with not_expired] or updater or owner
+    define exporter: [user, group#member, group#member with not_expired] or query_runner or owner
+    define permission_manager: [user, group#member, group#member with not_expired] or owner
     define can_view: viewer
     define can_update: updater
     define can_delete: deleter
@@ -65,14 +61,14 @@ type work_table
 type data_pipeline
   relations
     define scope: [data_scope]
-    define owner: [user, dataset_group#member, dataset_group#member with not_expired] or owner from scope
-    define viewer: [user, dataset_group#member, dataset_group#member with not_expired] or owner or pipeline_viewer from scope
-    define updater: [user, dataset_group#member, dataset_group#member with not_expired] or owner
-    define deleter: [user, dataset_group#member, dataset_group#member with not_expired] or owner
-    define runner: [user, dataset_group#member, dataset_group#member with not_expired] or updater or owner
-    define publisher: [user, dataset_group#member, dataset_group#member with not_expired] or owner
-    define scheduler: [user, dataset_group#member, dataset_group#member with not_expired] or owner
-    define permission_manager: [user, dataset_group#member, dataset_group#member with not_expired] or owner
+    define owner: [user, group#member, group#member with not_expired] or owner from scope
+    define viewer: [user, group#member, group#member with not_expired] or owner or pipeline_viewer from scope
+    define updater: [user, group#member, group#member with not_expired] or owner
+    define deleter: [user, group#member, group#member with not_expired] or owner
+    define runner: [user, group#member, group#member with not_expired] or updater or owner
+    define publisher: [user, group#member, group#member with not_expired] or owner
+    define scheduler: [user, group#member, group#member with not_expired] or owner
+    define permission_manager: [user, group#member, group#member with not_expired] or owner
     define can_view: viewer
     define can_update: updater
     define can_delete: deleter

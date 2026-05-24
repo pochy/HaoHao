@@ -790,7 +790,7 @@ func (s *DriveService) RevokeSyncDevice(ctx context.Context, tenantID, actorUser
 	if err != nil {
 		return err
 	}
-	if err := s.ensureAnyGlobalRole(ctx, actor.UserID, "tenant_admin", "drive_sync_admin"); err != nil {
+	if err := s.ensureAnyGlobalRoleOrTenantAdmin(ctx, tenantID, actor.UserID, "drive_sync_admin"); err != nil {
 		return err
 	}
 	tag, err := s.pool.Exec(ctx, `
@@ -873,7 +873,7 @@ func (s *DriveService) UpsertEncryptionPolicy(ctx context.Context, tenantID, act
 	if err != nil {
 		return DriveEncryptionPolicy{}, err
 	}
-	if err := s.ensureAnyGlobalRole(ctx, actor.UserID, "tenant_admin", "drive_security_admin"); err != nil {
+	if err := s.ensureAnyGlobalRoleOrTenantAdmin(ctx, tenantID, actor.UserID, "drive_security_admin"); err != nil {
 		return DriveEncryptionPolicy{}, err
 	}
 	policy, err := s.drivePolicy(ctx, tenantID)
@@ -961,7 +961,7 @@ func (s *DriveService) SetEncryptionKeyStatus(ctx context.Context, tenantID, act
 	if err != nil {
 		return DriveEncryptionPolicy{}, err
 	}
-	if err := s.ensureAnyGlobalRole(ctx, actor.UserID, "tenant_admin", "drive_security_admin"); err != nil {
+	if err := s.ensureAnyGlobalRoleOrTenantAdmin(ctx, tenantID, actor.UserID, "drive_security_admin"); err != nil {
 		return DriveEncryptionPolicy{}, err
 	}
 	switch status {
@@ -999,7 +999,7 @@ func (s *DriveService) UpsertResidencyPolicy(ctx context.Context, tenantID, acto
 	if err != nil {
 		return DriveResidencyPolicy{}, err
 	}
-	if err := s.ensureAnyGlobalRole(ctx, actor.UserID, "tenant_admin", "drive_security_admin"); err != nil {
+	if err := s.ensureAnyGlobalRoleOrTenantAdmin(ctx, tenantID, actor.UserID, "drive_security_admin"); err != nil {
 		return DriveResidencyPolicy{}, err
 	}
 	policy, err := s.drivePolicy(ctx, tenantID)
@@ -1569,6 +1569,22 @@ func (s *DriveService) ensureAnyGlobalRole(ctx context.Context, userID int64, al
 		if _, ok := required[strings.ToLower(strings.TrimSpace(role))]; ok {
 			return nil
 		}
+	}
+	return ErrDrivePermissionDenied
+}
+
+func (s *DriveService) ensureAnyGlobalRoleOrTenantAdmin(ctx context.Context, tenantID, userID int64, allowed ...string) error {
+	if err := s.ensureAnyGlobalRole(ctx, userID, allowed...); err == nil {
+		return nil
+	} else if !errors.Is(err, ErrDrivePermissionDenied) {
+		return err
+	}
+	_, tenantAdmin, err := s.ensureUserInTenantWithAdmin(ctx, tenantID, userID)
+	if err != nil {
+		return err
+	}
+	if tenantAdmin {
+		return nil
 	}
 	return ErrDrivePermissionDenied
 }

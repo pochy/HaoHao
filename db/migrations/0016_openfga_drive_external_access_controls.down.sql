@@ -19,7 +19,6 @@ ALTER TABLE file_objects
     DROP COLUMN IF EXISTS retention_until,
     DROP COLUMN IF EXISTS deleted_parent_folder_id;
 
-DROP TABLE IF EXISTS drive_group_external_mappings;
 DROP TABLE IF EXISTS drive_share_invitations;
 DROP TABLE IF EXISTS drive_share_link_password_attempts;
 

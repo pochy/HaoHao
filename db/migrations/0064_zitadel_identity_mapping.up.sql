@@ -35,7 +35,7 @@ CREATE INDEX tenant_identity_mappings_tenant_idx
 
 ALTER TABLE iam_groups
     DROP CONSTRAINT iam_groups_source_check,
-    ADD CONSTRAINT iam_groups_source_check CHECK (source IN ('local', 'scim', 'provider_claim', 'system', 'drive_group', 'dataset_permission_group', 'zitadel')),
+    ADD CONSTRAINT iam_groups_source_check CHECK (source IN ('local', 'scim', 'zitadel', 'system')),
     ADD CONSTRAINT iam_groups_zitadel_external_id_check CHECK (source <> 'zitadel' OR external_id IS NOT NULL);
 
 CREATE UNIQUE INDEX iam_groups_zitadel_external_id_key

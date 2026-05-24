@@ -36,7 +36,6 @@ const (
 	DataActionRun               = "can_run"
 	DataActionManageSchedule    = "can_manage_schedule"
 
-	datasetManagersSystemKey = "dataset_managers"
 )
 
 var (
@@ -44,25 +43,11 @@ var (
 	ErrDataAuthzUnavailable = errors.New("data resource authorization unavailable")
 )
 
-type DatasetPermissionGroup struct {
-	ID              int64
-	PublicID        string
-	TenantID        int64
-	Name            string
-	Description     string
-	SystemKey       string
-	CreatedByUserID *int64
-	CreatedAt       pgtype.Timestamptz
-	UpdatedAt       pgtype.Timestamptz
-}
-
-type DatasetPermissionGroupMember struct {
+type DatasetScopeManager struct {
 	UserID      int64
 	PublicID    string
 	Email       string
 	DisplayName string
-	ExpiresAt   *time.Time
-	CreatedAt   pgtype.Timestamptz
 }
 
 type DatasetPermissionGrant struct {
@@ -74,9 +59,6 @@ type DatasetPermissionGrant struct {
 	SubjectUserPublicID  string
 	SubjectUserEmail     string
 	SubjectUserName      string
-	SubjectGroupID       *int64
-	SubjectGroupPublicID string
-	SubjectGroupName     string
 	Action               string
 	CreatedByUserID      *int64
 	CreatedAt            pgtype.Timestamptz
@@ -88,8 +70,7 @@ type dataAccessExpectedTuple struct {
 	Status                     string
 	Tuple                      OpenFGATuple
 	BindingID                  int64
-	DatasetPermissionGroupID   int64
-	DatasetPermissionGroupName string
+	GroupPublicID              string
 	ResourceType               string
 	ResourcePublicID           string
 	Action                     string
@@ -169,13 +150,8 @@ func (s *DatasetAuthorizationService) EnsureResourceOwnerTuples(ctx context.Cont
 	if err != nil {
 		return err
 	}
-	managers, err := s.ensureManagersGroup(ctx, tenantID, ownerUserID)
-	if err != nil {
-		return err
-	}
 	tuples := []OpenFGATuple{
 		{User: openFGADataScope(scope.PublicID.String()), Relation: "scope", Object: openFGADataResource(resourceType, resourcePublicID)},
-		{User: openFGADataGroupMember(managers.PublicID.String()), Relation: "owner", Object: openFGADataResource(resourceType, resourcePublicID)},
 	}
 	if ownerUserID > 0 {
 		user, err := s.openFGAUserForID(ctx, ownerUserID)
@@ -192,22 +168,11 @@ func (s *DatasetAuthorizationService) EnsureScopeManagerTuples(ctx context.Conte
 	if err != nil {
 		return err
 	}
-	managers, err := s.ensureManagersGroup(ctx, tenantID, actorUserID)
+	members, err := s.listTenantScopeManagers(ctx, tenantID)
 	if err != nil {
 		return err
 	}
-	if err := s.queries.AddTenantAdminsToDatasetManagersGroup(ctx, db.AddTenantAdminsToDatasetManagersGroupParams{
-		GroupID:       managers.ID,
-		TenantID:      tenantID,
-		AddedByUserID: pgtype.Int8{Int64: actorUserID, Valid: actorUserID > 0},
-	}); err != nil {
-		return fmt.Errorf("add tenant admins to dataset managers group: %w", err)
-	}
-	members, err := s.listGroupMembers(ctx, managers.ID)
-	if err != nil {
-		return err
-	}
-	return s.writeTuples(ctx, dataScopeManagerTuples(scope.PublicID.String(), managers.PublicID.String(), members))
+	return s.writeTuples(ctx, dataScopeManagerTuples(scope.PublicID.String(), members))
 }
 
 func (s *DatasetAuthorizationService) RepairTenantTuples(ctx context.Context, tenantID, actorUserID int64) error {
@@ -226,193 +191,6 @@ func (s *DatasetAuthorizationService) RepairTenantTuples(ctx context.Context, te
 		if err := s.EnsureResourceOwnerTuples(ctx, tenantID, ownerID, row.ResourceType, row.PublicID.String()); err != nil {
 			return err
 		}
-	}
-	return nil
-}
-
-func (s *DatasetAuthorizationService) ListGroups(ctx context.Context, tenantID int64, limit int32) ([]DatasetPermissionGroup, error) {
-	if limit <= 0 || limit > 200 {
-		limit = 100
-	}
-	if err := s.RepairTenantTuples(ctx, tenantID, 0); err != nil {
-		return nil, err
-	}
-	rows, err := s.queries.ListDatasetPermissionGroups(ctx, db.ListDatasetPermissionGroupsParams{TenantID: tenantID, LimitCount: limit})
-	if err != nil {
-		return nil, fmt.Errorf("list dataset permission groups: %w", err)
-	}
-	items := make([]DatasetPermissionGroup, 0, len(rows))
-	for _, row := range rows {
-		items = append(items, datasetPermissionGroupFromDB(row))
-	}
-	return items, nil
-}
-
-func (s *DatasetAuthorizationService) CreateGroup(ctx context.Context, tenantID, actorUserID int64, name, description string) (DatasetPermissionGroup, error) {
-	name = strings.TrimSpace(name)
-	description = strings.TrimSpace(description)
-	if name == "" {
-		return DatasetPermissionGroup{}, ErrInvalidDatasetInput
-	}
-	row, err := s.queries.CreateDatasetPermissionGroup(ctx, db.CreateDatasetPermissionGroupParams{
-		TenantID:        tenantID,
-		Name:            name,
-		Description:     description,
-		CreatedByUserID: pgtype.Int8{Int64: actorUserID, Valid: actorUserID > 0},
-	})
-	if err != nil {
-		return DatasetPermissionGroup{}, fmt.Errorf("create dataset permission group: %w", err)
-	}
-	group := datasetPermissionGroupFromDB(row)
-	if _, err := s.ensureDatasetIAMGroup(ctx, group, actorUserID); err != nil {
-		return DatasetPermissionGroup{}, err
-	}
-	return group, nil
-}
-
-func (s *DatasetAuthorizationService) EnsureIAMGroup(ctx context.Context, tenantID, actorUserID, iamGroupID int64, iamGroupPublicID, iamGroupName string) (DatasetPermissionGroup, error) {
-	name := strings.TrimSpace(iamGroupName)
-	if name == "" {
-		name = strings.TrimSpace(iamGroupPublicID)
-	}
-	row, err := s.queries.EnsureIAMDatasetPermissionGroup(ctx, db.EnsureIAMDatasetPermissionGroupParams{
-		TenantID:        tenantID,
-		Name:            "IAM: " + name,
-		Description:     "System-managed Data Access group synced from IAM group " + strings.TrimSpace(iamGroupPublicID) + ".",
-		SystemKey:       textFromString("iam_group:" + strings.TrimSpace(iamGroupPublicID)),
-		CreatedByUserID: pgtype.Int8{Int64: actorUserID, Valid: actorUserID > 0},
-	})
-	if err != nil {
-		return DatasetPermissionGroup{}, fmt.Errorf("ensure iam dataset permission group: %w", err)
-	}
-	group := datasetPermissionGroupFromDB(row)
-	if _, err := s.ensureDatasetIAMGroup(ctx, group, actorUserID); err != nil {
-		return DatasetPermissionGroup{}, err
-	}
-	existingMembers, err := s.listGroupMembers(ctx, row.ID)
-	if err != nil {
-		return DatasetPermissionGroup{}, err
-	}
-	if err := s.queries.SyncIAMGroupMembersToDatasetPermissionGroup(ctx, db.SyncIAMGroupMembersToDatasetPermissionGroupParams{
-		IamGroupID:     iamGroupID,
-		DatasetGroupID: row.ID,
-		AddedByUserID:  pgtype.Int8{Int64: actorUserID, Valid: actorUserID > 0},
-	}); err != nil {
-		return DatasetPermissionGroup{}, fmt.Errorf("sync iam group members to dataset permission group: %w", err)
-	}
-	members, err := s.listGroupMembers(ctx, row.ID)
-	if err != nil {
-		return DatasetPermissionGroup{}, err
-	}
-	for _, member := range members {
-		if err := s.syncDatasetIAMGroupMember(ctx, group, member.UserID, actorUserID, member.ExpiresAt, false); err != nil {
-			return DatasetPermissionGroup{}, err
-		}
-	}
-	tuples := make([]OpenFGATuple, 0, len(members))
-	for _, member := range members {
-		tuples = append(tuples, tupleWithExpiry(OpenFGATuple{User: openFGAUser(member.PublicID), Relation: "member", Object: openFGADataGroup(row.PublicID.String())}, member.ExpiresAt))
-	}
-	if err := s.writeTuples(ctx, tuples); err != nil {
-		return DatasetPermissionGroup{}, err
-	}
-	current := make(map[string]struct{}, len(members))
-	for _, member := range members {
-		current[member.PublicID] = struct{}{}
-	}
-	deleteTuples := make([]OpenFGATuple, 0)
-	for _, member := range existingMembers {
-		if _, ok := current[member.PublicID]; ok {
-			continue
-		}
-		deleteTuples = append(deleteTuples, OpenFGATuple{User: openFGAUser(member.PublicID), Relation: "member", Object: openFGADataGroup(row.PublicID.String())})
-	}
-	if err := s.deleteTuples(ctx, deleteTuples); err != nil {
-		return DatasetPermissionGroup{}, err
-	}
-	return group, nil
-}
-
-func (s *DatasetAuthorizationService) GetGroup(ctx context.Context, tenantID int64, groupPublicID string) (DatasetPermissionGroup, []DatasetPermissionGroupMember, error) {
-	group, err := s.getGroupRow(ctx, tenantID, groupPublicID)
-	if err != nil {
-		return DatasetPermissionGroup{}, nil, err
-	}
-	members, err := s.listGroupMembers(ctx, group.ID)
-	if err != nil {
-		return DatasetPermissionGroup{}, nil, err
-	}
-	return datasetPermissionGroupFromDB(group), members, nil
-}
-
-func (s *DatasetAuthorizationService) UpdateGroup(ctx context.Context, tenantID int64, groupPublicID, name, description string) (DatasetPermissionGroup, error) {
-	parsed, err := uuid.Parse(strings.TrimSpace(groupPublicID))
-	if err != nil {
-		return DatasetPermissionGroup{}, ErrDatasetNotFound
-	}
-	row, err := s.queries.UpdateDatasetPermissionGroup(ctx, db.UpdateDatasetPermissionGroupParams{
-		TenantID: tenantID, PublicID: parsed, Name: strings.TrimSpace(name), Description: strings.TrimSpace(description),
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return DatasetPermissionGroup{}, ErrDatasetNotFound
-	}
-	if err != nil {
-		return DatasetPermissionGroup{}, fmt.Errorf("update dataset permission group: %w", err)
-	}
-	group := datasetPermissionGroupFromDB(row)
-	if _, err := s.ensureDatasetIAMGroup(ctx, group, 0); err != nil {
-		return DatasetPermissionGroup{}, err
-	}
-	return group, nil
-}
-
-func (s *DatasetAuthorizationService) AddGroupMember(ctx context.Context, tenantID, actorUserID int64, groupPublicID, userPublicID string) error {
-	group, err := s.getGroupRow(ctx, tenantID, groupPublicID)
-	if err != nil {
-		return err
-	}
-	parsedUserID, err := uuid.Parse(strings.TrimSpace(userPublicID))
-	if err != nil {
-		return ErrInvalidDatasetInput
-	}
-	user, err := s.queries.GetUserByPublicID(ctx, parsedUserID)
-	if err != nil {
-		return ErrDatasetNotFound
-	}
-	if _, err := s.queries.AddDatasetPermissionGroupMember(ctx, db.AddDatasetPermissionGroupMemberParams{
-		GroupID: group.ID, UserID: user.ID, AddedByUserID: pgtype.Int8{Int64: actorUserID, Valid: actorUserID > 0}, ExpiresAt: pgtype.Timestamptz{},
-	}); err != nil {
-		return fmt.Errorf("add dataset permission group member: %w", err)
-	}
-	if err := s.syncDatasetIAMGroupMember(ctx, datasetPermissionGroupFromDB(group), user.ID, actorUserID, nil, false); err != nil {
-		return err
-	}
-	return s.writeTuples(ctx, []OpenFGATuple{{User: openFGAUser(user.PublicID.String()), Relation: "member", Object: openFGADataGroup(group.PublicID.String())}})
-}
-
-func (s *DatasetAuthorizationService) RemoveGroupMember(ctx context.Context, tenantID int64, groupPublicID, userPublicID string) error {
-	group, err := s.getGroupRow(ctx, tenantID, groupPublicID)
-	if err != nil {
-		return err
-	}
-	parsedUserID, err := uuid.Parse(strings.TrimSpace(userPublicID))
-	if err != nil {
-		return ErrInvalidDatasetInput
-	}
-	user, err := s.queries.GetUserByPublicID(ctx, parsedUserID)
-	if err != nil {
-		return ErrDatasetNotFound
-	}
-	if err := s.deleteTuples(ctx, []OpenFGATuple{{User: openFGAUser(user.PublicID.String()), Relation: "member", Object: openFGADataGroup(group.PublicID.String())}}); err != nil {
-		return err
-	}
-	if _, err := s.queries.RemoveDatasetPermissionGroupMember(ctx, db.RemoveDatasetPermissionGroupMemberParams{GroupID: group.ID, UserID: user.ID}); errors.Is(err, pgx.ErrNoRows) {
-		return ErrDatasetNotFound
-	} else if err != nil {
-		return fmt.Errorf("remove dataset permission group member: %w", err)
-	}
-	if err := s.syncDatasetIAMGroupMember(ctx, datasetPermissionGroupFromDB(group), user.ID, 0, nil, true); err != nil {
-		return err
 	}
 	return nil
 }
@@ -446,13 +224,7 @@ func (s *DatasetAuthorizationService) openFGASync(ctx context.Context, tenantID 
 			result.Items = append(result.Items, item)
 			continue
 		}
-		if expected.BindingID > 0 && expected.DatasetPermissionGroupID > 0 {
-			if err := s.GrantGroupPermission(ctx, tenantID, 0, expected.DatasetPermissionGroupID, expected.DatasetPermissionGroupName, expected.ResourceType, expected.ResourcePublicID, expected.Action, expected.ExpiresAt); err != nil {
-				item.Error = err.Error()
-				result.Items = append(result.Items, item)
-				continue
-			}
-		} else if err := s.writeTuples(ctx, []OpenFGATuple{expected.Tuple}); err != nil {
+		if err := s.writeTuples(ctx, []OpenFGATuple{expected.Tuple}); err != nil {
 			item.Error = err.Error()
 			result.Items = append(result.Items, item)
 			continue
@@ -512,47 +284,16 @@ ORDER BY 1, 2`, tenantID)
 		return nil, err
 	}
 
-	memberRows, err := s.pool.Query(ctx, `
-SELECT g.public_id::text,
-       u.public_id::text,
-       m.expires_at
-FROM dataset_permission_group_members m
-JOIN dataset_permission_groups g ON g.id = m.group_id AND g.tenant_id = $1 AND g.deleted_at IS NULL
-JOIN users u ON u.id = m.user_id AND u.deactivated_at IS NULL
-WHERE m.deleted_at IS NULL
-ORDER BY g.public_id::text, u.public_id::text`, tenantID)
-	if err != nil {
-		return nil, fmt.Errorf("list data access group members for drift: %w", err)
-	}
-	defer memberRows.Close()
-	for memberRows.Next() {
-		var groupPublicID, userPublicID string
-		var expiresAt pgtype.Timestamptz
-		if err := memberRows.Scan(&groupPublicID, &userPublicID, &expiresAt); err != nil {
-			return nil, err
-		}
-		items = append(items, dataAccessExpectedTuple{
-			Kind:     "dataset_permission_group_member",
-			PublicID: groupPublicID + ":" + userPublicID,
-			Status:   "active",
-			Tuple:    tupleWithExpiry(OpenFGATuple{User: openFGAUser(userPublicID), Relation: "member", Object: openFGADataGroup(groupPublicID)}, timePtrFromTimestamptz(expiresAt)),
-		})
-	}
-	if err := memberRows.Err(); err != nil {
-		return nil, err
-	}
-
 	grantRows, err := s.pool.Query(ctx, `
 SELECT g.id,
        g.resource_type,
        COALESCE(g.resource_public_id::text, ''),
-       g.subject_type,
-       COALESCE(u.public_id::text, pg.public_id::text, ''),
+       u.public_id::text,
        g.action
 FROM dataset_permission_grants g
-LEFT JOIN users u ON g.subject_type = 'user' AND u.id = g.subject_user_id AND u.deactivated_at IS NULL
-LEFT JOIN dataset_permission_groups pg ON g.subject_type = 'group' AND pg.id = g.subject_group_id AND pg.deleted_at IS NULL
+JOIN users u ON u.id = g.subject_user_id AND u.deactivated_at IS NULL
 WHERE g.tenant_id = $1
+  AND g.subject_type = 'user'
   AND g.revoked_at IS NULL
 ORDER BY g.id`, tenantID)
 	if err != nil {
@@ -561,14 +302,11 @@ ORDER BY g.id`, tenantID)
 	defer grantRows.Close()
 	for grantRows.Next() {
 		var grantID int64
-		var resourceType, resourcePublicID, subjectType, subjectPublicID, action string
-		if err := grantRows.Scan(&grantID, &resourceType, &resourcePublicID, &subjectType, &subjectPublicID, &action); err != nil {
+		var resourceType, resourcePublicID, subjectPublicID, action string
+		if err := grantRows.Scan(&grantID, &resourceType, &resourcePublicID, &subjectPublicID, &action); err != nil {
 			return nil, err
 		}
-		if strings.TrimSpace(subjectPublicID) == "" {
-			continue
-		}
-		items = append(items, dataAccessGrantExpectedTuples(grantID, resourceType, resourcePublicID, subjectType, subjectPublicID, action, scope.PublicID.String(), nil, 0, "")...)
+		items = append(items, dataAccessGrantExpectedTuples(grantID, resourceType, resourcePublicID, "user", subjectPublicID, action, scope.PublicID.String(), nil, "")...)
 	}
 	if err := grantRows.Err(); err != nil {
 		return nil, err
@@ -579,13 +317,12 @@ SELECT b.id,
        b.public_id::text,
        b.status,
        b.scope_type,
+       ig.public_id::text,
        COALESCE(tas.public_id::text, d.public_id::text, wt.public_id::text, dp.public_id::text, ''),
        b.role_code,
-       b.expires_at,
-       pg.id,
-       pg.public_id::text
+       b.expires_at
 FROM iam_group_bindings b
-JOIN dataset_permission_groups pg ON pg.id = b.dataset_permission_group_id AND pg.deleted_at IS NULL
+JOIN iam_groups ig ON ig.id = b.group_id AND ig.deleted_at IS NULL
 LEFT JOIN tenant_data_access_scopes tas ON b.scope_type = 'data_scope' AND tas.tenant_id = b.scope_tenant_id
 LEFT JOIN datasets d ON b.scope_type = 'dataset' AND d.id = b.scope_resource_id AND d.tenant_id = b.scope_tenant_id AND d.deleted_at IS NULL
 LEFT JOIN dataset_work_tables wt ON b.scope_type = 'work_table' AND wt.id = b.scope_resource_id AND wt.tenant_id = b.scope_tenant_id AND wt.dropped_at IS NULL
@@ -599,22 +336,21 @@ ORDER BY b.id`, tenantID)
 	}
 	defer bindingRows.Close()
 	for bindingRows.Next() {
-		var bindingID, datasetGroupID int64
-		var bindingPublicID, status, scopeType, resourcePublicID, action, datasetGroupPublicID string
+		var bindingID int64
+		var bindingPublicID, status, scopeType, groupPublicID, resourcePublicID, action string
 		var expiresAt pgtype.Timestamptz
-		if err := bindingRows.Scan(&bindingID, &bindingPublicID, &status, &scopeType, &resourcePublicID, &action, &expiresAt, &datasetGroupID, &datasetGroupPublicID); err != nil {
+		if err := bindingRows.Scan(&bindingID, &bindingPublicID, &status, &scopeType, &groupPublicID, &resourcePublicID, &action, &expiresAt); err != nil {
 			return nil, err
 		}
 		resourceType := dataAccessResourceType(scopeType)
 		if resourceType != DataResourceScope && strings.TrimSpace(resourcePublicID) == "" {
 			continue
 		}
-		for _, item := range dataAccessGrantExpectedTuples(bindingID, resourceType, resourcePublicID, "group", datasetGroupPublicID, action, scope.PublicID.String(), timePtrFromTimestamptz(expiresAt), datasetGroupID, bindingPublicID) {
+		for _, item := range dataAccessGrantExpectedTuples(bindingID, resourceType, resourcePublicID, "group", groupPublicID, action, scope.PublicID.String(), timePtrFromTimestamptz(expiresAt), bindingPublicID) {
 			item.Kind = "iam_group_data_access_binding"
 			item.Status = status
 			item.BindingID = bindingID
-			item.DatasetPermissionGroupID = datasetGroupID
-			item.DatasetPermissionGroupName = datasetGroupPublicID
+			item.GroupPublicID = groupPublicID
 			item.ExpiresAt = timePtrFromTimestamptz(expiresAt)
 			items = append(items, item)
 		}
@@ -625,7 +361,7 @@ ORDER BY b.id`, tenantID)
 	return items, nil
 }
 
-func dataAccessGrantExpectedTuples(id int64, resourceType, resourcePublicID, subjectType, subjectPublicID, action, scopePublicID string, expiresAt *time.Time, datasetGroupID int64, publicID string) []dataAccessExpectedTuple {
+func dataAccessGrantExpectedTuples(id int64, resourceType, resourcePublicID, subjectType, subjectPublicID, action, scopePublicID string, expiresAt *time.Time, publicID string) []dataAccessExpectedTuple {
 	relations, err := relationsForDataAction(resourceType, action)
 	if err != nil {
 		return nil
@@ -656,99 +392,6 @@ func dataAccessGrantExpectedTuples(id int64, resourceType, resourcePublicID, sub
 	return items
 }
 
-func (s *DatasetAuthorizationService) ensureDatasetIAMGroup(ctx context.Context, group DatasetPermissionGroup, actorUserID int64) (int64, error) {
-	if s == nil || s.pool == nil {
-		return 0, nil
-	}
-	externalID := "dataset_permission_group:" + group.PublicID
-	groupType := IAMGroupTypeAccess
-	if strings.TrimSpace(group.SystemKey) != "" {
-		groupType = IAMGroupTypeSystem
-	}
-	createdBy := actorUserID
-	if createdBy == 0 && group.CreatedByUserID != nil {
-		createdBy = *group.CreatedByUserID
-	}
-	var iamGroupID int64
-	err := s.pool.QueryRow(ctx, `
-INSERT INTO iam_groups (
-    tenant_id,
-    scope_type,
-    group_type,
-    name,
-    display_name,
-    description,
-    source,
-    external_id,
-    status,
-    created_by_user_id
-) VALUES (
-    $1,
-    'tenant',
-    $2,
-    'dataset_permission_group_' || $6,
-    $3,
-    $4,
-    'dataset_permission_group',
-    $5,
-    'active',
-    NULLIF($7, 0)
-)
-ON CONFLICT (source, external_id) WHERE source IN ('drive_group', 'dataset_permission_group') AND external_id IS NOT NULL AND deleted_at IS NULL DO UPDATE
-SET display_name = EXCLUDED.display_name,
-    description = EXCLUDED.description,
-    status = 'active',
-    updated_at = now()
-RETURNING id`, group.TenantID, groupType, group.Name, group.Description, externalID, strings.TrimPrefix(externalID, "dataset_permission_group:"), createdBy).Scan(&iamGroupID)
-	if err != nil {
-		return 0, fmt.Errorf("ensure dataset iam group link: %w", err)
-	}
-	if _, err := s.pool.Exec(ctx, `UPDATE dataset_permission_groups SET iam_group_id = $1, updated_at = now() WHERE id = $2 AND tenant_id = $3`, iamGroupID, group.ID, group.TenantID); err != nil {
-		return 0, fmt.Errorf("link dataset permission group to iam group: %w", err)
-	}
-	if createdBy > 0 {
-		if _, err := s.pool.Exec(ctx, `
-INSERT INTO iam_group_owners (group_id, user_id, added_by_user_id)
-VALUES ($1, $2, $2)
-ON CONFLICT (group_id, user_id) WHERE deleted_at IS NULL DO NOTHING`, iamGroupID, createdBy); err != nil {
-			return 0, fmt.Errorf("sync dataset iam group owner: %w", err)
-		}
-	}
-	return iamGroupID, nil
-}
-
-func (s *DatasetAuthorizationService) syncDatasetIAMGroupMember(ctx context.Context, group DatasetPermissionGroup, userID, actorUserID int64, expiresAt *time.Time, removed bool) error {
-	iamGroupID, err := s.ensureDatasetIAMGroup(ctx, group, actorUserID)
-	if err != nil {
-		return err
-	}
-	if iamGroupID == 0 || userID == 0 {
-		return nil
-	}
-	if removed {
-		if _, err := s.pool.Exec(ctx, `
-UPDATE iam_group_members
-SET deleted_at = COALESCE(deleted_at, now()),
-    updated_at = now()
-WHERE group_id = $1
-  AND user_id = $2
-  AND deleted_at IS NULL`, iamGroupID, userID); err != nil {
-			return fmt.Errorf("remove dataset iam group member: %w", err)
-		}
-		return nil
-	}
-	if _, err := s.pool.Exec(ctx, `
-INSERT INTO iam_group_members (group_id, user_id, added_by_user_id, expires_at)
-VALUES ($1, $2, NULLIF($3, 0), $4)
-ON CONFLICT (group_id, user_id) WHERE deleted_at IS NULL DO UPDATE
-SET added_by_user_id = EXCLUDED.added_by_user_id,
-    expires_at = EXCLUDED.expires_at,
-    updated_at = now()`, iamGroupID, userID, actorUserID, expiresAt); err != nil {
-		return fmt.Errorf("sync dataset iam group member: %w", err)
-	}
-	return nil
-}
-
 func (s *DatasetAuthorizationService) ListPermissionGrants(ctx context.Context, tenantID int64, resourceType, resourcePublicID string) ([]DatasetPermissionGrant, error) {
 	if err := validateDataResourceTarget(resourceType, resourcePublicID); err != nil {
 		return nil, err
@@ -772,7 +415,7 @@ func (s *DatasetAuthorizationService) PutPermissionGrants(ctx context.Context, t
 	if err := validateDataResourceTarget(resourceType, resourcePublicID); err != nil {
 		return err
 	}
-	user, subjectUserID, subjectGroupID, err := s.openFGASubjectWithIDs(ctx, tenantID, subjectType, subjectPublicID)
+	user, subjectUserID, err := s.openFGAUserSubjectWithID(ctx, subjectType, subjectPublicID)
 	if err != nil {
 		return err
 	}
@@ -796,9 +439,6 @@ func (s *DatasetAuthorizationService) PutPermissionGrants(ctx context.Context, t
 		if subjectUserID.Valid && (grant.SubjectUserID == nil || *grant.SubjectUserID != subjectUserID.Int64) {
 			continue
 		}
-		if subjectGroupID.Valid && (grant.SubjectGroupID == nil || *grant.SubjectGroupID != subjectGroupID.Int64) {
-			continue
-		}
 		relations, err := relationsForDataAction(resourceType, grant.Action)
 		if err != nil {
 			return err
@@ -811,7 +451,7 @@ func (s *DatasetAuthorizationService) PutPermissionGrants(ctx context.Context, t
 		return err
 	}
 	if err := s.queries.RevokeDatasetPermissionGrantsForSubject(ctx, db.RevokeDatasetPermissionGrantsForSubjectParams{
-		TenantID: tenantID, ResourceType: resourceType, ResourcePublicID: pgDataPermissionUUID(resourcePublicID, resourceType != DataResourceScope), SubjectType: subjectType, SubjectUserID: subjectUserID, SubjectGroupID: subjectGroupID,
+		TenantID: tenantID, ResourceType: resourceType, ResourcePublicID: pgDataPermissionUUID(resourcePublicID, resourceType != DataResourceScope), SubjectUserID: subjectUserID,
 	}); err != nil {
 		return fmt.Errorf("revoke dataset permission grants: %w", err)
 	}
@@ -822,7 +462,7 @@ func (s *DatasetAuthorizationService) PutPermissionGrants(ctx context.Context, t
 			return err
 		}
 		if _, err := s.queries.CreateDatasetPermissionGrant(ctx, db.CreateDatasetPermissionGrantParams{
-			TenantID: tenantID, ResourceType: resourceType, ResourcePublicID: pgDataPermissionUUID(resourcePublicID, resourceType != DataResourceScope), SubjectType: subjectType, SubjectUserID: subjectUserID, SubjectGroupID: subjectGroupID, Action: action, CreatedByUserID: pgtype.Int8{Int64: actorUserID, Valid: actorUserID > 0},
+			TenantID: tenantID, ResourceType: resourceType, ResourcePublicID: pgDataPermissionUUID(resourcePublicID, resourceType != DataResourceScope), SubjectUserID: subjectUserID, Action: action, CreatedByUserID: pgtype.Int8{Int64: actorUserID, Valid: actorUserID > 0},
 		}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("create dataset permission grant: %w", err)
 		}
@@ -833,12 +473,11 @@ func (s *DatasetAuthorizationService) PutPermissionGrants(ctx context.Context, t
 	return s.writeTuples(ctx, tuples)
 }
 
-func (s *DatasetAuthorizationService) GrantGroupPermission(ctx context.Context, tenantID, actorUserID, subjectGroupID int64, subjectGroupPublicID, resourceType, resourcePublicID, action string, expiresAt *time.Time) error {
+func (s *DatasetAuthorizationService) GrantGroupPermission(ctx context.Context, tenantID int64, subjectGroupPublicID, resourceType, resourcePublicID, action string, expiresAt *time.Time) error {
 	if err := validateDataResourceTarget(resourceType, resourcePublicID); err != nil {
 		return err
 	}
 	object := openFGADataResource(resourceType, resourcePublicID)
-	resourcePublicUUID := pgDataPermissionUUID(resourcePublicID, resourceType != DataResourceScope)
 	if resourceType == DataResourceScope {
 		scope, err := s.ensureScope(ctx, tenantID)
 		if err != nil {
@@ -850,18 +489,6 @@ func (s *DatasetAuthorizationService) GrantGroupPermission(ctx context.Context, 
 	if err != nil {
 		return err
 	}
-	if _, err := s.queries.CreateDatasetPermissionGrant(ctx, db.CreateDatasetPermissionGrantParams{
-		TenantID:         tenantID,
-		ResourceType:     resourceType,
-		ResourcePublicID: resourcePublicUUID,
-		SubjectType:      "group",
-		SubjectUserID:    pgtype.Int8{},
-		SubjectGroupID:   pgtype.Int8{Int64: subjectGroupID, Valid: true},
-		Action:           action,
-		CreatedByUserID:  pgtype.Int8{Int64: actorUserID, Valid: actorUserID > 0},
-	}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("create dataset permission grant: %w", err)
-	}
 	tuples := make([]OpenFGATuple, 0, len(relations))
 	for _, relation := range relations {
 		tuples = append(tuples, tupleWithExpiry(OpenFGATuple{User: openFGADataGroupMember(subjectGroupPublicID), Relation: relation, Object: object}, expiresAt))
@@ -869,12 +496,11 @@ func (s *DatasetAuthorizationService) GrantGroupPermission(ctx context.Context, 
 	return s.writeTuples(ctx, tuples)
 }
 
-func (s *DatasetAuthorizationService) RevokeGroupPermission(ctx context.Context, tenantID, subjectGroupID int64, subjectGroupPublicID, resourceType, resourcePublicID, action string) error {
+func (s *DatasetAuthorizationService) RevokeGroupPermission(ctx context.Context, tenantID int64, subjectGroupPublicID, resourceType, resourcePublicID, action string) error {
 	if err := validateDataResourceTarget(resourceType, resourcePublicID); err != nil {
 		return err
 	}
 	object := openFGADataResource(resourceType, resourcePublicID)
-	resourcePublicUUID := pgDataPermissionUUID(resourcePublicID, resourceType != DataResourceScope)
 	if resourceType == DataResourceScope {
 		scope, err := s.ensureScope(ctx, tenantID)
 		if err != nil {
@@ -892,15 +518,6 @@ func (s *DatasetAuthorizationService) RevokeGroupPermission(ctx context.Context,
 	}
 	if err := s.deleteTuples(ctx, tuples); err != nil {
 		return err
-	}
-	if err := s.queries.RevokeDatasetPermissionGrantForGroupAction(ctx, db.RevokeDatasetPermissionGrantForGroupActionParams{
-		TenantID:         tenantID,
-		ResourceType:     resourceType,
-		ResourcePublicID: resourcePublicUUID,
-		SubjectGroupID:   pgtype.Int8{Int64: subjectGroupID, Valid: true},
-		Action:           action,
-	}); err != nil {
-		return fmt.Errorf("revoke dataset permission grant: %w", err)
 	}
 	return nil
 }
@@ -920,39 +537,30 @@ func (s *DatasetAuthorizationService) ensureScope(ctx context.Context, tenantID 
 	return scope, nil
 }
 
-func (s *DatasetAuthorizationService) ensureManagersGroup(ctx context.Context, tenantID, actorUserID int64) (db.DatasetPermissionGroup, error) {
-	group, err := s.queries.EnsureDatasetManagersGroup(ctx, db.EnsureDatasetManagersGroupParams{
-		TenantID: tenantID, CreatedByUserID: pgtype.Int8{Int64: actorUserID, Valid: actorUserID > 0},
-	})
+func (s *DatasetAuthorizationService) listTenantScopeManagers(ctx context.Context, tenantID int64) ([]DatasetScopeManager, error) {
+	rows, err := s.pool.Query(ctx, `
+SELECT u.id, u.public_id::text, u.email, u.display_name
+FROM tenant_memberships tm
+JOIN roles r ON r.id = tm.role_id AND r.code = 'tenant_admin'
+JOIN users u ON u.id = tm.user_id AND u.deactivated_at IS NULL
+WHERE tm.tenant_id = $1
+  AND tm.active = true
+ORDER BY u.display_name, u.email, u.id`, tenantID)
 	if err != nil {
-		return db.DatasetPermissionGroup{}, fmt.Errorf("ensure dataset managers group: %w", err)
+		return nil, fmt.Errorf("list tenant data scope managers: %w", err)
 	}
-	return group, nil
-}
+	defer rows.Close()
 
-func (s *DatasetAuthorizationService) getGroupRow(ctx context.Context, tenantID int64, groupPublicID string) (db.DatasetPermissionGroup, error) {
-	parsed, err := uuid.Parse(strings.TrimSpace(groupPublicID))
-	if err != nil {
-		return db.DatasetPermissionGroup{}, ErrDatasetNotFound
+	items := make([]DatasetScopeManager, 0)
+	for rows.Next() {
+		var item DatasetScopeManager
+		if err := rows.Scan(&item.UserID, &item.PublicID, &item.Email, &item.DisplayName); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
 	}
-	group, err := s.queries.GetDatasetPermissionGroupByPublicIDForTenant(ctx, db.GetDatasetPermissionGroupByPublicIDForTenantParams{TenantID: tenantID, PublicID: parsed})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return db.DatasetPermissionGroup{}, ErrDatasetNotFound
-	}
-	if err != nil {
-		return db.DatasetPermissionGroup{}, fmt.Errorf("get dataset permission group: %w", err)
-	}
-	return group, nil
-}
-
-func (s *DatasetAuthorizationService) listGroupMembers(ctx context.Context, groupID int64) ([]DatasetPermissionGroupMember, error) {
-	rows, err := s.queries.ListDatasetPermissionGroupMembers(ctx, groupID)
-	if err != nil {
-		return nil, fmt.Errorf("list dataset permission group members: %w", err)
-	}
-	items := make([]DatasetPermissionGroupMember, 0, len(rows))
-	for _, row := range rows {
-		items = append(items, DatasetPermissionGroupMember{UserID: row.UserID, PublicID: row.UserPublicID.String(), Email: row.Email, DisplayName: row.DisplayName, ExpiresAt: timePtrFromTimestamptz(row.ExpiresAt), CreatedAt: row.CreatedAt})
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return items, nil
 }
@@ -971,32 +579,24 @@ func (s *DatasetAuthorizationService) openFGAUserForID(ctx context.Context, user
 	return openFGAUser(user.PublicID.String()), nil
 }
 
-func (s *DatasetAuthorizationService) openFGASubject(ctx context.Context, tenantID int64, subjectType, subjectPublicID string) (string, error) {
-	subject, _, _, err := s.openFGASubjectWithIDs(ctx, tenantID, subjectType, subjectPublicID)
+func (s *DatasetAuthorizationService) openFGASubject(ctx context.Context, subjectType, subjectPublicID string) (string, error) {
+	subject, _, err := s.openFGAUserSubjectWithID(ctx, subjectType, subjectPublicID)
 	return subject, err
 }
 
-func (s *DatasetAuthorizationService) openFGASubjectWithIDs(ctx context.Context, tenantID int64, subjectType, subjectPublicID string) (string, pgtype.Int8, pgtype.Int8, error) {
-	switch strings.TrimSpace(subjectType) {
-	case "user":
-		parsed, err := uuid.Parse(strings.TrimSpace(subjectPublicID))
-		if err != nil {
-			return "", pgtype.Int8{}, pgtype.Int8{}, ErrInvalidDatasetInput
-		}
-		user, err := s.queries.GetUserByPublicID(ctx, parsed)
-		if err != nil || user.ID <= 0 {
-			return "", pgtype.Int8{}, pgtype.Int8{}, ErrDatasetNotFound
-		}
-		return openFGAUser(user.PublicID.String()), pgtype.Int8{Int64: user.ID, Valid: true}, pgtype.Int8{}, nil
-	case "group":
-		group, err := s.getGroupRow(ctx, tenantID, subjectPublicID)
-		if err != nil {
-			return "", pgtype.Int8{}, pgtype.Int8{}, err
-		}
-		return openFGADataGroupMember(group.PublicID.String()), pgtype.Int8{}, pgtype.Int8{Int64: group.ID, Valid: true}, nil
-	default:
-		return "", pgtype.Int8{}, pgtype.Int8{}, ErrInvalidDatasetInput
+func (s *DatasetAuthorizationService) openFGAUserSubjectWithID(ctx context.Context, subjectType, subjectPublicID string) (string, pgtype.Int8, error) {
+	if strings.TrimSpace(subjectType) != "user" {
+		return "", pgtype.Int8{}, ErrInvalidDatasetInput
 	}
+	parsed, err := uuid.Parse(strings.TrimSpace(subjectPublicID))
+	if err != nil {
+		return "", pgtype.Int8{}, ErrInvalidDatasetInput
+	}
+	user, err := s.queries.GetUserByPublicID(ctx, parsed)
+	if err != nil || user.ID <= 0 {
+		return "", pgtype.Int8{}, ErrDatasetNotFound
+	}
+	return openFGAUser(user.PublicID.String()), pgtype.Int8{Int64: user.ID, Valid: true}, nil
 }
 
 func (s *DatasetAuthorizationService) check(ctx context.Context, user, relation, object string) error {
@@ -1138,27 +738,27 @@ func openFGADataScope(publicID string) string {
 }
 
 func openFGADataGroup(publicID string) string {
-	return openFGAObject("dataset_group", publicID)
+	return openFGAGroup(publicID)
 }
 
 func openFGADataGroupMember(publicID string) string {
 	return openFGADataGroup(publicID) + "#member"
 }
 
-func dataScopeManagerTuples(scopePublicID, groupPublicID string, members []DatasetPermissionGroupMember) []OpenFGATuple {
-	groupMember := openFGADataGroupMember(groupPublicID)
+func dataScopeManagerTuples(scopePublicID string, members []DatasetScopeManager) []OpenFGATuple {
 	scope := openFGADataScope(scopePublicID)
-	tuples := []OpenFGATuple{
-		{User: groupMember, Relation: "owner", Object: scope},
-		{User: groupMember, Relation: "dataset_creator", Object: scope},
-		{User: groupMember, Relation: "work_table_creator", Object: scope},
-		{User: groupMember, Relation: "pipeline_creator", Object: scope},
-	}
+	tuples := make([]OpenFGATuple, 0, len(members)*4)
 	for _, member := range members {
 		if strings.TrimSpace(member.PublicID) == "" {
 			continue
 		}
-		tuples = append(tuples, tupleWithExpiry(OpenFGATuple{User: openFGAUser(member.PublicID), Relation: "member", Object: openFGADataGroup(groupPublicID)}, member.ExpiresAt))
+		user := openFGAUser(member.PublicID)
+		tuples = append(tuples,
+			OpenFGATuple{User: user, Relation: "owner", Object: scope},
+			OpenFGATuple{User: user, Relation: "dataset_creator", Object: scope},
+			OpenFGATuple{User: user, Relation: "work_table_creator", Object: scope},
+			OpenFGATuple{User: user, Relation: "pipeline_creator", Object: scope},
+		)
 	}
 	return tuples
 }
@@ -1188,20 +788,6 @@ func pgDataPermissionUUID(value string, valid bool) pgtype.UUID {
 	return pgtype.UUID{Bytes: parsed, Valid: true}
 }
 
-func datasetPermissionGroupFromDB(row db.DatasetPermissionGroup) DatasetPermissionGroup {
-	return DatasetPermissionGroup{
-		ID:              row.ID,
-		PublicID:        row.PublicID.String(),
-		TenantID:        row.TenantID,
-		Name:            row.Name,
-		Description:     row.Description,
-		SystemKey:       pgTextString(row.SystemKey),
-		CreatedByUserID: optionalPgInt8(row.CreatedByUserID),
-		CreatedAt:       row.CreatedAt,
-		UpdatedAt:       row.UpdatedAt,
-	}
-}
-
 func pgTextString(value pgtype.Text) string {
 	if !value.Valid {
 		return ""
@@ -1219,9 +805,6 @@ func datasetPermissionGrantFromDB(row db.ListDatasetPermissionGrantsRow) Dataset
 		SubjectUserPublicID:  dataPermissionUUIDString(row.SubjectUserPublicID),
 		SubjectUserEmail:     pgTextString(row.SubjectUserEmail),
 		SubjectUserName:      pgTextString(row.SubjectUserDisplayName),
-		SubjectGroupID:       optionalPgInt8(row.SubjectGroupID),
-		SubjectGroupPublicID: dataPermissionUUIDString(row.SubjectGroupPublicID),
-		SubjectGroupName:     pgTextString(row.SubjectGroupName),
 		Action:               row.Action,
 		CreatedByUserID:      optionalPgInt8(row.CreatedByUserID),
 		CreatedAt:            row.CreatedAt,

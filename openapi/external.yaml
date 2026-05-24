@@ -55,7 +55,6 @@ components:
         subjectType:
           enum:
             - user
-            - group
           examples:
             - user
           type: string

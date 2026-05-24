@@ -155,8 +155,8 @@ func TestSensitivePermissionReportSummary(t *testing.T) {
 	items := []SensitivePermissionReportItem{
 		{PermissionKind: "tenant_role", PrincipalType: "user", Source: "direct"},
 		{PermissionKind: "drive_permission", PrincipalType: "group", Source: "iam_group"},
-		{PermissionKind: "data_access_permission", PrincipalType: "group", Source: "data_access_group"},
-		{PermissionKind: "data_access_permission", PrincipalType: "user", Source: "tenant_role_override"},
+		{PermissionKind: "data_access_permission", PrincipalType: "group", Source: "iam_group"},
+		{PermissionKind: "data_access_permission", PrincipalType: "user", Source: "local"},
 	}
 	got := summarizeSensitivePermissionReportItems(items)
 	if got.Total != 4 ||
@@ -166,8 +166,8 @@ func TestSensitivePermissionReportSummary(t *testing.T) {
 		got.DrivePermissionCount != 1 ||
 		got.DataPermissionCount != 2 ||
 		got.DirectSourceCount != 2 ||
-		got.IAMGroupSourceCount != 1 ||
-		got.OtherGroupSourceCount != 1 {
+		got.IAMGroupSourceCount != 2 ||
+		got.OtherGroupSourceCount != 0 {
 		t.Fatalf("sensitive permission summary = %#v", got)
 	}
 }
@@ -190,7 +190,7 @@ func TestNormalizeUnusedGroupReportFilter(t *testing.T) {
 	}
 
 	got = normalizeUnusedGroupReportFilter(UnusedGroupReportFilter{Reason: "unknown", Source: "system", StaleDays: -1, Limit: -1})
-	if got.Reason != "all" || got.Source != "all" || got.StaleDays != 90 || got.Limit != 200 {
+	if got.Reason != "all" || got.Source != IAMGroupSourceSystem || got.StaleDays != 90 || got.Limit != 200 {
 		t.Fatalf("fallback unused group filter = %#v", got)
 	}
 }
@@ -235,7 +235,7 @@ func TestUnusedGroupReportSummary(t *testing.T) {
 	items := []UnusedGroupReportItem{
 		{Source: IAMGroupSourceLocal, Reasons: []string{"no_active_members", "no_bindings"}},
 		{Source: IAMGroupSourceSCIM, Reasons: []string{"sync_error"}},
-		{Source: IAMGroupSourceProviderClaim, Reasons: []string{"stale", "no_owners"}},
+		{Source: IAMGroupSourceZitadel, Reasons: []string{"stale", "no_owners"}},
 		{Source: IAMGroupSourceSystem, Reasons: []string{"no_effective_bindings"}},
 	}
 	got := summarizeUnusedGroupReportItems(items)

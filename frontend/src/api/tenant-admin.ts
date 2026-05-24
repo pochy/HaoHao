@@ -1,12 +1,9 @@
 import { readCookie } from './client'
 import {
   approveTenantAdminDriveShareApproval,
-  addTenantAdminDataAccessGroupMember,
   createTenantAdminDriveLocalSearchRebuild,
-  createTenantAdminDataAccessGroup,
   createTenantAdminTenant,
   deactivateTenantAdminTenant,
-  getTenantAdminDataAccessGroup,
   getTenantAccessReviewReport,
   getTenantAdminDriveOpenFgaDrift,
   getTenantAdminDriveOcrStatus,
@@ -21,7 +18,6 @@ import {
   listTenantAdminDriveShareApprovals,
   listTenantAdminDriveShareLinks,
   listTenantAdminDriveShares,
-  listTenantAdminDataAccessGroups,
   listTenantAdminDataAccessResourcePermissions,
   listTenantAdminDataAccessScopePermissions,
   putTenantAdminDataAccessResourcePermissions,
@@ -30,13 +26,11 @@ import {
   rebuildTenantAdminSchemaMappingSearchDocuments,
   listTenantAdminTenants,
   rejectTenantAdminDriveShareApproval,
-  removeTenantAdminDataAccessGroupMember,
   repairTenantAdminDriveOpenFgaSync,
   requestTenantAdminMemberPasswordReset,
   revokeTenantAdminRole,
   submitTenantAccessReviewAttestation,
   updateTenantAdminSchemaMappingExampleSharing,
-  updateTenantAdminDataAccessGroup,
   updateTenantAdminTenant,
 } from './generated/sdk.gen'
 import type {
@@ -55,10 +49,6 @@ import type {
   TenantAdminDriveOcrStatusBody,
   TenantAdminDriveOperationsHealthBody,
   TenantAdminDataAccessGrantBody,
-  TenantAdminDataAccessGroupBody,
-  TenantAdminDataAccessGroupCreateBodyWritable,
-  TenantAdminDataAccessGroupUpdateBodyWritable,
-  TenantAdminDataAccessMemberWriteBodyWritable,
   TenantAdminDataAccessPermissionWriteBodyWritable,
   TenantAdminMembershipRequestBody,
   TenantAdminSchemaMappingExampleListItemBody,
@@ -149,61 +139,66 @@ export async function fetchTenantAdminDriveShares(tenantSlug: string): Promise<T
 
 export type DataAccessResourceType = 'dataset' | 'work_table' | 'data_pipeline'
 
+export type TenantAdminDataAccessGroupBody = {
+  publicId: string
+  name: string
+  description?: string
+  systemKey?: string
+  members?: Array<{
+    userPublicId: string
+    displayName?: string
+    email?: string
+    createdAt: string
+  }> | null
+}
+
+export type TenantAdminDataAccessGroupCreateBodyWritable = {
+  name: string
+  description?: string
+}
+
+export type TenantAdminDataAccessGroupUpdateBodyWritable = TenantAdminDataAccessGroupCreateBodyWritable
+
+export type TenantAdminDataAccessMemberWriteBodyWritable = {
+  userPublicId: string
+}
+
 export async function fetchTenantAdminDataAccessGroups(tenantSlug: string): Promise<TenantAdminDataAccessGroupBody[]> {
-  const data = await listTenantAdminDataAccessGroups({
-    path: { tenantSlug },
-    query: { limit: 200 },
-    responseStyle: 'data',
-    throwOnError: true,
-  }) as unknown as { items: TenantAdminDataAccessGroupBody[] | null }
-  return data.items ?? []
+  void tenantSlug
+  return []
 }
 
 export async function createTenantAdminDataAccessGroupItem(tenantSlug: string, body: TenantAdminDataAccessGroupCreateBodyWritable): Promise<TenantAdminDataAccessGroupBody> {
-  return createTenantAdminDataAccessGroup({
-    headers: csrfHeaders(),
-    path: { tenantSlug },
-    body,
-    responseStyle: 'data',
-    throwOnError: true,
-  }) as unknown as Promise<TenantAdminDataAccessGroupBody>
+  void tenantSlug
+  void body
+  throw new Error('Data Access permission group API has been removed. Use IAM group Data Access bindings instead.')
 }
 
 export async function fetchTenantAdminDataAccessGroup(tenantSlug: string, groupPublicId: string): Promise<TenantAdminDataAccessGroupBody> {
-  return getTenantAdminDataAccessGroup({
-    path: { tenantSlug, groupPublicId },
-    responseStyle: 'data',
-    throwOnError: true,
-  }) as unknown as Promise<TenantAdminDataAccessGroupBody>
+  void tenantSlug
+  void groupPublicId
+  throw new Error('Data Access permission group API has been removed. Use IAM group Data Access bindings instead.')
 }
 
 export async function updateTenantAdminDataAccessGroupItem(tenantSlug: string, groupPublicId: string, body: TenantAdminDataAccessGroupUpdateBodyWritable): Promise<TenantAdminDataAccessGroupBody> {
-  return updateTenantAdminDataAccessGroup({
-    headers: csrfHeaders(),
-    path: { tenantSlug, groupPublicId },
-    body,
-    responseStyle: 'data',
-    throwOnError: true,
-  }) as unknown as Promise<TenantAdminDataAccessGroupBody>
+  void tenantSlug
+  void groupPublicId
+  void body
+  throw new Error('Data Access permission group API has been removed. Use IAM group Data Access bindings instead.')
 }
 
 export async function addTenantAdminDataAccessGroupMemberItem(tenantSlug: string, groupPublicId: string, body: TenantAdminDataAccessMemberWriteBodyWritable): Promise<void> {
-  await addTenantAdminDataAccessGroupMember({
-    headers: csrfHeaders(),
-    path: { tenantSlug, groupPublicId },
-    body,
-    responseStyle: 'data',
-    throwOnError: true,
-  })
+  void tenantSlug
+  void groupPublicId
+  void body
+  throw new Error('Data Access permission group API has been removed. Use IAM group Data Access bindings instead.')
 }
 
 export async function removeTenantAdminDataAccessGroupMemberItem(tenantSlug: string, groupPublicId: string, userPublicId: string): Promise<void> {
-  await removeTenantAdminDataAccessGroupMember({
-    headers: csrfHeaders(),
-    path: { tenantSlug, groupPublicId, userPublicId },
-    responseStyle: 'data',
-    throwOnError: true,
-  })
+  void tenantSlug
+  void groupPublicId
+  void userPublicId
+  throw new Error('Data Access permission group API has been removed. Use IAM group Data Access bindings instead.')
 }
 
 export async function fetchTenantAdminDataAccessScopePermissions(tenantSlug: string): Promise<TenantAdminDataAccessGrantBody[]> {

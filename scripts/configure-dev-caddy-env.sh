@@ -37,11 +37,14 @@ set_env_value() {
   local file="$1"
   local key="$2"
   local value="$3"
-  if grep -qE "^${key}=" "$file"; then
-    perl -0pi -e "s|^${key}=.*$|${key}=${value}|m" "$file"
-  else
-    printf '%s=%s\n' "$key" "$value" >> "$file"
-  fi
+  KEY="$key" VALUE="$value" perl -0pi -e '
+    my $key = $ENV{KEY};
+    my $value = $ENV{VALUE};
+    if (!s/^\Q$key\E=.*$/$key=$value/m) {
+      $_ .= "\n" if length($_) && $_ !~ /\n\z/;
+      $_ .= "$key=$value\n";
+    }
+  ' "$file"
 }
 
 url_for_host() {
@@ -82,7 +85,7 @@ set_env_value dev/zitadel/.env ZITADEL_PUBLIC_SCHEME http
 set_env_value dev/zitadel/.env ZITADEL_DEFAULT_REDIRECT_URI "$HAOHAO_URL/api/v1/auth/callback"
 
 if command -v docker >/dev/null 2>&1 && docker inspect "$ZITADEL_LOGIN_CONTAINER" >/dev/null 2>&1; then
-  token="$(docker exec "$ZITADEL_LOGIN_CONTAINER" sh -c 'tr -d "\r\n" < /zitadel/bootstrap/login-client.pat' 2>/dev/null || true)"
+  token="$(docker exec "$ZITADEL_LOGIN_CONTAINER" sh -c 'if [ -f /zitadel/bootstrap/admin.pat ]; then tr -d "\r\n" < /zitadel/bootstrap/admin.pat; else tr -d "\r\n" < /zitadel/bootstrap/login-client.pat; fi' 2>/dev/null || true)"
   if [[ -n "$token" ]]; then
     set_env_value .env ZITADEL_MANAGEMENT_API_TOKEN "$token"
   fi

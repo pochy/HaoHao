@@ -1,6 +1,6 @@
 ALTER TABLE tenant_memberships
     DROP CONSTRAINT tenant_memberships_source_check,
-    ADD CONSTRAINT tenant_memberships_source_check CHECK (source IN ('provider_claim', 'scim', 'local_override', 'zitadel'));
+    ADD CONSTRAINT tenant_memberships_source_check CHECK (source IN ('local', 'scim', 'zitadel', 'system'));
 
 CREATE TABLE external_role_mappings (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

@@ -167,8 +167,6 @@ type IAMGroupDataAccessBindingBody struct {
 	ScopeTenantDisplayName         string     `json:"scopeTenantDisplayName,omitempty"`
 	ResourcePublicID               string     `json:"resourcePublicId,omitempty" format:"uuid"`
 	ResourceName                   string     `json:"resourceName,omitempty"`
-	DatasetPermissionGroupPublicID string     `json:"datasetPermissionGroupPublicId,omitempty" format:"uuid"`
-	DatasetPermissionGroupName     string     `json:"datasetPermissionGroupName,omitempty"`
 	RoleCode                       string     `json:"roleCode" enum:"can_view,can_query,can_export,can_run,can_manage_permissions,can_create_dataset,can_create_work_table,can_create_pipeline"`
 	Status                         string     `json:"status" enum:"pending_sync,active,revoked"`
 	ExpiresAt                      *time.Time `json:"expiresAt,omitempty" format:"date-time"`
@@ -1703,8 +1701,6 @@ func toIAMGroupDataAccessBindingBody(item service.IAMGroupDataAccessBinding) IAM
 		ScopeTenantDisplayName:         item.ScopeTenantDisplayName,
 		ResourcePublicID:               item.ScopeResourcePublicID,
 		ResourceName:                   item.ScopeResourceName,
-		DatasetPermissionGroupPublicID: item.DatasetPermissionGroupPublicID,
-		DatasetPermissionGroupName:     item.DatasetPermissionGroupName,
 		RoleCode:                       item.RoleCode,
 		Status:                         item.Status,
 		ExpiresAt:                      item.ExpiresAt,

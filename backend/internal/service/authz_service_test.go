@@ -31,25 +31,22 @@ func TestParseTenantRoleClaims(t *testing.T) {
 	}
 }
 
-func TestTenantAccessFromRowsAppliesOverrides(t *testing.T) {
+func TestTenantAccessFromRowsReturnsLocalMemberships(t *testing.T) {
 	rows := []db.ListTenantMembershipRowsByUserIDRow{
-		{TenantID: 1, TenantSlug: "acme", TenantDisplayName: "Acme", TenantActive: true, RoleCode: "todo_user", Source: "local_override", MembershipActive: true},
-		{TenantID: 1, TenantSlug: "acme", TenantDisplayName: "Acme", TenantActive: true, RoleCode: "docs_reader", Source: "local_override", MembershipActive: true},
+		{TenantID: 1, TenantSlug: "acme", TenantDisplayName: "Acme", TenantActive: true, RoleCode: "todo_user", Source: "local", MembershipActive: true},
+		{TenantID: 1, TenantSlug: "acme", TenantDisplayName: "Acme", TenantActive: true, RoleCode: "docs_reader", Source: "local", MembershipActive: true},
 	}
 
-	got := tenantAccessFromRows(rows, nil, []db.ListTenantRoleOverridesByUserIDRow{
-		{TenantID: 1, TenantSlug: "acme", RoleCode: "todo_user", Effect: "deny"},
-		{TenantID: 1, TenantSlug: "acme", RoleCode: "docs_reader", Effect: "allow"},
-	})
+	got := tenantAccessFromRows(rows, nil)
 
 	want := []TenantAccess{{
 		ID:          1,
 		Slug:        "acme",
 		DisplayName: "Acme",
-		Roles:       []string{"docs_reader"},
+		Roles:       []string{"docs_reader", "todo_user"},
 		RoleSources: []TenantRoleSource{
-			{RoleCode: "docs_reader", Source: "local_override"},
-			{RoleCode: "docs_reader", Source: "tenant_role_override"},
+			{RoleCode: "docs_reader", Source: "local"},
+			{RoleCode: "todo_user", Source: "local"},
 		},
 	}}
 	if !reflect.DeepEqual(got, want) {
@@ -72,7 +69,7 @@ func TestTenantAccessFromRowsAddsIAMGroupInheritedRoles(t *testing.T) {
 		GroupPublicID:     groupPublicID,
 		GroupName:         "ops-admins",
 		BindingPublicID:   bindingPublicID,
-	}}, nil)
+	}})
 
 	want := []TenantAccess{{
 		ID:          2,

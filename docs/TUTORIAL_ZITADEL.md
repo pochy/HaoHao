@@ -89,6 +89,44 @@ curl --version
 
 self-hosted の最短導入は、Zitadel の公式 Docker Compose quickstart を使うのが安全です。この repo では quickstart を元にした dev 用 compose を `dev/zitadel` に置き、起動は `Makefile` から行います。
 
+#### 現在の推奨 quickstart
+
+新しい local/dev 環境では、通常はこのチュートリアルの手順を手でなぞる必要はありません。repo root で次を実行してください。
+
+```bash
+scripts/setup-dev-env.sh
+```
+
+この script は Zitadel stack の起動だけでなく、HaoHao 用 Project / OIDC application / client secret / demo tenant / superadmin / 開発用 tenant admin を作成し、repo root の `.env` を `AUTH_MODE=zitadel` に切り替えます。完了後は次のユーザーで `http://haohao.local` にログインできます。
+
+```text
+superadmin:
+  email:    superadmin@haohao.local
+  password: <generated-dev-superadmin-password>
+  tenant:   acme
+  roles:    platform_system_superadmin, tenant_admin
+
+tenant admin:
+  email:    acme-admin@example.com
+  password: Password1!
+  tenant:   acme
+  role:     tenant_admin
+```
+
+このチュートリアルの以後の手動手順は、Zitadel 連携の仕組みを理解するため、または setup script を使わずに外部 Zitadel を手作業で設定する場合の参考です。local/dev の初期セットアップとしては `scripts/setup-dev-env.sh` を正本にしてください。
+
+#### superadmin / demo tenant の確認
+
+setup script が完了したら、まず superadmin で login して tenant context を確認します。
+
+1. `http://127.0.0.1:8080/api/v1/auth/login` または `http://haohao.local/login` から Zitadel login を開始する。
+2. `superadmin@haohao.local / <generated-dev-superadmin-password>` で login する。
+3. callback 後に `http://haohao.local/` へ戻る。
+4. 画面の `ACTIVE TENANT` が `Acme / acme` であることを確認する。
+5. Admin の `Tenants` 画面で `Acme`、slug `acme`、state `ACTIVE` が表示されることを確認する。
+
+2026-05-24 の local verification では、`scripts/create-dev-tenant.sh --slug acme --display-name Acme` と `scripts/create-dev-superadmin.sh` を実行したあと、この browser login と tenant 表示を確認済みです。
+
 #### 公式参照
 
 - Self-hosted deploy overview  
@@ -164,11 +202,13 @@ login URL: http://localhost:8081/ui/console?login_hint=zitadel-admin@zitadel.loc
 password:  Password1!
 ```
 
-この quickstart では bootstrap 用に `login-client.pat` も作られますが、**これだけでは HaoHao 用 project や browser application の作成権限は足りません**。実際の bootstrap は Console 上で admin として行う前提にしてください。
+この quickstart では bootstrap 用に `login-client.pat` も作られますが、**これだけでは HaoHao 用 project や browser application の作成権限は足りません**。現在の dev compose は fresh volume で `admin.pat` も作成し、`scripts/setup-dev-env.sh` はこの admin PAT で HaoHao 用 Project / OIDC application を自動作成します。手動で進める場合だけ、Console 上で admin として同じ設定を行ってください。
 
 ### Step 0.3. 初回 bootstrap を行う
 
 admin で Console に入ったら、HaoHao 用の project と roles を先に作ります。
+
+`scripts/setup-dev-env.sh` を使う場合、この Step のうち browser login に必要な Project / OIDC application / client secret は自動作成済みです。手動 bootstrap が必要なのは、外部 Zitadel を使う場合、または external API / SCIM / M2M 用の追加 application や role を tutorial に沿って作る場合です。
 
 local self-hosted quickstart には、最初から `ZITADEL` organization と `ZITADEL` project があります。**local dev では既定 org の下に `haohao` project を追加するだけでも構いません**。この文書では分かりやすさのために `HaoHao` organization / `haohao` project を推奨していますが、最低限必要なのは「HaoHao 用の独立した project と roles」です。
 
@@ -1736,9 +1776,9 @@ curl -i -X POST http://127.0.0.1:8080/api/v1/session/refresh -H 'X-CSRF-Token: d
 
 どちらも cookie が無ければ `401` になり、route が存在することだけ確認できます。逆に `X-CSRF-Token` header を付けずに `POST /api/v1/session/refresh` を叩くと、先に request validation が走って `422` になります。
 
-### Phase 0-2 を fresh clone から再現する最短手順
+### Phase 0-2 を fresh clone から手動再現する手順
 
-ここまでを最短で再現するなら、順番は次で十分です。
+現在の local/dev 初期セットアップでは `scripts/setup-dev-env.sh` を使うのが正本です。この節は、Zitadel 設定を手作業で確認したい場合や、外部 Zitadel に接続する場合の参考手順として残します。
 
 1. HaoHao の依存 service を起動する
 
@@ -1754,7 +1794,7 @@ make zitadel-up
 
 3. Zitadel Console で `haohao` project, roles, browser 用 `Web` application を作る
 
-quickstart が作る `login-client.pat` だけでは project 作成権限が無いため、この Step は Console 上の admin 操作として扱います。
+手動で進める場合、quickstart が作る `login-client.pat` だけでは project 作成権限が足りません。Console 上の admin 操作として扱うか、fresh volume で作成された `admin.pat` を使って同等の bootstrap を行ってください。`scripts/setup-dev-env.sh` は後者を自動化しています。
 
 - roles: `docs_reader`, `external_api_user`, `todo_user`
 - OIDC Settings: `CODE`

@@ -51,6 +51,7 @@ import {
   type DriveSearchMode,
   type DriveListFilters,
   type DriveDownloadedFile,
+  type DriveGroupBody,
   type DriveResourceRef,
 } from '../api/drive'
 import { toApiErrorMessage } from '../api/client'
@@ -66,7 +67,6 @@ import type {
   DriveActivityBody,
   DriveFolderBody,
   DriveFolderTreeBody,
-  DriveGroupBody,
   DriveItemBody,
   DriveOcrOutputBody,
   DrivePermissionsBody,
@@ -1209,13 +1209,10 @@ export const useDriveStore = defineStore('drive', {
       this.actionStatus = 'working'
       this.errorMessage = ''
       try {
-        const share = await createDriveShareItem(resource, {
-          subjectType: 'group',
-          subjectPublicId: groupPublicId,
-          role: role as DriveRole,
-        })
-        await this.loadPermissions(resource)
-        return share
+        void resource
+        void groupPublicId
+        void role
+        throw new Error('Drive group share API has been removed. Use IAM group Drive bindings instead.')
       } catch (error) {
         this.errorMessage = toApiErrorMessage(error)
         throw error

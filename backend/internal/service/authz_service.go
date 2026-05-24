@@ -206,22 +206,11 @@ func (s *AuthzService) AuthContextFromBearerWithTenant(ctx context.Context, prov
 	localUser := dbUser(user.ID, user.PublicID.String(), user.Email, user.DisplayName, user.DeactivatedAt, user.DefaultTenantID)
 	authCtx.User = &localUser
 
-	if len(authCtx.Groups) > 0 {
-		roleCodes, err := s.SyncGlobalRoles(ctx, localUser.ID, authCtx.Groups)
-		if err != nil {
-			return AuthContext{}, fmt.Errorf("sync global roles from bearer claims: %w", err)
-		}
-		authCtx.Roles = roleCodes
-		if _, err := s.SyncTenantMemberships(ctx, localUser.ID, "provider_claim", authCtx.Groups); err != nil {
-			return AuthContext{}, fmt.Errorf("sync tenant memberships from bearer claims: %w", err)
-		}
-	} else {
-		roleCodes, err := s.queries.ListRoleCodesByUserID(ctx, localUser.ID)
-		if err != nil {
-			return AuthContext{}, fmt.Errorf("list local roles by user id: %w", err)
-		}
-		authCtx.Roles = roleCodes
+	roleCodes, err := s.queries.ListRoleCodesByUserID(ctx, localUser.ID)
+	if err != nil {
+		return AuthContext{}, fmt.Errorf("list local roles by user id: %w", err)
 	}
+	authCtx.Roles = roleCodes
 
 	tenants, active, def, err := s.resolveTenantAccess(ctx, localUser.ID, localUser.DefaultTenantID, requestedTenantSlug)
 	if err != nil {
@@ -235,10 +224,7 @@ func (s *AuthzService) AuthContextFromBearerWithTenant(ctx context.Context, prov
 }
 
 var supportedGlobalRoles = map[string]struct{}{
-	"customer_signal_user":        {},
-	"data_pipeline_user":          {},
 	"clean_room_admin":            {},
-	"docs_reader":                 {},
 	"drive_content_admin":         {},
 	"drive_ai_admin":              {},
 	"drive_gateway_admin":         {},
@@ -259,8 +245,6 @@ var supportedGlobalRoles = map[string]struct{}{
 	"platform_viewer":             {},
 	"platform_contractor":         {},
 	"support_agent":               {},
-	"tenant_admin":                {},
-	"todo_user":                   {},
 }
 
 var supportedTenantRoles = map[string]struct{}{
@@ -405,12 +389,7 @@ func (s *AuthzService) ListTenantAccess(ctx context.Context, userID int64, defau
 	if err != nil {
 		return nil, fmt.Errorf("list inherited tenant roles: %w", err)
 	}
-	overrides, err := s.queries.ListTenantRoleOverridesByUserID(ctx, userID)
-	if err != nil {
-		return nil, fmt.Errorf("list tenant role overrides: %w", err)
-	}
-
-	tenants := tenantAccessFromRows(rows, inheritedRows, overrides)
+	tenants := tenantAccessFromRows(rows, inheritedRows)
 	for i := range tenants {
 		if defaultTenantID != nil && tenants[i].ID == *defaultTenantID {
 			tenants[i].Default = true
@@ -551,7 +530,7 @@ func tenantRoleCodes(claims []TenantRoleClaim) []string {
 	return codes
 }
 
-func tenantAccessFromRows(rows []db.ListTenantMembershipRowsByUserIDRow, inheritedRows []db.ListInheritedTenantRoleRowsByUserIDRow, overrides []db.ListTenantRoleOverridesByUserIDRow) []TenantAccess {
+func tenantAccessFromRows(rows []db.ListTenantMembershipRowsByUserIDRow, inheritedRows []db.ListInheritedTenantRoleRowsByUserIDRow) []TenantAccess {
 	type tenantState struct {
 		access  TenantAccess
 		roles   map[string]struct{}
@@ -608,30 +587,6 @@ func tenantAccessFromRows(rows []db.ListTenantMembershipRowsByUserIDRow, inherit
 			GroupName:       row.GroupName,
 			BindingPublicID: row.BindingPublicID.String(),
 		})
-	}
-
-	for _, override := range overrides {
-		state, ok := byID[override.TenantID]
-		if !ok {
-			state = &tenantState{
-				access: TenantAccess{
-					ID:   override.TenantID,
-					Slug: override.TenantSlug,
-				},
-				roles: make(map[string]struct{}),
-			}
-			byID[override.TenantID] = state
-		}
-		switch override.Effect {
-		case "deny":
-			delete(state.roles, override.RoleCode)
-		case "allow":
-			state.roles[override.RoleCode] = struct{}{}
-			state.sources = append(state.sources, TenantRoleSource{
-				RoleCode: override.RoleCode,
-				Source:   "tenant_role_override",
-			})
-		}
 	}
 
 	tenants := make([]TenantAccess, 0, len(byID))

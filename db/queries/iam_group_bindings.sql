@@ -72,7 +72,6 @@ INSERT INTO iam_group_bindings (
     group_id,
     scope_type,
     scope_tenant_id,
-    dataset_permission_group_id,
     role_code,
     expires_at,
     status,
@@ -81,7 +80,6 @@ INSERT INTO iam_group_bindings (
     sqlc.arg(group_id),
     'data_scope',
     sqlc.arg(scope_tenant_id),
-    sqlc.arg(dataset_permission_group_id),
     sqlc.arg(role_code),
     sqlc.arg(expires_at),
     'pending_sync',
@@ -91,7 +89,6 @@ ON CONFLICT (group_id, scope_type, scope_tenant_id, role_code)
     WHERE status IN ('pending_sync', 'active') AND scope_type = 'data_scope'
 DO UPDATE
 SET
-    dataset_permission_group_id = EXCLUDED.dataset_permission_group_id,
     expires_at = EXCLUDED.expires_at,
     status = 'pending_sync',
     sync_error = '',
@@ -107,7 +104,6 @@ INSERT INTO iam_group_bindings (
     scope_type,
     scope_tenant_id,
     scope_resource_id,
-    dataset_permission_group_id,
     role_code,
     expires_at,
     status,
@@ -117,7 +113,6 @@ INSERT INTO iam_group_bindings (
     sqlc.arg(scope_type),
     sqlc.arg(scope_tenant_id),
     sqlc.arg(scope_resource_id),
-    sqlc.arg(dataset_permission_group_id),
     sqlc.arg(role_code),
     sqlc.arg(expires_at),
     'pending_sync',
@@ -127,7 +122,6 @@ ON CONFLICT (group_id, scope_type, scope_tenant_id, scope_resource_id, role_code
     WHERE status IN ('pending_sync', 'active') AND scope_type IN ('dataset', 'work_table', 'data_pipeline')
 DO UPDATE
 SET
-    dataset_permission_group_id = EXCLUDED.dataset_permission_group_id,
     expires_at = EXCLUDED.expires_at,
     status = 'pending_sync',
     sync_error = '',
@@ -172,6 +166,21 @@ WHERE group_id = sqlc.arg(group_id)
   AND scope_type IN ('data_scope', 'dataset', 'work_table', 'data_pipeline')
   AND status = 'active'
 ORDER BY scope_type ASC, scope_resource_id ASC NULLS FIRST, role_code ASC, id ASC;
+
+-- name: CountActiveOrPendingIAMGroupRuntimeBindingsForGroup :one
+SELECT count(*)::bigint
+FROM iam_group_bindings
+WHERE group_id = sqlc.arg(group_id)
+  AND scope_type IN (
+      'drive_workspace',
+      'drive_folder',
+      'drive_file',
+      'data_scope',
+      'dataset',
+      'work_table',
+      'data_pipeline'
+  )
+  AND status IN ('active', 'pending_sync');
 
 -- name: ListIAMGroupDriveBindingsForGroup :many
 SELECT
@@ -253,9 +262,6 @@ SELECT
         WHEN b.scope_type = 'data_scope' THEN 'Tenant data scope'
         ELSE COALESCE(d.name, wt.display_name, dp.name, '')
     END AS scope_resource_name,
-    b.dataset_permission_group_id,
-    pg.public_id AS dataset_permission_group_public_id,
-    pg.name AS dataset_permission_group_name,
     b.role_code,
     b.expires_at,
     b.status,
@@ -271,7 +277,6 @@ JOIN tenants t ON t.id = b.scope_tenant_id
 LEFT JOIN datasets d ON b.scope_type = 'dataset' AND d.id = b.scope_resource_id AND d.tenant_id = b.scope_tenant_id
 LEFT JOIN dataset_work_tables wt ON b.scope_type = 'work_table' AND wt.id = b.scope_resource_id AND wt.tenant_id = b.scope_tenant_id
 LEFT JOIN data_pipelines dp ON b.scope_type = 'data_pipeline' AND dp.id = b.scope_resource_id AND dp.tenant_id = b.scope_tenant_id
-LEFT JOIN dataset_permission_groups pg ON pg.id = b.dataset_permission_group_id
 WHERE b.group_id = sqlc.arg(group_id)
   AND b.scope_type IN ('data_scope', 'dataset', 'work_table', 'data_pipeline')
 ORDER BY b.status ASC, t.slug ASC, b.scope_type ASC, scope_resource_name ASC, b.role_code ASC, b.id ASC;
@@ -294,9 +299,6 @@ SELECT
         WHEN b.scope_type = 'data_scope' THEN 'Tenant data scope'
         ELSE COALESCE(d.name, wt.display_name, dp.name, '')
     END AS scope_resource_name,
-    b.dataset_permission_group_id,
-    pg.public_id AS dataset_permission_group_public_id,
-    pg.name AS dataset_permission_group_name,
     b.role_code,
     b.expires_at,
     b.status,
@@ -312,7 +314,6 @@ JOIN tenants t ON t.id = b.scope_tenant_id
 LEFT JOIN datasets d ON b.scope_type = 'dataset' AND d.id = b.scope_resource_id AND d.tenant_id = b.scope_tenant_id
 LEFT JOIN dataset_work_tables wt ON b.scope_type = 'work_table' AND wt.id = b.scope_resource_id AND wt.tenant_id = b.scope_tenant_id
 LEFT JOIN data_pipelines dp ON b.scope_type = 'data_pipeline' AND dp.id = b.scope_resource_id AND dp.tenant_id = b.scope_tenant_id
-LEFT JOIN dataset_permission_groups pg ON pg.id = b.dataset_permission_group_id
 WHERE b.public_id = sqlc.arg(public_id)
   AND b.group_id = sqlc.arg(group_id)
   AND b.scope_type IN ('data_scope', 'dataset', 'work_table', 'data_pipeline');

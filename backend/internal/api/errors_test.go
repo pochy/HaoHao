@@ -86,7 +86,7 @@ func TestDataAccessAuthorizationUnavailableLogsCauseAndSanitizesClientError(t *t
 	var output bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&output, nil))
 	ctx := platform.ContextWithRequestMetadata(context.Background(), platform.RequestMetadata{RequestID: "req-data-access"})
-	cause := fmt.Errorf("%w: OpenFGA validation error: type 'dataset_group' not found", service.ErrDataAuthzUnavailable)
+	cause := fmt.Errorf("%w: OpenFGA validation error: type 'legacy_group' not found", service.ErrDataAuthzUnavailable)
 
 	err := dataAccessAuthorizationUnavailableHTTPError(ctx, Dependencies{Logger: logger}, "list tenant admin data access groups", cause)
 
@@ -97,7 +97,7 @@ func TestDataAccessAuthorizationUnavailableLogsCauseAndSanitizesClientError(t *t
 	if statusErr.GetStatus() != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want %d", statusErr.GetStatus(), http.StatusServiceUnavailable)
 	}
-	if strings.Contains(err.Error(), "dataset_group") {
+	if strings.Contains(err.Error(), "legacy_group") {
 		t.Fatalf("client error leaked OpenFGA detail: %q", err.Error())
 	}
 
@@ -107,7 +107,7 @@ func TestDataAccessAuthorizationUnavailableLogsCauseAndSanitizesClientError(t *t
 		`"log_type":"application_error"`,
 		`"request_id":"req-data-access"`,
 		`"operation":"list tenant admin data access groups"`,
-		`dataset_group`,
+		`legacy_group`,
 	} {
 		if !strings.Contains(logLine, want) {
 			t.Fatalf("log line %q does not contain %q", logLine, want)

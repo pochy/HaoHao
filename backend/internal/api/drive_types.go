@@ -137,15 +137,6 @@ type DriveShareBody struct {
 	UpdatedAt        time.Time `json:"updatedAt" format:"date-time"`
 }
 
-type DriveGroupBody struct {
-	PublicID    string    `json:"publicId"`
-	Name        string    `json:"name"`
-	Description string    `json:"description"`
-	Members     []string  `json:"members,omitempty"`
-	CreatedAt   time.Time `json:"createdAt" format:"date-time"`
-	UpdatedAt   time.Time `json:"updatedAt" format:"date-time"`
-}
-
 type DriveShareLinkBody struct {
 	PublicID         string    `json:"publicId"`
 	ResourceType     string    `json:"resourceType" example:"file"`
@@ -537,17 +528,6 @@ func toDriveShareBody(item service.DriveShare) DriveShareBody {
 		CreatedByUserID:  item.CreatedByUserID,
 		CreatedAt:        item.CreatedAt,
 		UpdatedAt:        item.UpdatedAt,
-	}
-}
-
-func toDriveGroupBody(item service.DriveGroup, members []string) DriveGroupBody {
-	return DriveGroupBody{
-		PublicID:    item.PublicID,
-		Name:        item.Name,
-		Description: item.Description,
-		Members:     members,
-		CreatedAt:   item.CreatedAt,
-		UpdatedAt:   item.UpdatedAt,
 	}
 }
 

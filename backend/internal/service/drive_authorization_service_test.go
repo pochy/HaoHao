@@ -213,14 +213,14 @@ func TestDriveAuthorizationTenantAdminStillRespectsLockedFiles(t *testing.T) {
 	}
 }
 
-func TestDriveAuthorizationWriteShareTupleForGroup(t *testing.T) {
+func TestDriveAuthorizationWriteShareTupleForUser(t *testing.T) {
 	client := &fakeOpenFGAClient{}
 	svc := NewDriveAuthorizationService(client, DriveAuthorizationConfig{Enabled: true, FailClosed: true})
 
 	share := DriveShare{
 		Resource:        DriveResourceRef{Type: DriveResourceTypeFolder, PublicID: "folder-public-id"},
-		SubjectType:     DriveShareSubjectGroup,
-		SubjectPublicID: "group-public-id",
+		SubjectType:     DriveShareSubjectUser,
+		SubjectPublicID: "user-public-id",
 		Role:            DriveRoleEditor,
 	}
 	if err := svc.WriteShareTuple(context.Background(), share); err != nil {
@@ -230,7 +230,7 @@ func TestDriveAuthorizationWriteShareTupleForGroup(t *testing.T) {
 		t.Fatalf("write calls = %#v, want one tuple", client.writeCalls)
 	}
 	got := client.writeCalls[0][0]
-	if got.User != "group:group-public-id#member" || got.Relation != "editor" || got.Object != "folder:folder-public-id" {
+	if got.User != "user:user-public-id" || got.Relation != "editor" || got.Object != "folder:folder-public-id" {
 		t.Fatalf("tuple = %#v", got)
 	}
 }

@@ -3,7 +3,6 @@ ALTER TABLE iam_group_bindings
     DROP CONSTRAINT IF EXISTS iam_group_bindings_scope_shape_check;
 
 ALTER TABLE iam_group_bindings
-    ADD COLUMN dataset_permission_group_id BIGINT REFERENCES dataset_permission_groups(id) ON DELETE SET NULL,
     ADD CONSTRAINT iam_group_bindings_scope_type_check CHECK (
         scope_type IN (
             'tenant',

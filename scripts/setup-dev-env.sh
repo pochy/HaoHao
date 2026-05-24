@@ -15,6 +15,14 @@ BACKEND_REUSED=0
 FRONTEND_STARTED=0
 FRONTEND_REUSED=0
 SQLC_VERSION="1.31.0"
+DEMO_TENANT_SLUG="acme"
+DEMO_TENANT_DISPLAY_NAME="Acme"
+DEV_SUPERADMIN_EMAIL="superadmin@haohao.local"
+DEV_SUPERADMIN_PASSWORD="<generated-dev-superadmin-password>"
+DEV_ZITADEL_EMAIL="acme-admin@example.com"
+DEV_ZITADEL_PASSWORD="Password1!"
+ZITADEL_PROJECT_NAME="HaoHao"
+ZITADEL_APP_NAME="haohao-dev"
 
 usage() {
   cat <<'EOF'
@@ -132,11 +140,121 @@ set_env_value() {
   local file="$1"
   local key="$2"
   local value="$3"
-  if grep -qE "^${key}=" "$file"; then
-    perl -0pi -e "s|^${key}=.*$|${key}=${value}|m" "$file"
+  KEY="$key" VALUE="$value" perl -0pi -e '
+    my $key = $ENV{KEY};
+    my $value = $ENV{VALUE};
+    if (!s/^\Q$key\E=.*$/$key=$value/m) {
+      $_ .= "\n" if length($_) && $_ !~ /\n\z/;
+      $_ .= "$key=$value\n";
+    }
+  ' "$file"
+}
+
+json_get() {
+  local expr="$1"
+  node -e "
+const fs = require('fs')
+const data = JSON.parse(fs.readFileSync(0, 'utf8') || '{}')
+const value = (${expr})(data)
+if (value !== undefined && value !== null) process.stdout.write(String(value))
+"
+}
+
+json_payload() {
+  node -e 'process.stdout.write(JSON.stringify(JSON.parse(process.argv[1])))' "$1"
+}
+
+zitadel_api() {
+  local token="$1"
+  local method="$2"
+  local path="$3"
+  local body="${4:-}"
+  local host="${ZITADEL_DOMAIN:-${CADDY_ZITADEL_HOST:-zitadel.haohao.local}}"
+  local port="${PROXY_HTTP_PUBLISHED_PORT:-8081}"
+  local url="http://127.0.0.1:${port}${path}"
+
+  if [[ -n "$body" ]]; then
+    curl -fsS -X "$method" \
+      -H "Host: ${host}" \
+      -H "Authorization: Bearer ${token}" \
+      -H "Content-Type: application/json" \
+      -d "$body" \
+      "$url"
   else
-    printf '%s=%s\n' "$key" "$value" >> "$file"
+    curl -fsS -X "$method" \
+      -H "Host: ${host}" \
+      -H "Authorization: Bearer ${token}" \
+      "$url"
   fi
+}
+
+read_zitadel_pat() {
+  local container="${ZITADEL_LOGIN_CONTAINER:-zitadel-zitadel-login-1}"
+  local path="$1"
+  docker exec "$container" sh -c "test -f '$path' && tr -d '\r\n' < '$path'" 2>/dev/null || true
+}
+
+ensure_zitadel_oidc_app() {
+  local admin_token="$1"
+  local haohao_url="${APP_BASE_URL:-http://haohao.local}"
+  local zitadel_url="${ZITADEL_ISSUER:-http://zitadel.haohao.local}"
+  local project_response
+  local project_id
+  local app_response
+  local app_id
+  local client_id
+  local client_secret
+
+  info "Zitadel Project / OIDC application を作成または検出します"
+
+  project_response="$(zitadel_api "$admin_token" POST /management/v1/projects/_search '{"query":{"offset":0,"limit":100}}')"
+  project_id="$(printf '%s' "$project_response" | json_get "data => (data.result || []).find((item) => item.name === '$ZITADEL_PROJECT_NAME' || item.name === 'Dev')?.id")"
+  if [[ -z "$project_id" ]]; then
+    project_response="$(zitadel_api "$admin_token" POST /management/v1/projects "$(json_payload "{\"name\":\"$ZITADEL_PROJECT_NAME\"}")")"
+    project_id="$(printf '%s' "$project_response" | json_get "data => data.id || data.projectId")"
+  fi
+  [[ -n "$project_id" ]] || fail "Zitadel project ID を取得できませんでした"
+
+  app_response="$(zitadel_api "$admin_token" POST "/management/v1/projects/${project_id}/apps/_search" '{"query":{"offset":0,"limit":100}}')"
+  app_id="$(printf '%s' "$app_response" | json_get "data => (data.result || []).find((item) => item.name === '$ZITADEL_APP_NAME' || item.name === 'dev')?.id")"
+  if [[ -z "$app_id" ]]; then
+    app_response="$(zitadel_api "$admin_token" POST "/management/v1/projects/${project_id}/apps/oidc" "$(json_payload "{
+      \"name\":\"$ZITADEL_APP_NAME\",
+      \"redirectUris\":[\"$haohao_url/api/v1/auth/callback\", \"http://127.0.0.1:8080/api/v1/auth/callback\"],
+      \"responseTypes\":[\"OIDC_RESPONSE_TYPE_CODE\"],
+      \"grantTypes\":[\"OIDC_GRANT_TYPE_AUTHORIZATION_CODE\"],
+      \"appType\":\"OIDC_APP_TYPE_WEB\",
+      \"authMethodType\":\"OIDC_AUTH_METHOD_TYPE_BASIC\",
+      \"postLogoutRedirectUris\":[\"$haohao_url/login\", \"http://127.0.0.1:5173/login\"],
+      \"additionalOrigins\":[\"$haohao_url\", \"http://127.0.0.1:8080\", \"http://127.0.0.1:5173\"],
+      \"devMode\":true
+    }")")"
+    app_id="$(printf '%s' "$app_response" | json_get "data => data.appId || data.id")"
+    client_id="$(printf '%s' "$app_response" | json_get "data => data.clientId || data.oidcConfig?.clientId")"
+    client_secret="$(printf '%s' "$app_response" | json_get "data => data.clientSecret")"
+  fi
+  [[ -n "$app_id" ]] || fail "Zitadel OIDC application ID を取得できませんでした"
+
+  if [[ -z "${client_id:-}" ]]; then
+    app_response="$(zitadel_api "$admin_token" POST "/management/v1/projects/${project_id}/apps/_search" '{"query":{"offset":0,"limit":100}}')"
+    client_id="$(printf '%s' "$app_response" | json_get "data => (data.result || []).find((item) => item.id === '$app_id')?.oidcConfig?.clientId")"
+  fi
+  [[ -n "$client_id" ]] || fail "Zitadel OIDC client ID を取得できませんでした"
+
+  if [[ -z "${client_secret:-}" ]]; then
+    app_response="$(zitadel_api "$admin_token" POST "/management/v1/projects/${project_id}/apps/${app_id}/oidc_config/_generate_client_secret")"
+    client_secret="$(printf '%s' "$app_response" | json_get "data => data.clientSecret")"
+  fi
+  [[ -n "$client_secret" ]] || fail "Zitadel OIDC client secret を取得できませんでした"
+
+  set_env_value .env AUTH_MODE zitadel
+  set_env_value .env ZITADEL_ISSUER "$zitadel_url"
+  set_env_value .env ZITADEL_CLIENT_ID "$client_id"
+  set_env_value .env ZITADEL_CLIENT_SECRET "$client_secret"
+  set_env_value .env ZITADEL_REDIRECT_URI "$haohao_url/api/v1/auth/callback"
+  set_env_value .env ZITADEL_POST_LOGOUT_REDIRECT_URI "$haohao_url/login"
+  set_env_value .env ZITADEL_SYNC_PROJECT_ID "$project_id"
+  ok "Zitadel OIDC 設定を .env に反映しました"
 }
 
 wait_for_url() {
@@ -193,6 +311,14 @@ stop_pid_file() {
     sleep 1
   fi
   rm -f "$pid_file"
+}
+
+pid_file_running() {
+  local pid_file="$1"
+  [[ -f "$pid_file" ]] || return 1
+  local pid
+  pid="$(cat "$pid_file")"
+  [[ -n "$pid" ]] && kill -0 "$pid" >/dev/null 2>&1
 }
 
 start_background() {
@@ -254,6 +380,10 @@ if [[ ! -f .env ]]; then
 else
   ok ".env は既に存在します"
 fi
+
+info "Caddy / Zitadel 開発 URL を .env に反映します"
+scripts/configure-dev-caddy-env.sh
+
 set -a
 # shellcheck disable=SC1091
 source .env
@@ -265,6 +395,11 @@ make up
 info "DB migration とデモユーザー seed を適用します"
 make db-up
 make seed-demo-user
+
+info "デモ tenant を作成します"
+scripts/create-dev-tenant.sh \
+  --slug "$DEMO_TENANT_SLUG" \
+  --display-name "$DEMO_TENANT_DISPLAY_NAME"
 
 info "生成物を更新します (sqlc + OpenAPI + frontend SDK)"
 make gen
@@ -300,15 +435,49 @@ ok "SeaweedFS S3 設定を .env に反映しました"
 
 info "Zitadel を起動します"
 make zitadel-env
-set_env_value dev/zitadel/.env ZITADEL_DEFAULT_REDIRECT_URI http://127.0.0.1:8080/api/v1/auth/callback
 make zitadel-up
+
+zitadel_admin_token="$(read_zitadel_pat /zitadel/bootstrap/admin.pat)"
+if [[ -n "$zitadel_admin_token" ]]; then
+  set_env_value .env ZITADEL_MANAGEMENT_API_TOKEN "$zitadel_admin_token"
+  ok "Zitadel management token を .env に反映しました"
+  ensure_zitadel_oidc_app "$zitadel_admin_token"
+elif [[ -n "${ZITADEL_CLIENT_ID:-}" && -n "${ZITADEL_CLIENT_SECRET:-}" ]]; then
+  warn "Zitadel admin PAT が見つからないため、既存の .env OIDC 設定を利用します。新規環境では admin PAT が自動作成されます。"
+else
+  fail "Zitadel admin PAT が見つからず、.env に ZITADEL_CLIENT_ID / ZITADEL_CLIENT_SECRET もありません。新しい環境では dev/zitadel/docker-compose.yml 更新後の Zitadel volume で scripts/setup-dev-env.sh を実行してください。"
+fi
+
+info "Zitadel superadmin を作成します"
+scripts/create-dev-superadmin.sh \
+  --email "$DEV_SUPERADMIN_EMAIL" \
+  --password "$DEV_SUPERADMIN_PASSWORD" \
+  --tenant "$DEMO_TENANT_SLUG" \
+  --tenant-display-name "$DEMO_TENANT_DISPLAY_NAME" \
+  --display-name "HaoHao Superadmin"
+
+info "Zitadel 開発ログインユーザーを作成します"
+scripts/create-dev-zitadel-user.sh \
+  --email "$DEV_ZITADEL_EMAIL" \
+  --password "$DEV_ZITADEL_PASSWORD" \
+  --tenant "$DEMO_TENANT_SLUG" \
+  --role tenant_admin \
+  --display-name "Acme Admin"
 
 if [[ "$START_APP" == "1" ]]; then
   info "HaoHao backend/frontend を起動します"
   mkdir -p .dev/logs .dev/pids
   if url_ready "http://127.0.0.1:8080/readyz"; then
-    ok "HaoHao backend は既に起動しています: http://127.0.0.1:8080"
-    BACKEND_REUSED=1
+    if pid_file_running ".dev/pids/backend.pid"; then
+      info "既存の管理下 backend を .env 更新後の状態で再起動します"
+      start_background "backend" ".dev/pids/backend.pid" ".dev/logs/backend.log" env "PATH=$PATH" make backend-dev
+      wait_for_url "http://127.0.0.1:8080/readyz" "HaoHao backend"
+      BACKEND_STARTED=1
+    else
+      warn "HaoHao backend は管理外プロセスとして既に起動しています: http://127.0.0.1:8080"
+      warn "今回更新した .env が反映されていない可能性があります。sanity check が失敗する場合は管理外 backend を停止してください。"
+      BACKEND_REUSED=1
+    fi
   else
     start_background "backend" ".dev/pids/backend.pid" ".dev/logs/backend.log" env "PATH=$PATH" make backend-dev
     wait_for_url "http://127.0.0.1:8080/readyz" "HaoHao backend"
@@ -328,14 +497,31 @@ else
 fi
 
 info "追加サービスの疎通確認を行います"
+auth_settings="$(curl -fsS "http://127.0.0.1:8080/api/v1/auth/settings")"
+auth_mode="$(printf '%s' "$auth_settings" | jq -r '.mode // .authMode // empty')"
+if [[ "$auth_mode" != "zitadel" ]]; then
+  fail "backend auth mode が zitadel ではありません: ${auth_settings}。管理外 backend が古い .env で起動している可能性があります。make backend-stop または対象プロセスを停止して setup を再実行してください。"
+fi
+ok "HaoHao auth mode: zitadel"
 curl -fsS "http://127.0.0.1:8088/healthz" >/dev/null
 ok "OpenFGA health: http://127.0.0.1:8088/healthz"
 curl -fsS "http://127.0.0.1:9333/cluster/status?pretty=y" >/dev/null
 ok "SeaweedFS master: http://127.0.0.1:9333"
 curl -fsSI "http://127.0.0.1:8888/" >/dev/null
 ok "SeaweedFS filer: http://127.0.0.1:8888"
-curl -fsS "http://localhost:8081/.well-known/openid-configuration" >/dev/null
-ok "Zitadel discovery: http://localhost:8081/.well-known/openid-configuration"
+set -a
+# shellcheck disable=SC1091
+source dev/zitadel/.env
+set +a
+zitadel_discovery_host="${ZITADEL_DOMAIN:-zitadel.haohao.local}"
+zitadel_discovery_port="${PROXY_HTTP_PUBLISHED_PORT:-8081}"
+curl -fsS -H "Host: ${zitadel_discovery_host}" "http://127.0.0.1:${zitadel_discovery_port}/.well-known/openid-configuration" >/dev/null
+ok "Zitadel discovery: http://${zitadel_discovery_host}/.well-known/openid-configuration"
+tenant_count="$(docker compose exec -T postgres psql -U haohao -d haohao -Atc "SELECT count(*) FROM tenants WHERE slug = '${DEMO_TENANT_SLUG}' AND active")"
+if [[ "$tenant_count" != "1" ]]; then
+  fail "デモ tenant ${DEMO_TENANT_SLUG} が active ではありません"
+fi
+ok "Demo tenant exists: ${DEMO_TENANT_SLUG}"
 
 cat <<EOF
 
@@ -352,6 +538,14 @@ HaoHao local login:
   email:    demo@example.com
   password: changeme123
 
+HaoHao Zitadel login:
+  email:    $DEV_ZITADEL_EMAIL
+  password: $DEV_ZITADEL_PASSWORD
+
+HaoHao superadmin login:
+  email:    $DEV_SUPERADMIN_EMAIL
+  password: $DEV_SUPERADMIN_PASSWORD
+
 OpenFGA:
   API / Playground: http://127.0.0.1:8088
   OPENFGA_STORE_ID=$openfga_store_id
@@ -365,8 +559,8 @@ SeaweedFS:
   S3 access:   haohao / haohao-secret
 
 Zitadel:
-  Issuer:    http://localhost:8081
-  Console:   http://localhost:8081/ui/console?login_hint=zitadel-admin@zitadel.localhost
+  Issuer:    http://zitadel.haohao.local
+  Console:   http://zitadel.haohao.local/ui/console?login_hint=zitadel-admin@zitadel.localhost
   Admin PW:  Password1!
 
 Logs and PIDs:
@@ -415,10 +609,5 @@ cat <<'EOF'
 Stop Docker services:
   make down
   make zitadel-down
-
-Note:
-  HaoHao は初期状態では AUTH_MODE=local です。
-  Zitadel 認証に切り替える場合は、Zitadel Console で HaoHao 用 Project / OIDC application を作成し、
-  .env に AUTH_MODE=zitadel, ZITADEL_ISSUER, ZITADEL_CLIENT_ID, ZITADEL_CLIENT_SECRET を設定してください。
 
 EOF

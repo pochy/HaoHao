@@ -1,7 +1,5 @@
 DROP TABLE IF EXISTS drive_share_links;
 DROP TABLE IF EXISTS drive_resource_shares;
-DROP TABLE IF EXISTS drive_group_members;
-DROP TABLE IF EXISTS drive_groups;
 
 DROP INDEX IF EXISTS file_objects_drive_folder_idx;
 DROP INDEX IF EXISTS file_objects_drive_children_idx;

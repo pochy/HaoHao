@@ -684,7 +684,6 @@ make smoke-openfga
 ```text
 scripts/smoke-iam-group-drive-bindings.sh
 scripts/smoke-iam-group-data-access-bindings.sh
-scripts/smoke-iam-group-non-ui-remaining.sh
 ```
 
 確認する scenario:
@@ -1070,11 +1069,7 @@ ORDER BY created_at DESC
 LIMIT 20;
 ```
 
-追加 smoke の候補:
-
-```text
-scripts/smoke-iam-governance.sh
-```
+Phase 12 で旧 Drive group / Data Access group の互換 smoke は削除する。以後は IAM group binding smoke と tenant admin / common services smoke で確認する。
 
 ## Phase 9: External identity mapping foundation
 
@@ -1264,7 +1259,9 @@ scripts/smoke-zitadel-identity-sync.sh
 
 ## Phase 11: Zitadel step-up / MFA enforcement
 
-Status: Planned。高リスク操作を Zitadel の認証強度で守る。
+Status: Implemented。高リスク操作を Zitadel の認証強度で守る。
+
+Implementation commit: `cdc032e Implement Zitadel step-up enforcement`
 
 ### 目的
 
@@ -1277,27 +1274,62 @@ HaoHao 独自 MFA を作らず、Zitadel の MFA / step-up / recent authenticati
   - `amr`
   - `auth_time`
   - `sid`
+  - `step_up_at`
 - step-up guard を追加する。
   - MFA 済みであること
   - recent authentication であること
-  - `platform_system_superadmin` role を持つこと
+  - local dev / test bypass は explicit token がある local auth mode のみ許可すること
 - `step_up_required` error response を追加する。
   - required level
   - current level
   - reason
   - optional Zitadel authorization URL hint
 - step-up 対象操作を固定する。
-  - `platform_system_superadmin` 必須操作
-  - tenant create / delete / archive
+  - tenant create / update / deactivate
   - external identity mapping update
   - external role mapping update
-  - Zitadel sync repair
+  - Zitadel sync / repair
   - OpenFGA repair
-  - Data export / `can_export` grant
+  - Data export create / download
+  - `can_export` grant
   - high-risk Drive legal / security export
+  - eDiscovery export request / approve
   - access review attestation submit
 - step-up 成功後は既存 session に fresh auth state を反映する。
-- step-up required / passed / failed を audit に残す。
+- step-up required / passed を audit に残す。
+
+実装済み endpoint / guard:
+
+- `GET /api/v1/auth/login?stepUp=true&returnTo=...`
+  - 既存 session と同一 HaoHao user に bind して Zitadel fresh login を開始する。
+  - Zitadel authorize URL に `prompt=login` / `max_age=0` / optional `acr_values` を付ける。
+- `POST /api/v1/auth/local-step-up`
+  - `AUTH_MODE=local` かつ `STEP_UP_LOCAL_BYPASS_TOKEN` 設定時のみ有効。
+  - dev / smoke 用に現在 session の auth strength を `local_bypass` として更新する。
+- step-up guard 対象:
+  - `createTenantAdminTenant`
+  - `updateTenantAdminTenant`
+  - `deactivateTenantAdminTenant`
+  - `createZitadelTenantIdentityMapping`
+  - `revokeZitadelTenantIdentityMapping`
+  - `importZitadelIAMGroup`
+  - `createZitadelRoleMapping`
+  - `revokeZitadelRoleMapping`
+  - `syncZitadelIdentity`
+  - `repairZitadelIdentityDrift`
+  - `repairTenantAdminDataAccessOpenFGASync`
+  - `repairTenantAdminDriveOpenFGASync`
+  - `repairTenantAdminDriveOperations`
+  - `createTenantDataExport`
+  - `downloadTenantDataExport`
+  - `putTenantAdminDataAccessResourcePermissions` の `can_export`
+  - `putTenantAdminDataAccessScopePermissions` の `can_export`
+  - `createTenantIAMGroupDataAccessBinding` の `can_export`
+  - `createDriveLegalExport`
+  - `requestDriveCleanRoomExport` の `rawDatasetExport=true`
+  - `requestDriveEDiscoveryExport`
+  - `approveDriveEDiscoveryExport`
+  - `submitTenantAccessReviewAttestation`
 
 ### 実装判断
 
@@ -1305,22 +1337,29 @@ HaoHao 独自 MFA を作らず、Zitadel の MFA / step-up / recent authenticati
 - Zitadel token / session claim に MFA / auth_time がない場合は sensitive operation を拒否する。
 - local auth mode では test / dev 用に explicit override を許可するが、本番設定では無効にする。
 - `platform_system_admin` と `platform_system_superadmin` は分ける。system admin では通せない操作を明確に残す。
+- `STEP_UP_MAX_AGE` の default は `10m`。
+- `STEP_UP_REQUIRED_AMR` の default は `mfa,otp,totp,u2f,webauthn,passkey,fido2`。
+- `STEP_UP_REQUIRED_ACR` は任意。設定時は `acr` でも step-up 成功を判定できる。
+- `STEP_UP_ACR_VALUES` は Zitadel authorize URL に渡す。
+- `AUTH_MODE=zitadel` で `STEP_UP_LOCAL_BYPASS_TOKEN` が設定されている場合は config load を失敗させる。
+- 既存 session に auth strength がない場合、通常 API は維持し、high-risk API だけ `step_up_required` で拒否する。
 
 ### 完了条件
 
-- MFA / step-up なし session では high-risk API が `step_up_required` で拒否される。
-- Zitadel で MFA / step-up 済み session では同じ API が許可される。
-- `platform_system_admin` では足りず、`platform_system_superadmin` が必要な操作を拒否できる。
-- data export / tenant lifecycle / sync repair の対象 API に guard が入っている。
-- audit で「誰が、どの認証強度で、どの sensitive 操作をしたか」を追跡できる。
-- HaoHao 側に MFA 秘密情報が保存されていない。
-- local auth mode の dev override が本番設定で有効にならない。
+- [x] MFA / step-up なし session では high-risk API が `step_up_required` で拒否される。
+- [x] Zitadel で MFA / step-up 済み session では同じ API が許可される。
+- [x] `platform_system_admin` では足りず、`platform_system_superadmin` が必要な操作を拒否できる。
+- [x] data export / tenant lifecycle / sync repair の対象 API に guard が入っている。
+- [x] audit で「誰が、どの認証強度で、どの sensitive 操作をしたか」を追跡できる。
+- [x] HaoHao 側に MFA 秘密情報が保存されていない。
+- [x] local auth mode の dev override が本番設定で有効にならない。
 
 ### 動作確認
 
 ```shell
-GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api ./backend/internal/config ./backend/cmd/main
-npm --prefix frontend run build
+GOCACHE=/tmp/haohao-go-build go test ./backend/...
+bash -n scripts/smoke-zitadel-step-up.sh
+git diff --check
 ```
 
 追加 smoke:
@@ -1337,9 +1376,128 @@ scripts/smoke-zitadel-step-up.sh
 - `platform_system_superadmin` + step-up 済みなら repair が許可される。
 - Data export grant 作成時に step-up が要求される。
 
+実装時に確認済み:
+
+- `GOCACHE=/tmp/haohao-go-build go test ./backend/...`
+- `bash -n scripts/smoke-zitadel-step-up.sh`
+- `git diff --check`
+
+未実行:
+
+- `scripts/smoke-zitadel-step-up.sh` の実 API / DB smoke。
+  - 実行には local backend を `AUTH_MODE=local` かつ `STEP_UP_LOCAL_BYPASS_TOKEN` 付きで起動する必要がある。
+
+## Phase 12: 互換削除 / Clean IAM Baseline
+
+Status: Implemented / verification in progress。公開前でユーザーもいない前提で、後方互換を捨てて IAM / account / group 周りを新モデルに寄せ切る。
+
+### 前提
+
+- 既存 dev / local DB は reset 前提にする。既存 row を保持する migration、backfill、旧 role alias は作らない。
+- SCIM と Zitadel は互換レイヤーではなく正式な external identity 入力として残す。
+- `tenant_memberships`、`iam_groups`、`iam_group_members`、`iam_group_bindings` を正本にする。
+- UI は対象外。ただし OpenAPI / generated API から旧 endpoint は消す。
+- 新規開発環境は `scripts/setup-dev-env.sh` 完了時点で `AUTH_MODE=zitadel` の HaoHao にログインできる状態にする。Phase 12 の stale schema 検査を setup script に入れるのではなく、初期設定の不足を解消する。
+- 開発用 Zitadel 初期化は、fresh volume で作成される admin PAT を使って Project / OIDC application / client secret を自動作成する。`login-client.pat` は login UI 用であり、HaoHao 用 Project / OIDC application 作成権限として扱わない。
+
+### 削除対象
+
+- DB / migration:
+  - `drive_groups`
+  - `drive_group_members`
+  - `drive_group_external_mappings`
+  - `dataset_permission_groups`
+  - `dataset_permission_group_members`
+  - `tenant_role_overrides`
+  - `iam_group_bindings.dataset_permission_group_id`
+  - `drive_groups.iam_group_id`
+  - `dataset_permission_groups.iam_group_id`
+- source:
+  - `iam_groups.source` は `local | scim | zitadel | system` のみにする。
+  - `tenant_memberships.source` は `local | scim | zitadel | system` のみにする。
+  - `provider_claim`、`local_override`、`drive_group`、`dataset_permission_group` は廃止する。
+- OpenFGA:
+  - `dataset_group` type を削除する。
+  - Dataset / Work Table / Data Pipeline / Data Scope の group principal はすべて `group#member` に統一する。
+  - Drive と Data Access の group membership tuple は同じ IAM group tuple に統一する。
+- API / service:
+  - Drive group API を削除し、group 共有は IAM group Drive binding のみにする。
+  - Data Access group API を削除し、group 権限は IAM group Data Access binding のみにする。
+  - Dataset direct grant は user principal のみにし、group grant は `iam_group_bindings` に集約する。
+  - Drive resource share の group subject を廃止し、user / share-link / direct resource share と IAM group binding を分離する。
+- Role / authz:
+  - global role としての `tenant_admin`、`todo_user`、`docs_reader`、`data_pipeline_user`、`customer_signal_user` を廃止する。
+  - tenant role は `tenant_admin`、`tenant_user`、`tenant_viewer`、`tenant_contractor` と既存機能に必要な feature tenant role だけ残す。
+  - `provider_claim` による runtime membership sync を削除し、Zitadel / SCIM sync job が DB を更新する形に統一する。
+  - `tenant_role_overrides` 由来の allow / deny explanation と runtime 判定を削除する。
+
+### 完了条件
+
+- SQL query / generated code / runtime code から旧 table 参照が消えている。Phase 12 の説明文だけは例外。
+- Fresh migration 後の DB に旧 table / column が存在しない。
+- `roles` に旧 global role が seed されない。
+- OpenAPI に旧 Drive group / Data Access group endpoint が出ない。
+- IAM group binding だけで Drive file / Dataset / Pipeline permission が通る。
+- IAM group から member を外すと OpenFGA check が deny になる。
+- Zitadel / SCIM sync 後の group binding は旧 bridge table なしで有効になる。
+- `scripts/setup-dev-env.sh` 完了後、`superadmin@haohao.local / <generated-dev-superadmin-password>` で Zitadel login でき、`platform_system_superadmin` と `acme` tenant の `tenant_admin` を持つ。
+- `scripts/setup-dev-env.sh` 完了後、`acme-admin@example.com / Password1!` で Zitadel login でき、active tenant が `acme` になる。
+- 開発用 Zitadel user bootstrap は idempotent で、既存 user がある場合も password と HaoHao tenant membership を期待値へ戻す。
+
+### 開発環境 bootstrap contract
+
+Phase 12 後の local/dev bootstrap は、DB migration の互換検査ではなく「新規環境として使える状態」を作る責務を持つ。
+
+- `scripts/setup-dev-env.sh` は `.env` / Caddy URL / OpenFGA / SeaweedFS / Zitadel / backend / frontend を一続きで初期化する。
+- `.env` は `AUTH_MODE=zitadel`、`ZITADEL_ISSUER`、`ZITADEL_CLIENT_ID`、`ZITADEL_CLIENT_SECRET`、`ZITADEL_REDIRECT_URI` を含む状態になる。
+- `scripts/create-dev-tenant.sh` は demo tenant `acme` と baseline role を idempotent に作成する。
+- `scripts/create-dev-superadmin.sh` は Zitadel-backed user を作成し、HaoHao DB の `user_roles` に `platform_system_superadmin` を付与する。UI で tenant context が空にならないよう、demo tenant の `tenant_admin` も付与する。
+- Zitadel fresh volume では `admin.pat` を作り、Project / OIDC application / client secret を自動作成する。
+- 既存 volume で `admin.pat` が無い場合は、`.env` に既存 OIDC client 設定がある時だけ再利用する。OIDC client 設定も無い場合は失敗させる。
+- `scripts/create-dev-zitadel-user.sh` は Zitadel user と HaoHao user / identity / `tenant_memberships.source = 'zitadel'` を作成または更新する。
+- superadmin user は `superadmin@haohao.local / <generated-dev-superadmin-password>` とし、既存 user でも password を再設定する。
+- 開発用 user は `acme-admin@example.com / Password1!` とし、既存 user でも password を再設定する。
+- setup script に旧 table / column の存在確認を追加しない。clean baseline の検証は migration / schema / static check / smoke で行う。
+- setup script 完了後の `AUTH_MODE=zitadel` sanity check は必須とする。backend が既に起動済みの場合も、管理下の pid なら再起動し、stale `.env` のまま `local` mode で動いていないことを確認する。
+- 開発中のログ確認は `make dev-ps`、`make dev-logs`、`make backend-logs`、`make frontend-logs`、`make docker-logs` を標準入口にする。scenario 失敗時に Docker / backend / frontend / Zitadel のログを読めない状態を残さない。
+- API-only business scenario は `make smoke-iam-business-zitadel` を標準入口にする。この target は cleanup-only 実行後に本シナリオを実行し、最後に cleanup を行う。
+- scenario 失敗時は `.dev/diagnostics/iam-scenario/<runId>/` に screenshot、HTML、Playwright trace、API error、backend log tail、Docker/Zitadel log tail を保存する。Cookie 値や password は保存しない。
+
+2026-05-24 の実環境確認:
+
+- `scripts/create-dev-tenant.sh --slug acme --display-name Acme` は既存 tenant に対しても成功し、`acme / Acme / active` を維持した。
+- `scripts/create-dev-superadmin.sh` は既存 superadmin に対しても成功し、Zitadel password を再設定し、HaoHao DB の `platform_system_superadmin` と `acme` tenant の `tenant_admin` を維持した。
+- browser で `superadmin@haohao.local / <generated-dev-superadmin-password>` による Zitadel login が成功し、callback 後に `http://haohao.local/` へ戻った。
+- UI の tenant selector は `Acme / acme` を active tenant として表示した。
+- Admin の Tenants 画面で `Acme`、slug `acme`、state `ACTIVE` が表示された。
+- `make smoke-iam-business-zitadel` を再実行し、cleanup-only、preflight、本シナリオ、final cleanup が完了した。出力は `iam business scenarios ok` と `cleanup complete`。この再実行ではログイン失敗、Docker log 取得失敗、cleanup 失敗の blocker は発生していない。
+
+### 動作確認
+
+```shell
+rg "drive_groups|drive_group_members|dataset_permission_groups|dataset_permission_group_members|tenant_role_overrides|provider_claim|local_override|dataset_group" backend db openfga
+make sqlc
+make gen
+GOCACHE=/tmp/haohao-go-build go test ./backend/...
+make test-openfga-model
+```
+
+追加 smoke:
+
+- IAM group Drive binding smoke
+- IAM group Data Access binding smoke
+- Zitadel identity sync smoke
+- Zitadel step-up smoke
+- `AUTH_MODE=zitadel` browser login smoke:
+  - `GET /api/v1/auth/login` が Zitadel authorize URL へ 302 する。
+  - `superadmin@haohao.local / <generated-dev-superadmin-password>` で callback 後に `http://haohao.local/` へ戻る。
+  - `acme-admin@example.com / Password1!` で callback 後に `http://haohao.local/` へ戻る。
+  - `SESSION_ID` / `XSRF-TOKEN` cookie が発行される。
+  - session の active tenant が `acme` になる。
+
 ## UI 以外の完了定義
 
-Phase 9-11 完了後、UI 以外の IAM group / account authorization modernization は完了とみなす。
+Phase 12 完了後、UI 以外の IAM group / account authorization modernization は完了とみなす。
 
 完了条件:
 
@@ -1424,6 +1582,8 @@ OpenFGA を触った Phase では追加する。
 ```shell
 make test-openfga-model
 make smoke-openfga
+scripts/smoke-iam-group-drive-bindings.sh
+scripts/smoke-iam-group-data-access-bindings.sh
 ```
 
 Tenant admin / account admin surface を触った Phase では追加する。
@@ -1432,6 +1592,566 @@ Tenant admin / account admin surface を触った Phase では追加する。
 make smoke-tenant-admin
 make smoke-common-services
 ```
+
+## シナリオテスト / ユースケーステスト
+
+IAM 周りの UI が存在しない段階では、API に直接 request して、実業務に近い multi-tenant / 部署別権限フローを検証する。
+
+### 実行入口と診断
+
+標準実行:
+
+```shell
+make smoke-iam-business-zitadel
+```
+
+この target は、前回失敗や手動中断で残った test tenant / group / user / resource を先に cleanup-only で片付けてから、本シナリオを実行する。最後にも cleanup を行うため、UI 実装後も同じ業務シナリオを繰り返し実行できる。
+
+前提:
+
+- `scripts/setup-dev-env.sh` が完了している。
+- backend は `AUTH_MODE=zitadel` で起動している。
+- `haohao.local` と `zitadel.haohao.local` が解決できる。
+- Playwright / agent browser が利用できる。
+- OpenFGA が `OPENFGA_API_URL` で疎通できる。
+
+preflight:
+
+- browser executable が存在する。
+- `http://haohao.local/healthz` が通る。
+- backend `readyz` が通る。
+- `/api/v1/auth/settings` の mode が `zitadel`。
+- Zitadel discovery endpoint が通る。
+- OpenFGA health endpoint が通る。
+
+失敗時の診断:
+
+- diagnostics directory は `.dev/diagnostics/iam-scenario/<runId>/`。
+- login 失敗時は screenshot、HTML、現在 URL、console log、Playwright trace、cookie metadata を保存する。
+- API / authorization 失敗時は request context、API error、backend log tail、frontend log tail、Docker compose ps/logs、Zitadel ps/logs を保存する。
+- Cookie 値と password は保存しない。
+
+手動 cleanup:
+
+```shell
+HAOHAO_IAM_SCENARIO_CLEANUP_ONLY=1 node scripts/smoke-iam-business-scenarios-zitadel.mjs
+```
+
+直近の確認結果:
+
+- 2026-05-24 に `make smoke-iam-business-zitadel` を再実行した。
+- cleanup-only、preflight、本シナリオ、final cleanup が完了した。
+- 出力は `iam business scenarios ok` と `cleanup complete`。
+- この再実行では、ログイン失敗、Docker log 取得失敗、cleanup 失敗の blocker は発生していない。
+
+過去のつまずきと現在の対策:
+
+- backend が古い `.env` のまま `AUTH_MODE=local` で動いていた問題は、setup script の auth settings sanity check と管理下 backend restart で検出する。
+- Zitadel login 失敗で原因が追えなかった問題は、screenshot / HTML / trace / console log を保存して調査できるようにする。
+- Docker / Zitadel log をすぐ読めなかった問題は、Makefile の log targets と scenario diagnostics で補う。
+- cross-tenant hidden resource は 403 または 404 のどちらも許容し、list に混ざらないことを主 assertion にする。
+- pipeline run には pipeline `can_run` だけでなく data scope / work table 作成権限も必要なため、scenario では必要な Data Access binding を明示的に付与する。
+
+### 前提
+
+- `AUTH_MODE=zitadel`
+- ユーザー作成は Zitadel 側に作成し、HaoHao へ同期されたユーザーでログインする。
+- API 検証は cookie session + CSRF token で行う。
+- tenant slug は API 的には小文字推奨なので、表示名を `TEST_A`、slug を `test-a` のようにする。
+
+### テストデータ
+
+Tenant:
+
+- `test-a` / `TEST_A`
+- `test-b` / `TEST_B`
+- `test-c` / `TEST_C`
+
+各 tenant の部署 group:
+
+- `org.sales` / 営業部
+- `org.admin` / 管理部
+- `org.engineering` / 開発部
+- `org.onboarding` / 導入部
+
+各 tenant のユーザー:
+
+- tenant admin: 1人
+- 各部署: 3人
+- 部署横断ユーザー: 1人
+  例: 営業部 + 導入部に所属する担当者
+- 非所属ユーザー: 1人
+  権限 deny 確認用
+
+### 改善後のシナリオ
+
+1. superadmin で tenant を3つ作成する。
+
+   `POST /api/v1/admin/tenants`
+
+   期待:
+
+   - superadmin では3 tenant すべて作成・取得できる。
+   - tenant admin では他 tenant の作成・更新ができない。
+
+2. superadmin で各 tenant に tenant admin を追加する。
+
+   `POST /api/v1/admin/tenants/{tenantSlug}/memberships`
+
+   期待:
+
+   - `test-a-admin` は `test-a` を active tenant にできる。
+   - `test-a-admin` は `test-b` / `test-c` を active tenant にできない。
+   - `GET /api/v1/tenants` に自 tenant 以外が出ない。
+
+3. tenant admin で部署 group を作成する。
+
+   `POST /api/v1/admin/tenants/{tenantSlug}/iam/groups`
+
+   期待:
+
+   - `test-a-admin` は `test-a` の group を作れる。
+   - `test-a-admin` が `/admin/tenants/test-b/...` に触ると 403。
+   - group source は `local` または正規の source で、旧 source に依存しない。
+
+4. tenant admin で部署 group に一般ユーザーを追加する。
+
+   `POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members`
+
+   期待:
+
+   - member 追加後、effective permissions に group 由来が出る。
+   - member 削除後、該当 resource access が deny になる。
+   - 複数 group 所属ユーザーは権限が union される。
+
+5. 各部署ユーザーで CSV を Drive にアップロードする。
+
+   `POST /api/v1/drive/files`
+
+   作る CSV 例:
+
+   - 営業部: `customer_leads.csv`
+   - 管理部: `billing_export.csv`
+   - 開発部: `incident_metrics.csv`
+   - 導入部: `onboarding_tasks.csv`
+
+   期待:
+
+   - uploader は自分の file を読める。
+   - 同 tenant の無関係ユーザーは binding なしでは読めない。
+   - 他 tenant ユーザーは file public id を知っていても読めない。
+
+6. Drive file を部署 group に共有する。
+
+   `POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings`
+
+   現実的なパターン:
+
+   - 営業部 upload の `customer_leads.csv`
+     - 営業部: `editor`
+     - 管理部: `viewer`
+     - 導入部: `viewer`
+     - 開発部: 権限なし
+   - 管理部 upload の `billing_export.csv`
+     - 管理部: `editor`
+     - 営業部: `viewer`
+     - 開発部 / 導入部: 権限なし
+   - 開発部 upload の `incident_metrics.csv`
+     - 開発部: `editor`
+     - 導入部: `viewer`
+     - 営業部 / 管理部: 権限なし
+
+   期待:
+
+   - viewer は content GET 可、更新系は不可。
+   - editor は編集系 API が通る。
+   - 権限なし部署は 403。
+   - group member を外すと即 403。
+   - binding を削除すると group 全員が 403。
+
+7. CSV を dataset / pipeline に接続する。
+
+   Pipeline は業務っぽく以下にする:
+
+   - 営業 leads CSV -> 正規化 pipeline
+   - 管理 billing CSV -> 請求チェック pipeline
+   - 導入 tasks CSV -> 導入進捗 pipeline
+
+   API:
+
+   - `POST /api/v1/data-pipelines`
+   - `POST /api/v1/data-pipeline-versions/{versionPublicId}/publish`
+   - `POST /api/v1/data-pipeline-versions/{versionPublicId}/runs`
+   - Data Access binding は `POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings`
+
+   権限パターン:
+
+   - 営業部: pipeline `can_view`
+   - 導入部: pipeline `can_run`
+   - 管理部: dataset `can_view`
+   - 開発部: 権限なし
+
+   期待:
+
+   - `can_view` は pipeline detail/list は見えるが run はできない。
+   - `can_run` は run 作成できる。
+   - 権限なしは list/detail/run すべて deny。
+   - tenant admin は自 tenant の pipeline/dataset を見られる。
+   - 他 tenant の pipeline/dataset は tenant admin でも見られない。
+
+8. tenant isolation を明示的に攻撃シナリオとして確認する。
+
+   これは最重要。
+
+   確認パターン:
+
+   - `test-a` user が `test-b` の file public id を直接 GET
+   - `test-a` user が active tenant を `test-b` に変更
+   - `test-a-admin` が `/api/v1/admin/tenants/test-b/...` を叩く
+   - `test-a` の group binding に `test-b` resource public id を指定
+   - `test-a` の pipeline API で `test-b` pipeline public id を指定
+
+   期待:
+
+   - すべて 403 または 404。
+   - list API に他 tenant の item が混ざらない。
+   - public id を知っていても横断アクセス不可。
+
+9. tenant admin の権限を確認する。
+
+   期待:
+
+   - 自 tenant の user / group / binding / Drive / dataset / pipeline を管理できる。
+   - 自 tenant の Drive file は tenant admin bypass または管理 API で確認できる。
+   - 他 tenant の tenant admin API は 403。
+   - 他 tenant の Drive / dataset / pipeline は 403 または 404。
+
+10. superadmin の権限を確認する。
+
+    期待:
+
+    - 3 tenant すべての tenant detail を取得できる。
+    - 各 tenant の group / membership / binding を管理できる。
+    - 各 tenant の Drive / dataset / pipeline に管理者としてアクセスできる。
+    - ただし active tenant を切り替える必要がある API では、明示的に tenant switch してから操作する。
+
+### 追加の複雑シナリオ
+
+現実の業務では、部署単位の静的な共有だけでは足りない。兼務、異動、期限付き協力、監査、例外運用、誤設定が同時に起きる前提で検証する。
+
+11. 兼務ユーザーの権限 union を確認する。
+
+    例:
+
+    - `test-a-sales-onboarding-01@example.com` を 営業部 + 導入部 に所属させる。
+    - 営業部には `customer_leads.csv` の `editor` を付与する。
+    - 導入部には `onboarding_tasks.csv` の `viewer` と `onboarding-progress` pipeline の `can_run` を付与する。
+    - 管理部だけに `billing_export.csv` の `viewer` を付与する。
+
+    期待:
+
+    - 兼務ユーザーは営業部由来で `customer_leads.csv` を編集できる。
+    - 兼務ユーザーは導入部由来で `onboarding_tasks.csv` を閲覧でき、`onboarding-progress` pipeline を実行できる。
+    - 兼務ユーザーは管理部に属していないため `billing_export.csv` を閲覧できない。
+    - effective permissions に複数 group 由来の許可が別々に説明される。
+
+12. 人事異動による権限変更を確認する。
+
+    例:
+
+    - `test-a-user-transfer-01@example.com` を営業部から開発部へ異動させる。
+    - 異動前は営業部 group に所属し、営業 lead dataset と営業 pipeline を閲覧できる。
+    - 異動処理として営業部 group から削除し、開発部 group に追加する。
+
+    期待:
+
+    - 営業部 group 削除直後、営業 lead dataset / Drive file / pipeline は 403 になる。
+    - 開発部 group 追加後、開発部の incident dataset / Drive file / pipeline は許可される。
+    - session を refresh しなくても runtime authorization は最新 group membership を参照する。
+    - list API からも旧部署の file / pipeline が消える。
+
+13. 期限付きプロジェクト参加を確認する。
+
+    例:
+
+    - `project.q4-migration` group を作成する。
+    - 営業部、開発部、導入部から各1人を `expiresAt` 付きで追加する。
+    - group に migration folder の `viewer`、migration pipeline の `can_run` を付与する。
+
+    期待:
+
+    - 有効期限前は Drive folder / child file / pipeline run が許可される。
+    - 有効期限後は同じ API が 403 になる。
+    - effective permissions は期限切れの membership / binding を allowed として扱わない。
+    - 期限切れ member を再追加するとアクセスが復活する。
+
+14. 外部協力会社ユーザーの最小権限を確認する。
+
+    例:
+
+    - `test-a-contractor-01@example.com` を `tenant_contractor` として追加する。
+    - `external.partner.import-reviewers` group に所属させる。
+    - 導入部が upload した `partner_import_errors.csv` のみ `viewer` を付与する。
+    - pipeline は `can_view` のみ付与し、`can_run` は付与しない。
+
+    期待:
+
+    - contractor は指定 file だけ閲覧できる。
+    - contractor は同じ folder の別 file を見られない。
+    - contractor は pipeline detail は見られるが run はできない。
+    - contractor は tenant admin API、IAM group API、他部署 file list にアクセスできない。
+
+15. 直属部署 + 横断プロジェクト + 個別 user share の優先関係を確認する。
+
+    例:
+
+    - 開発部 group に folder `incident-root` の `viewer` を付与する。
+    - `project.incident-response` group に folder `incident-root` の `editor` を付与する。
+    - 特定 user に file `incident-postmortem.csv` の direct `viewer` を付与する。
+
+    期待:
+
+    - 開発部だけの user は folder 配下を閲覧できるが編集できない。
+    - project group user は同じ folder 配下を編集できる。
+    - direct viewer だけの user は対象 file だけ閲覧でき、folder list では余計な sibling file が見えない。
+    - effective permissions は group binding と direct share の両方を説明できる。
+
+16. folder 継承と file 個別 binding の組み合わせを確認する。
+
+    例:
+
+    - 管理部 group に `finance-root` folder の `viewer` を付与する。
+    - `finance-root/private-payroll.csv` は管理部内の給与担当 project group にだけ `viewer` を付与する。
+    - `finance-root/monthly-summary.csv` は管理部 group の folder 継承で見せる。
+
+    期待:
+
+    - 管理部 user は `monthly-summary.csv` を閲覧できる。
+    - 管理部 user でも給与担当 group にいない user は `private-payroll.csv` を閲覧できない。
+    - 給与担当 group user は `private-payroll.csv` を閲覧できる。
+    - list / search / content GET のすべてで同じ判定になる。
+
+17. Data Access の action 差を確認する。
+
+    例:
+
+    - 営業部 group に customer dataset の `can_view` を付与する。
+    - 管理部 group に同じ dataset の `can_query` を付与する。
+    - `export.approvers` group に同じ dataset の `can_export` を付与する。
+
+    期待:
+
+    - `can_view` user は metadata / preview は見えるが query / export はできない。
+    - `can_query` user は query はできるが export はできない。
+    - `can_export` grant 作成や export 実行は step-up が必要な high-risk operation として扱われる。
+    - `can_export` を revoke すると export だけ 403 になる。
+
+18. Pipeline の閲覧・実行・管理権限差を確認する。
+
+    例:
+
+    - 営業部 group に `lead-normalize` pipeline の `can_view` を付与する。
+    - 導入部 group に同 pipeline の `can_run` を付与する。
+    - `pipeline.owners` group に `can_manage` を付与する。
+
+    期待:
+
+    - `can_view` user は detail / version を見られるが run / publish / schedule change はできない。
+    - `can_run` user は manual run は作れるが permission / schedule / publish は変更できない。
+    - `can_manage` user は permission / schedule / publish を管理できる。
+    - 権限のない user は list にも detail にも出ない。
+
+19. Tenant admin の break-glass / 管理閲覧を確認する。
+
+    例:
+
+    - 一般 user が機密 file を upload し、誰にも共有しない。
+    - tenant admin が通常 user API と tenant admin 管理 API の両方で確認する。
+    - 必要なら content access session を開始して metadata / content を確認する。
+
+    期待:
+
+    - tenant admin は自 tenant 内の管理対象として file metadata を確認できる。
+    - content を読む操作が break-glass 扱いなら、理由・step-up・audit が必要になる。
+    - tenant admin でも他 tenant の file は break-glass できない。
+    - break-glass session 終了後、通常 user と同じ resource permission に戻る。
+
+20. superadmin の support access と tenant 境界を確認する。
+
+    例:
+
+    - superadmin が `test-a` の support access を開始する。
+    - `test-a` の Drive / dataset / pipeline を確認する。
+    - support access を終了してから `test-b` を確認する。
+
+    期待:
+
+    - support access 中は対象 tenant が明示される。
+    - support access 中でも request path / active tenant と異なる tenant resource は拒否される。
+    - support access 終了後は対象 tenant の user-level API としての閲覧はできない。
+    - audit に superadmin、対象 tenant、理由、開始・終了時刻が残る。
+
+21. Zitadel / SCIM group sync と手動変更の競合を確認する。
+
+    例:
+
+    - `source=zitadel` または `source=scim` の group を import する。
+    - sync で member を追加する。
+    - HaoHao の通常 IAM group API から同 group の member を直接削除しようとする。
+    - IdP 側で member を削除し、sync を再実行する。
+
+    期待:
+
+    - external source group の手動 member 変更は拒否される。
+    - IdP 側の削除は HaoHao に反映される。
+    - 削除後、Drive / Dataset / Pipeline 権限は deny になる。
+    - drift / repair API が差分を説明できる。
+
+22. 誤設定による cross-tenant binding を確認する。
+
+    例:
+
+    - `test-a` の tenant admin が `test-b` の resource public id を `test-a` group の binding に指定する。
+    - `test-a` の group member がその resource へアクセスする。
+    - superadmin が意図的に tenant path と resource tenant が一致しない request を投げる。
+
+    期待:
+
+    - binding 作成時に tenant mismatch として 400 / 404 / 403 のいずれかで拒否される。
+    - 万一 binding row が作られても runtime authorization は cross-tenant access を拒否する。
+    - list / search / effective permissions に他 tenant resource が出ない。
+
+23. 共有リンクと IAM group binding の分離を確認する。
+
+    例:
+
+    - 営業部 file に IAM group viewer binding を付与する。
+    - 同じ file に share link を作成する。
+    - IAM group binding を削除する。
+    - share link を revoke する。
+
+    期待:
+
+    - IAM group binding 削除は group member の authenticated access だけを消す。
+    - share link は別 principal として維持される。
+    - share link revoke 後は link 経由 access も拒否される。
+    - Drive resource share の group subject が旧 API として復活していない。
+
+24. Search / RAG / list API の permission filtering を確認する。
+
+    例:
+
+    - 各部署 file に部署名と機密 keyword を含める。
+    - 営業部 user で検索し、営業部と共有済み file だけ出るか確認する。
+    - 開発部 user で同じ keyword を検索する。
+    - RAG query で citation に権限外 file が混ざらないか確認する。
+
+    期待:
+
+    - list / search / RAG citation で権限外 file が返らない。
+    - snippet に権限外 file の本文が混ざらない。
+    - tenant admin / superadmin の管理閲覧では audit / support context が区別される。
+
+25. Deprovision / 退職処理を確認する。
+
+    例:
+
+    - `test-a-sales-03@example.com` を複数 group に所属させ、Drive / Dataset / Pipeline 権限を持たせる。
+    - tenant membership を inactive にする、または Zitadel user を deactivate して sync する。
+    - 既存 session が残っている状態で API を叩く。
+
+    期待:
+
+    - inactive user は session refresh 後だけでなく runtime check でも拒否される。
+    - group membership が残っていても tenant membership inactive なら access できない。
+    - deactivated user は active tenant を選択できない。
+    - audit / effective permissions は deprovision による deny 理由を説明できる。
+
+26. 権限変更直後の race / cache invalidation を確認する。
+
+    例:
+
+    - user が file content を連続 GET している間に group member から削除する。
+    - pipeline run 作成直前に `can_run` binding を revoke する。
+    - dataset export 作成直前に `can_export` binding を revoke する。
+
+    期待:
+
+    - revoke 後の新規 request は deny になる。
+    - 既に開始済みの long-running job は設計通り cancel / continue のどちらかに統一される。
+    - permission cache がある場合も revoke が TTL 依存で長時間残らない。
+
+27. 大量 group / 大量 member の実用性を確認する。
+
+    例:
+
+    - 1 tenant に 50 group、各 group に 100 member を作成する。
+    - 1 user を 20 group に所属させる。
+    - 1 file / dataset / pipeline に複数 group binding を付与する。
+
+    期待:
+
+    - list / effective permissions / authorization check が実用的な時間で返る。
+    - duplicate binding / duplicate member 作成が idempotent または conflict として扱われる。
+    - OpenFGA tuple sync / repair が timeout しない。
+
+28. 繰り返し実行のための cleanup を行う。
+
+    API と UI の両方で同じシナリオを何度も実行できるように、テストデータを最後に片付ける。cleanup は原則として作成順の逆順で行い、tenant を消す前に resource binding / membership / external identity mapping を削除または deactivate する。
+
+    対象:
+
+    - test 用 share link / invitation / direct share
+    - IAM group Drive binding
+    - IAM group Data Access binding
+    - IAM group tenant role binding
+    - IAM group member / owner
+    - IAM group
+    - Data pipeline run / schedule / version / pipeline
+    - Dataset / work table / source file object
+    - Drive file / folder / workspace
+    - tenant membership
+    - Zitadel / SCIM identity mapping
+    - Zitadel user / local test user
+    - tenant `test-a` / `test-b` / `test-c`
+
+    期待:
+
+    - cleanup 後、`GET /api/v1/admin/tenants` に `test-a` / `test-b` / `test-c` が残らない、または inactive として明示される。
+    - cleanup 後、`GET /api/v1/tenants` に test tenant が残らない。
+    - cleanup 後、test user は login できない、または tenant を選択できない。
+    - cleanup 後、test user の既存 session で Drive / Dataset / Pipeline API を叩いても 401 / 403 / 404 になる。
+    - cleanup 後、OpenFGA drift / repair check で test resource 由来の stale tuple が残らない。
+    - cleanup 後、同じ tenant slug / email / group name / file name でシナリオを再実行できる。
+    - cleanup 自体は idempotent にし、途中で失敗した後に再実行しても安全に終わる。
+
+    削除できない履歴:
+
+    - audit event
+    - completed job history
+    - immutable security log
+
+    これらは削除対象にしない。再実行時に検索や assertion が衝突しないよう、test run id を付けて区別する。
+
+### 合格条件
+
+- group binding だけで Drive / Dataset / Pipeline 権限が通る。
+- user direct grant なしで group 由来の許可が説明できる。
+- group member 削除で deny になる。
+- binding 削除で deny になる。
+- tenant 間の横断参照が一切できない。
+- tenant admin は自 tenant だけ強い。
+- superadmin は全 tenant を管理できる。
+- `AUTH_MODE=zitadel` の実ログイン session で通る。
+- 兼務 user は複数 group の権限 union が効くが、未所属 group の権限は得ない。
+- 異動 / 退職 / deprovision 後、旧 group 由来の権限が残らない。
+- 期限付き membership / binding は期限後に deny になる。
+- external source group は IdP / SCIM sync が source of truth になり、HaoHao 側の通常 API で直接改変できない。
+- folder 継承、file 個別 binding、direct share、share link、IAM group binding が混線しない。
+- Search / RAG / list API が permission filtering を破らない。
+- cross-tenant binding や tenant mismatch request が作成時または runtime で拒否される。
+- high-risk operation は Zitadel step-up と audit を要求する。
+- cleanup 後に test tenant / user / group / resource が通常 API から見えず、同じシナリオを再実行できる。
 
 最終リリース前は、少なくとも次を手動確認する。
 

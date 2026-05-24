@@ -649,23 +649,6 @@ components:
         - canChangeEmail
         - canChangePassword
       type: object
-    AddDriveGroupMemberBody:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/schemas/AddDriveGroupMemberBody.json
-          format: uri
-          readOnly: true
-          type: string
-        userPublicId:
-          examples:
-            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-          type: string
-      required:
-        - userPublicId
-      type: object
     AuthSettingsBody:
       additionalProperties: false
       properties:
@@ -913,31 +896,6 @@ components:
       required:
         - name
       type: object
-    CreateDriveGroupBody:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/schemas/CreateDriveGroupBody.json
-          format: uri
-          readOnly: true
-          type: string
-        description:
-          description: resource の説明文です。
-          examples:
-            - Quarterly planning documents.
-          maxLength: 2000
-          type: string
-        name:
-          description: 画面表示や検索で使う名前です。
-          examples:
-            - Acme
-          maxLength: 255
-          type: string
-      required:
-        - name
-      type: object
     CreateDriveShareBody:
       additionalProperties: false
       properties:
@@ -964,7 +922,6 @@ components:
         subjectType:
           enum:
             - user
-            - group
           examples:
             - user
           type: string
@@ -1142,6 +1099,40 @@ components:
           type: string
       required:
         - title
+      type: object
+    CreateZitadelRoleMappingBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CreateZitadelRoleMappingBody.json
+          format: uri
+          readOnly: true
+          type: string
+        externalProjectId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          type: string
+        externalRoleKey:
+          examples:
+            - viewer
+          type: string
+        targetRoleCode:
+          examples:
+            - viewer
+          type: string
+        targetScope:
+          enum:
+            - platform
+            - tenant
+          examples:
+            - platform
+          type: string
+      required:
+        - externalRoleKey
+        - targetScope
+        - targetRoleCode
       type: object
     CreateZitadelTenantMappingBody:
       additionalProperties: false
@@ -7200,79 +7191,6 @@ components:
       required:
         - status
       type: object
-    DriveGroupBody:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/schemas/DriveGroupBody.json
-          format: uri
-          readOnly: true
-          type: string
-        createdAt:
-          description: RFC3339 UTC の timestamp です。
-          examples:
-            - "2026-01-15T09:30:00Z"
-          format: date-time
-          type: string
-        description:
-          description: resource の説明文です。
-          examples:
-            - Quarterly planning documents.
-          type: string
-        members:
-          examples:
-            - - example
-          items:
-            type: string
-          type:
-            - array
-            - "null"
-        name:
-          description: 画面表示や検索で使う名前です。
-          examples:
-            - Acme
-          type: string
-        publicId:
-          description: client や URL path で参照する public UUID です。
-          examples:
-            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-          type: string
-        updatedAt:
-          description: RFC3339 UTC の timestamp です。
-          examples:
-            - "2026-01-15T09:30:00Z"
-          format: date-time
-          type: string
-      required:
-        - publicId
-        - name
-        - description
-        - createdAt
-        - updatedAt
-      type: object
-    DriveGroupListOutputBody:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/schemas/DriveGroupListOutputBody.json
-          format: uri
-          readOnly: true
-          type: string
-        items:
-          examples:
-            - - example
-          items:
-            $ref: "#/components/schemas/DriveGroupBody"
-          type:
-            - array
-            - "null"
-      required:
-        - items
-      type: object
     DriveHSMBindInputBody:
       additionalProperties: false
       properties:
@@ -9987,6 +9905,122 @@ components:
         - provider
         - subject
       type: object
+    ExternalRoleMappingBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ExternalRoleMappingBody.json
+          format: uri
+          readOnly: true
+          type: string
+        createdAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        createdByUserId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        externalProjectId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          type: string
+        externalRoleKey:
+          examples:
+            - viewer
+          type: string
+        lastSyncedAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        provider:
+          enum:
+            - zitadel
+          examples:
+            - zitadel
+          type: string
+        publicId:
+          description: client や URL path で参照する public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        revokedAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        revokedByUserId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        status:
+          description: 現在の lifecycle status です。
+          enum:
+            - active
+            - revoked
+          examples:
+            - active
+          type: string
+        syncError:
+          examples:
+            - example
+          type: string
+        targetRoleCode:
+          examples:
+            - viewer
+          type: string
+        targetScope:
+          enum:
+            - platform
+            - tenant
+          examples:
+            - platform
+          type: string
+        updatedAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+      required:
+        - publicId
+        - provider
+        - externalRoleKey
+        - targetScope
+        - targetRoleCode
+        - status
+        - createdAt
+        - updatedAt
+      type: object
+    ExternalRoleMappingListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ExternalRoleMappingListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/ExternalRoleMappingBody"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
     FileListOutputBody:
       additionalProperties: false
       properties:
@@ -10373,15 +10407,6 @@ components:
             - 1
           format: int64
           type: integer
-        datasetPermissionGroupName:
-          examples:
-            - Acme
-          type: string
-        datasetPermissionGroupPublicId:
-          examples:
-            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-          format: uuid
-          type: string
         expiresAt:
           description: RFC3339 UTC の timestamp です。
           examples:
@@ -11462,6 +11487,23 @@ components:
             - "null"
       required:
         - items
+      type: object
+    LocalStepUpInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/LocalStepUpInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        token:
+          examples:
+            - token_demo_1234567890
+          type: string
+      required:
+        - token
       type: object
     LoginInputBody:
       additionalProperties: false
@@ -13701,19 +13743,9 @@ components:
             - "2026-01-15T09:30:00Z"
           format: date-time
           type: string
-        subjectGroupName:
-          examples:
-            - Acme
-          type: string
-        subjectGroupPublicId:
-          examples:
-            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-          format: uuid
-          type: string
         subjectType:
           enum:
             - user
-            - group
           examples:
             - user
           type: string
@@ -13734,187 +13766,6 @@ components:
         - subjectType
         - action
         - createdAt
-      type: object
-    TenantAdminDataAccessGroupBody:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/schemas/TenantAdminDataAccessGroupBody.json
-          format: uri
-          readOnly: true
-          type: string
-        createdAt:
-          description: RFC3339 UTC の timestamp です。
-          examples:
-            - "2026-01-15T09:30:00Z"
-          format: date-time
-          type: string
-        createdByUserId:
-          examples:
-            - 1
-          format: int64
-          type: integer
-        description:
-          description: resource の説明文です。
-          examples:
-            - Quarterly planning documents.
-          type: string
-        members:
-          examples:
-            - - example
-          items:
-            $ref: "#/components/schemas/TenantAdminDataAccessMemberBody"
-          type:
-            - array
-            - "null"
-        name:
-          description: 画面表示や検索で使う名前です。
-          examples:
-            - Acme
-          type: string
-        publicId:
-          description: client や URL path で参照する public UUID です。
-          examples:
-            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-          format: uuid
-          type: string
-        systemKey:
-          examples:
-            - example
-          type: string
-        updatedAt:
-          description: RFC3339 UTC の timestamp です。
-          examples:
-            - "2026-01-15T09:30:00Z"
-          format: date-time
-          type: string
-      required:
-        - publicId
-        - name
-        - description
-        - createdAt
-        - updatedAt
-      type: object
-    TenantAdminDataAccessGroupCreateBody:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/schemas/TenantAdminDataAccessGroupCreateBody.json
-          format: uri
-          readOnly: true
-          type: string
-        description:
-          description: resource の説明文です。
-          examples:
-            - Quarterly planning documents.
-          maxLength: 2000
-          type: string
-        name:
-          description: 画面表示や検索で使う名前です。
-          examples:
-            - Acme
-          maxLength: 160
-          type: string
-      required:
-        - name
-      type: object
-    TenantAdminDataAccessGroupListOutputBody:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/schemas/TenantAdminDataAccessGroupListOutputBody.json
-          format: uri
-          readOnly: true
-          type: string
-        items:
-          examples:
-            - - example
-          items:
-            $ref: "#/components/schemas/TenantAdminDataAccessGroupBody"
-          type:
-            - array
-            - "null"
-      required:
-        - items
-      type: object
-    TenantAdminDataAccessGroupUpdateBody:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/schemas/TenantAdminDataAccessGroupUpdateBody.json
-          format: uri
-          readOnly: true
-          type: string
-        description:
-          description: resource の説明文です。
-          examples:
-            - Quarterly planning documents.
-          maxLength: 2000
-          type: string
-        name:
-          description: 画面表示や検索で使う名前です。
-          examples:
-            - Acme
-          maxLength: 160
-          type: string
-      required:
-        - name
-      type: object
-    TenantAdminDataAccessMemberBody:
-      additionalProperties: false
-      properties:
-        createdAt:
-          description: RFC3339 UTC の timestamp です。
-          examples:
-            - "2026-01-15T09:30:00Z"
-          format: date-time
-          type: string
-        displayName:
-          description: 画面表示や検索で使う名前です。
-          examples:
-            - Acme
-          type: string
-        email:
-          description: user または invitee の email address です。
-          examples:
-            - demo@example.com
-          type: string
-        userPublicId:
-          examples:
-            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-          format: uuid
-          type: string
-      required:
-        - userPublicId
-        - email
-        - displayName
-        - createdAt
-      type: object
-    TenantAdminDataAccessMemberWriteBody:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/schemas/TenantAdminDataAccessMemberWriteBody.json
-          format: uri
-          readOnly: true
-          type: string
-        userPublicId:
-          examples:
-            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-          format: uuid
-          type: string
-      required:
-        - userPublicId
       type: object
     TenantAdminDataAccessPermissionListOutputBody:
       additionalProperties: false
@@ -13963,7 +13814,6 @@ components:
         subjectType:
           enum:
             - user
-            - group
           examples:
             - user
           type: string
@@ -14806,7 +14656,7 @@ components:
         source:
           description: record の発生元または permission の由来です。
           examples:
-            - local_override
+            - local
           type: string
       required:
         - roleCode
@@ -16492,6 +16342,47 @@ components:
       required:
         - items
       type: object
+    ZitadelDriftItemBody:
+      additionalProperties: false
+      properties:
+        externalId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          type: string
+        externalOrgId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          type: string
+        kind:
+          examples:
+            - example
+          type: string
+        message:
+          examples:
+            - example
+          type: string
+        repairable:
+          examples:
+            - true
+          type: boolean
+        roleCode:
+          description: resource に対して付与する role または tenant role code です。
+          examples:
+            - viewer
+          type: string
+        subject:
+          examples:
+            - example
+          type: string
+        targetScope:
+          examples:
+            - example
+          type: string
+      required:
+        - kind
+        - message
+        - repairable
+      type: object
     ZitadelSettingsBody:
       additionalProperties: false
       properties:
@@ -16507,6 +16398,72 @@ components:
       required:
         - issuer
         - clientId
+      type: object
+    ZitadelSyncOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ZitadelSyncOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        driftCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        groupCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        items:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/ZitadelDriftItemBody"
+          type:
+            - array
+            - "null"
+        memberCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        repairedCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        roleAssignmentCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        runPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        status:
+          description: 現在の lifecycle status です。
+          examples:
+            - active
+          type: string
+        syncError:
+          examples:
+            - example
+          type: string
+      required:
+        - status
+        - groupCount
+        - memberCount
+        - roleAssignmentCount
+        - driftCount
+        - repairedCount
+        - items
       type: object
   securitySchemes:
     bearerAuth:
@@ -18852,6 +18809,76 @@ paths:
       summary: 現在のユーザーの表示名を更新する
       tags:
         - Auth & Session
+  /api/v1/admin/external-identity/zitadel/drift:
+    get:
+      description: |-
+        GET /api/v1/admin/external-identity/zitadel/drift。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: getZitadelIdentityDrift
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    driftCount: 3
+                    groupCount: 3
+                    items:
+                      - externalId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        externalOrgId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        kind: example
+                        message: example
+                        repairable: true
+                        roleCode: viewer
+                        subject: example
+                        targetScope: example
+                    memberCount: 3
+                    repairedCount: 3
+                    roleAssignmentCount: 3
+                    runPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    status: active
+                    syncError: example
+              schema:
+                $ref: "#/components/schemas/ZitadelSyncOutputBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
   /api/v1/admin/external-identity/zitadel/groups/import:
     post:
       description: |-
@@ -18923,6 +18950,384 @@ paths:
                     updatedAt: "2026-01-15T09:30:00Z"
               schema:
                 $ref: "#/components/schemas/IAMGroupBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+  /api/v1/admin/external-identity/zitadel/repair:
+    post:
+      description: |-
+        POST /api/v1/admin/external-identity/zitadel/repair。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: repairZitadelIdentityDrift
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/ZitadelSyncOutputBody.json
+                    driftCount: 3
+                    groupCount: 3
+                    items:
+                      - example
+                    memberCount: 3
+                    repairedCount: 3
+                    roleAssignmentCount: 3
+                    runPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    status: active
+                    syncError: example
+              schema:
+                $ref: "#/components/schemas/ZitadelSyncOutputBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+  /api/v1/admin/external-identity/zitadel/role-mappings:
+    get:
+      description: |-
+        GET /api/v1/admin/external-identity/zitadel/role-mappings。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: listZitadelRoleMappings
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: 結果の絞り込みや pagination に使う query parameter `includeRevoked` です。
+          example: false
+          explode: false
+          in: query
+          name: includeRevoked
+          schema:
+            default: false
+            type: boolean
+        - description: 返却件数の上限です。大量の結果は pagination で分割してください。
+          example: 50
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 100
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    items:
+                      - createdAt: "2026-01-15T09:30:00Z"
+                        createdByUserId: 1
+                        externalProjectId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        externalRoleKey: viewer
+                        lastSyncedAt: "2026-01-15T09:30:00Z"
+                        provider: zitadel
+                        publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        revokedAt: "2026-01-15T09:30:00Z"
+                        revokedByUserId: 1
+                        status: active
+                        syncError: example
+                        targetRoleCode: viewer
+                        targetScope: platform
+                        updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/ExternalRoleMappingListOutputBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+    post:
+      description: |-
+        POST /api/v1/admin/external-identity/zitadel/role-mappings。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: createZitadelRoleMapping
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  externalProjectId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                  externalRoleKey: viewer
+                  targetRoleCode: viewer
+                  targetScope: platform
+            schema:
+              $ref: "#/components/schemas/CreateZitadelRoleMappingBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    createdAt: "2026-01-15T09:30:00Z"
+                    createdByUserId: 1
+                    externalProjectId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    externalRoleKey: viewer
+                    lastSyncedAt: "2026-01-15T09:30:00Z"
+                    provider: zitadel
+                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    revokedAt: "2026-01-15T09:30:00Z"
+                    revokedByUserId: 1
+                    status: active
+                    syncError: example
+                    targetRoleCode: viewer
+                    targetScope: platform
+                    updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/ExternalRoleMappingBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+  /api/v1/admin/external-identity/zitadel/role-mappings/{mappingPublicId}:
+    delete:
+      description: |-
+        DELETE /api/v1/admin/external-identity/zitadel/role-mappings/{mappingPublicId}。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: revokeZitadelRoleMapping
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: path 内の `mappingPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: mappingPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: 操作に成功しました。response body はありません。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+  /api/v1/admin/external-identity/zitadel/sync:
+    post:
+      description: |-
+        POST /api/v1/admin/external-identity/zitadel/sync。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: syncZitadelIdentity
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/ZitadelSyncOutputBody.json
+                    driftCount: 3
+                    groupCount: 3
+                    items:
+                      - example
+                    memberCount: 3
+                    repairedCount: 3
+                    roleAssignmentCount: 3
+                    runPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    status: active
+                    syncError: example
+              schema:
+                $ref: "#/components/schemas/ZitadelSyncOutputBody"
           description: 操作に成功し、response body に結果を返します。
         default:
           content:
@@ -19863,8 +20268,6 @@ paths:
                     items:
                       - createdAt: "2026-01-15T09:30:00Z"
                         createdByUserId: 1
-                        datasetPermissionGroupName: Acme
-                        datasetPermissionGroupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         expiresAt: "2026-01-15T09:30:00Z"
                         publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         resourceName: support
@@ -19967,8 +20370,6 @@ paths:
                   value:
                     createdAt: "2026-01-15T09:30:00Z"
                     createdByUserId: 1
-                    datasetPermissionGroupName: Acme
-                    datasetPermissionGroupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                     expiresAt: "2026-01-15T09:30:00Z"
                     publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                     resourceName: support
@@ -21365,507 +21766,6 @@ paths:
       summary: tenant を更新する
       tags:
         - Tenant Administration
-  /api/v1/admin/tenants/{tenantSlug}/data-access/groups:
-    get:
-      description: |-
-        GET /api/v1/admin/tenants/{tenantSlug}/data-access/groups。
-
-        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
-
-        ### 使い方
-
-        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
-      operationId: listTenantAdminDataAccessGroups
-      parameters:
-        - description: login または session refresh で発行される browser session Cookie です。
-          example: sess_demo_1234567890
-          in: cookie
-          name: SESSION_ID
-          schema:
-            $ref: "#/components/schemas/Cookie"
-        - description: "tenant を識別する slug です。例: `acme`。"
-          example: acme
-          in: path
-          name: tenantSlug
-          required: true
-          schema:
-            type: string
-        - description: 返却件数の上限です。大量の結果は pagination で分割してください。
-          example: 50
-          explode: false
-          in: query
-          name: limit
-          schema:
-            default: 100
-            format: int32
-            maximum: 200
-            minimum: 1
-            type: integer
-      responses:
-        "200":
-          content:
-            application/json:
-              examples:
-                default:
-                  description: 成功時に返る response body の例です。
-                  summary: Example response
-                  value:
-                    items:
-                      - createdAt: "2026-01-15T09:30:00Z"
-                        createdByUserId: 1
-                        description: Quarterly planning documents.
-                        members: []
-                        name: Acme
-                        publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-                        systemKey: example
-                        updatedAt: "2026-01-15T09:30:00Z"
-              schema:
-                $ref: "#/components/schemas/TenantAdminDataAccessGroupListOutputBody"
-          description: 操作に成功し、response body に結果を返します。
-        default:
-          content:
-            application/problem+json:
-              examples:
-                validation:
-                  description: request body、path、query、header の validation に失敗した場合の例です。
-                  summary: Validation error
-                  value:
-                    detail: Request validation failed.
-                    errors:
-                      - location: body.name
-                        message: expected value to be at least 1 characters
-                        value: ""
-                    status: 422
-                    title: Unprocessable Entity
-                    type: https://example.com/problems/validation-error
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-      security:
-        - cookieAuth: []
-      tags:
-        - Tenant Administration
-    post:
-      description: |-
-        POST /api/v1/admin/tenants/{tenantSlug}/data-access/groups。
-
-        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
-
-        ### 使い方
-
-        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
-        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
-      operationId: createTenantAdminDataAccessGroup
-      parameters:
-        - description: login または session refresh で発行される browser session Cookie です。
-          example: sess_demo_1234567890
-          in: cookie
-          name: SESSION_ID
-          schema:
-            $ref: "#/components/schemas/Cookie"
-        - description: Cookie session を使う state-changing request に必要な CSRF token です。
-          example: csrf_demo_1234567890
-          in: header
-          name: X-CSRF-Token
-          required: true
-          schema:
-            type: string
-        - description: "tenant を識別する slug です。例: `acme`。"
-          example: acme
-          in: path
-          name: tenantSlug
-          required: true
-          schema:
-            type: string
-      requestBody:
-        content:
-          application/json:
-            examples:
-              default:
-                description: ローカル demo tenant を想定した request body 例です。
-                summary: Example request
-                value:
-                  description: Quarterly planning documents.
-                  name: Acme
-            schema:
-              $ref: "#/components/schemas/TenantAdminDataAccessGroupCreateBody"
-        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              examples:
-                default:
-                  description: 成功時に返る response body の例です。
-                  summary: Example response
-                  value:
-                    createdAt: "2026-01-15T09:30:00Z"
-                    createdByUserId: 1
-                    description: Quarterly planning documents.
-                    members:
-                      - example
-                    name: Acme
-                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-                    systemKey: example
-                    updatedAt: "2026-01-15T09:30:00Z"
-              schema:
-                $ref: "#/components/schemas/TenantAdminDataAccessGroupBody"
-          description: 操作に成功し、response body に結果を返します。
-        default:
-          content:
-            application/problem+json:
-              examples:
-                validation:
-                  description: request body、path、query、header の validation に失敗した場合の例です。
-                  summary: Validation error
-                  value:
-                    detail: Request validation failed.
-                    errors:
-                      - location: body.name
-                        message: expected value to be at least 1 characters
-                        value: ""
-                    status: 422
-                    title: Unprocessable Entity
-                    type: https://example.com/problems/validation-error
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-      security:
-        - cookieAuth: []
-      tags:
-        - Tenant Administration
-  /api/v1/admin/tenants/{tenantSlug}/data-access/groups/{groupPublicId}:
-    get:
-      description: |-
-        GET /api/v1/admin/tenants/{tenantSlug}/data-access/groups/{groupPublicId}。
-
-        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
-
-        ### 使い方
-
-        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
-      operationId: getTenantAdminDataAccessGroup
-      parameters:
-        - description: login または session refresh で発行される browser session Cookie です。
-          example: sess_demo_1234567890
-          in: cookie
-          name: SESSION_ID
-          schema:
-            $ref: "#/components/schemas/Cookie"
-        - description: "tenant を識別する slug です。例: `acme`。"
-          example: acme
-          in: path
-          name: tenantSlug
-          required: true
-          schema:
-            type: string
-        - description: path 内の `groupPublicId` を指定します。
-          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-          in: path
-          name: groupPublicId
-          required: true
-          schema:
-            format: uuid
-            type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              examples:
-                default:
-                  description: 成功時に返る response body の例です。
-                  summary: Example response
-                  value:
-                    $schema: https://example.com/schemas/TenantAdminDataAccessGroupBody.json
-                    createdAt: "2026-01-15T09:30:00Z"
-                    createdByUserId: 1
-                    description: Quarterly planning documents.
-                    members:
-                      - example
-                    name: Acme
-                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-                    systemKey: example
-                    updatedAt: "2026-01-15T09:30:00Z"
-              schema:
-                $ref: "#/components/schemas/TenantAdminDataAccessGroupBody"
-          description: 操作に成功し、response body に結果を返します。
-        default:
-          content:
-            application/problem+json:
-              examples:
-                validation:
-                  description: request body、path、query、header の validation に失敗した場合の例です。
-                  summary: Validation error
-                  value:
-                    detail: Request validation failed.
-                    errors:
-                      - location: body.name
-                        message: expected value to be at least 1 characters
-                        value: ""
-                    status: 422
-                    title: Unprocessable Entity
-                    type: https://example.com/problems/validation-error
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-      security:
-        - cookieAuth: []
-      tags:
-        - Tenant Administration
-    patch:
-      description: |-
-        PATCH /api/v1/admin/tenants/{tenantSlug}/data-access/groups/{groupPublicId}。
-
-        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
-
-        ### 使い方
-
-        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
-        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
-      operationId: updateTenantAdminDataAccessGroup
-      parameters:
-        - description: login または session refresh で発行される browser session Cookie です。
-          example: sess_demo_1234567890
-          in: cookie
-          name: SESSION_ID
-          schema:
-            $ref: "#/components/schemas/Cookie"
-        - description: Cookie session を使う state-changing request に必要な CSRF token です。
-          example: csrf_demo_1234567890
-          in: header
-          name: X-CSRF-Token
-          required: true
-          schema:
-            type: string
-        - description: "tenant を識別する slug です。例: `acme`。"
-          example: acme
-          in: path
-          name: tenantSlug
-          required: true
-          schema:
-            type: string
-        - description: path 内の `groupPublicId` を指定します。
-          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-          in: path
-          name: groupPublicId
-          required: true
-          schema:
-            format: uuid
-            type: string
-      requestBody:
-        content:
-          application/json:
-            examples:
-              default:
-                description: ローカル demo tenant を想定した request body 例です。
-                summary: Example request
-                value:
-                  description: Quarterly planning documents.
-                  name: Acme
-            schema:
-              $ref: "#/components/schemas/TenantAdminDataAccessGroupUpdateBody"
-        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              examples:
-                default:
-                  description: 成功時に返る response body の例です。
-                  summary: Example response
-                  value:
-                    $schema: https://example.com/schemas/TenantAdminDataAccessGroupBody.json
-                    createdAt: "2026-01-15T09:30:00Z"
-                    createdByUserId: 1
-                    description: Quarterly planning documents.
-                    members:
-                      - example
-                    name: Acme
-                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-                    systemKey: example
-                    updatedAt: "2026-01-15T09:30:00Z"
-              schema:
-                $ref: "#/components/schemas/TenantAdminDataAccessGroupBody"
-          description: 操作に成功し、response body に結果を返します。
-        default:
-          content:
-            application/problem+json:
-              examples:
-                validation:
-                  description: request body、path、query、header の validation に失敗した場合の例です。
-                  summary: Validation error
-                  value:
-                    detail: Request validation failed.
-                    errors:
-                      - location: body.name
-                        message: expected value to be at least 1 characters
-                        value: ""
-                    status: 422
-                    title: Unprocessable Entity
-                    type: https://example.com/problems/validation-error
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-      security:
-        - cookieAuth: []
-      tags:
-        - Tenant Administration
-  /api/v1/admin/tenants/{tenantSlug}/data-access/groups/{groupPublicId}/members:
-    post:
-      description: |-
-        POST /api/v1/admin/tenants/{tenantSlug}/data-access/groups/{groupPublicId}/members。
-
-        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
-
-        ### 使い方
-
-        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
-        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
-      operationId: addTenantAdminDataAccessGroupMember
-      parameters:
-        - description: login または session refresh で発行される browser session Cookie です。
-          example: sess_demo_1234567890
-          in: cookie
-          name: SESSION_ID
-          schema:
-            $ref: "#/components/schemas/Cookie"
-        - description: Cookie session を使う state-changing request に必要な CSRF token です。
-          example: csrf_demo_1234567890
-          in: header
-          name: X-CSRF-Token
-          required: true
-          schema:
-            type: string
-        - description: "tenant を識別する slug です。例: `acme`。"
-          example: acme
-          in: path
-          name: tenantSlug
-          required: true
-          schema:
-            type: string
-        - description: path 内の `groupPublicId` を指定します。
-          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-          in: path
-          name: groupPublicId
-          required: true
-          schema:
-            format: uuid
-            type: string
-      requestBody:
-        content:
-          application/json:
-            examples:
-              default:
-                description: ローカル demo tenant を想定した request body 例です。
-                summary: Example request
-                value:
-                  userPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-            schema:
-              $ref: "#/components/schemas/TenantAdminDataAccessMemberWriteBody"
-        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-        required: true
-      responses:
-        "204":
-          description: 操作に成功しました。response body はありません。
-        default:
-          content:
-            application/problem+json:
-              examples:
-                validation:
-                  description: request body、path、query、header の validation に失敗した場合の例です。
-                  summary: Validation error
-                  value:
-                    detail: Request validation failed.
-                    errors:
-                      - location: body.name
-                        message: expected value to be at least 1 characters
-                        value: ""
-                    status: 422
-                    title: Unprocessable Entity
-                    type: https://example.com/problems/validation-error
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-      security:
-        - cookieAuth: []
-      tags:
-        - Tenant Administration
-  /api/v1/admin/tenants/{tenantSlug}/data-access/groups/{groupPublicId}/members/{userPublicId}:
-    delete:
-      description: |-
-        DELETE /api/v1/admin/tenants/{tenantSlug}/data-access/groups/{groupPublicId}/members/{userPublicId}。
-
-        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
-
-        ### 使い方
-
-        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
-      operationId: removeTenantAdminDataAccessGroupMember
-      parameters:
-        - description: login または session refresh で発行される browser session Cookie です。
-          example: sess_demo_1234567890
-          in: cookie
-          name: SESSION_ID
-          schema:
-            $ref: "#/components/schemas/Cookie"
-        - description: Cookie session を使う state-changing request に必要な CSRF token です。
-          example: csrf_demo_1234567890
-          in: header
-          name: X-CSRF-Token
-          required: true
-          schema:
-            type: string
-        - description: "tenant を識別する slug です。例: `acme`。"
-          example: acme
-          in: path
-          name: tenantSlug
-          required: true
-          schema:
-            type: string
-        - description: path 内の `groupPublicId` を指定します。
-          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-          in: path
-          name: groupPublicId
-          required: true
-          schema:
-            format: uuid
-            type: string
-        - description: path 内の `userPublicId` を指定します。
-          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-          in: path
-          name: userPublicId
-          required: true
-          schema:
-            format: uuid
-            type: string
-      responses:
-        "204":
-          description: 操作に成功しました。response body はありません。
-        default:
-          content:
-            application/problem+json:
-              examples:
-                validation:
-                  description: request body、path、query、header の validation に失敗した場合の例です。
-                  summary: Validation error
-                  value:
-                    detail: Request validation failed.
-                    errors:
-                      - location: body.name
-                        message: expected value to be at least 1 characters
-                        value: ""
-                    status: 422
-                    title: Unprocessable Entity
-                    type: https://example.com/problems/validation-error
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-      security:
-        - cookieAuth: []
-      tags:
-        - Tenant Administration
   /api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/drift:
     get:
       description: |-
@@ -22194,8 +22094,6 @@ paths:
                     items:
                       - action: example
                         createdAt: "2026-01-15T09:30:00Z"
-                        subjectGroupName: Acme
-                        subjectGroupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         subjectType: user
                         subjectUserEmail: demo@example.com
                         subjectUserName: Acme
@@ -27687,7 +27585,7 @@ paths:
               - all
               - local
               - scim
-              - provider_claim
+              - zitadel
             type: string
         - description: 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
           example: true
@@ -28602,8 +28500,6 @@ paths:
                     $schema: https://example.com/schemas/IAMGroupDataAccessBindingBody.json
                     createdAt: "2026-01-15T09:30:00Z"
                     createdByUserId: 1
-                    datasetPermissionGroupName: Acme
-                    datasetPermissionGroupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                     expiresAt: "2026-01-15T09:30:00Z"
                     publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                     resourceName: support
@@ -31936,6 +31832,76 @@ paths:
       summary: OIDC callback を完了する
       tags:
         - Auth & Session
+  /api/v1/auth/local-step-up:
+    post:
+      description: |-
+        local auth 用の step-up bypass を現在の session に記録する。
+
+        login、session refresh、CSRF token 取得、認証設定確認に使う endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: localStepUp
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  token: token_demo_1234567890
+            schema:
+              $ref: "#/components/schemas/LocalStepUpInputBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "204":
+          description: 操作に成功しました。response body はありません。
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: local auth 用の step-up bypass を現在の session に記録する
+      tags:
+        - Auth & Session
   /api/v1/auth/login:
     get:
       description: |-
@@ -31944,6 +31910,12 @@ paths:
         login、session refresh、CSRF token 取得、認証設定確認に使う endpoint です。
       operationId: startOIDCLogin
       parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
         - description: 結果の絞り込みや pagination に使う query parameter `returnTo` です。
           example: example
           explode: false
@@ -31958,6 +31930,14 @@ paths:
           name: loginHint
           schema:
             type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `stepUp` です。
+          example: true
+          explode: false
+          in: query
+          name: stepUp
+          schema:
+            default: false
+            type: boolean
       responses:
         "302":
           description: 操作に成功した場合の response です。
@@ -44022,515 +44002,6 @@ paths:
       summary: Drive folder に star を付ける
       tags:
         - Drive Files & Folders
-  /api/v1/drive/groups:
-    get:
-      description: |-
-        Drive groups を返す。
-
-        Drive resource の共有、権限、share link、招待、group を管理する endpoint です。
-
-        ### 使い方
-
-        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
-      operationId: listDriveGroups
-      parameters:
-        - description: login または session refresh で発行される browser session Cookie です。
-          example: sess_demo_1234567890
-          in: cookie
-          name: SESSION_ID
-          schema:
-            $ref: "#/components/schemas/Cookie"
-        - description: 返却件数の上限です。大量の結果は pagination で分割してください。
-          example: 50
-          explode: false
-          in: query
-          name: limit
-          schema:
-            default: 100
-            format: int32
-            type: integer
-      responses:
-        "200":
-          content:
-            application/json:
-              examples:
-                default:
-                  description: 成功時に返る response body の例です。
-                  summary: Example response
-                  value:
-                    items:
-                      - createdAt: "2026-01-15T09:30:00Z"
-                        description: Quarterly planning documents.
-                        members:
-                          - example
-                        name: Acme
-                        publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-                        updatedAt: "2026-01-15T09:30:00Z"
-              schema:
-                $ref: "#/components/schemas/DriveGroupListOutputBody"
-          description: 操作に成功し、response body に結果を返します。
-        default:
-          content:
-            application/problem+json:
-              examples:
-                validation:
-                  description: request body、path、query、header の validation に失敗した場合の例です。
-                  summary: Validation error
-                  value:
-                    detail: Request validation failed.
-                    errors:
-                      - location: body.name
-                        message: expected value to be at least 1 characters
-                        value: ""
-                    status: 422
-                    title: Unprocessable Entity
-                    type: https://example.com/problems/validation-error
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-      security:
-        - cookieAuth: []
-      summary: Drive groups を返す
-      tags:
-        - Drive Sharing & Permissions
-    post:
-      description: |-
-        Drive group を作成する。
-
-        Drive resource の共有、権限、share link、招待、group を管理する endpoint です。
-
-        ### 使い方
-
-        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
-        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
-      operationId: createDriveGroup
-      parameters:
-        - description: login または session refresh で発行される browser session Cookie です。
-          example: sess_demo_1234567890
-          in: cookie
-          name: SESSION_ID
-          schema:
-            $ref: "#/components/schemas/Cookie"
-        - description: Cookie session を使う state-changing request に必要な CSRF token です。
-          example: csrf_demo_1234567890
-          in: header
-          name: X-CSRF-Token
-          required: true
-          schema:
-            type: string
-      requestBody:
-        content:
-          application/json:
-            examples:
-              default:
-                description: ローカル demo tenant を想定した request body 例です。
-                summary: Example request
-                value:
-                  description: Quarterly planning documents.
-                  name: Acme
-            schema:
-              $ref: "#/components/schemas/CreateDriveGroupBody"
-        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              examples:
-                default:
-                  description: 成功時に返る response body の例です。
-                  summary: Example response
-                  value:
-                    createdAt: "2026-01-15T09:30:00Z"
-                    description: Quarterly planning documents.
-                    members:
-                      - example
-                    name: Acme
-                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-                    updatedAt: "2026-01-15T09:30:00Z"
-              schema:
-                $ref: "#/components/schemas/DriveGroupBody"
-          description: 操作に成功し、response body に結果を返します。
-        default:
-          content:
-            application/problem+json:
-              examples:
-                validation:
-                  description: request body、path、query、header の validation に失敗した場合の例です。
-                  summary: Validation error
-                  value:
-                    detail: Request validation failed.
-                    errors:
-                      - location: body.name
-                        message: expected value to be at least 1 characters
-                        value: ""
-                    status: 422
-                    title: Unprocessable Entity
-                    type: https://example.com/problems/validation-error
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-      security:
-        - cookieAuth: []
-      summary: Drive group を作成する
-      tags:
-        - Drive Sharing & Permissions
-  /api/v1/drive/groups/{groupPublicId}:
-    delete:
-      description: |-
-        Drive group を削除する。
-
-        Drive resource の共有、権限、share link、招待、group を管理する endpoint です。
-
-        ### 使い方
-
-        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
-      operationId: deleteDriveGroup
-      parameters:
-        - description: login または session refresh で発行される browser session Cookie です。
-          example: sess_demo_1234567890
-          in: cookie
-          name: SESSION_ID
-          schema:
-            $ref: "#/components/schemas/Cookie"
-        - description: Cookie session を使う state-changing request に必要な CSRF token です。
-          example: csrf_demo_1234567890
-          in: header
-          name: X-CSRF-Token
-          required: true
-          schema:
-            type: string
-        - description: path 内の `groupPublicId` を指定します。
-          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-          in: path
-          name: groupPublicId
-          required: true
-          schema:
-            type: string
-      responses:
-        "204":
-          description: 操作に成功しました。response body はありません。
-        default:
-          content:
-            application/problem+json:
-              examples:
-                validation:
-                  description: request body、path、query、header の validation に失敗した場合の例です。
-                  summary: Validation error
-                  value:
-                    detail: Request validation failed.
-                    errors:
-                      - location: body.name
-                        message: expected value to be at least 1 characters
-                        value: ""
-                    status: 422
-                    title: Unprocessable Entity
-                    type: https://example.com/problems/validation-error
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-      security:
-        - cookieAuth: []
-      summary: Drive group を削除する
-      tags:
-        - Drive Sharing & Permissions
-    get:
-      description: |-
-        Drive group detail を返す。
-
-        Drive resource の共有、権限、share link、招待、group を管理する endpoint です。
-
-        ### 使い方
-
-        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
-      operationId: getDriveGroup
-      parameters:
-        - description: login または session refresh で発行される browser session Cookie です。
-          example: sess_demo_1234567890
-          in: cookie
-          name: SESSION_ID
-          schema:
-            $ref: "#/components/schemas/Cookie"
-        - description: path 内の `groupPublicId` を指定します。
-          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-          in: path
-          name: groupPublicId
-          required: true
-          schema:
-            type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              examples:
-                default:
-                  description: 成功時に返る response body の例です。
-                  summary: Example response
-                  value:
-                    $schema: https://example.com/schemas/DriveGroupBody.json
-                    createdAt: "2026-01-15T09:30:00Z"
-                    description: Quarterly planning documents.
-                    members:
-                      - example
-                    name: Acme
-                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-                    updatedAt: "2026-01-15T09:30:00Z"
-              schema:
-                $ref: "#/components/schemas/DriveGroupBody"
-          description: 操作に成功し、response body に結果を返します。
-        default:
-          content:
-            application/problem+json:
-              examples:
-                validation:
-                  description: request body、path、query、header の validation に失敗した場合の例です。
-                  summary: Validation error
-                  value:
-                    detail: Request validation failed.
-                    errors:
-                      - location: body.name
-                        message: expected value to be at least 1 characters
-                        value: ""
-                    status: 422
-                    title: Unprocessable Entity
-                    type: https://example.com/problems/validation-error
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-      security:
-        - cookieAuth: []
-      summary: Drive group detail を返す
-      tags:
-        - Drive Sharing & Permissions
-    patch:
-      description: |-
-        Drive group を更新する。
-
-        Drive resource の共有、権限、share link、招待、group を管理する endpoint です。
-
-        ### 使い方
-
-        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
-        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
-      operationId: updateDriveGroup
-      parameters:
-        - description: login または session refresh で発行される browser session Cookie です。
-          example: sess_demo_1234567890
-          in: cookie
-          name: SESSION_ID
-          schema:
-            $ref: "#/components/schemas/Cookie"
-        - description: Cookie session を使う state-changing request に必要な CSRF token です。
-          example: csrf_demo_1234567890
-          in: header
-          name: X-CSRF-Token
-          required: true
-          schema:
-            type: string
-        - description: path 内の `groupPublicId` を指定します。
-          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-          in: path
-          name: groupPublicId
-          required: true
-          schema:
-            type: string
-      requestBody:
-        content:
-          application/json:
-            examples:
-              default:
-                description: ローカル demo tenant を想定した request body 例です。
-                summary: Example request
-                value:
-                  description: Quarterly planning documents.
-                  name: Acme
-            schema:
-              $ref: "#/components/schemas/CreateDriveGroupBody"
-        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              examples:
-                default:
-                  description: 成功時に返る response body の例です。
-                  summary: Example response
-                  value:
-                    $schema: https://example.com/schemas/DriveGroupBody.json
-                    createdAt: "2026-01-15T09:30:00Z"
-                    description: Quarterly planning documents.
-                    members:
-                      - example
-                    name: Acme
-                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-                    updatedAt: "2026-01-15T09:30:00Z"
-              schema:
-                $ref: "#/components/schemas/DriveGroupBody"
-          description: 操作に成功し、response body に結果を返します。
-        default:
-          content:
-            application/problem+json:
-              examples:
-                validation:
-                  description: request body、path、query、header の validation に失敗した場合の例です。
-                  summary: Validation error
-                  value:
-                    detail: Request validation failed.
-                    errors:
-                      - location: body.name
-                        message: expected value to be at least 1 characters
-                        value: ""
-                    status: 422
-                    title: Unprocessable Entity
-                    type: https://example.com/problems/validation-error
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-      security:
-        - cookieAuth: []
-      summary: Drive group を更新する
-      tags:
-        - Drive Sharing & Permissions
-  /api/v1/drive/groups/{groupPublicId}/members:
-    post:
-      description: |-
-        Drive group member を追加する。
-
-        Drive resource の共有、権限、share link、招待、group を管理する endpoint です。
-
-        ### 使い方
-
-        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
-        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
-      operationId: addDriveGroupMember
-      parameters:
-        - description: login または session refresh で発行される browser session Cookie です。
-          example: sess_demo_1234567890
-          in: cookie
-          name: SESSION_ID
-          schema:
-            $ref: "#/components/schemas/Cookie"
-        - description: Cookie session を使う state-changing request に必要な CSRF token です。
-          example: csrf_demo_1234567890
-          in: header
-          name: X-CSRF-Token
-          required: true
-          schema:
-            type: string
-        - description: path 内の `groupPublicId` を指定します。
-          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-          in: path
-          name: groupPublicId
-          required: true
-          schema:
-            type: string
-      requestBody:
-        content:
-          application/json:
-            examples:
-              default:
-                description: ローカル demo tenant を想定した request body 例です。
-                summary: Example request
-                value:
-                  userPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-            schema:
-              $ref: "#/components/schemas/AddDriveGroupMemberBody"
-        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-        required: true
-      responses:
-        "204":
-          description: 操作に成功しました。response body はありません。
-        default:
-          content:
-            application/problem+json:
-              examples:
-                validation:
-                  description: request body、path、query、header の validation に失敗した場合の例です。
-                  summary: Validation error
-                  value:
-                    detail: Request validation failed.
-                    errors:
-                      - location: body.name
-                        message: expected value to be at least 1 characters
-                        value: ""
-                    status: 422
-                    title: Unprocessable Entity
-                    type: https://example.com/problems/validation-error
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-      security:
-        - cookieAuth: []
-      summary: Drive group member を追加する
-      tags:
-        - Drive Sharing & Permissions
-  /api/v1/drive/groups/{groupPublicId}/members/{userPublicId}:
-    delete:
-      description: |-
-        Drive group member を削除する。
-
-        Drive resource の共有、権限、share link、招待、group を管理する endpoint です。
-
-        ### 使い方
-
-        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
-      operationId: deleteDriveGroupMember
-      parameters:
-        - description: login または session refresh で発行される browser session Cookie です。
-          example: sess_demo_1234567890
-          in: cookie
-          name: SESSION_ID
-          schema:
-            $ref: "#/components/schemas/Cookie"
-        - description: Cookie session を使う state-changing request に必要な CSRF token です。
-          example: csrf_demo_1234567890
-          in: header
-          name: X-CSRF-Token
-          required: true
-          schema:
-            type: string
-        - description: path 内の `groupPublicId` を指定します。
-          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-          in: path
-          name: groupPublicId
-          required: true
-          schema:
-            type: string
-        - description: path 内の `userPublicId` を指定します。
-          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
-          in: path
-          name: userPublicId
-          required: true
-          schema:
-            type: string
-      responses:
-        "204":
-          description: 操作に成功しました。response body はありません。
-        default:
-          content:
-            application/problem+json:
-              examples:
-                validation:
-                  description: request body、path、query、header の validation に失敗した場合の例です。
-                  summary: Validation error
-                  value:
-                    detail: Request validation failed.
-                    errors:
-                      - location: body.name
-                        message: expected value to be at least 1 characters
-                        value: ""
-                    status: 422
-                    title: Unprocessable Entity
-                    type: https://example.com/problems/validation-error
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-      security:
-        - cookieAuth: []
-      summary: Drive group member を削除する
-      tags:
-        - Drive Sharing & Permissions
   /api/v1/drive/invitations:
     get:
       description: |-

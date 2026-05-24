@@ -37,7 +37,7 @@ OpenAPI 3.1 優先 + Monorepo + 単一バイナリ配信を基本方針とした
 scripts/setup-dev-env.sh
 ```
 
-このスクリプトは、このセッションで実施した開発環境構築の流れを自動化したものです。`.env` 作成、`air` / `migrate` / `sqlc` / `fga` の確認とインストール、`npm ci`、Docker services 起動、DB migration、demo user seed、生成物更新、OpenFGA bootstrap、SeaweedFS bucket 作成、Zitadel 起動、backend/frontend 起動、疎通確認、ログイン情報表示まで実行します。
+このスクリプトは、新しい開発環境の初期セットアップを自動化したものです。`.env` 作成、`air` / `migrate` / `sqlc` / `fga` の確認とインストール、`npm ci`、Docker services 起動、DB migration、demo user seed、生成物更新、OpenFGA bootstrap、SeaweedFS bucket 作成、Zitadel Project / OIDC application / 開発用ユーザー作成、backend/frontend 起動、疎通確認、ログイン情報表示まで実行します。
 
 オプション:
 
@@ -56,7 +56,7 @@ scripts/setup-dev-env.sh --no-install  # 依存ツールと npm install をス�
 - SeaweedFS Master UI: `http://127.0.0.1:9333`
 - SeaweedFS Filer UI: `http://127.0.0.1:8888`
 - SeaweedFS S3 endpoint: `http://127.0.0.1:8333`
-- Zitadel Console: `http://localhost:8081/ui/console?login_hint=zitadel-admin@zitadel.localhost`
+- Zitadel Console: `http://zitadel.haohao.local/ui/console?login_hint=zitadel-admin@zitadel.localhost`
 
 Caddy 経由で `http://haohao.local` や補助 UI の `*.haohao.local` を使う場合は、開発機または接続元 PC の hosts に名前解決を追加してください。開発機自身から使うだけなら `127.0.0.1`、別 PC から使う場合は開発機の LAN IP に向けます。
 
@@ -75,12 +75,41 @@ HaoHao local login
 email:    demo@example.com
 password: changeme123
 
-Zitadel admin
+HaoHao Zitadel login
+email:    acme-admin@example.com
+password: Password1!
+
+HaoHao superadmin login
+email:    superadmin@haohao.local
+password: <generated-dev-superadmin-password>
+
+Zitadel admin console
 login:    zitadel-admin@zitadel.localhost
 password: Password1!
 ```
 
-`scripts/setup-dev-env.sh` は OpenFGA の `OPENFGA_STORE_ID` / `OPENFGA_AUTHORIZATION_MODEL_ID` を発行して `.env` に反映します。SeaweedFS は `haohao-drive-dev` bucket を作成し、`.env` を `FILE_STORAGE_DRIVER=seaweedfs_s3` に切り替えます。HaoHao は初期状態では `AUTH_MODE=local` のままです。Zitadel 認証へ切り替える場合は、Zitadel Console で HaoHao 用 Project / OIDC application を作成し、`.env` に `AUTH_MODE=zitadel`, `ZITADEL_ISSUER`, `ZITADEL_CLIENT_ID`, `ZITADEL_CLIENT_SECRET` を設定してください。
+`scripts/setup-dev-env.sh` は OpenFGA の `OPENFGA_STORE_ID` / `OPENFGA_AUTHORIZATION_MODEL_ID` を発行して `.env` に反映します。SeaweedFS は `haohao-drive-dev` bucket を作成し、`.env` を `FILE_STORAGE_DRIVER=seaweedfs_s3` に切り替えます。Zitadel は HaoHao 用 Project / OIDC application、demo tenant、superadmin、開発用 tenant admin を作成し、`.env` を `AUTH_MODE=zitadel` に切り替えます。
+
+初期セットアップの成功条件は「`scripts/setup-dev-env.sh` 完了後に `AUTH_MODE=zitadel` の HaoHao にログインでき、superadmin と demo tenant が存在すること」です。新規環境では、手動で Zitadel Console から Project や OIDC application を作る必要はありません。superadmin は `superadmin@haohao.local / <generated-dev-superadmin-password>`、開発用 tenant admin は `acme-admin@example.com / Password1!` です。setup script が既存ユーザーを検出した場合も password をこの値へ戻します。
+
+開発中の状態確認とログ確認は、次を標準入口にします。
+
+```bash
+make dev-ps                 # app pid と Docker/Zitadel service 状態
+make dev-logs               # backend/frontend/Docker log tail
+make backend-logs           # .dev/logs/backend.log を follow
+make frontend-logs          # .dev/logs/frontend.log を follow
+make docker-logs            # compose と Zitadel compose の log tail
+make smoke-iam-business-zitadel
+```
+
+`make smoke-iam-business-zitadel` は Zitadel の実ブラウザログインを使う IAM business scenario です。失敗時は `.dev/diagnostics/iam-scenario/<runId>/` に screenshot、HTML、Playwright trace、API error、backend log tail、Docker/Zitadel log tail を保存します。Cookie 値や password は保存しません。
+
+2026-05-24 の再確認では、`make smoke-iam-business-zitadel` により cleanup-only、preflight、本シナリオ、final cleanup が完了し、`iam business scenarios ok` / `cleanup complete` を確認しています。以後、IAM / tenant / group / Drive / Data Access / Pipeline まわりの API-only regression はこの make target を標準入口にします。
+
+`docker system prune -a --volumes` などで volume を消した直後の環境では、Zitadel first instance bootstrap により `admin.pat` と `login-client.pat` が作成されます。`admin.pat` は HaoHao 用 Project / OIDC application / client secret の自動作成に使い、`login-client.pat` は Zitadel login UI 用です。既存 volume に `admin.pat` が無い場合でも、`.env` に既存の `ZITADEL_CLIENT_ID` / `ZITADEL_CLIENT_SECRET` があれば再利用できます。
+
+2026-05-24 時点の local verification では、`scripts/create-dev-tenant.sh --slug acme --display-name Acme` と `scripts/create-dev-superadmin.sh` を実行後、`superadmin@haohao.local` で Zitadel login し、`ACTIVE TENANT` が `Acme / acme` になること、Admin の Tenants 画面に `Acme` が `ACTIVE` で表示されることを確認しています。
 
 手動で同じ流れを実行する場合も、次の手順を残しています。
 
@@ -165,12 +194,21 @@ FILE_S3_SECRET_ACCESS_KEY=haohao-secret
 FILE_S3_FORCE_PATH_STYLE=true
 ```
 
-7. Zitadel のローカル redirect 設定を調整します。
+7. demo tenant、superadmin、Zitadel の HaoHao 用 OIDC application と開発ユーザーを作成します。
 
-`dev/zitadel/.env` に次を設定してから再度 `make zitadel-up` すると、ローカル backend callback と redirect 設定が揃います。
+通常は `scripts/setup-dev-env.sh` が自動で実行します。手動で同じ状態にする場合は、先に Caddy/Zitadel URL を `.env` に反映し、Zitadel を起動してから開発ユーザーを作成します。
 
-```dotenv
-ZITADEL_DEFAULT_REDIRECT_URI=http://127.0.0.1:8080/api/v1/auth/callback
+```bash
+scripts/configure-dev-caddy-env.sh
+scripts/create-dev-tenant.sh --slug acme --display-name Acme
+make zitadel-up
+scripts/create-dev-superadmin.sh
+scripts/create-dev-zitadel-user.sh \
+  --email acme-admin@example.com \
+  --password Password1! \
+  --tenant acme \
+  --role tenant_admin \
+  --display-name "Acme Admin"
 ```
 
 8. backend / frontend を起動します。
@@ -211,12 +249,15 @@ export PATH=$PATH:$(go env GOPATH)/bin
 - `panic`: panic recovery log。`stack` に stack trace が入る。
 - `migration_check`: 起動時 DB migration drift check。DB が migration に追いついていない、dirty、または `schema_migrations` が読めない場合に出る。
 
-ログをそのまま見るには、バックエンドを起動している terminal を確認します。
+ログをそのまま見るには、foreground で起動している terminal を確認するか、background 起動時の `.dev/logs/backend.log` を使います。
 
 ```bash
 make backend-dev
 # or
 make backend-run
+# or
+make backend-start
+make backend-logs
 ```
 
 `jq` が使える場合は、`log_type` で絞り込めます。

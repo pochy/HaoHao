@@ -25,13 +25,6 @@ ALTER TABLE medallion_pipeline_runs
         'gold_publish'
     ));
 
-DELETE FROM tenant_role_overrides
-WHERE role_id IN (
-    SELECT id
-    FROM roles
-    WHERE code = 'data_pipeline_user'
-);
-
 DELETE FROM tenant_memberships
 WHERE role_id IN (
     SELECT id

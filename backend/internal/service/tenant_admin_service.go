@@ -28,7 +28,7 @@ var (
 )
 
 const (
-	tenantMembershipSourceLocal = "local_override"
+	tenantMembershipSourceLocal = "local"
 
 	minTenantSlugLength        = 3
 	maxTenantSlugLength        = 64

@@ -110,7 +110,6 @@ func registerDriveRoutes(api huma.API, deps Dependencies) {
 	registerDriveFolderRoutes(api, deps)
 	registerDriveFileRoutes(api, deps)
 	registerDriveShareRoutes(api, deps)
-	registerDriveGroupRoutes(api, deps)
 	registerDriveShareLinkRoutes(api, deps)
 	registerDriveInvitationRoutes(api, deps)
 	registerDriveTrashRoutes(api, deps)

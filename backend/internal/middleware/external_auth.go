@@ -240,13 +240,26 @@ func DocsAuth(required bool, sessionService *service.SessionService, authzServic
 			writeProblem(c, http.StatusInternalServerError, "failed to build auth context")
 			return
 		}
-		if !authCtx.HasRole("docs_reader") {
-			writeProblem(c, http.StatusForbidden, "docs_reader role is required")
+		if authCtx.ActiveTenant == nil || !tenantAccessHasRole(*authCtx.ActiveTenant, "docs_reader") {
+			writeProblem(c, http.StatusForbidden, "docs_reader tenant role is required")
 			return
 		}
 
 		c.Next()
 	}
+}
+
+func tenantAccessHasRole(tenant service.TenantAccess, role string) bool {
+	needle := strings.ToLower(strings.TrimSpace(role))
+	if needle == "" {
+		return true
+	}
+	for _, item := range tenant.Roles {
+		if strings.ToLower(strings.TrimSpace(item)) == needle {
+			return true
+		}
+	}
+	return false
 }
 
 func bearerTokenFromHeader(header string) (string, error) {

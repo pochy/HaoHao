@@ -878,7 +878,7 @@ SELECT s.public_id::text,
        COALESCE(f.public_id::text, d.public_id::text, '') AS resource_public_id,
        COALESCE(f.original_filename, d.name, '') AS resource_name,
        s.subject_type,
-       COALESCE(u.public_id::text, g.public_id::text, '') AS subject_public_id,
+       COALESCE(u.public_id::text, '') AS subject_public_id,
        s.role,
        s.status,
        s.created_at,
@@ -887,7 +887,6 @@ FROM drive_resource_shares s
 LEFT JOIN file_objects f ON s.resource_type = 'file' AND f.id = s.resource_id AND f.tenant_id = s.tenant_id AND f.purpose = 'drive'
 LEFT JOIN drive_folders d ON s.resource_type = 'folder' AND d.id = s.resource_id AND d.tenant_id = s.tenant_id
 LEFT JOIN users u ON s.subject_type = 'user' AND u.id = s.subject_id
-LEFT JOIN drive_groups g ON s.subject_type = 'group' AND g.id = s.subject_id AND g.tenant_id = s.tenant_id
 WHERE s.tenant_id = $1
 ORDER BY s.created_at DESC, s.id DESC
 LIMIT 500`, tenantID)
@@ -1167,13 +1166,12 @@ func (s *DriveService) expectedDriveShares(ctx context.Context, tenantID int64) 
 	rows, err := s.pool.Query(ctx, `
 SELECT s.id, s.public_id::text, s.tenant_id, s.resource_type, s.resource_id,
        COALESCE(f.public_id::text, d.public_id::text, '') AS resource_public_id,
-       s.subject_type, s.subject_id, COALESCE(u.public_id::text, g.public_id::text, '') AS subject_public_id,
+       s.subject_type, s.subject_id, COALESCE(u.public_id::text, '') AS subject_public_id,
        s.role, s.status, s.created_by_user_id, s.created_at, s.updated_at
 FROM drive_resource_shares s
 LEFT JOIN file_objects f ON s.resource_type = 'file' AND f.id = s.resource_id AND f.tenant_id = s.tenant_id AND f.purpose = 'drive' AND f.deleted_at IS NULL
 LEFT JOIN drive_folders d ON s.resource_type = 'folder' AND d.id = s.resource_id AND d.tenant_id = s.tenant_id AND d.deleted_at IS NULL
 LEFT JOIN users u ON s.subject_type = 'user' AND u.id = s.subject_id AND u.deactivated_at IS NULL
-LEFT JOIN drive_groups g ON s.subject_type = 'group' AND g.id = s.subject_id AND g.tenant_id = s.tenant_id AND g.deleted_at IS NULL
 WHERE s.tenant_id = $1
   AND s.status IN ('active', 'pending_sync')
 ORDER BY s.id`, tenantID)

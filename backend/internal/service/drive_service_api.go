@@ -909,155 +909,6 @@ func (s *DriveService) ListPermissions(ctx context.Context, tenantID, actorUserI
 	return result, nil
 }
 
-func (s *DriveService) ListGroups(ctx context.Context, tenantID, actorUserID int64, limit int32) ([]DriveGroup, error) {
-	if err := s.ensureConfigured(false); err != nil {
-		return nil, err
-	}
-	if _, err := s.actor(ctx, tenantID, actorUserID); err != nil {
-		return nil, err
-	}
-	if limit <= 0 || limit > 200 {
-		limit = 100
-	}
-	rows, err := s.queries.ListDriveGroups(ctx, db.ListDriveGroupsParams{TenantID: tenantID, LimitCount: limit})
-	if err != nil {
-		return nil, fmt.Errorf("list drive groups: %w", err)
-	}
-	items := make([]DriveGroup, 0, len(rows))
-	for _, row := range rows {
-		items = append(items, driveGroupFromDB(row))
-	}
-	return items, nil
-}
-
-func (s *DriveService) GetGroup(ctx context.Context, tenantID, actorUserID int64, groupPublicID string) (DriveGroup, []string, error) {
-	if err := s.ensureConfigured(false); err != nil {
-		return DriveGroup{}, nil, err
-	}
-	if _, err := s.actor(ctx, tenantID, actorUserID); err != nil {
-		return DriveGroup{}, nil, err
-	}
-	group, err := s.getGroupByPublicID(ctx, tenantID, groupPublicID)
-	if err != nil {
-		return DriveGroup{}, nil, err
-	}
-	rows, err := s.queries.ListDriveGroupMembers(ctx, group.ID)
-	if err != nil {
-		return DriveGroup{}, nil, fmt.Errorf("list drive group members: %w", err)
-	}
-	members := make([]string, 0, len(rows))
-	for _, row := range rows {
-		user, err := s.queries.GetUserByID(ctx, row.UserID)
-		if err == nil {
-			members = append(members, user.PublicID.String())
-		}
-	}
-	return group, members, nil
-}
-
-func (s *DriveService) UpdateGroup(ctx context.Context, tenantID, actorUserID int64, groupPublicID, name, description string, auditCtx AuditContext) (DriveGroup, error) {
-	if err := s.ensureConfigured(false); err != nil {
-		return DriveGroup{}, err
-	}
-	actor, err := s.actor(ctx, tenantID, actorUserID)
-	if err != nil {
-		return DriveGroup{}, err
-	}
-	group, err := s.getGroupByPublicID(ctx, tenantID, groupPublicID)
-	if err != nil {
-		return DriveGroup{}, err
-	}
-	name = normalizeDriveName(name)
-	if name == "" {
-		return DriveGroup{}, fmt.Errorf("%w: group name is required", ErrDriveInvalidInput)
-	}
-	row, err := s.queries.UpdateDriveGroup(ctx, db.UpdateDriveGroupParams{
-		Name:        name,
-		Description: strings.TrimSpace(description),
-		ID:          group.ID,
-		TenantID:    tenantID,
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return DriveGroup{}, ErrDriveNotFound
-	}
-	if err != nil {
-		return DriveGroup{}, fmt.Errorf("update drive group: %w", err)
-	}
-	updated := driveGroupFromDB(row)
-	if _, err := s.ensureDriveIAMGroup(ctx, updated, actor.UserID); err != nil {
-		return DriveGroup{}, err
-	}
-	s.recordAuditBestEffort(ctx, actor, auditCtx, "drive.group.update", "drive_group", updated.PublicID, nil)
-	return updated, nil
-}
-
-func (s *DriveService) DeleteGroup(ctx context.Context, tenantID, actorUserID int64, groupPublicID string, auditCtx AuditContext) error {
-	if err := s.ensureConfigured(false); err != nil {
-		return err
-	}
-	actor, err := s.actor(ctx, tenantID, actorUserID)
-	if err != nil {
-		return err
-	}
-	group, err := s.getGroupByPublicID(ctx, tenantID, groupPublicID)
-	if err != nil {
-		return err
-	}
-	shares, err := s.queries.ListActiveDriveResourceSharesBySubject(ctx, db.ListActiveDriveResourceSharesBySubjectParams{
-		TenantID:    tenantID,
-		SubjectType: string(DriveShareSubjectGroup),
-		SubjectID:   group.ID,
-		LimitCount:  1,
-	})
-	if err != nil {
-		return fmt.Errorf("check drive group shares: %w", err)
-	}
-	if len(shares) > 0 {
-		return fmt.Errorf("%w: revoke group shares before delete", ErrDriveInvalidInput)
-	}
-	members, err := s.queries.ListDriveGroupMembers(ctx, group.ID)
-	if err != nil {
-		return fmt.Errorf("check drive group members: %w", err)
-	}
-	if len(members) > 0 {
-		return fmt.Errorf("%w: remove group members before delete", ErrDriveInvalidInput)
-	}
-	if _, err := s.queries.SoftDeleteDriveGroup(ctx, db.SoftDeleteDriveGroupParams{ID: group.ID, TenantID: tenantID}); errors.Is(err, pgx.ErrNoRows) {
-		return ErrDriveNotFound
-	} else if err != nil {
-		return fmt.Errorf("delete drive group: %w", err)
-	}
-	if err := s.archiveDriveIAMGroup(ctx, group); err != nil {
-		return err
-	}
-	s.recordAuditBestEffort(ctx, actor, auditCtx, "drive.group.delete", "drive_group", group.PublicID, nil)
-	return nil
-}
-
-func (s *DriveService) AddGroupMemberByPublicID(ctx context.Context, tenantID, actorUserID int64, groupPublicID, userPublicID string, auditCtx AuditContext) error {
-	group, err := s.getGroupByPublicID(ctx, tenantID, groupPublicID)
-	if err != nil {
-		return err
-	}
-	userID, err := s.userIDForPublicID(ctx, tenantID, userPublicID)
-	if err != nil {
-		return err
-	}
-	return s.AddGroupMember(ctx, tenantID, actorUserID, group.ID, userID, auditCtx)
-}
-
-func (s *DriveService) RemoveGroupMemberByPublicID(ctx context.Context, tenantID, actorUserID int64, groupPublicID, userPublicID string, auditCtx AuditContext) error {
-	group, err := s.getGroupByPublicID(ctx, tenantID, groupPublicID)
-	if err != nil {
-		return err
-	}
-	userID, err := s.userIDForPublicID(ctx, tenantID, userPublicID)
-	if err != nil {
-		return err
-	}
-	return s.RemoveGroupMember(ctx, tenantID, actorUserID, group.ID, userID, auditCtx)
-}
-
 func (s *DriveService) UpdateShareLink(ctx context.Context, input DriveUpdateShareLinkInput, auditCtx AuditContext) (DriveShareLink, error) {
 	if err := s.ensureConfigured(false); err != nil {
 		return DriveShareLink{}, err
@@ -1440,21 +1291,6 @@ func (s *DriveService) recordPublicLinkAudit(ctx context.Context, link DriveShar
 	})
 }
 
-func (s *DriveService) getGroupByPublicID(ctx context.Context, tenantID int64, publicID string) (DriveGroup, error) {
-	parsed, err := uuid.Parse(strings.TrimSpace(publicID))
-	if err != nil {
-		return DriveGroup{}, ErrDriveNotFound
-	}
-	row, err := s.queries.GetDriveGroupByPublicIDForTenant(ctx, db.GetDriveGroupByPublicIDForTenantParams{PublicID: parsed, TenantID: tenantID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return DriveGroup{}, ErrDriveNotFound
-	}
-	if err != nil {
-		return DriveGroup{}, fmt.Errorf("get drive group: %w", err)
-	}
-	return driveGroupFromDB(row), nil
-}
-
 func (s *DriveService) userIDForPublicID(ctx context.Context, tenantID int64, publicID string) (int64, error) {
 	parsed, err := uuid.Parse(strings.TrimSpace(publicID))
 	if err != nil {
@@ -1477,12 +1313,6 @@ func (s *DriveService) resolveShareSubjectID(ctx context.Context, tenantID int64
 	switch subjectType {
 	case DriveShareSubjectUser:
 		return s.userIDForPublicID(ctx, tenantID, subjectPublicID)
-	case DriveShareSubjectGroup:
-		group, err := s.getGroupByPublicID(ctx, tenantID, subjectPublicID)
-		if err != nil {
-			return 0, err
-		}
-		return group.ID, nil
 	default:
 		return 0, fmt.Errorf("%w: unsupported share subject type", ErrDriveInvalidInput)
 	}

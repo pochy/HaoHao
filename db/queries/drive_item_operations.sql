@@ -50,16 +50,10 @@ SELECT DISTINCT ON (share.resource_type, share.resource_id)
     share.resource_id,
     share.role
 FROM drive_resource_shares share
-LEFT JOIN drive_group_members member
-    ON member.group_id = share.subject_id
-   AND member.user_id = sqlc.arg(user_id)
-   AND member.deleted_at IS NULL
 WHERE share.tenant_id = sqlc.arg(tenant_id)
   AND share.status = 'active'
-  AND (
-      (share.subject_type = 'user' AND share.subject_id = sqlc.arg(user_id))
-      OR (share.subject_type = 'group' AND member.id IS NOT NULL)
-  )
+  AND share.subject_type = 'user'
+  AND share.subject_id = sqlc.arg(user_id)
 ORDER BY share.resource_type, share.resource_id, share.created_at DESC, share.id DESC
 LIMIT sqlc.arg(limit_count);
 
@@ -211,19 +205,6 @@ WHERE tm.tenant_id = sqlc.arg(tenant_id)
       OR u.display_name ILIKE '%' || sqlc.narg(query)::text || '%'
       OR u.email ILIKE '%' || sqlc.narg(query)::text || '%'
       OR u.public_id::text ILIKE '%' || sqlc.narg(query)::text || '%'
-  )
-UNION ALL
-SELECT 'group'::text AS target_type,
-       g.public_id::text AS public_id,
-       g.name AS display_name,
-       g.description AS secondary
-FROM drive_groups g
-WHERE g.tenant_id = sqlc.arg(tenant_id)
-  AND g.deleted_at IS NULL
-  AND (
-      sqlc.narg(query)::text IS NULL
-      OR g.name ILIKE '%' || sqlc.narg(query)::text || '%'
-      OR g.public_id::text ILIKE '%' || sqlc.narg(query)::text || '%'
   )
 ORDER BY display_name ASC, public_id ASC
 LIMIT sqlc.arg(limit_count);

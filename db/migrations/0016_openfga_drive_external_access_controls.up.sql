@@ -65,19 +65,6 @@ CREATE INDEX drive_share_invitations_user_idx
     ON drive_share_invitations(invitee_user_id, status, expires_at)
     WHERE invitee_user_id IS NOT NULL;
 
-CREATE TABLE drive_group_external_mappings (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    tenant_id BIGINT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-    drive_group_id BIGINT NOT NULL REFERENCES drive_groups(id) ON DELETE CASCADE,
-    provider TEXT NOT NULL CHECK (btrim(provider) <> ''),
-    external_group_id TEXT NOT NULL CHECK (btrim(external_group_id) <> ''),
-    enabled BOOLEAN NOT NULL DEFAULT true,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (tenant_id, provider, external_group_id),
-    UNIQUE (drive_group_id, provider)
-);
-
 ALTER TABLE file_objects
     ADD COLUMN deleted_parent_folder_id BIGINT REFERENCES drive_folders(id) ON DELETE SET NULL,
     ADD COLUMN retention_until TIMESTAMPTZ,

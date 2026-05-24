@@ -59,7 +59,7 @@ SET default_tenant_id = (SELECT id FROM tenants WHERE slug = '$TENANT_SLUG'),
 WHERE email IN ('$OWNER_EMAIL', '$VIEWER_EMAIL', '$EDITOR_EMAIL');
 
 INSERT INTO tenant_memberships (user_id, tenant_id, role_id, source, active)
-SELECT u.id, t.id, r.id, 'local_override', true
+SELECT u.id, t.id, r.id, 'local', true
 FROM users u
 JOIN tenants t ON t.slug = '$TENANT_SLUG'
 JOIN roles r ON r.code = 'todo_user'

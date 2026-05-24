@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 
-import type { DriveGroupBody } from '../api/generated/types.gen'
+import type { DriveGroupBody } from '../api/drive'
 import { toApiErrorMessage } from '../api/client'
 import { useDriveStore } from '../stores/drive'
 import { useTenantStore } from '../stores/tenants'
@@ -178,11 +178,11 @@ async function removeMember(userPublicId: string) {
         </form>
 
         <div v-if="selectedGroup?.members?.length" class="list-stack">
-          <article v-for="member in selectedGroup.members" :key="member" class="list-item">
+          <article v-for="member in selectedGroup.members" :key="member.userPublicId" class="list-item">
             <div>
-              <strong class="monospace-cell">{{ member }}</strong>
+              <strong class="monospace-cell">{{ member.userPublicId }}</strong>
             </div>
-            <button class="secondary-button compact-button danger-button" type="button" :disabled="driveStore.isBusy" @click="removeMember(member)">
+            <button class="secondary-button compact-button danger-button" type="button" :disabled="driveStore.isBusy" @click="removeMember(member.userPublicId)">
               Remove
             </button>
           </article>

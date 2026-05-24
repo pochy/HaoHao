@@ -14,4 +14,4 @@ DROP TABLE IF EXISTS external_role_mappings;
 
 ALTER TABLE tenant_memberships
     DROP CONSTRAINT tenant_memberships_source_check,
-    ADD CONSTRAINT tenant_memberships_source_check CHECK (source IN ('provider_claim', 'scim', 'local_override'));
+    ADD CONSTRAINT tenant_memberships_source_check CHECK (source IN ('local', 'scim', 'zitadel', 'system'));

@@ -11,43 +11,13 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 )
 
-type TenantAdminDataAccessGroupBody struct {
-	PublicID        string                            `json:"publicId" format:"uuid"`
-	Name            string                            `json:"name"`
-	Description     string                            `json:"description"`
-	SystemKey       string                            `json:"systemKey,omitempty"`
-	CreatedByUserID *int64                            `json:"createdByUserId,omitempty"`
-	CreatedAt       time.Time                         `json:"createdAt" format:"date-time"`
-	UpdatedAt       time.Time                         `json:"updatedAt" format:"date-time"`
-	Members         []TenantAdminDataAccessMemberBody `json:"members,omitempty"`
-}
-
-type TenantAdminDataAccessMemberBody struct {
-	UserPublicID string    `json:"userPublicId" format:"uuid"`
-	Email        string    `json:"email"`
-	DisplayName  string    `json:"displayName"`
-	CreatedAt    time.Time `json:"createdAt" format:"date-time"`
-}
-
 type TenantAdminDataAccessGrantBody struct {
-	SubjectType          string    `json:"subjectType" enum:"user,group"`
+	SubjectType          string    `json:"subjectType" enum:"user"`
 	SubjectUserPublicID  string    `json:"subjectUserPublicId,omitempty" format:"uuid"`
 	SubjectUserEmail     string    `json:"subjectUserEmail,omitempty"`
 	SubjectUserName      string    `json:"subjectUserName,omitempty"`
-	SubjectGroupPublicID string    `json:"subjectGroupPublicId,omitempty" format:"uuid"`
-	SubjectGroupName     string    `json:"subjectGroupName,omitempty"`
 	Action               string    `json:"action"`
 	CreatedAt            time.Time `json:"createdAt" format:"date-time"`
-}
-
-type TenantAdminDataAccessGroupListOutput struct {
-	Body struct {
-		Items []TenantAdminDataAccessGroupBody `json:"items"`
-	}
-}
-
-type TenantAdminDataAccessGroupOutput struct {
-	Body TenantAdminDataAccessGroupBody
 }
 
 type TenantAdminDataAccessPermissionListOutput struct {
@@ -58,67 +28,10 @@ type TenantAdminDataAccessPermissionListOutput struct {
 
 type TenantAdminDataAccessNoContentOutput struct{}
 
-type TenantAdminDataAccessGroupCreateBody struct {
-	Name        string `json:"name" maxLength:"160"`
-	Description string `json:"description,omitempty" maxLength:"2000"`
-}
-
-type TenantAdminDataAccessGroupUpdateBody struct {
-	Name        string `json:"name" maxLength:"160"`
-	Description string `json:"description,omitempty" maxLength:"2000"`
-}
-
-type TenantAdminDataAccessMemberWriteBody struct {
-	UserPublicID string `json:"userPublicId" format:"uuid"`
-}
-
 type TenantAdminDataAccessPermissionWriteBody struct {
-	SubjectType     string   `json:"subjectType" enum:"user,group"`
+	SubjectType     string   `json:"subjectType" enum:"user"`
 	SubjectPublicID string   `json:"subjectPublicId" format:"uuid"`
 	Actions         []string `json:"actions"`
-}
-
-type TenantAdminDataAccessGroupListInput struct {
-	SessionCookie http.Cookie `cookie:"SESSION_ID"`
-	TenantSlug    string      `path:"tenantSlug"`
-	Limit         int32       `query:"limit" minimum:"1" maximum:"200" default:"100"`
-}
-
-type TenantAdminDataAccessGroupCreateInput struct {
-	SessionCookie http.Cookie `cookie:"SESSION_ID"`
-	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
-	TenantSlug    string      `path:"tenantSlug"`
-	Body          TenantAdminDataAccessGroupCreateBody
-}
-
-type TenantAdminDataAccessGroupInput struct {
-	SessionCookie http.Cookie `cookie:"SESSION_ID"`
-	TenantSlug    string      `path:"tenantSlug"`
-	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
-}
-
-type TenantAdminDataAccessGroupUpdateInput struct {
-	SessionCookie http.Cookie `cookie:"SESSION_ID"`
-	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
-	TenantSlug    string      `path:"tenantSlug"`
-	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
-	Body          TenantAdminDataAccessGroupUpdateBody
-}
-
-type TenantAdminDataAccessMemberCreateInput struct {
-	SessionCookie http.Cookie `cookie:"SESSION_ID"`
-	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
-	TenantSlug    string      `path:"tenantSlug"`
-	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
-	Body          TenantAdminDataAccessMemberWriteBody
-}
-
-type TenantAdminDataAccessMemberDeleteInput struct {
-	SessionCookie http.Cookie `cookie:"SESSION_ID"`
-	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
-	TenantSlug    string      `path:"tenantSlug"`
-	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
-	UserPublicID  string      `path:"userPublicId" format:"uuid"`
 }
 
 type TenantAdminDataAccessResourcePermissionInput struct {
@@ -156,84 +69,6 @@ type TenantAdminDataAccessMutationInput struct {
 }
 
 func registerTenantAdminDataAccessRoutes(api huma.API, deps Dependencies) {
-	huma.Register(api, huma.Operation{OperationID: "listTenantAdminDataAccessGroups", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/data-access/groups", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessGroupListInput) (*TenantAdminDataAccessGroupListOutput, error) {
-		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
-		if err != nil {
-			return nil, err
-		}
-		authz, err := requireDatasetAuthz(deps)
-		if err != nil {
-			return nil, err
-		}
-		groups, err := authz.ListGroups(ctx, tenant.ID, input.Limit)
-		if err != nil {
-			return nil, toDatasetDataAccessHTTPError(ctx, deps, "list tenant admin data access groups", err)
-		}
-		out := &TenantAdminDataAccessGroupListOutput{}
-		for _, group := range groups {
-			out.Body.Items = append(out.Body.Items, toTenantAdminDataAccessGroupBody(group, nil))
-		}
-		return out, nil
-	})
-
-	huma.Register(api, huma.Operation{OperationID: "createTenantAdminDataAccessGroup", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/data-access/groups", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessGroupCreateInput) (*TenantAdminDataAccessGroupOutput, error) {
-		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
-		if err != nil {
-			return nil, err
-		}
-		group, err := deps.DatasetAuthorizationService.CreateGroup(ctx, tenant.ID, current.User.ID, input.Body.Name, input.Body.Description)
-		if err != nil {
-			return nil, toDatasetDataAccessHTTPError(ctx, deps, "create tenant admin data access group", err)
-		}
-		return &TenantAdminDataAccessGroupOutput{Body: toTenantAdminDataAccessGroupBody(group, nil)}, nil
-	})
-
-	huma.Register(api, huma.Operation{OperationID: "getTenantAdminDataAccessGroup", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/data-access/groups/{groupPublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessGroupInput) (*TenantAdminDataAccessGroupOutput, error) {
-		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
-		if err != nil {
-			return nil, err
-		}
-		group, members, err := deps.DatasetAuthorizationService.GetGroup(ctx, tenant.ID, input.GroupPublicID)
-		if err != nil {
-			return nil, toDatasetDataAccessHTTPError(ctx, deps, "get tenant admin data access group", err)
-		}
-		return &TenantAdminDataAccessGroupOutput{Body: toTenantAdminDataAccessGroupBody(group, members)}, nil
-	})
-
-	huma.Register(api, huma.Operation{OperationID: "updateTenantAdminDataAccessGroup", Method: http.MethodPatch, Path: "/api/v1/admin/tenants/{tenantSlug}/data-access/groups/{groupPublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessGroupUpdateInput) (*TenantAdminDataAccessGroupOutput, error) {
-		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
-		if err != nil {
-			return nil, err
-		}
-		group, err := deps.DatasetAuthorizationService.UpdateGroup(ctx, tenant.ID, input.GroupPublicID, input.Body.Name, input.Body.Description)
-		if err != nil {
-			return nil, toDatasetDataAccessHTTPError(ctx, deps, "update tenant admin data access group", err)
-		}
-		return &TenantAdminDataAccessGroupOutput{Body: toTenantAdminDataAccessGroupBody(group, nil)}, nil
-	})
-
-	huma.Register(api, huma.Operation{OperationID: "addTenantAdminDataAccessGroupMember", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/data-access/groups/{groupPublicId}/members", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessMemberCreateInput) (*TenantAdminDataAccessNoContentOutput, error) {
-		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
-		if err != nil {
-			return nil, err
-		}
-		if err := deps.DatasetAuthorizationService.AddGroupMember(ctx, tenant.ID, current.User.ID, input.GroupPublicID, input.Body.UserPublicID); err != nil {
-			return nil, toDatasetDataAccessHTTPError(ctx, deps, "add tenant admin data access group member", err)
-		}
-		return &TenantAdminDataAccessNoContentOutput{}, nil
-	})
-
-	huma.Register(api, huma.Operation{OperationID: "removeTenantAdminDataAccessGroupMember", Method: http.MethodDelete, Path: "/api/v1/admin/tenants/{tenantSlug}/data-access/groups/{groupPublicId}/members/{userPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessMemberDeleteInput) (*TenantAdminDataAccessNoContentOutput, error) {
-		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
-		if err != nil {
-			return nil, err
-		}
-		if err := deps.DatasetAuthorizationService.RemoveGroupMember(ctx, tenant.ID, input.GroupPublicID, input.UserPublicID); err != nil {
-			return nil, toDatasetDataAccessHTTPError(ctx, deps, "remove tenant admin data access group member", err)
-		}
-		return &TenantAdminDataAccessNoContentOutput{}, nil
-	})
-
 	huma.Register(api, huma.Operation{OperationID: "listTenantAdminDataAccessResourcePermissions", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/data-access/{resourceType}/{resourcePublicId}/permissions", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessResourcePermissionInput) (*TenantAdminDataAccessPermissionListOutput, error) {
 		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
 		if err != nil {
@@ -333,35 +168,12 @@ func requireDatasetAuthz(deps Dependencies) (*service.DatasetAuthorizationServic
 	return deps.DatasetAuthorizationService, nil
 }
 
-func toTenantAdminDataAccessGroupBody(group service.DatasetPermissionGroup, members []service.DatasetPermissionGroupMember) TenantAdminDataAccessGroupBody {
-	body := TenantAdminDataAccessGroupBody{
-		PublicID:        group.PublicID,
-		Name:            group.Name,
-		Description:     group.Description,
-		SystemKey:       group.SystemKey,
-		CreatedByUserID: group.CreatedByUserID,
-		CreatedAt:       group.CreatedAt.Time,
-		UpdatedAt:       group.UpdatedAt.Time,
-	}
-	for _, member := range members {
-		body.Members = append(body.Members, TenantAdminDataAccessMemberBody{
-			UserPublicID: member.PublicID,
-			Email:        member.Email,
-			DisplayName:  member.DisplayName,
-			CreatedAt:    member.CreatedAt.Time,
-		})
-	}
-	return body
-}
-
 func toTenantAdminDataAccessGrantBody(grant service.DatasetPermissionGrant) TenantAdminDataAccessGrantBody {
 	return TenantAdminDataAccessGrantBody{
 		SubjectType:          grant.SubjectType,
 		SubjectUserPublicID:  grant.SubjectUserPublicID,
 		SubjectUserEmail:     grant.SubjectUserEmail,
 		SubjectUserName:      grant.SubjectUserName,
-		SubjectGroupPublicID: grant.SubjectGroupPublicID,
-		SubjectGroupName:     grant.SubjectGroupName,
 		Action:               grant.Action,
 		CreatedAt:            grant.CreatedAt.Time,
 	}

@@ -42,7 +42,7 @@ DELETE FROM tenant_memberships
 WHERE user_id = (SELECT id FROM users WHERE email = 'limited@example.com');
 
 INSERT INTO tenant_memberships (user_id, tenant_id, role_id, source)
-SELECT u.id, t.id, r.id, 'local_override'
+SELECT u.id, t.id, r.id, 'local'
 FROM users u
 JOIN tenants t ON t.slug = 'acme'
 JOIN roles r ON r.code IN ('todo_user', 'docs_reader')

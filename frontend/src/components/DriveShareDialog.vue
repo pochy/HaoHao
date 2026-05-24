@@ -3,13 +3,12 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type {
-  DriveGroupBody,
   DrivePermissionBody,
   DrivePermissionsBody,
   DriveShareLinkBody,
   DriveShareTargetBody,
 } from '../api/generated/types.gen'
-import { fetchDriveShareTargets, type DriveResourceRef } from '../api/drive'
+import { fetchDriveShareTargets, type DriveGroupBody, type DriveResourceRef } from '../api/drive'
 import { toApiErrorMessage } from '../api/client'
 import DriveShareAccessSummary from './DriveShareAccessSummary.vue'
 import DrivePermissionsPanel from './DrivePermissionsPanel.vue'

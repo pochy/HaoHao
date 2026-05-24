@@ -265,6 +265,9 @@ func (c *OpenFGASDKClient) DeleteTuples(ctx context.Context, tuples []OpenFGATup
 	}
 	options := fgaclient.ClientWriteOptions{
 		AuthorizationModelId: openfga.ToPtr(c.modelID),
+		Conflict: fgaclient.ClientWriteConflictOptions{
+			OnMissingDeletes: fgaclient.CLIENT_WRITE_REQUEST_ON_MISSING_DELETES_IGNORE,
+		},
 	}
 	_, err := c.client.DeleteTuples(ctx).Body(body).Options(options).Execute()
 	callErr = err

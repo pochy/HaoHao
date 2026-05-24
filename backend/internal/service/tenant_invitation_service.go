@@ -576,7 +576,7 @@ func (s *TenantInvitationService) acceptInvitationWithQueries(ctx context.Contex
 			UserID:   userID,
 			TenantID: row.TenantID,
 			RoleID:   roleID,
-			Source:   "local_override",
+			Source:   "local",
 		}); err != nil {
 			return db.TenantInvitation{}, nil, fmt.Errorf("upsert invitation membership: %w", err)
 		}

@@ -93,6 +93,16 @@ process.stdout.write(JSON.stringify({
 ' "$EMAIL" "$ZITADEL_PASSWORD" "$GIVEN_NAME" "$FAMILY_NAME" "$DISPLAY_NAME" "$LANGUAGE"
 }
 
+json_payload_set_password() {
+  node -e '
+const [password] = process.argv.slice(1)
+process.stdout.write(JSON.stringify({
+  password,
+  noChangeRequired: true,
+}))
+' "$ZITADEL_PASSWORD"
+}
+
 extract_user_id_for_email() {
   node -e '
 const fs = require("fs")
@@ -127,12 +137,19 @@ zitadel_api_post() {
 
   docker exec \
     -e PAYLOAD="$payload" \
+    -e ZITADEL_MANAGEMENT_API_TOKEN="${ZITADEL_MANAGEMENT_API_TOKEN:-}" \
     -e ZITADEL_PUBLIC_HOST="$ZITADEL_PUBLIC_HOST" \
     -e ZITADEL_API_URL="$ZITADEL_API_URL" \
     "$ZITADEL_LOGIN_CONTAINER" \
     sh -c '
       set -eu
-      token="$(tr -d "\r\n" < /zitadel/bootstrap/login-client.pat)"
+      if [ -n "${ZITADEL_MANAGEMENT_API_TOKEN:-}" ]; then
+        token="${ZITADEL_MANAGEMENT_API_TOKEN}"
+      elif [ -f /zitadel/bootstrap/admin.pat ]; then
+        token="$(tr -d "\r\n" < /zitadel/bootstrap/admin.pat)"
+      else
+        token="$(tr -d "\r\n" < /zitadel/bootstrap/login-client.pat)"
+      fi
       wget -qO- \
         --header="Host: ${ZITADEL_PUBLIC_HOST}" \
         --header="X-Forwarded-Proto: http" \
@@ -159,6 +176,7 @@ create_or_find_zitadel_user() {
 
   existing="$(find_zitadel_user_id)"
   if [[ -n "$existing" ]]; then
+    set_zitadel_password "$existing"
     printf '%s' "$existing"
     return
   fi
@@ -167,6 +185,7 @@ create_or_find_zitadel_user() {
   if response="$(zitadel_api_post "/v2/users/human" "$payload" 2>&1)"; then
     user_id="$(printf '%s' "$response" | extract_created_user_id)"
     [[ -n "$user_id" ]] || fail "Zitadel user was created but userId was not returned"
+    set_zitadel_password "$user_id"
     printf '%s' "$user_id"
     return
   fi
@@ -174,12 +193,25 @@ create_or_find_zitadel_user() {
   if grep -q "409 Conflict" <<<"$response"; then
     existing="$(find_zitadel_user_id)"
     [[ -n "$existing" ]] || fail "Zitadel user already exists but could not be found: $EMAIL"
+    set_zitadel_password "$existing"
     printf '%s' "$existing"
     return
   fi
 
   printf '%s\n' "$response" >&2
   fail "failed to create Zitadel user"
+}
+
+set_zitadel_password() {
+  local user_id="$1"
+  local payload
+  local response
+
+  payload="$(json_payload_set_password)"
+  if ! response="$(zitadel_api_post "/management/v1/users/${user_id}/password" "$payload" 2>&1)"; then
+    printf '%s\n' "$response" >&2
+    fail "failed to set Zitadel user password"
+  fi
 }
 
 psql_cmd() {
@@ -305,7 +337,7 @@ WITH upsert_user AS (
 ),
 upsert_membership AS (
   INSERT INTO tenant_memberships (user_id, tenant_id, role_id, source, active)
-  SELECT id, :'tenant_id'::bigint, :'role_id'::bigint, 'local_override', true
+  SELECT id, :'tenant_id'::bigint, :'role_id'::bigint, 'zitadel', true
   FROM upsert_user
   ON CONFLICT (user_id, tenant_id, role_id, source) DO UPDATE
   SET active = true,

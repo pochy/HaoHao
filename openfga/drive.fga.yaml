@@ -44,8 +44,8 @@ tests:
     tuples:
       - user: user:analyst
         relation: member
-        object: dataset_group:all-analysts
-      - user: dataset_group:all-analysts#member
+        object: group:all-analysts
+      - user: group:all-analysts#member
         relation: dataset_viewer
         object: data_scope:acme
       - user: data_scope:acme
@@ -322,19 +322,19 @@ tests:
     tuples:
       - user: user:active-data-member
         relation: member
-        object: dataset_group:temporary-data
+        object: group:temporary-data
         condition:
           name: not_expired
           context:
             expires_at: "2026-05-01T00:00:00Z"
       - user: user:expired-data-member
         relation: member
-        object: dataset_group:temporary-data
+        object: group:temporary-data
         condition:
           name: not_expired
           context:
             expires_at: "2026-04-01T00:00:00Z"
-      - user: dataset_group:temporary-data#member
+      - user: group:temporary-data#member
         relation: query_runner
         object: dataset:temporary-dataset
     check:

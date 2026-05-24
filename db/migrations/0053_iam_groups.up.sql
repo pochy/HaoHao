@@ -7,7 +7,7 @@ CREATE TABLE iam_groups (
     name TEXT NOT NULL CHECK (btrim(name) <> ''),
     display_name TEXT NOT NULL CHECK (btrim(display_name) <> ''),
     description TEXT NOT NULL DEFAULT '',
-    source TEXT NOT NULL DEFAULT 'local' CHECK (source IN ('local', 'scim', 'provider_claim', 'system')),
+    source TEXT NOT NULL DEFAULT 'local' CHECK (source IN ('local', 'scim', 'zitadel', 'system')),
     external_id TEXT,
     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'archived')),
     created_by_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,

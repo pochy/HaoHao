@@ -14,7 +14,7 @@ CREATE TABLE tenant_memberships (
     user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     tenant_id BIGINT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     role_id BIGINT NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
-    source TEXT NOT NULL CHECK (source IN ('provider_claim', 'scim', 'local_override')),
+    source TEXT NOT NULL CHECK (source IN ('local', 'scim', 'zitadel', 'system')),
     active BOOLEAN NOT NULL DEFAULT true,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -26,19 +26,6 @@ CREATE INDEX tenant_memberships_tenant_id_idx
 
 CREATE INDEX tenant_memberships_role_id_idx
     ON tenant_memberships(role_id);
-
-CREATE TABLE tenant_role_overrides (
-    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    tenant_id BIGINT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-    role_id BIGINT NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
-    effect TEXT NOT NULL CHECK (effect IN ('allow', 'deny')),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (user_id, tenant_id, role_id, effect)
-);
-
-CREATE INDEX tenant_role_overrides_tenant_id_idx
-    ON tenant_role_overrides(tenant_id);
 
 ALTER TABLE oauth_user_grants
     ADD COLUMN tenant_id BIGINT REFERENCES tenants(id) ON DELETE CASCADE;

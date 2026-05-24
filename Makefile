@@ -16,8 +16,11 @@ BINARY_PACKAGE_ZSTD := ./bin/$(BINARY_PACKAGE_BASENAME).tar.zst
 BINARY_MAX_BYTES ?= 57671680
 BINARY_GZIP_MAX_BYTES ?= 20971520
 DEV_PID_DIR := .dev/pids
+DEV_LOG_DIR := .dev/logs
 BACKEND_PID_FILE := $(DEV_PID_DIR)/backend.pid
 FRONTEND_PID_FILE := $(DEV_PID_DIR)/frontend.pid
+BACKEND_LOG_FILE := $(DEV_LOG_DIR)/backend.log
+FRONTEND_LOG_FILE := $(DEV_LOG_DIR)/frontend.log
 BACKEND_PORT ?= 8080
 FRONTEND_PORT ?= 5173
 FRONTEND_RESTART_SENTINEL := frontend/vite.config.ts
@@ -103,6 +106,17 @@ zitadel-ps: zitadel-env
 zitadel-logs: zitadel-env
 	$(ZITADEL_COMPOSE) logs -f
 
+zitadel-logs-tail: zitadel-env
+	$(ZITADEL_COMPOSE) logs --tail=200
+
+docker-ps: zitadel-env
+	$(DOCKER_COMPOSE) ps
+	$(ZITADEL_COMPOSE) ps
+
+docker-logs: zitadel-env
+	$(DOCKER_COMPOSE) logs --tail=200
+	$(ZITADEL_COMPOSE) logs --tail=200
+
 db-wait:
 	@until $(DOCKER_COMPOSE) exec -T postgres pg_isready -U haohao -d haohao >/dev/null 2>&1; do sleep 1; done
 
@@ -118,7 +132,7 @@ db-down:
 # Prefer Homebrew postgresql@18's psql-18 when on PATH; override with make psql PSQL=psql
 PSQL ?= $(shell command -v psql-18 2>/dev/null || command -v psql 2>/dev/null || echo psql)
 
-.PHONY: up down seaweedfs-up seaweedfs-config seaweedfs-down seaweedfs-logs openwebui-up openwebui-stack-up openwebui-config openwebui-down openwebui-logs infinity-up infinity-down infinity-build infinity-logs caddy-up caddy-down caddy-logs caddy-config zitadel-env zitadel-up zitadel-down zitadel-ps zitadel-logs db-wait psql sql seed-schema-mapping-columns validate-vector-rag-eval eval-vector-rag-retrieval smoke-data-pipeline smoke-data-pipeline-json smoke-data-pipeline-typed-output smoke-data-pipeline-partition smoke-data-pipeline-watermark-previous smoke-data-pipeline-snapshot-scd2 smoke-data-pipeline-snapshot-append smoke-data-pipeline-snapshot-merge smoke-data-pipeline-snapshot-merge-delete smoke-data-pipeline-snapshot-merge-conflict smoke-data-pipeline-snapshot-merge-composite smoke-data-pipeline-snapshot-merge-backfill smoke-data-pipeline-union smoke-data-pipeline-excel smoke-data-pipeline-text smoke-data-pipeline-quarantine smoke-data-pipeline-route smoke-data-pipeline-review smoke-data-pipeline-field-review smoke-data-pipeline-table-review smoke-data-pipeline-schema-mapping-review smoke-data-pipeline-product-review smoke-data-pipeline-llm-extract-fields smoke-data-pipeline-validation smoke-data-pipeline-suite smoke-lmstudio-vector-api smoke-lmstudio-drive-rag air-check backend-dev backend-run backend-stop backend-restart frontend-dev frontend-stop frontend-restart binary binary-fast binary-package binary-package-zstd binary-size-report binary-size-check clickhouse-wait
+.PHONY: up down seaweedfs-up seaweedfs-config seaweedfs-down seaweedfs-logs openwebui-up openwebui-stack-up openwebui-config openwebui-down openwebui-logs infinity-up infinity-down infinity-build infinity-logs caddy-up caddy-down caddy-logs caddy-config zitadel-env zitadel-up zitadel-down zitadel-ps zitadel-logs zitadel-logs-tail docker-ps docker-logs db-wait psql sql seed-schema-mapping-columns validate-vector-rag-eval eval-vector-rag-retrieval smoke-data-pipeline smoke-data-pipeline-json smoke-data-pipeline-typed-output smoke-data-pipeline-partition smoke-data-pipeline-watermark-previous smoke-data-pipeline-snapshot-scd2 smoke-data-pipeline-snapshot-append smoke-data-pipeline-snapshot-merge smoke-data-pipeline-snapshot-merge-delete smoke-data-pipeline-snapshot-merge-conflict smoke-data-pipeline-snapshot-merge-composite smoke-data-pipeline-snapshot-merge-backfill smoke-data-pipeline-union smoke-data-pipeline-excel smoke-data-pipeline-text smoke-data-pipeline-quarantine smoke-data-pipeline-route smoke-data-pipeline-review smoke-data-pipeline-field-review smoke-data-pipeline-table-review smoke-data-pipeline-schema-mapping-review smoke-data-pipeline-product-review smoke-data-pipeline-llm-extract-fields smoke-data-pipeline-validation smoke-data-pipeline-suite smoke-lmstudio-vector-api smoke-lmstudio-drive-rag air-check backend-dev backend-start backend-run backend-stop backend-restart backend-logs frontend-dev frontend-start frontend-stop frontend-restart frontend-logs dev-ps dev-logs smoke-iam-business-zitadel binary binary-fast binary-package binary-package-zstd binary-size-report binary-size-check clickhouse-wait
 psql:
 	$(export-env) && $(PSQL) "$$DATABASE_URL" $(ARGS)
 
@@ -245,6 +259,12 @@ air-check:
 backend-dev: air-check db-up clickhouse-wait
 	$(export-env) && $(AIR_BIN) -c .air.toml
 
+backend-start: backend-stop air-check db-up clickhouse-wait
+	@mkdir -p $(DEV_PID_DIR) $(DEV_LOG_DIR)
+	@echo "Starting backend in background. Log: $(BACKEND_LOG_FILE)"
+	@($(export-env) && $(AIR_BIN) -c .air.toml >$(BACKEND_LOG_FILE) 2>&1 & echo $$! > $(BACKEND_PID_FILE))
+	@echo "Backend pid: $$(cat $(BACKEND_PID_FILE))"
+
 backend-run: db-up clickhouse-wait
 	$(export-env) && go run ./backend/cmd/main
 
@@ -278,8 +298,23 @@ backend-restart:
 	echo "Sending SIGHUP to backend listener(s) on port $(BACKEND_PORT): $$pids"; \
 	kill -HUP $$pids
 
+backend-logs:
+	@if test -f $(BACKEND_LOG_FILE); then \
+		tail -n $${TAIL:-200} -f $(BACKEND_LOG_FILE); \
+	else \
+		echo "Backend log not found: $(BACKEND_LOG_FILE)"; \
+		echo "Use make backend-start or scripts/setup-dev-env.sh to create it."; \
+		exit 1; \
+	fi
+
 frontend-dev:
 	cd frontend && npm run dev
+
+frontend-start: frontend-stop
+	@mkdir -p $(DEV_PID_DIR) $(DEV_LOG_DIR)
+	@echo "Starting frontend in background. Log: $(FRONTEND_LOG_FILE)"
+	@(make frontend-dev >$(FRONTEND_LOG_FILE) 2>&1 & echo $$! > $(FRONTEND_PID_FILE))
+	@echo "Frontend pid: $$(cat $(FRONTEND_PID_FILE))"
 
 frontend-stop:
 	@if test -f $(FRONTEND_PID_FILE); then \
@@ -301,6 +336,51 @@ frontend-stop:
 frontend-restart:
 	@touch $(FRONTEND_RESTART_SENTINEL)
 	@echo "Requested frontend restart via Vite watcher: $(FRONTEND_RESTART_SENTINEL)"
+
+frontend-logs:
+	@if test -f $(FRONTEND_LOG_FILE); then \
+		tail -n $${TAIL:-200} -f $(FRONTEND_LOG_FILE); \
+	else \
+		echo "Frontend log not found: $(FRONTEND_LOG_FILE)"; \
+		echo "Use make frontend-start or scripts/setup-dev-env.sh to create it."; \
+		exit 1; \
+	fi
+
+dev-ps: zitadel-env
+	@echo "App pid files:"
+	@for item in backend frontend; do \
+		file="$(DEV_PID_DIR)/$$item.pid"; \
+		if test -f "$$file"; then \
+			pid=$$(cat "$$file"); \
+			if kill -0 "$$pid" >/dev/null 2>&1; then \
+				echo "  $$item: pid=$$pid running"; \
+			else \
+				echo "  $$item: pid=$$pid not running"; \
+			fi; \
+		else \
+			echo "  $$item: no pid file"; \
+		fi; \
+	done
+	@echo ""
+	@$(DOCKER_COMPOSE) ps
+	@$(ZITADEL_COMPOSE) ps
+
+dev-logs: zitadel-env
+	@echo "Backend log: $(BACKEND_LOG_FILE)"
+	@if test -f $(BACKEND_LOG_FILE); then tail -n $${TAIL:-120} $(BACKEND_LOG_FILE); else echo "  missing"; fi
+	@echo ""
+	@echo "Frontend log: $(FRONTEND_LOG_FILE)"
+	@if test -f $(FRONTEND_LOG_FILE); then tail -n $${TAIL:-80} $(FRONTEND_LOG_FILE); else echo "  missing"; fi
+	@echo ""
+	@echo "Docker logs:"
+	@$(DOCKER_COMPOSE) logs --tail=$${TAIL:-80}
+	@echo ""
+	@echo "Zitadel logs:"
+	@$(ZITADEL_COMPOSE) logs --tail=$${TAIL:-80}
+
+smoke-iam-business-zitadel:
+	HAOHAO_IAM_SCENARIO_DIAGNOSTICS=1 HAOHAO_IAM_SCENARIO_CLEANUP_ONLY=1 node scripts/smoke-iam-business-scenarios-zitadel.mjs
+	HAOHAO_IAM_SCENARIO_DIAGNOSTICS=1 node scripts/smoke-iam-business-scenarios-zitadel.mjs
 
 frontend-build:
 	cd frontend && npm run build

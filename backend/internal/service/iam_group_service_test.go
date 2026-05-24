@@ -329,6 +329,25 @@ func TestIAMGroupDriveBindingTuple(t *testing.T) {
 	}
 }
 
+func TestIAMGroupDataAccessBindingUsesIAMGroupMemberPrincipal(t *testing.T) {
+	got := dataAccessGrantExpectedTuples(1, DataResourceDataset, "dataset-public-id", "group", "group-public-id", DataActionView, "scope-public-id", nil, "binding-public-id")
+	want := []dataAccessExpectedTuple{{
+		Kind:             "dataset_permission_grant",
+		PublicID:         "binding-public-id:viewer",
+		Status:           "active",
+		Tuple:            OpenFGATuple{User: "group:group-public-id#member", Relation: "viewer", Object: "dataset:dataset-public-id"},
+		ResourceType:     DataResourceDataset,
+		ResourcePublicID: "dataset-public-id",
+		Action:           DataActionView,
+	}}
+	if len(got) != len(want) {
+		t.Fatalf("tuple count = %d, want %d: %#v", len(got), len(want), got)
+	}
+	if got[0].Tuple != want[0].Tuple || got[0].PublicID != want[0].PublicID || got[0].Kind != want[0].Kind {
+		t.Fatalf("dataAccessGrantExpectedTuples() = %#v, want %#v", got, want)
+	}
+}
+
 func TestIAMGroupOpenFGAWriteRequiresClient(t *testing.T) {
 	svc := NewIAMGroupService(nil, nil, nil)
 	err := svc.writeOpenFGATuples(nil, []OpenFGATuple{{User: "user:a", Relation: "member", Object: "group:b"}})

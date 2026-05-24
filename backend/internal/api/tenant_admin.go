@@ -23,7 +23,7 @@ type TenantAdminTenantBody struct {
 
 type TenantAdminRoleBindingBody struct {
 	RoleCode string `json:"roleCode" example:"todo_user"`
-	Source   string `json:"source" example:"local_override"`
+	Source   string `json:"source" example:"local"`
 	Active   bool   `json:"active" example:"true"`
 }
 

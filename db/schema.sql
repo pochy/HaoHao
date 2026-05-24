@@ -970,16 +970,15 @@ CREATE TABLE public.dataset_permission_grants (
     resource_public_id uuid,
     subject_type text NOT NULL,
     subject_user_id bigint,
-    subject_group_id bigint,
     action text NOT NULL,
     created_by_user_id bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     revoked_at timestamp with time zone,
     CONSTRAINT dataset_permission_grants_action_check CHECK ((btrim(action) <> ''::text)),
     CONSTRAINT dataset_permission_grants_check CHECK ((((resource_type = 'data_scope'::text) AND (resource_public_id IS NULL)) OR ((resource_type <> 'data_scope'::text) AND (resource_public_id IS NOT NULL)))),
-    CONSTRAINT dataset_permission_grants_check1 CHECK ((((subject_type = 'user'::text) AND (subject_user_id IS NOT NULL) AND (subject_group_id IS NULL)) OR ((subject_type = 'group'::text) AND (subject_group_id IS NOT NULL) AND (subject_user_id IS NULL)))),
+    CONSTRAINT dataset_permission_grants_check1 CHECK (((subject_type = 'user'::text) AND (subject_user_id IS NOT NULL))),
     CONSTRAINT dataset_permission_grants_resource_type_check CHECK ((resource_type = ANY (ARRAY['data_scope'::text, 'dataset'::text, 'work_table'::text, 'data_pipeline'::text]))),
-    CONSTRAINT dataset_permission_grants_subject_type_check CHECK ((subject_type = ANY (ARRAY['user'::text, 'group'::text])))
+    CONSTRAINT dataset_permission_grants_subject_type_check CHECK ((subject_type = 'user'::text))
 );
 
 
@@ -989,70 +988,6 @@ CREATE TABLE public.dataset_permission_grants (
 
 ALTER TABLE public.dataset_permission_grants ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME public.dataset_permission_grants_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
--- Name: dataset_permission_group_members; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.dataset_permission_group_members (
-    id bigint NOT NULL,
-    group_id bigint NOT NULL,
-    user_id bigint NOT NULL,
-    added_by_user_id bigint,
-    expires_at timestamp with time zone,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone
-);
-
-
---
--- Name: dataset_permission_group_members_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.dataset_permission_group_members ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME public.dataset_permission_group_members_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
--- Name: dataset_permission_groups; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.dataset_permission_groups (
-    id bigint NOT NULL,
-    public_id uuid DEFAULT uuidv7() NOT NULL,
-    tenant_id bigint NOT NULL,
-    name text NOT NULL,
-    description text DEFAULT ''::text NOT NULL,
-    system_key text,
-    iam_group_id bigint,
-    created_by_user_id bigint,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone,
-    CONSTRAINT dataset_permission_groups_name_check CHECK ((btrim(name) <> ''::text)),
-    CONSTRAINT dataset_permission_groups_system_key_check CHECK (((system_key IS NULL) OR (btrim(system_key) <> ''::text)))
-);
-
-
---
--- Name: dataset_permission_groups_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.dataset_permission_groups ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME public.dataset_permission_groups_id_seq
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -2283,100 +2218,6 @@ ALTER SEQUENCE public.drive_gateway_transfers_id_seq OWNED BY public.drive_gatew
 
 
 --
--- Name: drive_group_external_mappings; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.drive_group_external_mappings (
-    id bigint NOT NULL,
-    tenant_id bigint NOT NULL,
-    drive_group_id bigint NOT NULL,
-    provider text NOT NULL,
-    external_group_id text NOT NULL,
-    enabled boolean DEFAULT true NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT drive_group_external_mappings_external_group_id_check CHECK ((btrim(external_group_id) <> ''::text)),
-    CONSTRAINT drive_group_external_mappings_provider_check CHECK ((btrim(provider) <> ''::text))
-);
-
-
---
--- Name: drive_group_external_mappings_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.drive_group_external_mappings ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME public.drive_group_external_mappings_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
--- Name: drive_group_members; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.drive_group_members (
-    id bigint NOT NULL,
-    group_id bigint NOT NULL,
-    user_id bigint NOT NULL,
-    added_by_user_id bigint NOT NULL,
-    deleted_at timestamp with time zone,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-
---
--- Name: drive_group_members_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.drive_group_members ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME public.drive_group_members_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
--- Name: drive_groups; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.drive_groups (
-    id bigint NOT NULL,
-    public_id uuid DEFAULT uuidv7() NOT NULL,
-    tenant_id bigint NOT NULL,
-    name text NOT NULL,
-    description text DEFAULT ''::text NOT NULL,
-    created_by_user_id bigint NOT NULL,
-    iam_group_id bigint,
-    deleted_at timestamp with time zone,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT drive_groups_name_check CHECK ((btrim(name) <> ''::text))
-);
-
-
---
--- Name: drive_groups_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.drive_groups ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME public.drive_groups_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
 -- Name: drive_hsm_deployments; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3488,7 +3329,7 @@ CREATE TABLE public.drive_resource_shares (
     CONSTRAINT drive_resource_shares_resource_type_check CHECK ((resource_type = ANY (ARRAY['file'::text, 'folder'::text]))),
     CONSTRAINT drive_resource_shares_role_check CHECK ((role = ANY (ARRAY['owner'::text, 'editor'::text, 'viewer'::text]))),
     CONSTRAINT drive_resource_shares_status_check CHECK ((status = ANY (ARRAY['active'::text, 'revoked'::text, 'pending_sync'::text]))),
-    CONSTRAINT drive_resource_shares_subject_type_check CHECK ((subject_type = ANY (ARRAY['user'::text, 'group'::text])))
+    CONSTRAINT drive_resource_shares_subject_type_check CHECK ((subject_type = 'user'::text))
 );
 
 
@@ -4812,22 +4653,7 @@ CREATE TABLE public.tenant_memberships (
     active boolean DEFAULT true NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT tenant_memberships_source_check CHECK ((source = ANY (ARRAY['provider_claim'::text, 'scim'::text, 'local_override'::text, 'zitadel'::text])))
-);
-
-
---
--- Name: tenant_role_overrides; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.tenant_role_overrides (
-    user_id bigint NOT NULL,
-    tenant_id bigint NOT NULL,
-    role_id bigint NOT NULL,
-    effect text NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT tenant_role_overrides_effect_check CHECK ((effect = ANY (ARRAY['allow'::text, 'deny'::text])))
+    CONSTRAINT tenant_memberships_source_check CHECK ((source = ANY (ARRAY['local'::text, 'scim'::text, 'zitadel'::text, 'system'::text])))
 );
 
 
@@ -5562,22 +5388,6 @@ ALTER TABLE ONLY public.dataset_permission_grants
 
 
 --
--- Name: dataset_permission_group_members dataset_permission_group_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.dataset_permission_group_members
-    ADD CONSTRAINT dataset_permission_group_members_pkey PRIMARY KEY (id);
-
-
---
--- Name: dataset_permission_groups dataset_permission_groups_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.dataset_permission_groups
-    ADD CONSTRAINT dataset_permission_groups_pkey PRIMARY KEY (id);
-
-
---
 -- Name: dataset_query_jobs dataset_query_jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5871,46 +5681,6 @@ ALTER TABLE ONLY public.drive_gateway_objects
 
 ALTER TABLE ONLY public.drive_gateway_transfers
     ADD CONSTRAINT drive_gateway_transfers_pkey PRIMARY KEY (id);
-
-
---
--- Name: drive_group_external_mappings drive_group_external_mappings_drive_group_id_provider_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.drive_group_external_mappings
-    ADD CONSTRAINT drive_group_external_mappings_drive_group_id_provider_key UNIQUE (drive_group_id, provider);
-
-
---
--- Name: drive_group_external_mappings drive_group_external_mappings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.drive_group_external_mappings
-    ADD CONSTRAINT drive_group_external_mappings_pkey PRIMARY KEY (id);
-
-
---
--- Name: drive_group_external_mappings drive_group_external_mappings_tenant_id_provider_external_g_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.drive_group_external_mappings
-    ADD CONSTRAINT drive_group_external_mappings_tenant_id_provider_external_g_key UNIQUE (tenant_id, provider, external_group_id);
-
-
---
--- Name: drive_group_members drive_group_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.drive_group_members
-    ADD CONSTRAINT drive_group_members_pkey PRIMARY KEY (id);
-
-
---
--- Name: drive_groups drive_groups_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.drive_groups
-    ADD CONSTRAINT drive_groups_pkey PRIMARY KEY (id);
 
 
 --
@@ -6626,14 +6396,6 @@ ALTER TABLE ONLY public.tenant_memberships
 
 
 --
--- Name: tenant_role_overrides tenant_role_overrides_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.tenant_role_overrides
-    ADD CONSTRAINT tenant_role_overrides_pkey PRIMARY KEY (user_id, tenant_id, role_id, effect);
-
-
---
 -- Name: tenant_settings tenant_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7114,13 +6876,6 @@ CREATE INDEX dataset_lineage_parse_runs_query_job_idx ON public.dataset_lineage_
 
 
 --
--- Name: dataset_permission_grants_active_group_key; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX dataset_permission_grants_active_group_key ON public.dataset_permission_grants USING btree (tenant_id, resource_type, COALESCE(resource_public_id, '00000000-0000-0000-0000-000000000000'::uuid), subject_group_id, action) WHERE ((revoked_at IS NULL) AND (subject_type = 'group'::text));
-
-
---
 -- Name: dataset_permission_grants_active_user_key; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7132,44 +6887,6 @@ CREATE UNIQUE INDEX dataset_permission_grants_active_user_key ON public.dataset_
 --
 
 CREATE INDEX dataset_permission_grants_resource_idx ON public.dataset_permission_grants USING btree (tenant_id, resource_type, resource_public_id, subject_type, created_at DESC) WHERE (revoked_at IS NULL);
-
-
---
--- Name: dataset_permission_group_members_active_key; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX dataset_permission_group_members_active_key ON public.dataset_permission_group_members USING btree (group_id, user_id) WHERE (deleted_at IS NULL);
-
-CREATE INDEX dataset_permission_group_members_expiry_idx ON public.dataset_permission_group_members USING btree (expires_at) WHERE ((deleted_at IS NULL) AND (expires_at IS NOT NULL));
-
-
---
--- Name: dataset_permission_group_members_user_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX dataset_permission_group_members_user_idx ON public.dataset_permission_group_members USING btree (user_id) WHERE (deleted_at IS NULL);
-
-
---
--- Name: dataset_permission_groups_public_id_key; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX dataset_permission_groups_public_id_key ON public.dataset_permission_groups USING btree (public_id);
-CREATE INDEX dataset_permission_groups_iam_group_id_idx ON public.dataset_permission_groups USING btree (iam_group_id) WHERE (iam_group_id IS NOT NULL);
-
-
---
--- Name: dataset_permission_groups_tenant_system_key; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX dataset_permission_groups_tenant_system_key ON public.dataset_permission_groups USING btree (tenant_id, system_key) WHERE ((system_key IS NOT NULL) AND (deleted_at IS NULL));
-
-
---
--- Name: dataset_permission_groups_tenant_updated_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX dataset_permission_groups_tenant_updated_idx ON public.dataset_permission_groups USING btree (tenant_id, updated_at DESC, id DESC) WHERE (deleted_at IS NULL);
 
 
 --
@@ -7625,42 +7342,6 @@ CREATE UNIQUE INDEX drive_gateway_objects_gateway_object_key ON public.drive_gat
 --
 
 CREATE UNIQUE INDEX drive_gateway_transfers_public_id_key ON public.drive_gateway_transfers USING btree (public_id);
-
-
---
--- Name: drive_group_members_active_key; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX drive_group_members_active_key ON public.drive_group_members USING btree (group_id, user_id) WHERE (deleted_at IS NULL);
-
-
---
--- Name: drive_group_members_user_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX drive_group_members_user_idx ON public.drive_group_members USING btree (user_id) WHERE (deleted_at IS NULL);
-
-
---
--- Name: drive_groups_active_name_key; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX drive_groups_active_name_key ON public.drive_groups USING btree (tenant_id, lower(name)) WHERE (deleted_at IS NULL);
-
-
---
--- Name: drive_groups_public_id_key; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX drive_groups_public_id_key ON public.drive_groups USING btree (public_id);
-CREATE INDEX drive_groups_iam_group_id_idx ON public.drive_groups USING btree (iam_group_id) WHERE (iam_group_id IS NOT NULL);
-
-
---
--- Name: drive_groups_tenant_name_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX drive_groups_tenant_name_idx ON public.drive_groups USING btree (tenant_id, name, id) WHERE (deleted_at IS NULL);
 
 
 --
@@ -8679,13 +8360,6 @@ CREATE INDEX tenant_memberships_tenant_id_idx ON public.tenant_memberships USING
 
 
 --
--- Name: tenant_role_overrides_tenant_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX tenant_role_overrides_tenant_id_idx ON public.tenant_role_overrides USING btree (tenant_id);
-
-
---
 -- Name: todos_created_by_user_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -9411,14 +9085,6 @@ ALTER TABLE ONLY public.dataset_permission_grants
 
 
 --
--- Name: dataset_permission_grants dataset_permission_grants_subject_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.dataset_permission_grants
-    ADD CONSTRAINT dataset_permission_grants_subject_group_id_fkey FOREIGN KEY (subject_group_id) REFERENCES public.dataset_permission_groups(id) ON DELETE CASCADE;
-
-
---
 -- Name: dataset_permission_grants dataset_permission_grants_subject_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -9432,46 +9098,6 @@ ALTER TABLE ONLY public.dataset_permission_grants
 
 ALTER TABLE ONLY public.dataset_permission_grants
     ADD CONSTRAINT dataset_permission_grants_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
-
-
---
--- Name: dataset_permission_group_members dataset_permission_group_members_added_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.dataset_permission_group_members
-    ADD CONSTRAINT dataset_permission_group_members_added_by_user_id_fkey FOREIGN KEY (added_by_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
-
-
---
--- Name: dataset_permission_group_members dataset_permission_group_members_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.dataset_permission_group_members
-    ADD CONSTRAINT dataset_permission_group_members_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.dataset_permission_groups(id) ON DELETE CASCADE;
-
-
---
--- Name: dataset_permission_group_members dataset_permission_group_members_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.dataset_permission_group_members
-    ADD CONSTRAINT dataset_permission_group_members_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
-
-
---
--- Name: dataset_permission_groups dataset_permission_groups_created_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.dataset_permission_groups
-    ADD CONSTRAINT dataset_permission_groups_created_by_user_id_fkey FOREIGN KEY (created_by_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
-
-
---
--- Name: dataset_permission_groups dataset_permission_groups_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.dataset_permission_groups
-    ADD CONSTRAINT dataset_permission_groups_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
 
 --
@@ -10328,62 +9954,6 @@ ALTER TABLE ONLY public.drive_gateway_transfers
 
 ALTER TABLE ONLY public.drive_gateway_transfers
     ADD CONSTRAINT drive_gateway_transfers_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
-
-
---
--- Name: drive_group_external_mappings drive_group_external_mappings_drive_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.drive_group_external_mappings
-    ADD CONSTRAINT drive_group_external_mappings_drive_group_id_fkey FOREIGN KEY (drive_group_id) REFERENCES public.drive_groups(id) ON DELETE CASCADE;
-
-
---
--- Name: drive_group_external_mappings drive_group_external_mappings_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.drive_group_external_mappings
-    ADD CONSTRAINT drive_group_external_mappings_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
-
-
---
--- Name: drive_group_members drive_group_members_added_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.drive_group_members
-    ADD CONSTRAINT drive_group_members_added_by_user_id_fkey FOREIGN KEY (added_by_user_id) REFERENCES public.users(id) ON DELETE RESTRICT;
-
-
---
--- Name: drive_group_members drive_group_members_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.drive_group_members
-    ADD CONSTRAINT drive_group_members_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.drive_groups(id) ON DELETE CASCADE;
-
-
---
--- Name: drive_group_members drive_group_members_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.drive_group_members
-    ADD CONSTRAINT drive_group_members_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
-
-
---
--- Name: drive_groups drive_groups_created_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.drive_groups
-    ADD CONSTRAINT drive_groups_created_by_user_id_fkey FOREIGN KEY (created_by_user_id) REFERENCES public.users(id) ON DELETE RESTRICT;
-
-
---
--- Name: drive_groups drive_groups_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.drive_groups
-    ADD CONSTRAINT drive_groups_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE RESTRICT;
 
 
 --
@@ -11731,30 +11301,6 @@ ALTER TABLE ONLY public.tenant_memberships
 
 
 --
--- Name: tenant_role_overrides tenant_role_overrides_role_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.tenant_role_overrides
-    ADD CONSTRAINT tenant_role_overrides_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.roles(id) ON DELETE CASCADE;
-
-
---
--- Name: tenant_role_overrides tenant_role_overrides_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.tenant_role_overrides
-    ADD CONSTRAINT tenant_role_overrides_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
-
-
---
--- Name: tenant_role_overrides tenant_role_overrides_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.tenant_role_overrides
-    ADD CONSTRAINT tenant_role_overrides_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
-
-
---
 -- Name: tenant_settings tenant_settings_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -11869,7 +11415,7 @@ CREATE TABLE public.iam_groups (
     CONSTRAINT iam_groups_group_type_check CHECK ((group_type = ANY (ARRAY['org'::text, 'access'::text, 'collaboration'::text, 'enforcement'::text, 'system'::text]))),
     CONSTRAINT iam_groups_name_check CHECK ((btrim(name) <> ''::text)),
     CONSTRAINT iam_groups_display_name_check CHECK ((btrim(display_name) <> ''::text)),
-    CONSTRAINT iam_groups_source_check CHECK ((source = ANY (ARRAY['local'::text, 'scim'::text, 'provider_claim'::text, 'system'::text, 'drive_group'::text, 'dataset_permission_group'::text, 'zitadel'::text]))),
+    CONSTRAINT iam_groups_source_check CHECK ((source = ANY (ARRAY['local'::text, 'scim'::text, 'zitadel'::text, 'system'::text]))),
     CONSTRAINT iam_groups_status_check CHECK ((status = ANY (ARRAY['active'::text, 'archived'::text]))),
     CONSTRAINT iam_groups_scope_tenant_check CHECK ((((scope_type = 'platform'::text) AND (tenant_id IS NULL)) OR ((scope_type = 'tenant'::text) AND (tenant_id IS NOT NULL)))),
     CONSTRAINT iam_groups_external_id_check CHECK (((external_id IS NULL) OR (btrim(external_id) <> ''::text))),
@@ -11877,7 +11423,6 @@ CREATE TABLE public.iam_groups (
 );
 
 CREATE UNIQUE INDEX iam_groups_public_id_key ON public.iam_groups USING btree (public_id);
-CREATE UNIQUE INDEX iam_groups_legacy_external_id_key ON public.iam_groups USING btree (source, external_id) WHERE ((source = ANY (ARRAY['drive_group'::text, 'dataset_permission_group'::text])) AND (external_id IS NOT NULL) AND (deleted_at IS NULL));
 CREATE UNIQUE INDEX iam_groups_platform_active_name_key ON public.iam_groups USING btree (lower(name)) WHERE ((scope_type = 'platform'::text) AND (status = 'active'::text) AND (deleted_at IS NULL));
 CREATE UNIQUE INDEX iam_groups_scim_external_id_key ON public.iam_groups USING btree (external_id) WHERE ((source = 'scim'::text) AND (external_id IS NOT NULL) AND (deleted_at IS NULL));
 CREATE UNIQUE INDEX iam_groups_tenant_active_name_key ON public.iam_groups USING btree (tenant_id, lower(name)) WHERE ((scope_type = 'tenant'::text) AND (status = 'active'::text) AND (deleted_at IS NULL));
@@ -12158,7 +11703,6 @@ CREATE TABLE public.iam_group_bindings (
     scope_type text NOT NULL,
     scope_tenant_id bigint NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
     scope_resource_id bigint,
-    dataset_permission_group_id bigint REFERENCES public.dataset_permission_groups(id) ON DELETE SET NULL,
     role_code text NOT NULL,
     status text DEFAULT 'active'::text NOT NULL,
     expires_at timestamp with time zone,
@@ -12177,9 +11721,9 @@ CREATE TABLE public.iam_group_bindings (
 );
 
 CREATE UNIQUE INDEX iam_group_bindings_public_id_key ON public.iam_group_bindings USING btree (public_id);
-CREATE UNIQUE INDEX iam_group_bindings_active_tenant_role_key ON public.iam_group_bindings USING btree (group_id, scope_tenant_id, role_code) WHERE (status = 'active'::text);
+CREATE UNIQUE INDEX iam_group_bindings_active_tenant_role_key ON public.iam_group_bindings USING btree (group_id, scope_tenant_id, role_code) WHERE ((status = 'active'::text) AND (scope_type = 'tenant'::text));
 CREATE INDEX iam_group_bindings_group_idx ON public.iam_group_bindings USING btree (group_id, status, id);
-CREATE INDEX iam_group_bindings_tenant_role_idx ON public.iam_group_bindings USING btree (scope_tenant_id, role_code, status) WHERE (status = 'active'::text);
+CREATE INDEX iam_group_bindings_tenant_role_idx ON public.iam_group_bindings USING btree (scope_tenant_id, role_code, status) WHERE ((status = 'active'::text) AND (scope_type = 'tenant'::text));
 CREATE UNIQUE INDEX iam_group_bindings_active_drive_resource_role_key ON public.iam_group_bindings USING btree (group_id, scope_type, scope_tenant_id, scope_resource_id, role_code) WHERE ((status = ANY (ARRAY['pending_sync'::text, 'active'::text])) AND (scope_type = ANY (ARRAY['drive_workspace'::text, 'drive_folder'::text, 'drive_file'::text])));
 CREATE INDEX iam_group_bindings_drive_resource_idx ON public.iam_group_bindings USING btree (scope_type, scope_tenant_id, scope_resource_id, status) WHERE (scope_type = ANY (ARRAY['drive_workspace'::text, 'drive_folder'::text, 'drive_file'::text]));
 CREATE UNIQUE INDEX iam_group_bindings_active_data_scope_role_key ON public.iam_group_bindings USING btree (group_id, scope_type, scope_tenant_id, role_code) WHERE ((status = ANY (ARRAY['pending_sync'::text, 'active'::text])) AND (scope_type = 'data_scope'::text));
@@ -12204,12 +11748,6 @@ CREATE TABLE public.iam_group_tenant_policies (
 CREATE UNIQUE INDEX iam_group_tenant_policies_public_id_key ON public.iam_group_tenant_policies USING btree (public_id);
 CREATE UNIQUE INDEX iam_group_tenant_policies_active_group_tenant_key ON public.iam_group_tenant_policies USING btree (group_id, tenant_id) WHERE (status = 'active'::text);
 CREATE INDEX iam_group_tenant_policies_group_idx ON public.iam_group_tenant_policies USING btree (group_id, status, tenant_id);
-
-ALTER TABLE ONLY public.drive_groups
-    ADD CONSTRAINT drive_groups_iam_group_id_fkey FOREIGN KEY (iam_group_id) REFERENCES public.iam_groups(id) ON DELETE SET NULL;
-
-ALTER TABLE ONLY public.dataset_permission_groups
-    ADD CONSTRAINT dataset_permission_groups_iam_group_id_fkey FOREIGN KEY (iam_group_id) REFERENCES public.iam_groups(id) ON DELETE SET NULL;
 
 --
 -- PostgreSQL database dump complete

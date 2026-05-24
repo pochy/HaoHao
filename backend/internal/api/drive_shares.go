@@ -28,7 +28,7 @@ type GetDriveFolderPermissionsInput struct {
 }
 
 type CreateDriveShareBody struct {
-	SubjectType     string `json:"subjectType" enum:"user,group"`
+	SubjectType     string `json:"subjectType" enum:"user"`
 	SubjectPublicID string `json:"subjectPublicId"`
 	Role            string `json:"role" enum:"owner,editor,viewer"`
 }

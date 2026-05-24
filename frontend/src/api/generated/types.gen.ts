@@ -201,14 +201,6 @@ export type AccountCapabilitiesBody = {
     canEditProfile: boolean;
 };
 
-export type AddDriveGroupMemberBody = {
-    /**
-     * A URL to the JSON Schema for this object.
-     */
-    readonly $schema?: string;
-    userPublicId: string;
-};
-
 export type AuthSettingsBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -289,21 +281,6 @@ export type CreateDriveFolderBody = {
     workspacePublicId?: string;
 };
 
-export type CreateDriveGroupBody = {
-    /**
-     * A URL to the JSON Schema for this object.
-     */
-    readonly $schema?: string;
-    /**
-     * resource の説明文です。
-     */
-    description?: string;
-    /**
-     * 画面表示や検索で使う名前です。
-     */
-    name: string;
-};
-
 export type CreateDriveShareBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -314,7 +291,7 @@ export type CreateDriveShareBody = {
      */
     role: 'owner' | 'editor' | 'viewer';
     subjectPublicId: string;
-    subjectType: 'user' | 'group';
+    subjectType: 'user';
 };
 
 export type CreateDriveShareInvitationBody = {
@@ -404,6 +381,17 @@ export type CreateTodoBody = {
      */
     readonly $schema?: string;
     title: string;
+};
+
+export type CreateZitadelRoleMappingBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    externalProjectId?: string;
+    externalRoleKey: string;
+    targetRoleCode: string;
+    targetScope: 'platform' | 'tenant';
 };
 
 export type CreateZitadelTenantMappingBody = {
@@ -2774,42 +2762,6 @@ export type DriveGatewayStatusInputBody = {
     status: 'active' | 'disabled' | 'disconnected';
 };
 
-export type DriveGroupBody = {
-    /**
-     * A URL to the JSON Schema for this object.
-     */
-    readonly $schema?: string;
-    /**
-     * RFC3339 UTC の timestamp です。
-     */
-    createdAt: string;
-    /**
-     * resource の説明文です。
-     */
-    description: string;
-    members?: Array<string> | null;
-    /**
-     * 画面表示や検索で使う名前です。
-     */
-    name: string;
-    /**
-     * client や URL path で参照する public UUID です。
-     */
-    publicId: string;
-    /**
-     * RFC3339 UTC の timestamp です。
-     */
-    updatedAt: string;
-};
-
-export type DriveGroupListOutputBody = {
-    /**
-     * A URL to the JSON Schema for this object.
-     */
-    readonly $schema?: string;
-    items: Array<DriveGroupBody> | null;
-};
-
 export type DriveHsmBindInputBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -3930,6 +3882,47 @@ export type ErrorModel = {
     type?: string;
 };
 
+export type ExternalRoleMappingBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    createdByUserId?: number;
+    externalProjectId?: string;
+    externalRoleKey: string;
+    lastSyncedAt?: string;
+    provider: 'zitadel';
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    revokedAt?: string;
+    revokedByUserId?: number;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: 'active' | 'revoked';
+    syncError?: string;
+    targetRoleCode: string;
+    targetScope: 'platform' | 'tenant';
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type ExternalRoleMappingListOutputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<ExternalRoleMappingBody> | null;
+};
+
 export type FileListOutputBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -4094,8 +4087,6 @@ export type IamGroupDataAccessBindingBody = {
      */
     createdAt: string;
     createdByUserId?: number;
-    datasetPermissionGroupName?: string;
-    datasetPermissionGroupPublicId?: string;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -4523,6 +4514,14 @@ export type LocalSearchIndexJobListOutputBody = {
      */
     readonly $schema?: string;
     items: Array<LocalSearchIndexJobBody> | null;
+};
+
+export type LocalStepUpInputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    token: string;
 };
 
 export type LoginInputBody = {
@@ -5198,104 +5197,10 @@ export type TenantAdminDataAccessGrantBody = {
      * RFC3339 UTC の timestamp です。
      */
     createdAt: string;
-    subjectGroupName?: string;
-    subjectGroupPublicId?: string;
-    subjectType: 'user' | 'group';
+    subjectType: 'user';
     subjectUserEmail?: string;
     subjectUserName?: string;
     subjectUserPublicId?: string;
-};
-
-export type TenantAdminDataAccessGroupBody = {
-    /**
-     * A URL to the JSON Schema for this object.
-     */
-    readonly $schema?: string;
-    /**
-     * RFC3339 UTC の timestamp です。
-     */
-    createdAt: string;
-    createdByUserId?: number;
-    /**
-     * resource の説明文です。
-     */
-    description: string;
-    members?: Array<TenantAdminDataAccessMemberBody> | null;
-    /**
-     * 画面表示や検索で使う名前です。
-     */
-    name: string;
-    /**
-     * client や URL path で参照する public UUID です。
-     */
-    publicId: string;
-    systemKey?: string;
-    /**
-     * RFC3339 UTC の timestamp です。
-     */
-    updatedAt: string;
-};
-
-export type TenantAdminDataAccessGroupCreateBody = {
-    /**
-     * A URL to the JSON Schema for this object.
-     */
-    readonly $schema?: string;
-    /**
-     * resource の説明文です。
-     */
-    description?: string;
-    /**
-     * 画面表示や検索で使う名前です。
-     */
-    name: string;
-};
-
-export type TenantAdminDataAccessGroupListOutputBody = {
-    /**
-     * A URL to the JSON Schema for this object.
-     */
-    readonly $schema?: string;
-    items: Array<TenantAdminDataAccessGroupBody> | null;
-};
-
-export type TenantAdminDataAccessGroupUpdateBody = {
-    /**
-     * A URL to the JSON Schema for this object.
-     */
-    readonly $schema?: string;
-    /**
-     * resource の説明文です。
-     */
-    description?: string;
-    /**
-     * 画面表示や検索で使う名前です。
-     */
-    name: string;
-};
-
-export type TenantAdminDataAccessMemberBody = {
-    /**
-     * RFC3339 UTC の timestamp です。
-     */
-    createdAt: string;
-    /**
-     * 画面表示や検索で使う名前です。
-     */
-    displayName: string;
-    /**
-     * user または invitee の email address です。
-     */
-    email: string;
-    userPublicId: string;
-};
-
-export type TenantAdminDataAccessMemberWriteBody = {
-    /**
-     * A URL to the JSON Schema for this object.
-     */
-    readonly $schema?: string;
-    userPublicId: string;
 };
 
 export type TenantAdminDataAccessPermissionListOutputBody = {
@@ -5313,7 +5218,7 @@ export type TenantAdminDataAccessPermissionWriteBody = {
     readonly $schema?: string;
     actions: Array<string> | null;
     subjectPublicId: string;
-    subjectType: 'user' | 'group';
+    subjectType: 'user';
 };
 
 export type TenantAdminDriveAdminContentSessionBody = {
@@ -6329,9 +6234,42 @@ export type WebhookListOutputBody = {
     items: Array<WebhookEndpointBody> | null;
 };
 
+export type ZitadelDriftItemBody = {
+    externalId?: string;
+    externalOrgId?: string;
+    kind: string;
+    message: string;
+    repairable: boolean;
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCode?: string;
+    subject?: string;
+    targetScope?: string;
+};
+
 export type ZitadelSettingsBody = {
     clientId: string;
     issuer: string;
+};
+
+export type ZitadelSyncOutputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    driftCount: number;
+    groupCount: number;
+    items: Array<ZitadelDriftItemBody> | null;
+    memberCount: number;
+    repairedCount: number;
+    roleAssignmentCount: number;
+    runPublicId?: string;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: string;
+    syncError?: string;
 };
 
 export type AcceptDriveShareInvitationBodyWritable = {
@@ -6431,10 +6369,6 @@ export type AccountBodyWritable = {
     user: UserResponse;
 };
 
-export type AddDriveGroupMemberBodyWritable = {
-    userPublicId: string;
-};
-
 export type AuthSettingsBodyWritable = {
     localPasswordLoginEnabled: boolean;
     mode: string;
@@ -6478,24 +6412,13 @@ export type CreateDriveFolderBodyWritable = {
     workspacePublicId?: string;
 };
 
-export type CreateDriveGroupBodyWritable = {
-    /**
-     * resource の説明文です。
-     */
-    description?: string;
-    /**
-     * 画面表示や検索で使う名前です。
-     */
-    name: string;
-};
-
 export type CreateDriveShareBodyWritable = {
     /**
      * resource に対して付与する role または tenant role code です。
      */
     role: 'owner' | 'editor' | 'viewer';
     subjectPublicId: string;
-    subjectType: 'user' | 'group';
+    subjectType: 'user';
 };
 
 export type CreateDriveShareInvitationBodyWritable = {
@@ -6561,6 +6484,13 @@ export type CreateTenantInvitationRequestBodyWritable = {
 
 export type CreateTodoBodyWritable = {
     title: string;
+};
+
+export type CreateZitadelRoleMappingBodyWritable = {
+    externalProjectId?: string;
+    externalRoleKey: string;
+    targetRoleCode: string;
+    targetScope: 'platform' | 'tenant';
 };
 
 export type CreateZitadelTenantMappingBodyWritable = {
@@ -7969,34 +7899,6 @@ export type DriveGatewayStatusInputBodyWritable = {
     status: 'active' | 'disabled' | 'disconnected';
 };
 
-export type DriveGroupBodyWritable = {
-    /**
-     * RFC3339 UTC の timestamp です。
-     */
-    createdAt: string;
-    /**
-     * resource の説明文です。
-     */
-    description: string;
-    members?: Array<string> | null;
-    /**
-     * 画面表示や検索で使う名前です。
-     */
-    name: string;
-    /**
-     * client や URL path で参照する public UUID です。
-     */
-    publicId: string;
-    /**
-     * RFC3339 UTC の timestamp です。
-     */
-    updatedAt: string;
-};
-
-export type DriveGroupListOutputBodyWritable = {
-    items: Array<DriveGroupBodyWritable> | null;
-};
-
 export type DriveHsmBindInputBodyWritable = {
     /**
      * 対象 Drive file の public UUID です。
@@ -8507,6 +8409,39 @@ export type ErrorModelWritable = {
     type?: string;
 };
 
+export type ExternalRoleMappingBodyWritable = {
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    createdByUserId?: number;
+    externalProjectId?: string;
+    externalRoleKey: string;
+    lastSyncedAt?: string;
+    provider: 'zitadel';
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    revokedAt?: string;
+    revokedByUserId?: number;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: 'active' | 'revoked';
+    syncError?: string;
+    targetRoleCode: string;
+    targetScope: 'platform' | 'tenant';
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type ExternalRoleMappingListOutputBodyWritable = {
+    items: Array<ExternalRoleMappingBodyWritable> | null;
+};
+
 export type FileListOutputBodyWritable = {
     items: Array<FileObjectBody> | null;
 };
@@ -8579,8 +8514,6 @@ export type IamGroupDataAccessBindingBodyWritable = {
      */
     createdAt: string;
     createdByUserId?: number;
-    datasetPermissionGroupName?: string;
-    datasetPermissionGroupPublicId?: string;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -8877,6 +8810,10 @@ export type LocalSearchIndexJobBodyWritable = {
 
 export type LocalSearchIndexJobListOutputBodyWritable = {
     items: Array<LocalSearchIndexJobBodyWritable> | null;
+};
+
+export type LocalStepUpInputBodyWritable = {
+    token: string;
 };
 
 export type LoginInputBodyWritable = {
@@ -9220,62 +9157,6 @@ export type SystemJobListOutputBodyWritable = {
     total: number;
 };
 
-export type TenantAdminDataAccessGroupBodyWritable = {
-    /**
-     * RFC3339 UTC の timestamp です。
-     */
-    createdAt: string;
-    createdByUserId?: number;
-    /**
-     * resource の説明文です。
-     */
-    description: string;
-    members?: Array<TenantAdminDataAccessMemberBody> | null;
-    /**
-     * 画面表示や検索で使う名前です。
-     */
-    name: string;
-    /**
-     * client や URL path で参照する public UUID です。
-     */
-    publicId: string;
-    systemKey?: string;
-    /**
-     * RFC3339 UTC の timestamp です。
-     */
-    updatedAt: string;
-};
-
-export type TenantAdminDataAccessGroupCreateBodyWritable = {
-    /**
-     * resource の説明文です。
-     */
-    description?: string;
-    /**
-     * 画面表示や検索で使う名前です。
-     */
-    name: string;
-};
-
-export type TenantAdminDataAccessGroupListOutputBodyWritable = {
-    items: Array<TenantAdminDataAccessGroupBodyWritable> | null;
-};
-
-export type TenantAdminDataAccessGroupUpdateBodyWritable = {
-    /**
-     * resource の説明文です。
-     */
-    description?: string;
-    /**
-     * 画面表示や検索で使う名前です。
-     */
-    name: string;
-};
-
-export type TenantAdminDataAccessMemberWriteBodyWritable = {
-    userPublicId: string;
-};
-
 export type TenantAdminDataAccessPermissionListOutputBodyWritable = {
     items: Array<TenantAdminDataAccessGrantBody> | null;
 };
@@ -9283,7 +9164,7 @@ export type TenantAdminDataAccessPermissionListOutputBodyWritable = {
 export type TenantAdminDataAccessPermissionWriteBodyWritable = {
     actions: Array<string> | null;
     subjectPublicId: string;
-    subjectType: 'user' | 'group';
+    subjectType: 'user';
 };
 
 export type TenantAdminDriveAdminContentSessionBodyWritable = {
@@ -9812,6 +9693,21 @@ export type WebhookListOutputBodyWritable = {
     items: Array<WebhookEndpointBodyWritable> | null;
 };
 
+export type ZitadelSyncOutputBodyWritable = {
+    driftCount: number;
+    groupCount: number;
+    items: Array<ZitadelDriftItemBody> | null;
+    memberCount: number;
+    repairedCount: number;
+    roleAssignmentCount: number;
+    runPublicId?: string;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: string;
+    syncError?: string;
+};
+
 export type AcceptDriveOfficeWebhookData = {
     /**
      * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
@@ -10125,6 +10021,31 @@ export type UpdateAccountProfileResponses = {
 
 export type UpdateAccountProfileResponse = UpdateAccountProfileResponses[keyof UpdateAccountProfileResponses];
 
+export type GetZitadelIdentityDriftData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/external-identity/zitadel/drift';
+};
+
+export type GetZitadelIdentityDriftErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetZitadelIdentityDriftError = GetZitadelIdentityDriftErrors[keyof GetZitadelIdentityDriftErrors];
+
+export type GetZitadelIdentityDriftResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: ZitadelSyncOutputBody;
+};
+
+export type GetZitadelIdentityDriftResponse = GetZitadelIdentityDriftResponses[keyof GetZitadelIdentityDriftResponses];
+
 export type ImportZitadelIamGroupData = {
     /**
      * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
@@ -10158,6 +10079,172 @@ export type ImportZitadelIamGroupResponses = {
 };
 
 export type ImportZitadelIamGroupResponse = ImportZitadelIamGroupResponses[keyof ImportZitadelIamGroupResponses];
+
+export type RepairZitadelIdentityDriftData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/external-identity/zitadel/repair';
+};
+
+export type RepairZitadelIdentityDriftErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type RepairZitadelIdentityDriftError = RepairZitadelIdentityDriftErrors[keyof RepairZitadelIdentityDriftErrors];
+
+export type RepairZitadelIdentityDriftResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: ZitadelSyncOutputBody;
+};
+
+export type RepairZitadelIdentityDriftResponse = RepairZitadelIdentityDriftResponses[keyof RepairZitadelIdentityDriftResponses];
+
+export type ListZitadelRoleMappingsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `includeRevoked` です。
+         */
+        includeRevoked?: boolean;
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/admin/external-identity/zitadel/role-mappings';
+};
+
+export type ListZitadelRoleMappingsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListZitadelRoleMappingsError = ListZitadelRoleMappingsErrors[keyof ListZitadelRoleMappingsErrors];
+
+export type ListZitadelRoleMappingsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: ExternalRoleMappingListOutputBody;
+};
+
+export type ListZitadelRoleMappingsResponse = ListZitadelRoleMappingsResponses[keyof ListZitadelRoleMappingsResponses];
+
+export type CreateZitadelRoleMappingData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: CreateZitadelRoleMappingBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/external-identity/zitadel/role-mappings';
+};
+
+export type CreateZitadelRoleMappingErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type CreateZitadelRoleMappingError = CreateZitadelRoleMappingErrors[keyof CreateZitadelRoleMappingErrors];
+
+export type CreateZitadelRoleMappingResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: ExternalRoleMappingBody;
+};
+
+export type CreateZitadelRoleMappingResponse = CreateZitadelRoleMappingResponses[keyof CreateZitadelRoleMappingResponses];
+
+export type RevokeZitadelRoleMappingData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * path 内の `mappingPublicId` を指定します。
+         */
+        mappingPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/external-identity/zitadel/role-mappings/{mappingPublicId}';
+};
+
+export type RevokeZitadelRoleMappingErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type RevokeZitadelRoleMappingError = RevokeZitadelRoleMappingErrors[keyof RevokeZitadelRoleMappingErrors];
+
+export type RevokeZitadelRoleMappingResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type RevokeZitadelRoleMappingResponse = RevokeZitadelRoleMappingResponses[keyof RevokeZitadelRoleMappingResponses];
+
+export type SyncZitadelIdentityData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/external-identity/zitadel/sync';
+};
+
+export type SyncZitadelIdentityErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type SyncZitadelIdentityError = SyncZitadelIdentityErrors[keyof SyncZitadelIdentityErrors];
+
+export type SyncZitadelIdentityResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: ZitadelSyncOutputBody;
+};
+
+export type SyncZitadelIdentityResponse = SyncZitadelIdentityResponses[keyof SyncZitadelIdentityResponses];
 
 export type ListZitadelTenantIdentityMappingsData = {
     body?: never;
@@ -11252,244 +11339,6 @@ export type UpdateTenantAdminTenantResponses = {
 };
 
 export type UpdateTenantAdminTenantResponse = UpdateTenantAdminTenantResponses[keyof UpdateTenantAdminTenantResponses];
-
-export type ListTenantAdminDataAccessGroupsData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: {
-        /**
-         * 返却件数の上限です。大量の結果は pagination で分割してください。
-         */
-        limit?: number;
-    };
-    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/groups';
-};
-
-export type ListTenantAdminDataAccessGroupsErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ListTenantAdminDataAccessGroupsError = ListTenantAdminDataAccessGroupsErrors[keyof ListTenantAdminDataAccessGroupsErrors];
-
-export type ListTenantAdminDataAccessGroupsResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: TenantAdminDataAccessGroupListOutputBody;
-};
-
-export type ListTenantAdminDataAccessGroupsResponse = ListTenantAdminDataAccessGroupsResponses[keyof ListTenantAdminDataAccessGroupsResponses];
-
-export type CreateTenantAdminDataAccessGroupData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: TenantAdminDataAccessGroupCreateBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/groups';
-};
-
-export type CreateTenantAdminDataAccessGroupErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type CreateTenantAdminDataAccessGroupError = CreateTenantAdminDataAccessGroupErrors[keyof CreateTenantAdminDataAccessGroupErrors];
-
-export type CreateTenantAdminDataAccessGroupResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: TenantAdminDataAccessGroupBody;
-};
-
-export type CreateTenantAdminDataAccessGroupResponse = CreateTenantAdminDataAccessGroupResponses[keyof CreateTenantAdminDataAccessGroupResponses];
-
-export type GetTenantAdminDataAccessGroupData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/groups/{groupPublicId}';
-};
-
-export type GetTenantAdminDataAccessGroupErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type GetTenantAdminDataAccessGroupError = GetTenantAdminDataAccessGroupErrors[keyof GetTenantAdminDataAccessGroupErrors];
-
-export type GetTenantAdminDataAccessGroupResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: TenantAdminDataAccessGroupBody;
-};
-
-export type GetTenantAdminDataAccessGroupResponse = GetTenantAdminDataAccessGroupResponses[keyof GetTenantAdminDataAccessGroupResponses];
-
-export type UpdateTenantAdminDataAccessGroupData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: TenantAdminDataAccessGroupUpdateBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/groups/{groupPublicId}';
-};
-
-export type UpdateTenantAdminDataAccessGroupErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type UpdateTenantAdminDataAccessGroupError = UpdateTenantAdminDataAccessGroupErrors[keyof UpdateTenantAdminDataAccessGroupErrors];
-
-export type UpdateTenantAdminDataAccessGroupResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: TenantAdminDataAccessGroupBody;
-};
-
-export type UpdateTenantAdminDataAccessGroupResponse = UpdateTenantAdminDataAccessGroupResponses[keyof UpdateTenantAdminDataAccessGroupResponses];
-
-export type AddTenantAdminDataAccessGroupMemberData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: TenantAdminDataAccessMemberWriteBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/groups/{groupPublicId}/members';
-};
-
-export type AddTenantAdminDataAccessGroupMemberErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type AddTenantAdminDataAccessGroupMemberError = AddTenantAdminDataAccessGroupMemberErrors[keyof AddTenantAdminDataAccessGroupMemberErrors];
-
-export type AddTenantAdminDataAccessGroupMemberResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type AddTenantAdminDataAccessGroupMemberResponse = AddTenantAdminDataAccessGroupMemberResponses[keyof AddTenantAdminDataAccessGroupMemberResponses];
-
-export type RemoveTenantAdminDataAccessGroupMemberData = {
-    body?: never;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-        /**
-         * path 内の `userPublicId` を指定します。
-         */
-        userPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/groups/{groupPublicId}/members/{userPublicId}';
-};
-
-export type RemoveTenantAdminDataAccessGroupMemberErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type RemoveTenantAdminDataAccessGroupMemberError = RemoveTenantAdminDataAccessGroupMemberErrors[keyof RemoveTenantAdminDataAccessGroupMemberErrors];
-
-export type RemoveTenantAdminDataAccessGroupMemberResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type RemoveTenantAdminDataAccessGroupMemberResponse = RemoveTenantAdminDataAccessGroupMemberResponses[keyof RemoveTenantAdminDataAccessGroupMemberResponses];
 
 export type GetTenantAdminDataAccessOpenFgaDriftData = {
     body?: never;
@@ -14032,7 +13881,7 @@ export type GetTenantUnusedGroupReportData = {
         /**
          * 結果の絞り込みや pagination に使う query parameter `source` です。
          */
-        source?: 'all' | 'local' | 'scim' | 'provider_claim';
+        source?: 'all' | 'local' | 'scim' | 'zitadel';
         /**
          * 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
          */
@@ -15935,6 +15784,40 @@ export type FinishOidcLoginResponses = {
 
 export type FinishOidcLoginResponse = FinishOidcLoginResponses[keyof FinishOidcLoginResponses];
 
+export type LocalStepUpData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: LocalStepUpInputBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/local-step-up';
+};
+
+export type LocalStepUpErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type LocalStepUpError = LocalStepUpErrors[keyof LocalStepUpErrors];
+
+export type LocalStepUpResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type LocalStepUpResponse = LocalStepUpResponses[keyof LocalStepUpResponses];
+
 export type StartOidcLoginData = {
     body?: never;
     path?: never;
@@ -15947,6 +15830,10 @@ export type StartOidcLoginData = {
          * 結果の絞り込みや pagination に使う query parameter `loginHint` です。
          */
         loginHint?: string;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `stepUp` です。
+         */
+        stepUp?: boolean;
     };
     url: '/api/v1/auth/login';
 };
@@ -20945,254 +20832,6 @@ export type StarDriveFolderResponses = {
 };
 
 export type StarDriveFolderResponse = StarDriveFolderResponses[keyof StarDriveFolderResponses];
-
-export type ListDriveGroupsData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * 返却件数の上限です。大量の結果は pagination で分割してください。
-         */
-        limit?: number;
-    };
-    url: '/api/v1/drive/groups';
-};
-
-export type ListDriveGroupsErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ListDriveGroupsError = ListDriveGroupsErrors[keyof ListDriveGroupsErrors];
-
-export type ListDriveGroupsResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: DriveGroupListOutputBody;
-};
-
-export type ListDriveGroupsResponse = ListDriveGroupsResponses[keyof ListDriveGroupsResponses];
-
-export type CreateDriveGroupData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: CreateDriveGroupBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v1/drive/groups';
-};
-
-export type CreateDriveGroupErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type CreateDriveGroupError = CreateDriveGroupErrors[keyof CreateDriveGroupErrors];
-
-export type CreateDriveGroupResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: DriveGroupBody;
-};
-
-export type CreateDriveGroupResponse = CreateDriveGroupResponses[keyof CreateDriveGroupResponses];
-
-export type DeleteDriveGroupData = {
-    body?: never;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/drive/groups/{groupPublicId}';
-};
-
-export type DeleteDriveGroupErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type DeleteDriveGroupError = DeleteDriveGroupErrors[keyof DeleteDriveGroupErrors];
-
-export type DeleteDriveGroupResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type DeleteDriveGroupResponse = DeleteDriveGroupResponses[keyof DeleteDriveGroupResponses];
-
-export type GetDriveGroupData = {
-    body?: never;
-    path: {
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/drive/groups/{groupPublicId}';
-};
-
-export type GetDriveGroupErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type GetDriveGroupError = GetDriveGroupErrors[keyof GetDriveGroupErrors];
-
-export type GetDriveGroupResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: DriveGroupBody;
-};
-
-export type GetDriveGroupResponse = GetDriveGroupResponses[keyof GetDriveGroupResponses];
-
-export type UpdateDriveGroupData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: CreateDriveGroupBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/drive/groups/{groupPublicId}';
-};
-
-export type UpdateDriveGroupErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type UpdateDriveGroupError = UpdateDriveGroupErrors[keyof UpdateDriveGroupErrors];
-
-export type UpdateDriveGroupResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: DriveGroupBody;
-};
-
-export type UpdateDriveGroupResponse = UpdateDriveGroupResponses[keyof UpdateDriveGroupResponses];
-
-export type AddDriveGroupMemberData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: AddDriveGroupMemberBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/drive/groups/{groupPublicId}/members';
-};
-
-export type AddDriveGroupMemberErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type AddDriveGroupMemberError = AddDriveGroupMemberErrors[keyof AddDriveGroupMemberErrors];
-
-export type AddDriveGroupMemberResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type AddDriveGroupMemberResponse = AddDriveGroupMemberResponses[keyof AddDriveGroupMemberResponses];
-
-export type DeleteDriveGroupMemberData = {
-    body?: never;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-        /**
-         * path 内の `userPublicId` を指定します。
-         */
-        userPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/drive/groups/{groupPublicId}/members/{userPublicId}';
-};
-
-export type DeleteDriveGroupMemberErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type DeleteDriveGroupMemberError = DeleteDriveGroupMemberErrors[keyof DeleteDriveGroupMemberErrors];
-
-export type DeleteDriveGroupMemberResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type DeleteDriveGroupMemberResponse = DeleteDriveGroupMemberResponses[keyof DeleteDriveGroupMemberResponses];
 
 export type ListDriveShareInvitationsData = {
     body?: never;

@@ -45,7 +45,7 @@ WHERE u.email = 'demo@example.com'
 ON CONFLICT (user_id, role_id) DO NOTHING;
 
 INSERT INTO tenant_memberships (user_id, tenant_id, role_id, source)
-SELECT u.id, t.id, r.id, 'local_override'
+SELECT u.id, t.id, r.id, 'local'
 FROM users u
 JOIN tenants t ON t.slug IN ('acme', 'beta')
 JOIN roles r ON r.code IN ('customer_signal_user', 'data_pipeline_user', 'docs_reader', 'todo_user')

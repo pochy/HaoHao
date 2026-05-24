@@ -50,54 +50,13 @@ CREATE INDEX file_objects_drive_folder_idx
     ON file_objects (drive_folder_id)
     WHERE deleted_at IS NULL AND purpose = 'drive';
 
-CREATE TABLE drive_groups (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    public_id UUID NOT NULL DEFAULT uuidv7(),
-    tenant_id BIGINT NOT NULL REFERENCES tenants(id) ON DELETE RESTRICT,
-    name TEXT NOT NULL CHECK (btrim(name) <> ''),
-    description TEXT NOT NULL DEFAULT '',
-    created_by_user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-    deleted_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE UNIQUE INDEX drive_groups_public_id_key
-    ON drive_groups(public_id);
-
-CREATE UNIQUE INDEX drive_groups_active_name_key
-    ON drive_groups(tenant_id, lower(name))
-    WHERE deleted_at IS NULL;
-
-CREATE INDEX drive_groups_tenant_name_idx
-    ON drive_groups(tenant_id, name, id)
-    WHERE deleted_at IS NULL;
-
-CREATE TABLE drive_group_members (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    group_id BIGINT NOT NULL REFERENCES drive_groups(id) ON DELETE CASCADE,
-    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    added_by_user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-    deleted_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE UNIQUE INDEX drive_group_members_active_key
-    ON drive_group_members(group_id, user_id)
-    WHERE deleted_at IS NULL;
-
-CREATE INDEX drive_group_members_user_idx
-    ON drive_group_members(user_id)
-    WHERE deleted_at IS NULL;
-
 CREATE TABLE drive_resource_shares (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     public_id UUID NOT NULL DEFAULT uuidv7(),
     tenant_id BIGINT NOT NULL REFERENCES tenants(id) ON DELETE RESTRICT,
     resource_type TEXT NOT NULL CHECK (resource_type IN ('file', 'folder')),
     resource_id BIGINT NOT NULL,
-    subject_type TEXT NOT NULL CHECK (subject_type IN ('user', 'group')),
+    subject_type TEXT NOT NULL CHECK (subject_type = 'user'),
     subject_id BIGINT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('owner', 'editor', 'viewer')),
     status TEXT NOT NULL CHECK (status IN ('active', 'revoked', 'pending_sync')),

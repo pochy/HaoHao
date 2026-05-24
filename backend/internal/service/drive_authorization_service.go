@@ -410,22 +410,6 @@ func (s *DriveAuthorizationService) DeleteShareTuple(ctx context.Context, share 
 	return s.deleteTuples(ctx, []OpenFGATuple{shareTuple(share)})
 }
 
-func (s *DriveAuthorizationService) WriteGroupMemberTuple(ctx context.Context, group DriveGroup, userPublicID string) error {
-	return s.writeTuples(ctx, []OpenFGATuple{{
-		User:     openFGAUser(userPublicID),
-		Relation: "member",
-		Object:   openFGAGroup(group.PublicID),
-	}})
-}
-
-func (s *DriveAuthorizationService) DeleteGroupMemberTuple(ctx context.Context, group DriveGroup, userPublicID string) error {
-	return s.deleteTuples(ctx, []OpenFGATuple{{
-		User:     openFGAUser(userPublicID),
-		Relation: "member",
-		Object:   openFGAGroup(group.PublicID),
-	}})
-}
-
 func (s *DriveAuthorizationService) WriteShareLinkTuple(ctx context.Context, link DriveShareLink) error {
 	return s.writeTuples(ctx, []OpenFGATuple{shareLinkTuple(link)})
 }
@@ -613,9 +597,6 @@ func parentTuple(child, parent DriveResourceRef) OpenFGATuple {
 
 func shareTuple(share DriveShare) OpenFGATuple {
 	user := openFGAUser(share.SubjectPublicID)
-	if share.SubjectType == DriveShareSubjectGroup {
-		user = openFGAGroupMember(share.SubjectPublicID)
-	}
 	return OpenFGATuple{
 		User:     user,
 		Relation: string(share.Role),

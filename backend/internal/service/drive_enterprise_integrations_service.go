@@ -357,7 +357,7 @@ func (s *DriveService) CreateEDiscoveryConnection(ctx context.Context, tenantID,
 	if err != nil {
 		return DriveEDiscoveryConnection{}, err
 	}
-	if err := s.ensureAnyGlobalRole(ctx, actor.UserID, "tenant_admin", "drive_legal_discovery_admin", "legal_admin"); err != nil {
+	if err := s.ensureAnyGlobalRoleOrTenantAdmin(ctx, tenantID, actor.UserID, "drive_legal_discovery_admin", "legal_admin"); err != nil {
 		return DriveEDiscoveryConnection{}, err
 	}
 	policy, err := s.tenantSettings.GetDrivePolicy(ctx, tenantID)
@@ -503,7 +503,7 @@ func (s *DriveService) CreateHSMDeployment(ctx context.Context, tenantID, actorU
 	if err != nil {
 		return DriveHSMDeployment{}, err
 	}
-	if err := s.ensureAnyGlobalRole(ctx, actor.UserID, "tenant_admin", "drive_hsm_admin", "drive_security_admin"); err != nil {
+	if err := s.ensureAnyGlobalRoleOrTenantAdmin(ctx, tenantID, actor.UserID, "drive_hsm_admin", "drive_security_admin"); err != nil {
 		return DriveHSMDeployment{}, err
 	}
 	policy, err := s.tenantSettings.GetDrivePolicy(ctx, tenantID)
@@ -628,7 +628,7 @@ func (s *DriveService) RegisterGateway(ctx context.Context, tenantID, actorUserI
 	if err != nil {
 		return DriveGateway{}, err
 	}
-	if err := s.ensureAnyGlobalRole(ctx, actor.UserID, "tenant_admin", "drive_gateway_admin", "drive_security_admin"); err != nil {
+	if err := s.ensureAnyGlobalRoleOrTenantAdmin(ctx, tenantID, actor.UserID, "drive_gateway_admin", "drive_security_admin"); err != nil {
 		return DriveGateway{}, err
 	}
 	policy, err := s.tenantSettings.GetDrivePolicy(ctx, tenantID)
@@ -1112,7 +1112,7 @@ func (s *DriveService) InstallMarketplaceApp(ctx context.Context, tenantID, acto
 	if err != nil {
 		return DriveMarketplaceInstallation{}, err
 	}
-	if err := s.ensureAnyGlobalRole(ctx, actor.UserID, "tenant_admin", "drive_marketplace_admin"); err != nil {
+	if err := s.ensureAnyGlobalRoleOrTenantAdmin(ctx, tenantID, actor.UserID, "drive_marketplace_admin"); err != nil {
 		return DriveMarketplaceInstallation{}, err
 	}
 	policy, err := s.tenantSettings.GetDrivePolicy(ctx, tenantID)
@@ -1180,7 +1180,7 @@ func (s *DriveService) ApproveMarketplaceInstallation(ctx context.Context, tenan
 	if err != nil {
 		return DriveMarketplaceInstallation{}, err
 	}
-	if err := s.ensureAnyGlobalRole(ctx, actor.UserID, "tenant_admin", "drive_marketplace_admin"); err != nil {
+	if err := s.ensureAnyGlobalRoleOrTenantAdmin(ctx, tenantID, actor.UserID, "drive_marketplace_admin"); err != nil {
 		return DriveMarketplaceInstallation{}, err
 	}
 	var installedBy int64
@@ -1211,7 +1211,7 @@ func (s *DriveService) UninstallMarketplaceInstallation(ctx context.Context, ten
 	if err != nil {
 		return err
 	}
-	if err := s.ensureAnyGlobalRole(ctx, actor.UserID, "tenant_admin", "drive_marketplace_admin"); err != nil {
+	if err := s.ensureAnyGlobalRoleOrTenantAdmin(ctx, tenantID, actor.UserID, "drive_marketplace_admin"); err != nil {
 		return err
 	}
 	tag, err := s.pool.Exec(ctx, `UPDATE drive_marketplace_installations SET status = 'uninstalled', updated_at = now() WHERE public_id = $1 AND tenant_id = $2`, installationPublicID, tenantID)

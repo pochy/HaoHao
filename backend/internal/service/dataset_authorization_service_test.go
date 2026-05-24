@@ -3,17 +3,16 @@ package service
 import "testing"
 
 func TestDataScopeManagerTuplesIncludesScopeAndMemberTuples(t *testing.T) {
-	tuples := dataScopeManagerTuples("scope-public-id", "group-public-id", []DatasetPermissionGroupMember{
+	tuples := dataScopeManagerTuples("scope-public-id", []DatasetScopeManager{
 		{PublicID: "user-public-id"},
 		{PublicID: "   "},
 	})
 
 	want := []OpenFGATuple{
-		{User: "dataset_group:group-public-id#member", Relation: "owner", Object: "data_scope:scope-public-id"},
-		{User: "dataset_group:group-public-id#member", Relation: "dataset_creator", Object: "data_scope:scope-public-id"},
-		{User: "dataset_group:group-public-id#member", Relation: "work_table_creator", Object: "data_scope:scope-public-id"},
-		{User: "dataset_group:group-public-id#member", Relation: "pipeline_creator", Object: "data_scope:scope-public-id"},
-		{User: "user:user-public-id", Relation: "member", Object: "dataset_group:group-public-id"},
+		{User: "user:user-public-id", Relation: "owner", Object: "data_scope:scope-public-id"},
+		{User: "user:user-public-id", Relation: "dataset_creator", Object: "data_scope:scope-public-id"},
+		{User: "user:user-public-id", Relation: "work_table_creator", Object: "data_scope:scope-public-id"},
+		{User: "user:user-public-id", Relation: "pipeline_creator", Object: "data_scope:scope-public-id"},
 	}
 	if len(tuples) != len(want) {
 		t.Fatalf("tuple count = %d, want %d: %#v", len(tuples), len(want), tuples)

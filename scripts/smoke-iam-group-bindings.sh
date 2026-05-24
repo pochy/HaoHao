@@ -62,7 +62,7 @@ WHERE u.email = '$ADMIN_EMAIL'
 ON CONFLICT (user_id, role_id) DO NOTHING;
 
 INSERT INTO tenant_memberships (user_id, tenant_id, role_id, source, active)
-SELECT u.id, t.id, r.id, 'local_override', true
+SELECT u.id, t.id, r.id, 'local', true
 FROM users u
 JOIN tenants t ON t.slug = '$TENANT_SLUG'
 JOIN roles r ON r.code = 'tenant_user'
@@ -72,7 +72,7 @@ SET active = true,
     updated_at = now();
 
 INSERT INTO tenant_memberships (user_id, tenant_id, role_id, source, active)
-SELECT u.id, t.id, r.id, 'local_override', true
+SELECT u.id, t.id, r.id, 'local', true
 FROM users u
 JOIN tenants t ON t.slug = '$TENANT_SLUG'
 JOIN roles r ON r.code = 'tenant_admin'

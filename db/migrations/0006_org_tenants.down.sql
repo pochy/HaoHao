@@ -6,7 +6,6 @@ ALTER TABLE oauth_user_grants
     ADD CONSTRAINT oauth_user_grants_user_id_provider_resource_server_key
         UNIQUE (user_id, provider, resource_server);
 
-DROP TABLE IF EXISTS tenant_role_overrides;
 DROP TABLE IF EXISTS tenant_memberships;
 
 ALTER TABLE users

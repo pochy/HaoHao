@@ -83,16 +83,8 @@ WHERE tm.user_id = $1
 ORDER BY t.slug, r.code, tm.source;
 
 -- name: ListTenantRoleOverridesByUserID :many
-SELECT
-    t.id AS tenant_id,
-    t.slug AS tenant_slug,
-    r.code AS role_code,
-    tro.effect
-FROM tenant_role_overrides tro
-JOIN tenants t ON t.id = tro.tenant_id
-JOIN roles r ON r.id = tro.role_id
-WHERE tro.user_id = $1
-ORDER BY t.slug, r.code, tro.effect;
+SELECT NULL::bigint AS tenant_id, ''::text AS tenant_slug, ''::text AS role_code, ''::text AS effect
+WHERE false;
 
 -- name: UserHasActiveTenant :one
 SELECT EXISTS (

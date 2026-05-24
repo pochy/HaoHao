@@ -107,7 +107,7 @@ INSERT INTO tenant_memberships (
     $1,
     $2,
     $3,
-    'local_override',
+    'local',
     true
 )
 ON CONFLICT (user_id, tenant_id, role_id, source) DO UPDATE
@@ -130,7 +130,7 @@ SET
 WHERE user_id = $1
   AND tenant_id = $2
   AND role_id = $3
-  AND source = 'local_override'
+  AND source = 'local'
   AND active = true;
 
 -- name: CountActiveTenantAdmins :one

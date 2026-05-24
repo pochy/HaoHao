@@ -1,6 +1,5 @@
 import {
   acceptDriveShareInvitation,
-  addDriveGroupMember,
   copyDriveFile,
   copyDriveFolder,
   createDriveFileShare,
@@ -10,7 +9,6 @@ import {
   createDriveFolderShare,
   createDriveFolderShareInvitation,
   createDriveFolderShareLink,
-  createDriveGroup,
   createDriveOcrJob,
   createDriveProductExtractionJob,
   createDriveWorkspace,
@@ -18,8 +16,6 @@ import {
   deleteDriveFileShare,
   deleteDriveFolder,
   deleteDriveFolderShare,
-  deleteDriveGroup,
-  deleteDriveGroupMember,
   deleteDriveShareLink,
   getCsrf,
   getDriveFolderTree,
@@ -28,12 +24,10 @@ import {
   getDriveFilePermissions,
   getDriveFolder,
   getDriveFolderPermissions,
-  getDriveGroup,
   getDriveOcr,
   getPublicDriveShareLink,
   listDriveFileActivity,
   listDriveFolderActivity,
-  listDriveGroups,
   listDriveItems,
   listDriveProductExtractions,
   listDriveRecent,
@@ -62,12 +56,10 @@ import {
   updateDriveFileShare,
   updateDriveFolder,
   updateDriveFolderShare,
-  updateDriveGroup,
   updateDriveShareLink,
 } from './generated/sdk.gen'
 import type {
   CreateDriveFolderBodyWritable,
-  CreateDriveGroupBodyWritable,
   CreateDriveShareBodyWritable,
   CreateDriveShareInvitationBodyWritable,
   CreateDriveShareLinkBodyWritable,
@@ -78,7 +70,6 @@ import type {
   DriveFileBody,
   DriveFolderBody,
   DriveFolderTreeBody,
-  DriveGroupBody,
   DriveItemBody,
   DriveOcrJobBody,
   DriveOcrOutputBody,
@@ -110,6 +101,18 @@ export type DriveResourceType = 'file' | 'folder'
 export type DriveResourceRef = {
   type: DriveResourceType
   publicId: string
+}
+
+export type CreateDriveGroupBodyWritable = {
+  name: string
+  description?: string
+}
+
+export type DriveGroupBody = {
+  publicId: string
+  name: string
+  description: string
+  members?: { userPublicId: string }[] | null
 }
 
 export type DriveSearchMode = 'keyword' | 'semantic' | 'hybrid'
@@ -798,54 +801,40 @@ export async function revokeDriveShareInvitationItem(invitationPublicId: string)
 }
 
 export async function fetchDriveGroups(): Promise<DriveGroupBody[]> {
-  const data = await listDriveGroups() as unknown as { items: DriveGroupBody[] | null }
-  return data.items ?? []
+  return []
 }
 
 export async function fetchDriveGroup(groupPublicId: string): Promise<DriveGroupBody> {
-  return getDriveGroup({
-    path: { groupPublicId },
-  }) as unknown as Promise<DriveGroupBody>
+  void groupPublicId
+  throw new Error('Drive group API has been removed. Use IAM group Drive bindings instead.')
 }
 
 export async function createDriveGroupItem(body: CreateDriveGroupBodyWritable): Promise<DriveGroupBody> {
-  return createDriveGroup({
-    headers: csrfHeaders(),
-    body,
-  }) as unknown as Promise<DriveGroupBody>
+  void body
+  throw new Error('Drive group API has been removed. Use IAM group Drive bindings instead.')
 }
 
 export async function updateDriveGroupItem(groupPublicId: string, body: CreateDriveGroupBodyWritable): Promise<DriveGroupBody> {
-  return updateDriveGroup({
-    headers: csrfHeaders(),
-    path: { groupPublicId },
-    body,
-  }) as unknown as Promise<DriveGroupBody>
+  void groupPublicId
+  void body
+  throw new Error('Drive group API has been removed. Use IAM group Drive bindings instead.')
 }
 
 export async function deleteDriveGroupItem(groupPublicId: string): Promise<void> {
-  await deleteDriveGroup({
-    headers: csrfHeaders(),
-    path: { groupPublicId },
-  })
+  void groupPublicId
+  throw new Error('Drive group API has been removed. Use IAM group Drive bindings instead.')
 }
 
 export async function addDriveGroupMemberItem(groupPublicId: string, userPublicId: string): Promise<void> {
-  await addDriveGroupMember({
-    headers: csrfHeaders(),
-    path: { groupPublicId },
-    body: { userPublicId },
-  })
+  void groupPublicId
+  void userPublicId
+  throw new Error('Drive group API has been removed. Use IAM group Drive bindings instead.')
 }
 
 export async function removeDriveGroupMemberItem(groupPublicId: string, userPublicId: string): Promise<void> {
-  await deleteDriveGroupMember({
-    headers: csrfHeaders(),
-    path: {
-      groupPublicId,
-      userPublicId,
-    },
-  })
+  void groupPublicId
+  void userPublicId
+  throw new Error('Drive group API has been removed. Use IAM group Drive bindings instead.')
 }
 
 export async function fetchPublicDriveShareLink(token: string): Promise<PublicDriveShareLinkOutputBody> {

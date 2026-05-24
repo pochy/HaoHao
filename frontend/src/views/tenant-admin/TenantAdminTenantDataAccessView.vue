@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 
 import { fetchDataPipelines, type DataPipelineBody } from '../../api/data-pipelines'
 import { fetchDatasets, fetchDatasetWorkTables } from '../../api/datasets'
-import type { DatasetBody, DatasetWorkTableBody, TenantAdminDataAccessGrantBody, TenantAdminDataAccessGroupBody } from '../../api/generated/types.gen'
+import type { DatasetBody, DatasetWorkTableBody, TenantAdminDataAccessGrantBody } from '../../api/generated/types.gen'
 import {
   addTenantAdminDataAccessGroupMemberItem,
   createTenantAdminDataAccessGroupItem,
@@ -15,12 +15,13 @@ import {
   putTenantAdminDataAccessScopePermission,
   removeTenantAdminDataAccessGroupMemberItem,
   type DataAccessResourceType,
+  type TenantAdminDataAccessGroupBody,
 } from '../../api/tenant-admin'
 import { toApiErrorMessage } from '../../api/client'
 import { useTenantAdminDetailContext } from '../../tenant-admin/detail-context'
 
 type ResourceKind = DataAccessResourceType | 'scope'
-type SubjectType = 'user' | 'group'
+type SubjectType = 'user'
 type ResourceOption = {
   type: ResourceKind
   publicId: string
@@ -68,7 +69,7 @@ const workTables = ref<DatasetWorkTableBody[]>([])
 const pipelines = ref<DataPipelineBody[]>([])
 const selectedResourceKey = ref('scope:')
 const grants = ref<TenantAdminDataAccessGrantBody[]>([])
-const subjectType = ref<SubjectType>('group')
+const subjectType = ref<SubjectType>('user')
 const selectedSubjectPublicId = ref('')
 const selectedActions = ref<string[]>([])
 const newGroupName = ref('')
@@ -83,17 +84,11 @@ const message = ref('')
 const memberships = computed(() => store.current?.memberships ?? [])
 
 const subjectOptions = computed(() => (
-  subjectType.value === 'group'
-    ? groups.value.map((group) => ({
-      publicId: group.publicId,
-      label: group.name,
-      sublabel: group.systemKey ? group.systemKey : group.publicId,
-    }))
-    : memberships.value.map((member) => ({
-      publicId: member.userPublicId,
-      label: member.displayName || member.email,
-      sublabel: member.email,
-    }))
+  memberships.value.map((member) => ({
+    publicId: member.userPublicId,
+    label: member.displayName || member.email,
+    sublabel: member.email,
+  }))
 ))
 
 const resourceOptions = computed<ResourceOption[]>(() => [
@@ -139,11 +134,7 @@ const availableActions = computed(() => {
 
 const grantsForSelectedSubject = computed(() => {
   const subjectId = selectedSubjectPublicId.value
-  return grants.value.filter((grant) => (
-    subjectType.value === 'group'
-      ? grant.subjectGroupPublicId === subjectId
-      : grant.subjectUserPublicId === subjectId
-  ))
+  return grants.value.filter((grant) => grant.subjectUserPublicId === subjectId)
 })
 
 watch(selectedResourceKey, () => {
@@ -344,7 +335,6 @@ function setErrorMessage(error: unknown) {
   const lowerMessage = message.toLowerCase()
   if (
     lowerMessage.includes('data resource authorization unavailable')
-    || lowerMessage.includes('dataset_group')
     || lowerMessage.includes('data_scope')
     || lowerMessage.includes('authorization model')
     || lowerMessage.includes('openfga')
@@ -358,9 +348,6 @@ function setErrorMessage(error: unknown) {
 }
 
 function subjectLabel(grant: TenantAdminDataAccessGrantBody) {
-  if (grant.subjectType === 'group') {
-    return grant.subjectGroupName || grant.subjectGroupPublicId
-  }
   return grant.subjectUserName || grant.subjectUserEmail || grant.subjectUserPublicId
 }
 </script>
@@ -504,7 +491,6 @@ function subjectLabel(grant: TenantAdminDataAccessGrantBody) {
         <label class="field">
           <span class="field-label">Subject type</span>
           <select v-model="subjectType" class="field-input">
-            <option value="group">Group</option>
             <option value="user">User</option>
           </select>
         </label>
