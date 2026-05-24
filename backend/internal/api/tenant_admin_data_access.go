@@ -247,6 +247,11 @@ func registerTenantAdminDataAccessRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, err
 		}
+		if containsSensitiveExportAction(input.Body.Actions) {
+			if err := requireStepUp(ctx, deps, current, "putTenantAdminDataAccessResourcePermissions.can_export", &tenant.ID); err != nil {
+				return nil, err
+			}
+		}
 		if err := deps.DatasetAuthorizationService.PutPermissionGrants(ctx, tenant.ID, current.User.ID, input.ResourceType, input.ResourcePublicID, input.Body.SubjectType, input.Body.SubjectPublicID, input.Body.Actions); err != nil {
 			return nil, toDatasetDataAccessHTTPError(ctx, deps, "put tenant admin data access resource permissions", err)
 		}
@@ -265,6 +270,11 @@ func registerTenantAdminDataAccessRoutes(api huma.API, deps Dependencies) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
+		}
+		if containsSensitiveExportAction(input.Body.Actions) {
+			if err := requireStepUp(ctx, deps, current, "putTenantAdminDataAccessScopePermissions.can_export", &tenant.ID); err != nil {
+				return nil, err
+			}
 		}
 		if err := deps.DatasetAuthorizationService.PutPermissionGrants(ctx, tenant.ID, current.User.ID, service.DataResourceScope, "", input.Body.SubjectType, input.Body.SubjectPublicID, input.Body.Actions); err != nil {
 			return nil, toDatasetDataAccessHTTPError(ctx, deps, "put tenant admin data access scope permissions", err)
@@ -287,6 +297,9 @@ func registerTenantAdminDataAccessRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{OperationID: "repairTenantAdminDataAccessOpenFGASync", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/repair", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessMutationInput) (*TenantAdminDriveSyncOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
+			return nil, err
+		}
+		if err := requireStepUp(ctx, deps, current, "repairTenantAdminDataAccessOpenFGASync", &tenant.ID); err != nil {
 			return nil, err
 		}
 		result, err := deps.DatasetAuthorizationService.RepairOpenFGASync(ctx, tenant.ID, current.User.ID)

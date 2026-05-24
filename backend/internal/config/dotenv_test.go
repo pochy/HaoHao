@@ -206,6 +206,15 @@ func TestParseDotEnvLine(t *testing.T) {
 	}
 }
 
+func TestLoadRejectsLocalStepUpBypassInZitadelMode(t *testing.T) {
+	t.Setenv("AUTH_MODE", "zitadel")
+	t.Setenv("STEP_UP_LOCAL_BYPASS_TOKEN", "dev-only")
+
+	if _, err := Load(); err == nil {
+		t.Fatal("Load() error = nil, want local step-up bypass rejection")
+	}
+}
+
 func restoreEnv(t *testing.T, keys ...string) {
 	t.Helper()
 

@@ -264,6 +264,7 @@ func main() {
 		loginStateStore := auth.NewLoginStateStore(redisClient, cfg.LoginStateTTL)
 		identityService := service.NewIdentityService(pool, queries)
 		oidcLoginService = service.NewOIDCLoginService("zitadel", oidcClient, loginStateStore, identityService, authzService, sessionService)
+		oidcLoginService.SetStepUpACRValues(cfg.StepUpACRValues)
 
 		if cfg.DownstreamTokenEncryptionKey != "" {
 			refreshTokenStore, err := auth.NewRefreshTokenStore(cfg.DownstreamTokenEncryptionKey, cfg.DownstreamTokenKeyVersion)

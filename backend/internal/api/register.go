@@ -54,6 +54,10 @@ type Dependencies struct {
 	ZitadelIssuer                    string
 	ZitadelClientID                  string
 	ZitadelPostLogoutRedirectURI     string
+	StepUpMaxAge                     time.Duration
+	StepUpRequiredAMR                []string
+	StepUpRequiredACR                []string
+	StepUpLocalBypassToken           string
 	CookieSecure                     bool
 	SessionTTL                       time.Duration
 }

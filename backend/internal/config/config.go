@@ -51,6 +51,11 @@ type Config struct {
 	ZitadelSyncTimeout                   time.Duration
 	ZitadelSyncRunOnStartup              bool
 	ZitadelSyncProjectID                 string
+	StepUpMaxAge                         time.Duration
+	StepUpRequiredAMR                    []string
+	StepUpRequiredACR                    []string
+	StepUpACRValues                      string
+	StepUpLocalBypassToken               string
 	ExternalExpectedAudience             string
 	ExternalRequiredScopePrefix          string
 	ExternalRequiredRole                 string
@@ -214,6 +219,13 @@ func Load() (Config, error) {
 	zitadelSyncTimeout, err := getEnvPositiveDuration("ZITADEL_SYNC_TIMEOUT", "30s")
 	if err != nil {
 		return Config{}, err
+	}
+	stepUpMaxAge, err := getEnvPositiveDuration("STEP_UP_MAX_AGE", "10m")
+	if err != nil {
+		return Config{}, err
+	}
+	if strings.EqualFold(strings.TrimSpace(getEnv("AUTH_MODE", "local")), "zitadel") && strings.TrimSpace(getEnv("STEP_UP_LOCAL_BYPASS_TOKEN", "")) != "" {
+		return Config{}, fmt.Errorf("STEP_UP_LOCAL_BYPASS_TOKEN is only allowed when AUTH_MODE=local")
 	}
 	outboxWorkerInterval, err := getEnvPositiveDuration("OUTBOX_WORKER_INTERVAL", "5s")
 	if err != nil {
@@ -394,6 +406,11 @@ func Load() (Config, error) {
 		ZitadelSyncTimeout:                   zitadelSyncTimeout,
 		ZitadelSyncRunOnStartup:              getEnvBool("ZITADEL_SYNC_RUN_ON_STARTUP", false),
 		ZitadelSyncProjectID:                 strings.TrimSpace(getEnv("ZITADEL_SYNC_PROJECT_ID", "")),
+		StepUpMaxAge:                         stepUpMaxAge,
+		StepUpRequiredAMR:                    getEnvCSVDefault("STEP_UP_REQUIRED_AMR", []string{"mfa", "otp", "totp", "u2f", "webauthn", "passkey", "fido2"}),
+		StepUpRequiredACR:                    getEnvCSV("STEP_UP_REQUIRED_ACR"),
+		StepUpACRValues:                      strings.TrimSpace(getEnv("STEP_UP_ACR_VALUES", "")),
+		StepUpLocalBypassToken:               strings.TrimSpace(getEnv("STEP_UP_LOCAL_BYPASS_TOKEN", "")),
 		ExternalExpectedAudience:             getEnv("EXTERNAL_EXPECTED_AUDIENCE", "haohao-external"),
 		ExternalRequiredScopePrefix:          getEnv("EXTERNAL_REQUIRED_SCOPE_PREFIX", ""),
 		ExternalRequiredRole:                 getEnv("EXTERNAL_REQUIRED_ROLE", "external_api_user"),
@@ -696,6 +713,14 @@ func getEnvCSV(key string) []string {
 		}
 	}
 
+	return items
+}
+
+func getEnvCSVDefault(key string, fallback []string) []string {
+	items := getEnvCSV(key)
+	if len(items) == 0 {
+		return append([]string(nil), fallback...)
+	}
 	return items
 }
 

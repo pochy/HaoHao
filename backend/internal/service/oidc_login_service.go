@@ -16,12 +16,13 @@ type OIDCLoginResult struct {
 }
 
 type OIDCLoginService struct {
-	providerName   string
-	oidcClient     *auth.OIDCClient
-	loginState     *auth.LoginStateStore
-	identity       *IdentityService
-	authzService   *AuthzService
-	sessionService *SessionService
+	providerName    string
+	oidcClient      *auth.OIDCClient
+	loginState      *auth.LoginStateStore
+	identity        *IdentityService
+	authzService    *AuthzService
+	sessionService  *SessionService
+	stepUpACRValues string
 }
 
 func NewOIDCLoginService(providerName string, oidcClient *auth.OIDCClient, loginState *auth.LoginStateStore, identity *IdentityService, authzService *AuthzService, sessionService *SessionService) *OIDCLoginService {
@@ -36,16 +37,45 @@ func NewOIDCLoginService(providerName string, oidcClient *auth.OIDCClient, login
 }
 
 func (s *OIDCLoginService) StartLogin(ctx context.Context, returnTo, loginHint string) (string, error) {
+	return s.startLogin(ctx, returnTo, loginHint, "", 0, false)
+}
+
+func (s *OIDCLoginService) StartStepUp(ctx context.Context, returnTo, sessionID string) (string, error) {
+	if s == nil || s.sessionService == nil {
+		return "", ErrAuthModeUnsupported
+	}
+	current, err := s.sessionService.CurrentSession(ctx, sessionID)
+	if err != nil {
+		return "", err
+	}
+	return s.startLogin(ctx, returnTo, current.User.Email, sessionID, current.User.ID, true)
+}
+
+func (s *OIDCLoginService) SetStepUpACRValues(value string) {
+	if s != nil {
+		s.stepUpACRValues = strings.TrimSpace(value)
+	}
+}
+
+func (s *OIDCLoginService) startLogin(ctx context.Context, returnTo, loginHint, sessionID string, userID int64, stepUp bool) (string, error) {
 	if s == nil || s.oidcClient == nil || s.loginState == nil {
 		return "", ErrAuthModeUnsupported
 	}
 
-	state, record, err := s.loginState.Create(ctx, sanitizeReturnTo(returnTo))
+	mode := "login"
+	if stepUp {
+		mode = "step_up"
+	}
+	state, record, err := s.loginState.CreateWithMode(ctx, sanitizeReturnTo(returnTo), mode, sessionID, userID)
 	if err != nil {
 		return "", fmt.Errorf("create oidc login state: %w", err)
 	}
 
-	return s.oidcClient.AuthorizeURL(state, record.Nonce, record.CodeVerifier, sanitizeLoginHint(loginHint)), nil
+	return s.oidcClient.AuthorizeURL(state, record.Nonce, record.CodeVerifier, auth.AuthorizeOptions{
+		LoginHint: sanitizeLoginHint(loginHint),
+		StepUp:    stepUp,
+		ACRValues: s.stepUpACRValues,
+	}), nil
 }
 
 func (s *OIDCLoginService) FinishLogin(ctx context.Context, code, state string, auditRequest AuditRequest) (OIDCLoginResult, error) {
@@ -74,7 +104,22 @@ func (s *OIDCLoginService) FinishLogin(ctx context.Context, code, state string, 
 		return OIDCLoginResult{}, fmt.Errorf("resolve local user for oidc identity: %w", err)
 	}
 
-	sessionID, csrfToken, err := s.sessionService.IssueSessionWithProviderHint(ctx, user.ID, identity.RawIDToken)
+	if loginState.Mode == "step_up" {
+		if loginState.SessionID == "" || loginState.UserID <= 0 || loginState.UserID != user.ID {
+			return OIDCLoginResult{}, ErrUnauthorized
+		}
+		csrfToken, err := s.sessionService.CompleteStepUp(ctx, loginState.SessionID, identity.RawIDToken, identity.AuthStrength, auditRequest)
+		if err != nil {
+			return OIDCLoginResult{}, fmt.Errorf("complete oidc step-up: %w", err)
+		}
+		return OIDCLoginResult{
+			SessionID: loginState.SessionID,
+			CSRFToken: csrfToken,
+			ReturnTo:  sanitizeReturnTo(loginState.ReturnTo),
+		}, nil
+	}
+
+	sessionID, csrfToken, err := s.sessionService.IssueSessionWithProviderHintAndAuthStrength(ctx, user.ID, identity.RawIDToken, identity.AuthStrength)
 	if err != nil {
 		return OIDCLoginResult{}, fmt.Errorf("issue local session for oidc login: %w", err)
 	}

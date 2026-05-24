@@ -164,6 +164,9 @@ func registerTenantAdminRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, err
 		}
+		if err := requireStepUp(ctx, deps, current, "createTenantAdminTenant", nil); err != nil {
+			return nil, err
+		}
 		tenant, err := deps.TenantAdminService.CreateTenant(ctx, tenantAdminTenantInputFromBody(input.Body), sessionAuditContext(ctx, current, nil))
 		if err != nil {
 			return nil, toTenantAdminHTTPError(err)
@@ -205,6 +208,9 @@ func registerTenantAdminRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, err
 		}
+		if err := requireStepUp(ctx, deps, current, "updateTenantAdminTenant", nil); err != nil {
+			return nil, err
+		}
 		tenant, err := deps.TenantAdminService.UpdateTenant(ctx, input.TenantSlug, tenantAdminTenantInputFromBody(input.Body), sessionAuditContext(ctx, current, nil))
 		if err != nil {
 			return nil, toTenantAdminHTTPError(err)
@@ -225,6 +231,9 @@ func registerTenantAdminRoutes(api huma.API, deps Dependencies) {
 	}, func(ctx context.Context, input *DeactivateTenantAdminTenantInput) (*TenantAdminNoContentOutput, error) {
 		current, err := requirePlatformTenantAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
 		if err != nil {
+			return nil, err
+		}
+		if err := requireStepUp(ctx, deps, current, "deactivateTenantAdminTenant", nil); err != nil {
 			return nil, err
 		}
 		if _, err := deps.TenantAdminService.DeactivateTenant(ctx, input.TenantSlug, sessionAuditContext(ctx, current, nil)); err != nil {

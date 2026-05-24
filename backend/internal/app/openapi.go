@@ -126,6 +126,10 @@ func dependenciesWithConfig(cfg config.Config, deps backendapi.Dependencies) bac
 	deps.ZitadelIssuer = cfg.ZitadelIssuer
 	deps.ZitadelClientID = cfg.ZitadelClientID
 	deps.ZitadelPostLogoutRedirectURI = cfg.ZitadelPostLogoutRedirectURI
+	deps.StepUpMaxAge = cfg.StepUpMaxAge
+	deps.StepUpRequiredAMR = cfg.StepUpRequiredAMR
+	deps.StepUpRequiredACR = cfg.StepUpRequiredACR
+	deps.StepUpLocalBypassToken = cfg.StepUpLocalBypassToken
 	deps.CookieSecure = cfg.CookieSecure
 	deps.SessionTTL = cfg.SessionTTL
 	return deps

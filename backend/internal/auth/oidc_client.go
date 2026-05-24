@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
@@ -19,9 +20,19 @@ type IdentityClaims struct {
 	Groups        []string `json:"groups,omitempty"`
 }
 
+type AuthStrength struct {
+	Provider string    `json:"provider,omitempty"`
+	ACR      string    `json:"acr,omitempty"`
+	AMR      []string  `json:"amr,omitempty"`
+	AuthTime time.Time `json:"authTime,omitempty"`
+	SID      string    `json:"sid,omitempty"`
+	StepUpAt time.Time `json:"stepUpAt,omitempty"`
+}
+
 type OIDCIdentity struct {
-	Claims     IdentityClaims
-	RawIDToken string
+	Claims       IdentityClaims
+	RawIDToken   string
+	AuthStrength AuthStrength
 }
 
 type OIDCClient struct {
@@ -54,14 +65,26 @@ func NewOIDCClient(ctx context.Context, issuer, clientID, clientSecret, redirect
 	}, nil
 }
 
-func (c *OIDCClient) AuthorizeURL(state, nonce, codeVerifier, loginHint string) string {
+type AuthorizeOptions struct {
+	LoginHint string
+	StepUp    bool
+	ACRValues string
+}
+
+func (c *OIDCClient) AuthorizeURL(state, nonce, codeVerifier string, opts AuthorizeOptions) string {
 	options := []oauth2.AuthCodeOption{
 		oidc.Nonce(nonce),
 		oauth2.SetAuthURLParam("code_challenge", pkceS256(codeVerifier)),
 		oauth2.SetAuthURLParam("code_challenge_method", "S256"),
 	}
-	if strings.TrimSpace(loginHint) != "" {
-		options = append(options, oauth2.SetAuthURLParam("login_hint", strings.TrimSpace(loginHint)))
+	if strings.TrimSpace(opts.LoginHint) != "" {
+		options = append(options, oauth2.SetAuthURLParam("login_hint", strings.TrimSpace(opts.LoginHint)))
+	}
+	if opts.StepUp {
+		options = append(options, oauth2.SetAuthURLParam("prompt", "login"), oauth2.SetAuthURLParam("max_age", "0"))
+		if strings.TrimSpace(opts.ACRValues) != "" {
+			options = append(options, oauth2.SetAuthURLParam("acr_values", strings.TrimSpace(opts.ACRValues)))
+		}
 	}
 	return c.config.AuthCodeURL(state, options...)
 }
@@ -83,8 +106,12 @@ func (c *OIDCClient) ExchangeCode(ctx context.Context, code, codeVerifier, expec
 	}
 
 	var verified struct {
-		Subject string `json:"sub"`
-		Nonce   string `json:"nonce"`
+		Subject  string   `json:"sub"`
+		Nonce    string   `json:"nonce"`
+		ACR      string   `json:"acr"`
+		AMR      []string `json:"amr"`
+		AuthTime int64    `json:"auth_time"`
+		SID      string   `json:"sid"`
 	}
 	if err := idToken.Claims(&verified); err != nil {
 		return OIDCIdentity{}, fmt.Errorf("decode id token claims: %w", err)
@@ -104,9 +131,20 @@ func (c *OIDCClient) ExchangeCode(ctx context.Context, code, codeVerifier, expec
 	}
 
 	claims.Subject = verified.Subject
+	strength := AuthStrength{
+		Provider: "zitadel",
+		ACR:      verified.ACR,
+		AMR:      verified.AMR,
+		SID:      verified.SID,
+		StepUpAt: time.Now().UTC(),
+	}
+	if verified.AuthTime > 0 {
+		strength.AuthTime = time.Unix(verified.AuthTime, 0).UTC()
+	}
 	return OIDCIdentity{
-		Claims:     claims,
-		RawIDToken: rawIDToken,
+		Claims:       claims,
+		RawIDToken:   rawIDToken,
+		AuthStrength: strength,
 	}, nil
 }
 

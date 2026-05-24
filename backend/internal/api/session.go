@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"net/http"
 
@@ -62,6 +63,18 @@ type RefreshSessionOutput struct {
 type LogoutInput struct {
 	SessionCookie http.Cookie `cookie:"SESSION_ID"`
 	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+}
+
+type LocalStepUpInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	Body          struct {
+		Token string `json:"token"`
+	}
+}
+
+type LocalStepUpOutput struct {
+	SetCookie []http.Cookie `header:"Set-Cookie"`
 }
 
 type LogoutBody struct {
@@ -190,6 +203,34 @@ func registerSessionRoutes(api huma.API, deps Dependencies) {
 			},
 			Body: LogoutBody{
 				PostLogoutURL: buildPostLogoutURL(deps, idTokenHint),
+			},
+		}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "localStepUp",
+		Method:        http.MethodPost,
+		Path:          "/api/v1/auth/local-step-up",
+		Summary:       "local auth 用の step-up bypass を現在の session に記録する",
+		Tags:          []string{DocTagAuthSession},
+		DefaultStatus: http.StatusNoContent,
+		Security: []map[string][]string{
+			{"cookieAuth": {}},
+		},
+	}, func(ctx context.Context, input *LocalStepUpInput) (*LocalStepUpOutput, error) {
+		if deps.AuthMode != "local" || deps.StepUpLocalBypassToken == "" {
+			return nil, huma.Error404NotFound("local step-up is not configured")
+		}
+		if subtle.ConstantTimeCompare([]byte(input.Body.Token), []byte(deps.StepUpLocalBypassToken)) != 1 {
+			return nil, huma.Error403Forbidden("invalid local step-up token")
+		}
+		csrfToken, err := deps.SessionService.CompleteLocalStepUp(ctx, input.SessionCookie.Value, input.CSRFToken, auditRequest(ctx))
+		if err != nil {
+			return nil, toHTTPErrorWithLog(ctx, deps, "local step-up", err)
+		}
+		return &LocalStepUpOutput{
+			SetCookie: []http.Cookie{
+				auth.NewXSRFCookie(csrfToken, deps.CookieSecure, deps.SessionTTL),
 			},
 		}, nil
 	})

@@ -12,8 +12,10 @@ import (
 )
 
 type StartOIDCLoginInput struct {
-	ReturnTo  string `query:"returnTo"`
-	LoginHint string `query:"loginHint"`
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	ReturnTo      string      `query:"returnTo"`
+	LoginHint     string      `query:"loginHint"`
+	StepUp        bool        `query:"stepUp" default:"false"`
 }
 
 type StartOIDCLoginOutput struct {
@@ -45,9 +47,18 @@ func registerOIDCRoutes(api huma.API, deps Dependencies) {
 			return nil, huma.Error501NotImplemented("oidc login is not configured")
 		}
 
-		location, err := deps.OIDCLoginService.StartLogin(ctx, input.ReturnTo, input.LoginHint)
+		var location string
+		var err error
+		if input.StepUp {
+			if strings.TrimSpace(input.SessionCookie.Value) == "" {
+				return nil, huma.Error401Unauthorized("missing or expired session")
+			}
+			location, err = deps.OIDCLoginService.StartStepUp(ctx, input.ReturnTo, input.SessionCookie.Value)
+		} else {
+			location, err = deps.OIDCLoginService.StartLogin(ctx, input.ReturnTo, input.LoginHint)
+		}
 		if err != nil {
-			return nil, huma.Error500InternalServerError("failed to start oidc login")
+			return nil, toHTTPErrorWithLog(ctx, deps, "start oidc login", err)
 		}
 
 		return &StartOIDCLoginOutput{Location: location}, nil

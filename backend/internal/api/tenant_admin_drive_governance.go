@@ -397,6 +397,9 @@ func registerTenantAdminDriveGovernanceRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, err
 		}
+		if err := requireStepUp(ctx, deps, current, "createDriveLegalExport", &tenant.ID); err != nil {
+			return nil, err
+		}
 		item, err := deps.DriveService.CreateLegalExport(ctx, tenant.ID, current.User.ID, input.CasePublicID, sessionAuditContext(ctx, current, &tenant.ID))
 		if err != nil {
 			return nil, toDriveHTTPErrorWithLog(ctx, deps, "", err)
@@ -445,6 +448,11 @@ func registerTenantAdminDriveGovernanceRoutes(api huma.API, deps Dependencies) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
+		}
+		if input.Body.RawDatasetExport {
+			if err := requireStepUp(ctx, deps, current, "requestDriveCleanRoomExport.rawDatasetExport", &tenant.ID); err != nil {
+				return nil, err
+			}
 		}
 		export, err := deps.DriveService.RequestCleanRoomExport(ctx, tenant.ID, current.User.ID, input.RoomPublicID, input.Body.RawDatasetExport, sessionAuditContext(ctx, current, &tenant.ID))
 		if err != nil {

@@ -1305,6 +1305,11 @@ func registerTenantIAMGroupDataAccessBindingRoutes(api huma.API, deps Dependenci
 		if !iamGroupBelongsToTenant(group, tenant.ID) {
 			return nil, huma.Error404NotFound("iam group not found")
 		}
+		if input.Body.RoleCode == "can_export" {
+			if err := requireStepUp(ctx, deps, current, "createTenantIAMGroupDataAccessBinding.can_export", &tenant.ID); err != nil {
+				return nil, err
+			}
+		}
 		binding, err := deps.IAMGroupService.CreateDataAccessBinding(ctx, current.User.ID, input.GroupPublicID, tenant.ID, iamGroupDataAccessBindingInput(input.Body), sessionAuditContext(ctx, current, &tenant.ID))
 		if err != nil {
 			return nil, toIAMGroupHTTPError(ctx, deps, err)

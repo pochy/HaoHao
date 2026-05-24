@@ -109,6 +109,9 @@ func registerTenantDataExportRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, err
 		}
+		if err := requireStepUp(ctx, deps, current, "createTenantDataExport", &tenant.ID); err != nil {
+			return nil, err
+		}
 		if deps.TenantDataExportService == nil {
 			return nil, huma.Error503ServiceUnavailable("tenant data export service is not configured")
 		}
@@ -165,8 +168,11 @@ func registerTenantDataExportRoutes(api huma.API, deps Dependencies) {
 			{"cookieAuth": {}},
 		},
 	}, func(ctx context.Context, input *GetTenantDataExportInput) (*DownloadTenantDataExportOutput, error) {
-		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
+		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
 		if err != nil {
+			return nil, err
+		}
+		if err := requireStepUp(ctx, deps, current, "downloadTenantDataExport", &tenant.ID); err != nil {
 			return nil, err
 		}
 		download, err := deps.TenantDataExportService.Download(ctx, tenant.ID, input.ExportPublicID)

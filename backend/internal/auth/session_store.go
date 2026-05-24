@@ -16,11 +16,12 @@ import (
 var ErrSessionNotFound = errors.New("session not found")
 
 type SessionRecord struct {
-	UserID              int64  `json:"userId"`
-	CSRFToken           string `json:"csrfToken"`
-	ProviderIDTokenHint string `json:"providerIdTokenHint,omitempty"`
-	ActiveTenantID      int64  `json:"activeTenantId,omitempty"`
-	SupportAccessID     int64  `json:"supportAccessId,omitempty"`
+	UserID              int64        `json:"userId"`
+	CSRFToken           string       `json:"csrfToken"`
+	ProviderIDTokenHint string       `json:"providerIdTokenHint,omitempty"`
+	ActiveTenantID      int64        `json:"activeTenantId,omitempty"`
+	SupportAccessID     int64        `json:"supportAccessId,omitempty"`
+	AuthStrength        AuthStrength `json:"authStrength,omitempty"`
 }
 
 type SessionStore struct {
@@ -44,6 +45,10 @@ func (s *SessionStore) Create(ctx context.Context, userID int64) (string, string
 }
 
 func (s *SessionStore) CreateWithProviderHint(ctx context.Context, userID int64, providerIDTokenHint string) (string, string, error) {
+	return s.CreateWithProviderHintAndAuthStrength(ctx, userID, providerIDTokenHint, AuthStrength{})
+}
+
+func (s *SessionStore) CreateWithProviderHintAndAuthStrength(ctx context.Context, userID int64, providerIDTokenHint string, authStrength AuthStrength) (string, string, error) {
 	sessionID, err := randomToken(32)
 	if err != nil {
 		return "", "", err
@@ -58,12 +63,33 @@ func (s *SessionStore) CreateWithProviderHint(ctx context.Context, userID int64,
 		UserID:              userID,
 		CSRFToken:           csrfToken,
 		ProviderIDTokenHint: providerIDTokenHint,
+		AuthStrength:        authStrength,
 	}
 	if err := s.save(ctx, sessionID, record, s.ttl); err != nil {
 		return "", "", err
 	}
 
 	return sessionID, csrfToken, nil
+}
+
+func (s *SessionStore) UpdateProviderHintAndAuthStrength(ctx context.Context, sessionID, providerIDTokenHint string, authStrength AuthStrength) (string, error) {
+	record, ttl, err := s.loadWithTTL(ctx, sessionID)
+	if err != nil {
+		return "", err
+	}
+
+	csrfToken, err := randomToken(32)
+	if err != nil {
+		return "", err
+	}
+
+	record.CSRFToken = csrfToken
+	record.ProviderIDTokenHint = providerIDTokenHint
+	record.AuthStrength = authStrength
+	if err := s.save(ctx, sessionID, record, ttl); err != nil {
+		return "", err
+	}
+	return csrfToken, nil
 }
 
 func (s *SessionStore) Get(ctx context.Context, sessionID string) (SessionRecord, error) {

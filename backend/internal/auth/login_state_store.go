@@ -16,6 +16,9 @@ type LoginStateRecord struct {
 	CodeVerifier string `json:"codeVerifier"`
 	Nonce        string `json:"nonce"`
 	ReturnTo     string `json:"returnTo"`
+	Mode         string `json:"mode,omitempty"`
+	SessionID    string `json:"sessionId,omitempty"`
+	UserID       int64  `json:"userId,omitempty"`
 }
 
 type LoginStateStore struct {
@@ -33,6 +36,10 @@ func NewLoginStateStore(client *redis.Client, ttl time.Duration) *LoginStateStor
 }
 
 func (s *LoginStateStore) Create(ctx context.Context, returnTo string) (string, LoginStateRecord, error) {
+	return s.CreateWithMode(ctx, returnTo, "", "", 0)
+}
+
+func (s *LoginStateStore) CreateWithMode(ctx context.Context, returnTo, mode, sessionID string, userID int64) (string, LoginStateRecord, error) {
 	state, err := randomToken(32)
 	if err != nil {
 		return "", LoginStateRecord{}, err
@@ -52,6 +59,9 @@ func (s *LoginStateStore) Create(ctx context.Context, returnTo string) (string, 
 		CodeVerifier: codeVerifier,
 		Nonce:        nonce,
 		ReturnTo:     returnTo,
+		Mode:         mode,
+		SessionID:    sessionID,
+		UserID:       userID,
 	}
 
 	payload, err := json.Marshal(record)

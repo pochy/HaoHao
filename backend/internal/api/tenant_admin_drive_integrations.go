@@ -224,6 +224,9 @@ func registerTenantAdminDriveIntegrationRoutes(api huma.API, deps Dependencies) 
 		if err != nil {
 			return nil, err
 		}
+		if err := requireStepUp(ctx, deps, current, "requestDriveEDiscoveryExport", &tenant.ID); err != nil {
+			return nil, err
+		}
 		item, err := deps.DriveService.RequestEDiscoveryExport(ctx, tenant.ID, current.User.ID, input.Body.ConnectionPublicID, input.Body.CasePublicID, sessionAuditContext(ctx, current, &tenant.ID))
 		if err != nil {
 			return nil, toDriveHTTPErrorWithLog(ctx, deps, "", err)
@@ -234,6 +237,9 @@ func registerTenantAdminDriveIntegrationRoutes(api huma.API, deps Dependencies) 
 	huma.Register(api, huma.Operation{OperationID: "approveDriveEDiscoveryExport", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/drive/ediscovery/exports/{exportPublicId}/approve", Tags: []string{DocTagDriveSecurityCompliance}, Summary: "Drive eDiscovery export を approve する", Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DriveEDiscoveryExportApproveInput) (*DriveEDiscoveryExportOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
+			return nil, err
+		}
+		if err := requireStepUp(ctx, deps, current, "approveDriveEDiscoveryExport", &tenant.ID); err != nil {
 			return nil, err
 		}
 		item, err := deps.DriveService.ApproveEDiscoveryExport(ctx, tenant.ID, current.User.ID, input.ExportPublicID, sessionAuditContext(ctx, current, &tenant.ID))

@@ -470,6 +470,9 @@ func registerIAMGovernanceRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, err
 		}
+		if err := requireStepUp(ctx, deps, current, "submitTenantAccessReviewAttestation", &tenant.ID); err != nil {
+			return nil, err
+		}
 		attestation, err := deps.EffectivePermissionService.SubmitAccessReviewAttestation(ctx, current.User.ID, tenant.Slug, service.AccessReviewAttestationInput{
 			Focus:         input.Body.Focus,
 			IncludeSystem: input.Body.IncludeSystem,

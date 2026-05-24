@@ -181,6 +181,9 @@ func registerExternalIdentityRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, err
 		}
+		if err := requireStepUp(ctx, deps, current, "createZitadelTenantIdentityMapping", nil); err != nil {
+			return nil, err
+		}
 		mapping, err := deps.ExternalIdentityService.CreateZitadelTenantMapping(ctx, current.User.ID, service.TenantIdentityMappingInput{
 			TenantSlug:        input.Body.TenantSlug,
 			ExternalOrgID:     input.Body.ExternalOrgID,
@@ -197,6 +200,9 @@ func registerExternalIdentityRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, err
 		}
+		if err := requireStepUp(ctx, deps, current, "revokeZitadelTenantIdentityMapping", nil); err != nil {
+			return nil, err
+		}
 		if err := deps.ExternalIdentityService.RevokeZitadelTenantMapping(ctx, current.User.ID, input.MappingPublicID, sessionAuditContext(ctx, current, nil)); err != nil {
 			return nil, toExternalIdentityHTTPError(ctx, deps, err)
 		}
@@ -206,6 +212,9 @@ func registerExternalIdentityRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{OperationID: "importZitadelIAMGroup", Method: http.MethodPost, Path: "/api/v1/admin/external-identity/zitadel/groups/import", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ImportZitadelGroupInput) (*IAMGroupOutput, error) {
 		current, err := requireExternalIdentityAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
 		if err != nil {
+			return nil, err
+		}
+		if err := requireStepUp(ctx, deps, current, "importZitadelIAMGroup", nil); err != nil {
 			return nil, err
 		}
 		group, err := deps.ExternalIdentityService.ImportZitadelGroup(ctx, current.User.ID, service.ZitadelGroupImportInput{
@@ -238,6 +247,9 @@ func registerExternalIdentityRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, err
 		}
+		if err := requireStepUp(ctx, deps, current, "createZitadelRoleMapping", nil); err != nil {
+			return nil, err
+		}
 		mapping, err := deps.ExternalIdentityService.CreateZitadelRoleMapping(ctx, current.User.ID, service.ExternalRoleMappingInput{
 			ExternalProjectID: input.Body.ExternalProjectID,
 			ExternalRoleKey:   input.Body.ExternalRoleKey,
@@ -253,6 +265,9 @@ func registerExternalIdentityRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{OperationID: "revokeZitadelRoleMapping", Method: http.MethodDelete, Path: "/api/v1/admin/external-identity/zitadel/role-mappings/{mappingPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DeleteZitadelRoleMappingInput) (*IAMGroupNoContentOutput, error) {
 		current, err := requireExternalIdentitySuperAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
 		if err != nil {
+			return nil, err
+		}
+		if err := requireStepUp(ctx, deps, current, "revokeZitadelRoleMapping", nil); err != nil {
 			return nil, err
 		}
 		if err := deps.ExternalIdentityService.RevokeZitadelRoleMapping(ctx, current.User.ID, input.MappingPublicID, sessionAuditContext(ctx, current, nil)); err != nil {
@@ -280,6 +295,9 @@ func registerExternalIdentityRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, err
 		}
+		if err := requireStepUp(ctx, deps, current, "syncZitadelIdentity", nil); err != nil {
+			return nil, err
+		}
 		if deps.ZitadelIdentitySyncService == nil {
 			return nil, huma.Error503ServiceUnavailable("zitadel identity sync service is not configured")
 		}
@@ -293,6 +311,9 @@ func registerExternalIdentityRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{OperationID: "repairZitadelIdentityDrift", Method: http.MethodPost, Path: "/api/v1/admin/external-identity/zitadel/repair", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ZitadelSyncInput) (*ZitadelSyncOutput, error) {
 		current, err := requireExternalIdentitySuperAdmin(ctx, deps, input.SessionCookie.Value, input.CSRFToken)
 		if err != nil {
+			return nil, err
+		}
+		if err := requireStepUp(ctx, deps, current, "repairZitadelIdentityDrift", nil); err != nil {
 			return nil, err
 		}
 		if deps.ZitadelIdentitySyncService == nil {

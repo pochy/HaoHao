@@ -21,6 +21,7 @@ var (
 	ErrUnauthorized        = errors.New("unauthorized")
 	ErrInvalidCSRFToken    = errors.New("invalid csrf token")
 	ErrAuthModeUnsupported = errors.New("auth mode unsupported")
+	ErrStepUpRequired      = errors.New("step-up authentication required")
 )
 
 type User struct {
@@ -37,6 +38,32 @@ type CurrentSession struct {
 	ActorUser      *User
 	ActiveTenantID *int64
 	SupportAccess  *SupportAccess
+	AuthStrength   auth.AuthStrength
+}
+
+type StepUpPolicy struct {
+	MaxAge      time.Duration
+	RequiredAMR []string
+	RequiredACR []string
+	AuthURL     string
+}
+
+type StepUpEvaluation struct {
+	RequiredAMR []string
+	RequiredACR []string
+	CurrentACR  string
+	CurrentAMR  []string
+	AuthTime    *time.Time
+	Age         time.Duration
+	Reason      string
+	AuthURL     string
+}
+
+func (e StepUpEvaluation) Error() string {
+	if e.Reason == "" {
+		return ErrStepUpRequired.Error()
+	}
+	return ErrStepUpRequired.Error() + ": " + e.Reason
 }
 
 type SessionService struct {
@@ -147,11 +174,146 @@ func (s *SessionService) IssueSession(ctx context.Context, userID int64) (string
 }
 
 func (s *SessionService) IssueSessionWithProviderHint(ctx context.Context, userID int64, providerIDTokenHint string) (string, string, error) {
-	sessionID, csrfToken, err := s.store.CreateWithProviderHint(ctx, userID, providerIDTokenHint)
+	return s.IssueSessionWithProviderHintAndAuthStrength(ctx, userID, providerIDTokenHint, auth.AuthStrength{})
+}
+
+func (s *SessionService) IssueSessionWithProviderHintAndAuthStrength(ctx context.Context, userID int64, providerIDTokenHint string, authStrength auth.AuthStrength) (string, string, error) {
+	sessionID, csrfToken, err := s.store.CreateWithProviderHintAndAuthStrength(ctx, userID, providerIDTokenHint, authStrength)
 	if err != nil {
 		return "", "", fmt.Errorf("create session: %w", err)
 	}
 	return sessionID, csrfToken, nil
+}
+
+func (s *SessionService) CompleteStepUp(ctx context.Context, sessionID, providerIDTokenHint string, authStrength auth.AuthStrength, auditRequest AuditRequest) (string, error) {
+	session, err := s.store.Get(ctx, sessionID)
+	if errors.Is(err, auth.ErrSessionNotFound) {
+		return "", ErrUnauthorized
+	}
+	if err != nil {
+		return "", err
+	}
+	if authStrength.StepUpAt.IsZero() {
+		authStrength.StepUpAt = time.Now().UTC()
+	}
+	csrfToken, err := s.store.UpdateProviderHintAndAuthStrength(ctx, sessionID, providerIDTokenHint, authStrength)
+	if errors.Is(err, auth.ErrSessionNotFound) {
+		return "", ErrUnauthorized
+	}
+	if err != nil {
+		return "", err
+	}
+	if s.audit != nil {
+		s.audit.RecordBestEffort(ctx, AuditEventInput{
+			AuditContext: UserAuditContext(session.UserID, nil, auditRequest),
+			Action:       "auth.step_up.passed",
+			TargetType:   "session",
+			TargetID:     "browser",
+			Metadata:     authStrengthAuditMetadata(authStrength),
+		})
+	}
+	return csrfToken, nil
+}
+
+func (s *SessionService) CompleteLocalStepUp(ctx context.Context, sessionID, csrfHeader string, auditRequest AuditRequest) (string, error) {
+	session, err := s.store.Get(ctx, sessionID)
+	if errors.Is(err, auth.ErrSessionNotFound) {
+		return "", ErrUnauthorized
+	}
+	if err != nil {
+		return "", err
+	}
+	if subtle.ConstantTimeCompare([]byte(session.CSRFToken), []byte(csrfHeader)) != 1 {
+		return "", ErrInvalidCSRFToken
+	}
+	now := time.Now().UTC()
+	return s.CompleteStepUp(ctx, sessionID, session.ProviderIDTokenHint, auth.AuthStrength{
+		Provider: "local_bypass",
+		AMR:      []string{"local_bypass"},
+		AuthTime: now,
+		StepUpAt: now,
+	}, auditRequest)
+}
+
+func authStrengthAuditMetadata(strength auth.AuthStrength) map[string]any {
+	metadata := map[string]any{
+		"provider": strength.Provider,
+		"acr":      strength.ACR,
+		"amr":      strength.AMR,
+		"sid":      strength.SID,
+	}
+	if !strength.AuthTime.IsZero() {
+		metadata["authTime"] = strength.AuthTime.Format(time.RFC3339)
+	}
+	return metadata
+}
+
+func containsAnyFold(values, needles []string) bool {
+	for _, needle := range needles {
+		if containsFold(values, needle) {
+			return true
+		}
+	}
+	return false
+}
+
+func containsFold(values []string, needle string) bool {
+	needle = strings.ToLower(strings.TrimSpace(needle))
+	if needle == "" {
+		return false
+	}
+	for _, value := range values {
+		if strings.ToLower(strings.TrimSpace(value)) == needle {
+			return true
+		}
+	}
+	return false
+}
+
+func EvaluateStepUp(current CurrentSession, policy StepUpPolicy, now time.Time) StepUpEvaluation {
+	if policy.MaxAge <= 0 {
+		policy.MaxAge = 10 * time.Minute
+	}
+	strength := current.AuthStrength
+	evaluation := StepUpEvaluation{
+		RequiredAMR: policy.RequiredAMR,
+		RequiredACR: policy.RequiredACR,
+		CurrentACR:  strength.ACR,
+		CurrentAMR:  append([]string(nil), strength.AMR...),
+		AuthURL:     policy.AuthURL,
+	}
+	if !strength.AuthTime.IsZero() {
+		authTime := strength.AuthTime
+		evaluation.AuthTime = &authTime
+		evaluation.Age = now.Sub(strength.AuthTime)
+	}
+	if strength.Provider == "" {
+		evaluation.Reason = "missing_auth_strength"
+		return evaluation
+	}
+	if strength.AuthTime.IsZero() {
+		evaluation.Reason = "missing_auth_time"
+		return evaluation
+	}
+	if now.Sub(strength.AuthTime) < 0 || now.Sub(strength.AuthTime) > policy.MaxAge {
+		evaluation.Reason = "stale_auth_time"
+		return evaluation
+	}
+	if strength.Provider == "local_bypass" && containsFold(strength.AMR, "local_bypass") {
+		return evaluation
+	}
+	if len(policy.RequiredACR) > 0 && containsFold(policy.RequiredACR, strength.ACR) {
+		return evaluation
+	}
+	if containsAnyFold(strength.AMR, policy.RequiredAMR) {
+		return evaluation
+	}
+	if len(policy.RequiredACR) > 0 {
+		evaluation.Reason = "missing_required_acr_or_amr"
+	} else {
+		evaluation.Reason = "missing_mfa_amr"
+	}
+	return evaluation
 }
 
 func (s *SessionService) Logout(ctx context.Context, sessionID, csrfHeader string, auditRequest AuditRequest) (string, error) {
@@ -288,6 +450,7 @@ func (s *SessionService) currentSessionFromRecord(ctx context.Context, sessionID
 	current := CurrentSession{
 		User:           user,
 		ActiveTenantID: optionalInt64(session.ActiveTenantID),
+		AuthStrength:   session.AuthStrength,
 	}
 	if session.SupportAccessID <= 0 {
 		return current, nil

@@ -334,6 +334,9 @@ func registerTenantAdminDriveRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, err
 		}
+		if err := requireStepUp(ctx, deps, current, "repairTenantAdminDriveOpenFGASync", &tenant.ID); err != nil {
+			return nil, err
+		}
 		result, err := deps.DriveService.RepairOpenFGASync(ctx, tenant.ID, current.User.ID, sessionAuditContext(ctx, current, &tenant.ID))
 		if err != nil {
 			return nil, toDriveHTTPErrorWithLog(ctx, deps, "", err)
@@ -389,6 +392,9 @@ func registerTenantAdminDriveRoutes(api huma.API, deps Dependencies) {
 	}, func(ctx context.Context, input *TenantAdminDriveMutationInput) (*TenantAdminDriveSyncOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
+			return nil, err
+		}
+		if err := requireStepUp(ctx, deps, current, "repairTenantAdminDriveOperations", &tenant.ID); err != nil {
 			return nil, err
 		}
 		result, err := deps.DriveService.RepairOpenFGASync(ctx, tenant.ID, current.User.ID, sessionAuditContext(ctx, current, &tenant.ID))
