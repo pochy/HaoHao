@@ -903,6 +903,45 @@ func (s *EffectivePermissionService) appendResourcePermissions(ctx context.Conte
 			RevokedAt:        effectiveTimePtr(row.RevokedAt.Time, row.RevokedAt.Valid),
 		})
 	}
+	groupShares, err := s.queries.ListEffectiveDriveGroupShareRows(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("list drive group shares: %w", err)
+	}
+	for _, row := range groupShares {
+		if !tenantMatches(tenantFilter, row.TenantID) {
+			continue
+		}
+		active := userActive && !row.GroupDeletedAt.Valid && !row.MemberDeletedAt.Valid && row.Status == "active"
+		reason := "active"
+		if !userActive {
+			reason = "user_deactivated"
+		} else if row.MemberDeletedAt.Valid {
+			reason = "member_removed"
+		} else if row.GroupDeletedAt.Valid {
+			reason = "group_inactive"
+		} else if row.Status != "active" {
+			reason = row.Status
+		}
+		resourceType := driveScopeType(row.ResourceType)
+		report.ResourcePermissions = append(report.ResourcePermissions, EffectiveResourcePermissionSource{
+			PermissionID:     row.SharePublicID.String(),
+			PermissionKind:   "drive_group_share",
+			ScopeType:        resourceType,
+			Tenant:           EffectivePermissionTenant{ID: row.TenantID, Slug: row.TenantSlug, DisplayName: row.TenantDisplayName},
+			ResourceType:     resourceType,
+			ResourcePublicID: fmt.Sprint(row.ResourcePublicID),
+			ResourceName:     row.ResourceName,
+			RoleCode:         row.Role,
+			Source:           "drive_group",
+			Effective:        active,
+			Reason:           reason,
+			GroupPublicID:    row.GroupPublicID.String(),
+			GroupName:        row.GroupName,
+			CreatedAt:        effectiveTimePtr(row.CreatedAt.Time, row.CreatedAt.Valid),
+			UpdatedAt:        effectiveTimePtr(row.UpdatedAt.Time, row.UpdatedAt.Valid),
+			RevokedAt:        effectiveTimePtr(row.RevokedAt.Time, row.RevokedAt.Valid),
+		})
+	}
 	grants, err := s.queries.ListEffectiveDirectDataGrantRows(ctx, userID)
 	if err != nil {
 		return fmt.Errorf("list data grants: %w", err)
@@ -933,6 +972,47 @@ func (s *EffectivePermissionService) appendResourcePermissions(ctx context.Conte
 			Reason:           reason,
 			CreatedAt:        effectiveTimePtr(row.CreatedAt.Time, row.CreatedAt.Valid),
 			RevokedAt:        effectiveTimePtr(row.RevokedAt.Time, row.RevokedAt.Valid),
+		})
+	}
+	groupGrants, err := s.queries.ListEffectiveDataAccessGroupGrantRows(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("list data access group grants: %w", err)
+	}
+	for _, row := range groupGrants {
+		if !tenantMatches(tenantFilter, row.TenantID) {
+			continue
+		}
+		active := userActive && !row.GroupDeletedAt.Valid && !row.MemberDeletedAt.Valid && !row.RevokedAt.Valid && (!row.MemberExpiresAt.Valid || row.MemberExpiresAt.Time.After(now))
+		reason := "active"
+		if !userActive {
+			reason = "user_deactivated"
+		} else if row.MemberDeletedAt.Valid {
+			reason = "member_removed"
+		} else if row.MemberExpiresAt.Valid && !row.MemberExpiresAt.Time.After(now) {
+			reason = "member_expired"
+		} else if row.GroupDeletedAt.Valid {
+			reason = "group_inactive"
+		} else if row.RevokedAt.Valid {
+			reason = "revoked"
+		}
+		report.ResourcePermissions = append(report.ResourcePermissions, EffectiveResourcePermissionSource{
+			PermissionID:     fmt.Sprint(row.GrantID),
+			PermissionKind:   "data_access_group_grant",
+			ScopeType:        row.ResourceType,
+			Tenant:           EffectivePermissionTenant{ID: row.TenantID, Slug: row.TenantSlug, DisplayName: row.TenantDisplayName},
+			ResourceType:     row.ResourceType,
+			ResourcePublicID: fmt.Sprint(row.ResourcePublicID),
+			ResourceName:     fmt.Sprint(row.ResourceName),
+			RoleCode:         row.Action,
+			Action:           row.Action,
+			Source:           "data_access_group",
+			Effective:        active,
+			Reason:           reason,
+			GroupPublicID:    row.GroupPublicID.String(),
+			GroupName:        row.GroupName,
+			CreatedAt:        effectiveTimePtr(row.CreatedAt.Time, row.CreatedAt.Valid),
+			RevokedAt:        effectiveTimePtr(row.RevokedAt.Time, row.RevokedAt.Valid),
+			ExpiresAt:        effectiveTimePtr(row.MemberExpiresAt.Time, row.MemberExpiresAt.Valid),
 		})
 	}
 	groups, err := s.queries.ListEffectiveIAMGroupBindingRows(ctx, userID)

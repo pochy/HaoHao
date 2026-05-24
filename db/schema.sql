@@ -11995,6 +11995,41 @@ CREATE TABLE public.iam_access_review_attestations (
 CREATE UNIQUE INDEX iam_access_review_attestations_public_id_key ON public.iam_access_review_attestations USING btree (public_id);
 CREATE INDEX iam_access_review_attestations_tenant_submitted_idx ON public.iam_access_review_attestations USING btree (tenant_id, submitted_at DESC, id DESC);
 
+CREATE TABLE public.iam_access_review_reminders (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    public_id uuid DEFAULT uuidv7() NOT NULL,
+    tenant_id bigint NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+    recipient_user_id bigint NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    fingerprint text NOT NULL,
+    reminder_kind text NOT NULL,
+    reminder_key text NOT NULL,
+    reminder_date date NOT NULL,
+    review_kind text DEFAULT ''::text NOT NULL,
+    priority text DEFAULT ''::text NOT NULL,
+    subject_type text DEFAULT ''::text NOT NULL,
+    subject_public_id text DEFAULT ''::text NOT NULL,
+    subject_name text DEFAULT ''::text NOT NULL,
+    finding text DEFAULT ''::text NOT NULL,
+    decision_status text DEFAULT ''::text NOT NULL,
+    next_review_at timestamp with time zone,
+    item_snapshot jsonb DEFAULT '{}'::jsonb NOT NULL,
+    notification_id bigint REFERENCES public.notifications(id) ON DELETE SET NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    last_error text DEFAULT ''::text NOT NULL,
+    sent_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT iam_access_review_reminders_reminder_kind_check CHECK ((reminder_kind = ANY (ARRAY['pending_high_priority'::text, 'decision_followup'::text, 'attestation_due'::text]))),
+    CONSTRAINT iam_access_review_reminders_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'sent'::text, 'failed'::text, 'skipped'::text]))),
+    CONSTRAINT iam_access_review_reminders_fingerprint_check CHECK ((btrim(fingerprint) <> ''::text)),
+    CONSTRAINT iam_access_review_reminders_reminder_key_check CHECK ((btrim(reminder_key) <> ''::text))
+);
+
+CREATE UNIQUE INDEX iam_access_review_reminders_public_id_key ON public.iam_access_review_reminders USING btree (public_id);
+CREATE UNIQUE INDEX iam_access_review_reminders_tenant_recipient_key_idx ON public.iam_access_review_reminders USING btree (tenant_id, recipient_user_id, reminder_key);
+CREATE INDEX iam_access_review_reminders_tenant_created_idx ON public.iam_access_review_reminders USING btree (tenant_id, created_at DESC, id DESC);
+CREATE INDEX iam_access_review_reminders_recipient_created_idx ON public.iam_access_review_reminders USING btree (recipient_user_id, created_at DESC, id DESC);
+
 CREATE TABLE public.iam_group_bindings (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     public_id uuid DEFAULT uuidv7() NOT NULL,

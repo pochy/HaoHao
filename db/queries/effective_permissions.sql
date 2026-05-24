@@ -112,6 +112,34 @@ WHERE s.subject_type = 'user'
   AND s.subject_id = sqlc.arg(user_id)
 ORDER BY t.slug ASC, s.resource_type ASC, resource_name ASC, s.role ASC, s.id ASC;
 
+-- name: ListEffectiveDriveGroupShareRows :many
+SELECT
+    s.public_id AS share_public_id,
+    s.tenant_id,
+    t.slug AS tenant_slug,
+    t.display_name AS tenant_display_name,
+    dg.public_id AS group_public_id,
+    dg.name AS group_name,
+    dg.deleted_at AS group_deleted_at,
+    gm.deleted_at AS member_deleted_at,
+    s.resource_type,
+    s.resource_id,
+    COALESCE(df.public_id::text, fo.public_id::text, '') AS resource_public_id,
+    COALESCE(df.name, fo.original_filename, '') AS resource_name,
+    s.role,
+    s.status,
+    s.created_at,
+    s.updated_at,
+    s.revoked_at
+FROM drive_group_members gm
+JOIN drive_groups dg ON dg.id = gm.group_id
+JOIN drive_resource_shares s ON s.subject_type = 'group' AND s.subject_id = dg.id AND s.tenant_id = dg.tenant_id
+JOIN tenants t ON t.id = s.tenant_id
+LEFT JOIN drive_folders df ON s.resource_type = 'folder' AND df.id = s.resource_id AND df.tenant_id = s.tenant_id
+LEFT JOIN file_objects fo ON s.resource_type = 'file' AND fo.id = s.resource_id AND fo.tenant_id = s.tenant_id AND fo.purpose = 'drive'
+WHERE gm.user_id = sqlc.arg(user_id)
+ORDER BY t.slug ASC, dg.name ASC, s.resource_type ASC, resource_name ASC, s.role ASC, s.id ASC;
+
 -- name: ListEffectiveDirectDataGrantRows :many
 SELECT
     g.id AS grant_id,
@@ -135,6 +163,36 @@ LEFT JOIN data_pipelines dp ON g.resource_type = 'data_pipeline' AND dp.public_i
 WHERE g.subject_type = 'user'
   AND g.subject_user_id = sqlc.arg(user_id)::bigint
 ORDER BY t.slug ASC, g.resource_type ASC, resource_name ASC, g.action ASC, g.id ASC;
+
+-- name: ListEffectiveDataAccessGroupGrantRows :many
+SELECT
+    g.id AS grant_id,
+    g.tenant_id,
+    t.slug AS tenant_slug,
+    t.display_name AS tenant_display_name,
+    pg.public_id AS group_public_id,
+    pg.name AS group_name,
+    pg.deleted_at AS group_deleted_at,
+    gm.deleted_at AS member_deleted_at,
+    gm.expires_at AS member_expires_at,
+    g.resource_type,
+    COALESCE(g.resource_public_id::text, '') AS resource_public_id,
+    CASE
+        WHEN g.resource_type = 'data_scope' THEN 'Tenant data scope'
+        ELSE COALESCE(d.name, wt.display_name, dp.name, '')
+    END AS resource_name,
+    g.action,
+    g.created_at,
+    g.revoked_at
+FROM dataset_permission_group_members gm
+JOIN dataset_permission_groups pg ON pg.id = gm.group_id
+JOIN dataset_permission_grants g ON g.subject_type = 'group' AND g.subject_group_id = pg.id
+JOIN tenants t ON t.id = g.tenant_id
+LEFT JOIN datasets d ON g.resource_type = 'dataset' AND d.public_id = g.resource_public_id AND d.tenant_id = g.tenant_id
+LEFT JOIN dataset_work_tables wt ON g.resource_type = 'work_table' AND wt.public_id = g.resource_public_id AND wt.tenant_id = g.tenant_id
+LEFT JOIN data_pipelines dp ON g.resource_type = 'data_pipeline' AND dp.public_id = g.resource_public_id AND dp.tenant_id = g.tenant_id
+WHERE gm.user_id = sqlc.arg(user_id)::bigint
+ORDER BY t.slug ASC, pg.name ASC, g.resource_type ASC, resource_name ASC, g.action ASC, g.id ASC;
 
 -- name: ListDirectGrantTenantRoleReportRows :many
 SELECT

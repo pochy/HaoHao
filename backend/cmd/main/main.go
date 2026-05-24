@@ -156,6 +156,7 @@ func main() {
 	iamGroupService.SetOpenFGAClient(openFGAClient)
 	effectivePermissionService := service.NewEffectivePermissionService(queries, openFGAClient)
 	effectivePermissionService.SetAuditRecorder(auditService)
+	accessReviewReminderService := service.NewAccessReviewReminderService(pool, queries, effectivePermissionService, notificationService)
 	driveService := service.NewDriveService(pool, queries, fileService, fileStorage, driveAuthorizationService, tenantSettingsService, auditService)
 	driveService.SetOutboxService(outboxService)
 	driveOCRService := service.NewDriveOCRService(pool, queries, driveService, fileStorage, tenantSettingsService, auditService, nil, nil)
@@ -322,6 +323,15 @@ func main() {
 		BatchSize:    int32(cfg.DataPipelineSchedulerBatchSize),
 		RunOnStartup: cfg.DataPipelineSchedulerRunOnStartup,
 	}, logger, metrics)
+	accessReviewReminderJob := jobs.NewAccessReviewReminderJob(accessReviewReminderService, jobs.AccessReviewReminderConfig{
+		Enabled:             cfg.AccessReviewReminderEnabled,
+		Interval:            cfg.AccessReviewReminderInterval,
+		Timeout:             cfg.AccessReviewReminderTimeout,
+		RunOnStartup:        cfg.AccessReviewReminderRunOnStartup,
+		StaleDays:           int32(cfg.AccessReviewReminderStaleDays),
+		ItemLimit:           int32(cfg.AccessReviewReminderItemLimit),
+		AttestationInterval: cfg.AccessReviewAttestationInterval,
+	}, logger)
 
 	shutdownCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -370,6 +380,7 @@ func main() {
 	go dataLifecycleJob.Start(shutdownCtx)
 	go workTableExportScheduleJob.Start(shutdownCtx)
 	go dataPipelineScheduleJob.Start(shutdownCtx)
+	go accessReviewReminderJob.Start(shutdownCtx)
 
 	go func() {
 		logger.Info("listening", "url", fmt.Sprintf("http://127.0.0.1:%d", cfg.HTTPPort))

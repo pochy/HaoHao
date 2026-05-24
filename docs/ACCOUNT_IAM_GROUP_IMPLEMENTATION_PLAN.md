@@ -921,7 +921,7 @@ Enterprise 運用に必要な棚卸し、期限、申請、レビューを追加
 
 後続に残す範囲:
 
-- Review reminder / notification workflow
+- UI での reminder 設定変更画面
 
 ### 完了条件
 
@@ -936,12 +936,59 @@ Enterprise 運用に必要な棚卸し、期限、申請、レビューを追加
 - Access review finding に安定 fingerprint が付与される。
 - Tenant admin が access review decision と attestation を保存し、report 再取得時に decision が反映される。
 - Tenant admin が Access review UI から review item を確認し、decision / attestation を操作できる。
+- Effective permission report が direct grant、IAM group binding、Drive group share、Dataset permission group grant の由来を説明できる。
+- Access review reminder job が high priority pending、follow-up due、attestation due を tenant admin に in-app notification で通知できる。
+- Reminder は tenant / recipient / reminder key 単位で日次 dedupe される。
+
+### Phase 8I: access review reminder / existing group explanation
+
+Status: 実装済み。
+
+追加した範囲:
+
+- `GET /api/v1/account/effective-permissions` の resource permission source に既存 group 由来を追加
+  - Drive group share: `permissionKind=drive_group_share`, `source=drive_group`
+  - Dataset permission group grant: `permissionKind=data_access_group_grant`, `source=data_access_group`
+  - `groupPublicId` / `groupName` / `reason` / OpenFGA tuple explanation を返す
+- `iam_access_review_reminders`
+  - tenant / recipient / reminder key の unique constraint で日次重複通知を抑止
+  - notification id と sent / failed status を保持
+- `AccessReviewReminderService`
+  - active tenant を対象に access review report を生成
+  - active `tenant_admin` を通知 recipient にする
+  - reminder candidate:
+    - high priority かつ未判断
+    - `remediation_required` で `nextReviewAt` 未設定または期限到来
+    - `approved` で `nextReviewAt` 期限到来
+    - latest attestation が未提出または `IAM_ACCESS_REVIEW_ATTESTATION_INTERVAL` 超過
+- `AccessReviewReminderJob`
+  - `IAM_ACCESS_REVIEW_REMINDER_ENABLED`
+  - `IAM_ACCESS_REVIEW_REMINDER_INTERVAL`
+  - `IAM_ACCESS_REVIEW_REMINDER_TIMEOUT`
+  - `IAM_ACCESS_REVIEW_REMINDER_RUN_ON_STARTUP`
+  - `IAM_ACCESS_REVIEW_STALE_DAYS`
+  - `IAM_ACCESS_REVIEW_ITEM_LIMIT`
+  - `IAM_ACCESS_REVIEW_ATTESTATION_INTERVAL`
+- 通知は既存 `notifications` の `in_app` channel を使う
+
+実装判断:
+
+- UI は後回しにし、まず DB / service / background job / notification までに限定する。
+- reminder の source of truth は access review report と decision / attestation table に置く。
+- Zitadel / OpenFGA には reminder 状態を持たせない。
 
 ### 動作確認
 
 ```shell
 GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api
 npm --prefix frontend run build
+```
+
+今回追加範囲の最小確認:
+
+```shell
+PATH=/home/pochy/.cache/go-build/76/76fca0b6650631623835e88d2b6fb2502b6aaadae84d7f1eef70be4bae3fab1a-d:$PATH make sqlc
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/jobs ./backend/internal/config ./backend/cmd/main
 ```
 
 API / DB smoke:
@@ -990,6 +1037,21 @@ curl -fsS \
   -H 'X-CSRF-Token: ...' \
   -H 'Content-Type: application/json' \
   -d '{"focus":"all","staleDays":90,"limit":200,"note":"Monthly review complete"}'
+```
+
+Reminder job の DB 確認:
+
+```sql
+SELECT id, tenant_id, recipient_user_id, reminder_kind, reminder_key, status, notification_id, sent_at
+FROM iam_access_review_reminders
+ORDER BY created_at DESC
+LIMIT 20;
+
+SELECT id, tenant_id, recipient_user_id, template, subject, status, created_at
+FROM notifications
+WHERE template = 'iam_access_review_reminder'
+ORDER BY created_at DESC
+LIMIT 20;
 ```
 
 追加 smoke の候補:

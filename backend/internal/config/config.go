@@ -79,6 +79,13 @@ type Config struct {
 	DataPipelineSchedulerTimeout         time.Duration
 	DataPipelineSchedulerBatchSize       int
 	DataPipelineSchedulerRunOnStartup    bool
+	AccessReviewReminderEnabled          bool
+	AccessReviewReminderInterval         time.Duration
+	AccessReviewReminderTimeout          time.Duration
+	AccessReviewReminderRunOnStartup     bool
+	AccessReviewReminderStaleDays        int
+	AccessReviewReminderItemLimit        int
+	AccessReviewAttestationInterval      time.Duration
 	IdempotencyTTL                       time.Duration
 	EmailDeliveryMode                    string
 	EmailFrom                            string
@@ -214,6 +221,18 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	dataPipelineSchedulerTimeout, err := getEnvPositiveDuration("DATA_PIPELINE_SCHEDULER_TIMEOUT", "30s")
+	if err != nil {
+		return Config{}, err
+	}
+	accessReviewReminderInterval, err := getEnvPositiveDuration("IAM_ACCESS_REVIEW_REMINDER_INTERVAL", "24h")
+	if err != nil {
+		return Config{}, err
+	}
+	accessReviewReminderTimeout, err := getEnvPositiveDuration("IAM_ACCESS_REVIEW_REMINDER_TIMEOUT", "2m")
+	if err != nil {
+		return Config{}, err
+	}
+	accessReviewAttestationInterval, err := getEnvPositiveDuration("IAM_ACCESS_REVIEW_ATTESTATION_INTERVAL", "720h")
 	if err != nil {
 		return Config{}, err
 	}
@@ -388,6 +407,13 @@ func Load() (Config, error) {
 		DataPipelineSchedulerTimeout:         dataPipelineSchedulerTimeout,
 		DataPipelineSchedulerBatchSize:       positiveInt(getEnvInt("DATA_PIPELINE_SCHEDULER_BATCH_SIZE", 20), 20),
 		DataPipelineSchedulerRunOnStartup:    getEnvBool("DATA_PIPELINE_SCHEDULER_RUN_ON_STARTUP", true),
+		AccessReviewReminderEnabled:          getEnvBool("IAM_ACCESS_REVIEW_REMINDER_ENABLED", false),
+		AccessReviewReminderInterval:         accessReviewReminderInterval,
+		AccessReviewReminderTimeout:          accessReviewReminderTimeout,
+		AccessReviewReminderRunOnStartup:     getEnvBool("IAM_ACCESS_REVIEW_REMINDER_RUN_ON_STARTUP", false),
+		AccessReviewReminderStaleDays:        positiveInt(getEnvInt("IAM_ACCESS_REVIEW_STALE_DAYS", 90), 90),
+		AccessReviewReminderItemLimit:        positiveInt(getEnvInt("IAM_ACCESS_REVIEW_ITEM_LIMIT", 1000), 1000),
+		AccessReviewAttestationInterval:      accessReviewAttestationInterval,
 		IdempotencyTTL:                       idempotencyTTL,
 		EmailDeliveryMode:                    emailDeliveryMode,
 		EmailFrom:                            getEnv("EMAIL_FROM", "no-reply@example.com"),

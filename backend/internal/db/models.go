@@ -1673,6 +1673,32 @@ type IamAccessReviewDecision struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 }
 
+type IamAccessReviewReminder struct {
+	ID              int64              `json:"id"`
+	PublicID        uuid.UUID          `json:"public_id"`
+	TenantID        int64              `json:"tenant_id"`
+	RecipientUserID int64              `json:"recipient_user_id"`
+	Fingerprint     string             `json:"fingerprint"`
+	ReminderKind    string             `json:"reminder_kind"`
+	ReminderKey     string             `json:"reminder_key"`
+	ReminderDate    pgtype.Date        `json:"reminder_date"`
+	ReviewKind      string             `json:"review_kind"`
+	Priority        string             `json:"priority"`
+	SubjectType     string             `json:"subject_type"`
+	SubjectPublicID string             `json:"subject_public_id"`
+	SubjectName     string             `json:"subject_name"`
+	Finding         string             `json:"finding"`
+	DecisionStatus  string             `json:"decision_status"`
+	NextReviewAt    pgtype.Timestamptz `json:"next_review_at"`
+	ItemSnapshot    []byte             `json:"item_snapshot"`
+	NotificationID  pgtype.Int8        `json:"notification_id"`
+	Status          string             `json:"status"`
+	LastError       string             `json:"last_error"`
+	SentAt          pgtype.Timestamptz `json:"sent_at"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+}
+
 type IamGroup struct {
 	ID              int64              `json:"id"`
 	PublicID        uuid.UUID          `json:"public_id"`

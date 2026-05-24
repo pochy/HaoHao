@@ -275,6 +275,91 @@ func (q *Queries) ListDirectGrantTenantRoleReportRows(ctx context.Context, tenan
 	return items, nil
 }
 
+const listEffectiveDataAccessGroupGrantRows = `-- name: ListEffectiveDataAccessGroupGrantRows :many
+SELECT
+    g.id AS grant_id,
+    g.tenant_id,
+    t.slug AS tenant_slug,
+    t.display_name AS tenant_display_name,
+    pg.public_id AS group_public_id,
+    pg.name AS group_name,
+    pg.deleted_at AS group_deleted_at,
+    gm.deleted_at AS member_deleted_at,
+    gm.expires_at AS member_expires_at,
+    g.resource_type,
+    COALESCE(g.resource_public_id::text, '') AS resource_public_id,
+    CASE
+        WHEN g.resource_type = 'data_scope' THEN 'Tenant data scope'
+        ELSE COALESCE(d.name, wt.display_name, dp.name, '')
+    END AS resource_name,
+    g.action,
+    g.created_at,
+    g.revoked_at
+FROM dataset_permission_group_members gm
+JOIN dataset_permission_groups pg ON pg.id = gm.group_id
+JOIN dataset_permission_grants g ON g.subject_type = 'group' AND g.subject_group_id = pg.id
+JOIN tenants t ON t.id = g.tenant_id
+LEFT JOIN datasets d ON g.resource_type = 'dataset' AND d.public_id = g.resource_public_id AND d.tenant_id = g.tenant_id
+LEFT JOIN dataset_work_tables wt ON g.resource_type = 'work_table' AND wt.public_id = g.resource_public_id AND wt.tenant_id = g.tenant_id
+LEFT JOIN data_pipelines dp ON g.resource_type = 'data_pipeline' AND dp.public_id = g.resource_public_id AND dp.tenant_id = g.tenant_id
+WHERE gm.user_id = $1::bigint
+ORDER BY t.slug ASC, pg.name ASC, g.resource_type ASC, resource_name ASC, g.action ASC, g.id ASC
+`
+
+type ListEffectiveDataAccessGroupGrantRowsRow struct {
+	GrantID           int64              `json:"grant_id"`
+	TenantID          int64              `json:"tenant_id"`
+	TenantSlug        string             `json:"tenant_slug"`
+	TenantDisplayName string             `json:"tenant_display_name"`
+	GroupPublicID     uuid.UUID          `json:"group_public_id"`
+	GroupName         string             `json:"group_name"`
+	GroupDeletedAt    pgtype.Timestamptz `json:"group_deleted_at"`
+	MemberDeletedAt   pgtype.Timestamptz `json:"member_deleted_at"`
+	MemberExpiresAt   pgtype.Timestamptz `json:"member_expires_at"`
+	ResourceType      string             `json:"resource_type"`
+	ResourcePublicID  interface{}        `json:"resource_public_id"`
+	ResourceName      interface{}        `json:"resource_name"`
+	Action            string             `json:"action"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	RevokedAt         pgtype.Timestamptz `json:"revoked_at"`
+}
+
+func (q *Queries) ListEffectiveDataAccessGroupGrantRows(ctx context.Context, userID int64) ([]ListEffectiveDataAccessGroupGrantRowsRow, error) {
+	rows, err := q.db.Query(ctx, listEffectiveDataAccessGroupGrantRows, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEffectiveDataAccessGroupGrantRowsRow
+	for rows.Next() {
+		var i ListEffectiveDataAccessGroupGrantRowsRow
+		if err := rows.Scan(
+			&i.GrantID,
+			&i.TenantID,
+			&i.TenantSlug,
+			&i.TenantDisplayName,
+			&i.GroupPublicID,
+			&i.GroupName,
+			&i.GroupDeletedAt,
+			&i.MemberDeletedAt,
+			&i.MemberExpiresAt,
+			&i.ResourceType,
+			&i.ResourcePublicID,
+			&i.ResourceName,
+			&i.Action,
+			&i.CreatedAt,
+			&i.RevokedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEffectiveDirectDataGrantRows = `-- name: ListEffectiveDirectDataGrantRows :many
 SELECT
     g.id AS grant_id,
@@ -398,6 +483,93 @@ func (q *Queries) ListEffectiveDirectDriveShareRows(ctx context.Context, userID 
 			&i.TenantID,
 			&i.TenantSlug,
 			&i.TenantDisplayName,
+			&i.ResourceType,
+			&i.ResourceID,
+			&i.ResourcePublicID,
+			&i.ResourceName,
+			&i.Role,
+			&i.Status,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.RevokedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEffectiveDriveGroupShareRows = `-- name: ListEffectiveDriveGroupShareRows :many
+SELECT
+    s.public_id AS share_public_id,
+    s.tenant_id,
+    t.slug AS tenant_slug,
+    t.display_name AS tenant_display_name,
+    dg.public_id AS group_public_id,
+    dg.name AS group_name,
+    dg.deleted_at AS group_deleted_at,
+    gm.deleted_at AS member_deleted_at,
+    s.resource_type,
+    s.resource_id,
+    COALESCE(df.public_id::text, fo.public_id::text, '') AS resource_public_id,
+    COALESCE(df.name, fo.original_filename, '') AS resource_name,
+    s.role,
+    s.status,
+    s.created_at,
+    s.updated_at,
+    s.revoked_at
+FROM drive_group_members gm
+JOIN drive_groups dg ON dg.id = gm.group_id
+JOIN drive_resource_shares s ON s.subject_type = 'group' AND s.subject_id = dg.id AND s.tenant_id = dg.tenant_id
+JOIN tenants t ON t.id = s.tenant_id
+LEFT JOIN drive_folders df ON s.resource_type = 'folder' AND df.id = s.resource_id AND df.tenant_id = s.tenant_id
+LEFT JOIN file_objects fo ON s.resource_type = 'file' AND fo.id = s.resource_id AND fo.tenant_id = s.tenant_id AND fo.purpose = 'drive'
+WHERE gm.user_id = $1
+ORDER BY t.slug ASC, dg.name ASC, s.resource_type ASC, resource_name ASC, s.role ASC, s.id ASC
+`
+
+type ListEffectiveDriveGroupShareRowsRow struct {
+	SharePublicID     uuid.UUID          `json:"share_public_id"`
+	TenantID          int64              `json:"tenant_id"`
+	TenantSlug        string             `json:"tenant_slug"`
+	TenantDisplayName string             `json:"tenant_display_name"`
+	GroupPublicID     uuid.UUID          `json:"group_public_id"`
+	GroupName         string             `json:"group_name"`
+	GroupDeletedAt    pgtype.Timestamptz `json:"group_deleted_at"`
+	MemberDeletedAt   pgtype.Timestamptz `json:"member_deleted_at"`
+	ResourceType      string             `json:"resource_type"`
+	ResourceID        int64              `json:"resource_id"`
+	ResourcePublicID  interface{}        `json:"resource_public_id"`
+	ResourceName      string             `json:"resource_name"`
+	Role              string             `json:"role"`
+	Status            string             `json:"status"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+	RevokedAt         pgtype.Timestamptz `json:"revoked_at"`
+}
+
+func (q *Queries) ListEffectiveDriveGroupShareRows(ctx context.Context, userID int64) ([]ListEffectiveDriveGroupShareRowsRow, error) {
+	rows, err := q.db.Query(ctx, listEffectiveDriveGroupShareRows, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEffectiveDriveGroupShareRowsRow
+	for rows.Next() {
+		var i ListEffectiveDriveGroupShareRowsRow
+		if err := rows.Scan(
+			&i.SharePublicID,
+			&i.TenantID,
+			&i.TenantSlug,
+			&i.TenantDisplayName,
+			&i.GroupPublicID,
+			&i.GroupName,
+			&i.GroupDeletedAt,
+			&i.MemberDeletedAt,
 			&i.ResourceType,
 			&i.ResourceID,
 			&i.ResourcePublicID,
