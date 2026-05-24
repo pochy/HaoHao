@@ -7,11 +7,13 @@ import {
   createTenantAdminTenant,
   deactivateTenantAdminTenant,
   getTenantAdminDataAccessGroup,
+  getTenantAccessReviewReport,
   getTenantAdminDriveOpenFgaDrift,
   getTenantAdminDriveOcrStatus,
   getTenantAdminDriveOperationsHealth,
   getTenantAdminTenant,
   grantTenantAdminRole,
+  listTenantAccessReviewAttestations,
   listTenantAdminSchemaMappingExamples,
   listTenantAdminDriveAuditEvents,
   listTenantAdminDriveInvitations,
@@ -24,6 +26,7 @@ import {
   listTenantAdminDataAccessScopePermissions,
   putTenantAdminDataAccessResourcePermissions,
   putTenantAdminDataAccessScopePermissions,
+  putTenantAccessReviewDecision,
   rebuildTenantAdminSchemaMappingSearchDocuments,
   listTenantAdminTenants,
   rejectTenantAdminDriveShareApproval,
@@ -31,11 +34,17 @@ import {
   repairTenantAdminDriveOpenFgaSync,
   requestTenantAdminMemberPasswordReset,
   revokeTenantAdminRole,
+  submitTenantAccessReviewAttestation,
   updateTenantAdminSchemaMappingExampleSharing,
   updateTenantAdminDataAccessGroup,
   updateTenantAdminTenant,
 } from './generated/sdk.gen'
 import type {
+  AccessReviewAttestationBody,
+  AccessReviewAttestationCreateBodyWritable,
+  AccessReviewDecisionBody,
+  AccessReviewDecisionWriteBodyWritable,
+  AccessReviewReportBody,
   DriveShareInvitationBody,
   LocalSearchIndexJobBody,
   SchemaMappingExampleBody,
@@ -64,6 +73,69 @@ function csrfHeaders() {
   return {
     'X-CSRF-Token': readCookie('XSRF-TOKEN') ?? '',
   }
+}
+
+export type AccessReviewFocus = 'all' | 'sensitive_permissions' | 'unused_groups'
+
+export type TenantAccessReviewFilters = {
+  focus?: AccessReviewFocus
+  includeSystem?: boolean
+  staleDays?: number
+  limit?: number
+}
+
+export async function fetchTenantAccessReviewReport(
+  tenantSlug: string,
+  filters: TenantAccessReviewFilters = {},
+): Promise<AccessReviewReportBody> {
+  return getTenantAccessReviewReport({
+    path: { tenantSlug },
+    query: filters,
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<AccessReviewReportBody>
+}
+
+export async function saveTenantAccessReviewDecision(
+  tenantSlug: string,
+  fingerprint: string,
+  filters: TenantAccessReviewFilters,
+  body: AccessReviewDecisionWriteBodyWritable,
+): Promise<AccessReviewDecisionBody> {
+  return putTenantAccessReviewDecision({
+    headers: csrfHeaders(),
+    path: { tenantSlug, fingerprint },
+    query: filters,
+    body,
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<AccessReviewDecisionBody>
+}
+
+export async function createTenantAccessReviewAttestation(
+  tenantSlug: string,
+  body: AccessReviewAttestationCreateBodyWritable,
+): Promise<AccessReviewAttestationBody> {
+  return submitTenantAccessReviewAttestation({
+    headers: csrfHeaders(),
+    path: { tenantSlug },
+    body,
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<AccessReviewAttestationBody>
+}
+
+export async function fetchTenantAccessReviewAttestations(
+  tenantSlug: string,
+  limit = 10,
+): Promise<AccessReviewAttestationBody[]> {
+  const data = await listTenantAccessReviewAttestations({
+    path: { tenantSlug },
+    query: { limit },
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as { items: AccessReviewAttestationBody[] | null }
+  return data.items ?? []
 }
 
 export async function fetchTenantAdminDriveShares(tenantSlug: string): Promise<TenantAdminDriveShareStateBody[]> {

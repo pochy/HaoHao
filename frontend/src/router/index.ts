@@ -48,6 +48,7 @@ const TenantAdminTenantSupportView = () => import('../views/tenant-admin/TenantA
 const TenantAdminTenantWebhooksView = () => import('../views/tenant-admin/TenantAdminTenantWebhooksView.vue')
 const TenantAdminTenantDataView = () => import('../views/tenant-admin/TenantAdminTenantDataView.vue')
 const TenantAdminTenantDataAccessView = () => import('../views/tenant-admin/TenantAdminTenantDataAccessView.vue')
+const TenantAdminTenantAccessReviewView = () => import('../views/tenant-admin/TenantAdminTenantAccessReviewView.vue')
 const MachineClientsView = () => import('../views/MachineClientsView.vue')
 const MachineClientFormView = () => import('../views/MachineClientFormView.vue')
 const MachineClientDetailView = () => import('../views/MachineClientDetailView.vue')
@@ -495,6 +496,11 @@ const router = createRouter({
           path: 'data-access',
           name: 'tenant-admin-detail-data-access',
           component: TenantAdminTenantDataAccessView,
+        },
+        {
+          path: 'access-review',
+          name: 'tenant-admin-detail-access-review',
+          component: TenantAdminTenantAccessReviewView,
         },
       ],
     },

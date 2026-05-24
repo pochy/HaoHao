@@ -1,6 +1,7 @@
 import {
   Activity,
   Building2,
+  ClipboardCheck,
   Database,
   KeySquare,
   KeyRound,
@@ -26,6 +27,7 @@ export type TenantAdminRouteName =
   | 'tenant-admin-detail-webhooks'
   | 'tenant-admin-detail-data'
   | 'tenant-admin-detail-data-access'
+  | 'tenant-admin-detail-access-review'
 
 export type TenantAdminSection = {
   key: string
@@ -112,6 +114,13 @@ export const tenantAdminSections: TenantAdminSection[] = [
     descriptionKey: 'tenantAdmin.sectionDescriptions.dataAccess',
     routeName: 'tenant-admin-detail-data-access',
     icon: KeySquare,
+  },
+  {
+    key: 'access-review',
+    labelKey: 'tenantAdmin.sections.accessReview',
+    descriptionKey: 'tenantAdmin.sectionDescriptions.accessReview',
+    routeName: 'tenant-admin-detail-access-review',
+    icon: ClipboardCheck,
   },
 ]
 

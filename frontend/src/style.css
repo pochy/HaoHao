@@ -1699,6 +1699,38 @@ code {
   gap: 10px 16px;
 }
 
+.access-review-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) repeat(2, minmax(110px, 150px)) minmax(160px, auto) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.access-review-summary {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.access-review-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.65fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.access-review-row {
+  cursor: pointer;
+}
+
+.access-review-row.active {
+  background: var(--surface-muted);
+}
+
+.access-review-reason-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+
 .cell-subtle {
   display: block;
   margin-top: 4px;
@@ -7189,6 +7221,8 @@ code {
   }
 
   .admin-form,
+  .access-review-filter-bar,
+  .access-review-layout,
   .data-access-action-grid,
   .data-access-grid,
   .data-access-inline-form,

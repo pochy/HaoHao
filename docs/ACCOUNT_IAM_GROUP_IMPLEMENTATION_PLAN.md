@@ -837,7 +837,7 @@ scripts/smoke-scim-groups.sh
 
 ## Phase 8: Governance / review / expiry
 
-Status: Phase 8A の expiry enforcement は実装済み。IAM group membership、tenant role binding、Drive binding、Data Access binding は `expires_at` を持ち、期限切れは runtime authorization と effective permission で無効扱いにする。OpenFGA tuple は `not_expired` condition を使い、Drive / Data Access の resource permission も期限に従う。Phase 8B では Direct grant detection report API を追加し、tenant 内の user 直接付与を tenant admin / platform system admin が棚卸しできるようにした。Phase 8C では Sensitive permission report API を追加し、tenant role / Drive / Data Access の高リスク権限を user / group principal 単位で棚卸しできるようにした。Phase 8D では Unused group detection report API を追加し、tenant IAM group の member / owner / binding / sync error / stale 状態を棚卸しできるようにした。Phase 8E では Access review report API を追加し、Sensitive permission と Unused group findings を tenant admin が定期レビューしやすい queue として横断表示できるようにした。Phase 8F では Tenant IAM group join request / approval workflow API を追加し、tenant member の本人申請、requester cancel、group owner / tenant admin による approve / reject を監査できるようにした。Phase 8G では Access review decision / attestation API を追加し、review item の fingerprint、decision status、attestation summary を永続化できるようにした。
+Status: Phase 8A の expiry enforcement は実装済み。IAM group membership、tenant role binding、Drive binding、Data Access binding は `expires_at` を持ち、期限切れは runtime authorization と effective permission で無効扱いにする。OpenFGA tuple は `not_expired` condition を使い、Drive / Data Access の resource permission も期限に従う。Phase 8B では Direct grant detection report API を追加し、tenant 内の user 直接付与を tenant admin / platform system admin が棚卸しできるようにした。Phase 8C では Sensitive permission report API を追加し、tenant role / Drive / Data Access の高リスク権限を user / group principal 単位で棚卸しできるようにした。Phase 8D では Unused group detection report API を追加し、tenant IAM group の member / owner / binding / sync error / stale 状態を棚卸しできるようにした。Phase 8E では Access review report API を追加し、Sensitive permission と Unused group findings を tenant admin が定期レビューしやすい queue として横断表示できるようにした。Phase 8F では Tenant IAM group join request / approval workflow API を追加し、tenant member の本人申請、requester cancel、group owner / tenant admin による approve / reject を監査できるようにした。Phase 8G では Access review decision / attestation API を追加し、review item の fingerprint、decision status、attestation summary を永続化できるようにした。Phase 8H では Tenant admin の Access review UI を追加し、tenant admin が review queue の確認、decision 保存、attestation submit、履歴確認をブラウザー上で実行できるようにした。
 
 ### 目的
 
@@ -905,10 +905,22 @@ Enterprise 運用に必要な棚卸し、期限、申請、レビューを追加
 - `POST /api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/attestations`
 - `GET /api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/attestations`
 - Access review decision / attestation の audit event
+- Tenant admin UI `/tenant-admin/{tenantSlug}/access-review`
+- Access review filter:
+  - `focus`
+  - `includeSystem`
+  - `staleDays`
+  - `limit`
+- Access review summary / finding table / selected item detail
+- Access review decision form:
+  - `decisionStatus`
+  - `decisionNote`
+  - `nextReviewAt`
+- Access review attestation submit form
+- Recent attestation history
 
 後続に残す範囲:
 
-- Periodic access review UI
 - Review reminder / notification workflow
 
 ### 完了条件
@@ -923,6 +935,7 @@ Enterprise 運用に必要な棚卸し、期限、申請、レビューを追加
 - Group owner / tenant admin が join request を承認・却下でき、承認時に member / OpenFGA / Data Access sync が既存 member add と同じ経路で反映される。
 - Access review finding に安定 fingerprint が付与される。
 - Tenant admin が access review decision と attestation を保存し、report 再取得時に decision が反映される。
+- Tenant admin が Access review UI から review item を確認し、decision / attestation を操作できる。
 
 ### 動作確認
 
