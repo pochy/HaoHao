@@ -1440,7 +1440,7 @@ Status: Implemented / verification in progress。公開前でユーザーもい�
 - IAM group binding だけで Drive file / Dataset / Pipeline permission が通る。
 - IAM group から member を外すと OpenFGA check が deny になる。
 - Zitadel / SCIM sync 後の group binding は旧 bridge table なしで有効になる。
-- `scripts/setup-dev-env.sh` 完了後、`superadmin@haohao.local / <generated-dev-superadmin-password>` で Zitadel login でき、`platform_system_superadmin` と `acme` tenant の `tenant_admin` を持つ。
+- `scripts/setup-dev-env.sh` 完了後、`superadmin@haohao.local` と `.dev/credentials.env` の `DEV_SUPERADMIN_PASSWORD` で Zitadel login でき、`platform_system_superadmin` と `acme` tenant の `tenant_admin` を持つ。
 - `scripts/setup-dev-env.sh` 完了後、`acme-admin@example.com / Password1!` で Zitadel login でき、active tenant が `acme` になる。
 - 開発用 Zitadel user bootstrap は idempotent で、既存 user がある場合も password と HaoHao tenant membership を期待値へ戻す。
 
@@ -1455,7 +1455,7 @@ Phase 12 後の local/dev bootstrap は、DB migration の互換検査ではな�
 - Zitadel fresh volume では `admin.pat` を作り、Project / OIDC application / client secret を自動作成する。
 - 既存 volume で `admin.pat` が無い場合は、`.env` に既存 OIDC client 設定がある時だけ再利用する。OIDC client 設定も無い場合は失敗させる。
 - `scripts/create-dev-zitadel-user.sh` は Zitadel user と HaoHao user / identity / `tenant_memberships.source = 'zitadel'` を作成または更新する。
-- superadmin user は `superadmin@haohao.local / <generated-dev-superadmin-password>` とし、既存 user でも password を再設定する。
+- superadmin user は `superadmin@haohao.local` と setup script が生成する `.dev/credentials.env` の `DEV_SUPERADMIN_PASSWORD` とし、既存 user でも password を再設定する。固定 password は repo に置かない。
 - 開発用 user は `acme-admin@example.com / Password1!` とし、既存 user でも password を再設定する。
 - setup script に旧 table / column の存在確認を追加しない。clean baseline の検証は migration / schema / static check / smoke で行う。
 - setup script 完了後の `AUTH_MODE=zitadel` sanity check は必須とする。backend / frontend は既存 process を再利用せず、`make backend-start` / `make frontend-start` で管理下 process として起動し直す。
@@ -1469,7 +1469,7 @@ Phase 12 後の local/dev bootstrap は、DB migration の互換検査ではな�
 
 - `scripts/create-dev-tenant.sh --slug acme --display-name Acme` は既存 tenant に対しても成功し、`acme / Acme / active` を維持した。
 - `scripts/create-dev-superadmin.sh` は既存 superadmin に対しても成功し、Zitadel password を再設定し、HaoHao DB の `platform_system_superadmin` と `acme` tenant の `tenant_admin` を維持した。
-- browser で `superadmin@haohao.local / <generated-dev-superadmin-password>` による Zitadel login が成功し、callback 後に `http://haohao.local/` へ戻った。
+- browser で `superadmin@haohao.local` と `.dev/credentials.env` の `DEV_SUPERADMIN_PASSWORD` による Zitadel login が成功し、callback 後に `http://haohao.local/` へ戻った。
 - UI の tenant selector は `Acme / acme` を active tenant として表示した。
 - Admin の Tenants 画面で `Acme`、slug `acme`、state `ACTIVE` が表示された。
 - `make smoke-iam-business-zitadel` を再実行し、cleanup-only、preflight、本シナリオ、final cleanup が完了した。出力は `iam business scenarios ok` と `cleanup complete`。この再実行ではログイン失敗、Docker log 取得失敗、cleanup 失敗の blocker は発生していない。
@@ -1492,7 +1492,7 @@ make test-openfga-model
 - Zitadel step-up smoke
 - `AUTH_MODE=zitadel` browser login smoke:
   - `GET /api/v1/auth/login` が Zitadel authorize URL へ 302 する。
-  - `superadmin@haohao.local / <generated-dev-superadmin-password>` で callback 後に `http://haohao.local/` へ戻る。
+  - `superadmin@haohao.local` と `.dev/credentials.env` の `DEV_SUPERADMIN_PASSWORD` で callback 後に `http://haohao.local/` へ戻る。
   - `acme-admin@example.com / Password1!` で callback 後に `http://haohao.local/` へ戻る。
   - `SESSION_ID` / `XSRF-TOKEN` cookie が発行される。
   - session の active tenant が `acme` になる。

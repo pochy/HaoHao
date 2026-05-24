@@ -9,10 +9,11 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 EMAIL="superadmin@haohao.local"
-PASSWORD="<generated-dev-superadmin-password>"
+PASSWORD="${DEV_SUPERADMIN_PASSWORD:-}"
 DISPLAY_NAME="HaoHao Superadmin"
 TENANT_SLUG="acme"
 TENANT_DISPLAY_NAME="Acme"
+DEV_CREDENTIALS_FILE=".dev/credentials.env"
 
 usage() {
   cat <<'USAGE'
@@ -24,7 +25,7 @@ has an active tenant immediately after login.
 
 Options:
   --email EMAIL               Superadmin email. Defaults to superadmin@haohao.local.
-  --password PASSWORD         Superadmin password. Defaults to the strong dev password printed by setup.
+  --password PASSWORD         Superadmin password. Defaults to DEV_SUPERADMIN_PASSWORD or .dev/credentials.env.
   --display-name NAME         Display name. Defaults to "HaoHao Superadmin".
   --tenant SLUG               Tenant slug for default tenant_admin membership. Defaults to "acme".
   --tenant-display-name NAME  Tenant display name when creating it. Defaults to "Acme".
@@ -90,6 +91,15 @@ set -a
 # shellcheck disable=SC1091
 source .env
 set +a
+PASSWORD="${PASSWORD:-${DEV_SUPERADMIN_PASSWORD:-}}"
+
+if [[ -z "$PASSWORD" && -f "$DEV_CREDENTIALS_FILE" ]]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$DEV_CREDENTIALS_FILE"
+  set +a
+  PASSWORD="${DEV_SUPERADMIN_PASSWORD:-}"
+fi
 
 [[ -n "${DATABASE_URL:-}" ]] || fail "DATABASE_URL is missing from .env"
 
@@ -99,7 +109,7 @@ TENANT_SLUG="$(printf '%s' "$TENANT_SLUG" | tr '[:upper:]' '[:lower:]' | xargs)"
 TENANT_DISPLAY_NAME="$(printf '%s' "$TENANT_DISPLAY_NAME" | xargs)"
 [[ -n "$EMAIL" ]] || fail "--email is required"
 [[ "$EMAIL" == *"@"* ]] || fail "--email must look like an email address"
-[[ -n "$PASSWORD" ]] || fail "--password is required"
+[[ -n "$PASSWORD" ]] || fail "--password is required. Run scripts/setup-dev-env.sh first or pass --password / DEV_SUPERADMIN_PASSWORD."
 [[ -n "$DISPLAY_NAME" ]] || fail "--display-name is required"
 [[ -n "$TENANT_SLUG" ]] || fail "--tenant is required"
 [[ -n "$TENANT_DISPLAY_NAME" ]] || fail "--tenant-display-name is required"

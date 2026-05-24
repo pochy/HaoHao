@@ -102,7 +102,7 @@ scripts/setup-dev-env.sh
 ```text
 superadmin:
   email:    superadmin@haohao.local
-  password: <generated-dev-superadmin-password>
+  password: .dev/credentials.env の DEV_SUPERADMIN_PASSWORD
   tenant:   acme
   roles:    platform_system_superadmin, tenant_admin
 
@@ -120,7 +120,7 @@ tenant admin:
 setup script が完了したら、まず superadmin で login して tenant context を確認します。
 
 1. `http://127.0.0.1:8080/api/v1/auth/login` または `http://haohao.local/login` から Zitadel login を開始する。
-2. `superadmin@haohao.local / <generated-dev-superadmin-password>` で login する。
+2. `superadmin@haohao.local` と `.dev/credentials.env` の `DEV_SUPERADMIN_PASSWORD` で login する。
 3. callback 後に `http://haohao.local/` へ戻る。
 4. 画面の `ACTIVE TENANT` が `Acme / acme` であることを確認する。
 5. Admin の `Tenants` 画面で `Acme`、slug `acme`、state `ACTIVE` が表示されることを確認する。

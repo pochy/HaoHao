@@ -13,12 +13,13 @@ const { chromium } = require('../frontend/node_modules/playwright')
 // match the real deployment path. API calls may target a temporary backend port
 // during debugging, so keep the two URLs separate.
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const devCredentials = readEnvFile(path.join(rootDir, '.dev', 'credentials.env'))
 const baseURL = (process.env.HAOHAO_IAM_SCENARIO_BASE_URL ?? process.env.HAOHAO_BASE_URL ?? 'http://haohao.local').replace(/\/+$/, '')
 const apiBaseURL = (process.env.HAOHAO_IAM_SCENARIO_API_BASE_URL ?? baseURL).replace(/\/+$/, '')
 const runId = process.env.HAOHAO_IAM_SCENARIO_RUN_ID ?? `iam-scenario-${Date.now()}-${process.pid}`
 const password = process.env.HAOHAO_IAM_SCENARIO_PASSWORD ?? 'Password1!'
-const superadminEmail = process.env.HAOHAO_IAM_SCENARIO_SUPERADMIN_EMAIL ?? 'superadmin@haohao.local'
-const superadminPassword = process.env.HAOHAO_IAM_SCENARIO_SUPERADMIN_PASSWORD ?? '<generated-dev-superadmin-password>'
+const superadminEmail = process.env.HAOHAO_IAM_SCENARIO_SUPERADMIN_EMAIL ?? devCredentials.DEV_SUPERADMIN_EMAIL ?? 'superadmin@haohao.local'
+const superadminPassword = process.env.HAOHAO_IAM_SCENARIO_SUPERADMIN_PASSWORD ?? devCredentials.DEV_SUPERADMIN_PASSWORD
 const headless = process.env.HAOHAO_IAM_SCENARIO_HEADLESS !== '0'
 const browserExecutable = process.env.HAOHAO_IAM_SCENARIO_BROWSER_PATH
   ?? ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((item) => fs.existsSync(item))
@@ -28,6 +29,10 @@ const allowBootstrapFallback = process.env.HAOHAO_IAM_SCENARIO_BOOTSTRAP_FALLBAC
 const diagnosticsEnabled = process.env.HAOHAO_IAM_SCENARIO_DIAGNOSTICS !== '0'
 const diagnosticsDir = process.env.HAOHAO_IAM_SCENARIO_DIAGNOSTICS_DIR
   ?? path.join(rootDir, '.dev', 'diagnostics', 'iam-scenario', runId.replace(/[^A-Za-z0-9_.-]/g, '_'))
+
+if (!superadminPassword) {
+  throw new Error('superadmin password is missing. Run scripts/setup-dev-env.sh first or set HAOHAO_IAM_SCENARIO_SUPERADMIN_PASSWORD.')
+}
 
 const tenants = [
   { slug: 'test-a', displayName: 'TEST_A' },
@@ -70,6 +75,20 @@ class ApiError extends Error {
     this.body = body
     this.requestId = headers.get('X-Request-ID') ?? headers.get('X-Request-Id') ?? requestIdFromBody(body)
   }
+}
+
+function readEnvFile(filePath) {
+  if (!fs.existsSync(filePath)) {
+    return {}
+  }
+  return Object.fromEntries(fs.readFileSync(filePath, 'utf8')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#') && line.includes('='))
+    .map((line) => {
+      const separator = line.indexOf('=')
+      return [line.slice(0, separator), line.slice(separator + 1)]
+    }))
 }
 
 class Session {

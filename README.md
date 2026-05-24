@@ -81,7 +81,7 @@ password: Password1!
 
 HaoHao superadmin login
 email:    superadmin@haohao.local
-password: <generated-dev-superadmin-password>
+password: .dev/credentials.env の DEV_SUPERADMIN_PASSWORD
 
 Zitadel admin console
 login:    zitadel-admin@zitadel.localhost
@@ -90,7 +90,7 @@ password: Password1!
 
 `scripts/setup-dev-env.sh` は OpenFGA の `OPENFGA_STORE_ID` / `OPENFGA_AUTHORIZATION_MODEL_ID` を発行して `.env` に反映します。SeaweedFS は `haohao-drive-dev` bucket を作成し、`.env` を `FILE_STORAGE_DRIVER=seaweedfs_s3` に切り替えます。Zitadel は HaoHao 用 Project / OIDC application、demo tenant、superadmin、開発用 tenant admin を作成し、`.env` を `AUTH_MODE=zitadel` に切り替えます。
 
-初期セットアップの成功条件は「`scripts/setup-dev-env.sh` 完了後に `AUTH_MODE=zitadel` の HaoHao にログインでき、superadmin と demo tenant が存在すること」です。新規環境では、手動で Zitadel Console から Project や OIDC application を作る必要はありません。superadmin は `superadmin@haohao.local / <generated-dev-superadmin-password>`、開発用 tenant admin は `acme-admin@example.com / Password1!` です。setup script が既存ユーザーを検出した場合も password をこの値へ戻します。
+初期セットアップの成功条件は「`scripts/setup-dev-env.sh` 完了後に `AUTH_MODE=zitadel` の HaoHao にログインでき、superadmin と demo tenant が存在すること」です。新規環境では、手動で Zitadel Console から Project や OIDC application を作る必要はありません。superadmin は `superadmin@haohao.local` と setup script が生成する `.dev/credentials.env` の `DEV_SUPERADMIN_PASSWORD`、開発用 tenant admin は `acme-admin@example.com / Password1!` です。setup script が既存ユーザーを検出した場合も password をこの値へ戻します。
 
 開発中の状態確認とログ確認は、次を標準入口にします。
 
