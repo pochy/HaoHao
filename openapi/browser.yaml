@@ -34,6 +34,312 @@ components:
       required:
         - token
       type: object
+    AccessReviewAttestationBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/AccessReviewAttestationBody.json
+          format: uri
+          readOnly: true
+          type: string
+        createdAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        focus:
+          enum:
+            - all
+            - sensitive_permissions
+            - unused_groups
+          examples:
+            - all
+          type: string
+        highPriorityCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        includeSystem:
+          examples:
+            - true
+          type: boolean
+        limit:
+          description: pagination で返す最大件数です。
+          examples:
+            - 50
+          format: int32
+          type: integer
+        mediumPriorityCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        note:
+          examples:
+            - example
+          type: string
+        pendingCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        publicId:
+          description: client や URL path で参照する public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        reviewedCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        staleDays:
+          examples:
+            - 1
+          format: int32
+          type: integer
+        submittedAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        submittedByUserId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        tenantId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        totalCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+      required:
+        - publicId
+        - tenantId
+        - focus
+        - includeSystem
+        - staleDays
+        - limit
+        - totalCount
+        - reviewedCount
+        - pendingCount
+        - highPriorityCount
+        - mediumPriorityCount
+        - submittedAt
+        - createdAt
+      type: object
+    AccessReviewAttestationCreateBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/AccessReviewAttestationCreateBody.json
+          format: uri
+          readOnly: true
+          type: string
+        focus:
+          enum:
+            - all
+            - sensitive_permissions
+            - unused_groups
+          examples:
+            - all
+          type: string
+        includeSystem:
+          examples:
+            - true
+          type: boolean
+        limit:
+          description: pagination で返す最大件数です。
+          examples:
+            - 50
+          format: int32
+          maximum: 1000
+          minimum: 1
+          type: integer
+        note:
+          examples:
+            - example
+          maxLength: 4000
+          type: string
+        staleDays:
+          examples:
+            - 1
+          format: int32
+          maximum: 3650
+          minimum: 1
+          type: integer
+      type: object
+    AccessReviewAttestationListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/AccessReviewAttestationListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/AccessReviewAttestationBody"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
+    AccessReviewDecisionBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/AccessReviewDecisionBody.json
+          format: uri
+          readOnly: true
+          type: string
+        createdAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        decidedAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        decidedByUserId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        decisionNote:
+          examples:
+            - example
+          type: string
+        decisionStatus:
+          enum:
+            - approved
+            - remediation_required
+            - remediated
+            - dismissed
+          examples:
+            - approved
+          type: string
+        finding:
+          examples:
+            - example
+          type: string
+        fingerprint:
+          examples:
+            - example
+          type: string
+        nextReviewAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        publicId:
+          description: client や URL path で参照する public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        reviewKind:
+          enum:
+            - sensitive_permission
+            - unused_group
+          examples:
+            - sensitive_permission
+          type: string
+        subjectName:
+          examples:
+            - Acme
+          type: string
+        subjectPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        subjectType:
+          enum:
+            - user
+            - group
+          examples:
+            - user
+          type: string
+        tenantId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        updatedAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+      required:
+        - publicId
+        - tenantId
+        - fingerprint
+        - reviewKind
+        - subjectType
+        - subjectPublicId
+        - subjectName
+        - finding
+        - decisionStatus
+        - decidedAt
+        - createdAt
+        - updatedAt
+      type: object
+    AccessReviewDecisionWriteBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/AccessReviewDecisionWriteBody.json
+          format: uri
+          readOnly: true
+          type: string
+        decisionNote:
+          examples:
+            - example
+          maxLength: 2000
+          type: string
+        decisionStatus:
+          enum:
+            - approved
+            - remediation_required
+            - remediated
+            - dismissed
+          examples:
+            - approved
+          type: string
+        nextReviewAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+      required:
+        - decisionStatus
+      type: object
     AccessReviewReportBody:
       additionalProperties: false
       properties:
@@ -83,7 +389,34 @@ components:
             - "2026-01-15T09:30:00Z"
           format: date-time
           type: string
+        decidedAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        decidedByUserId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        decisionNote:
+          examples:
+            - example
+          type: string
+        decisionStatus:
+          enum:
+            - approved
+            - remediation_required
+            - remediated
+            - dismissed
+          examples:
+            - approved
+          type: string
         finding:
+          examples:
+            - example
+          type: string
+        fingerprint:
           examples:
             - example
           type: string
@@ -97,6 +430,11 @@ components:
           format: uuid
           type: string
         lastActivityAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        nextReviewAt:
           examples:
             - "2026-01-15T09:30:00Z"
           format: date-time
@@ -179,6 +517,7 @@ components:
           format: date-time
           type: string
       required:
+        - fingerprint
         - reviewKind
         - priority
         - subjectType
@@ -207,6 +546,16 @@ components:
           format: int32
           type: integer
         mediumPriorityCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        pendingItemCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        reviewedItemCount:
           examples:
             - 3
           format: int32
@@ -240,6 +589,8 @@ components:
         - userSubjectCount
         - groupSubjectCount
         - directSensitivePrincipalCount
+        - reviewedItemCount
+        - pendingItemCount
       type: object
     AccountBody:
       additionalProperties: false
@@ -10234,6 +10585,170 @@ components:
             - - example
           items:
             $ref: "#/components/schemas/IAMGroupDriveBindingBody"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
+    IAMGroupJoinRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/IAMGroupJoinRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        createdAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        decidedAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        decidedByUserId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        decisionNote:
+          examples:
+            - example
+          type: string
+        groupDisplayName:
+          examples:
+            - Acme
+          type: string
+        groupName:
+          examples:
+            - Acme
+          type: string
+        groupPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        publicId:
+          description: client や URL path で参照する public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        reason:
+          examples:
+            - example
+          type: string
+        requestedExpiresAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        requesterDisplayName:
+          examples:
+            - Acme
+          type: string
+        requesterEmail:
+          examples:
+            - demo@example.com
+          type: string
+        requesterUserPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        status:
+          description: 現在の lifecycle status です。
+          enum:
+            - pending
+            - approved
+            - rejected
+            - cancelled
+          examples:
+            - pending
+          type: string
+        tenantId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        updatedAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+      required:
+        - publicId
+        - tenantId
+        - groupPublicId
+        - groupName
+        - groupDisplayName
+        - requesterUserPublicId
+        - requesterEmail
+        - requesterDisplayName
+        - reason
+        - status
+        - createdAt
+        - updatedAt
+      type: object
+    IAMGroupJoinRequestCreateBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/IAMGroupJoinRequestCreateBody.json
+          format: uri
+          readOnly: true
+          type: string
+        reason:
+          examples:
+            - example
+          maxLength: 2000
+          type: string
+        requestedExpiresAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+      type: object
+    IAMGroupJoinRequestDecisionBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/IAMGroupJoinRequestDecisionBody.json
+          format: uri
+          readOnly: true
+          type: string
+        decisionNote:
+          examples:
+            - example
+          maxLength: 2000
+          type: string
+      type: object
+    IAMGroupJoinRequestListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/IAMGroupJoinRequestListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/IAMGroupJoinRequestBody"
           type:
             - array
             - "null"
@@ -23646,10 +24161,16 @@ paths:
                       - action: example
                         bindingPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         createdAt: "2026-01-15T09:30:00Z"
+                        decidedAt: "2026-01-15T09:30:00Z"
+                        decidedByUserId: 1
+                        decisionNote: example
+                        decisionStatus: approved
                         finding: example
+                        fingerprint: example
                         groupName: Acme
                         groupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         lastActivityAt: "2026-01-15T09:30:00Z"
+                        nextReviewAt: "2026-01-15T09:30:00Z"
                         permissionKind: example
                         priority: high
                         reasons:
@@ -23670,6 +24191,8 @@ paths:
                       groupSubjectCount: 3
                       highPriorityCount: 3
                       mediumPriorityCount: 3
+                      pendingItemCount: 3
+                      reviewedItemCount: 3
                       sensitivePermissionItemCount: 3
                       total: 1
                       unusedGroupItemCount: 3
@@ -23703,6 +24226,351 @@ paths:
       security:
         - cookieAuth: []
       summary: tenant admin 用 access review report を返す
+      tags:
+        - Tenant Administration
+  /api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/attestations:
+    get:
+      description: |-
+        tenant admin 用 access review attestation 履歴を返す。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: listTenantAccessReviewAttestations
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            maxLength: 64
+            minLength: 3
+            type: string
+        - description: 返却件数の上限です。大量の結果は pagination で分割してください。
+          example: 50
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 100
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    items:
+                      - $schema: https://example.com/schemas/AccessReviewAttestationBody.json
+                        createdAt: "2026-01-15T09:30:00Z"
+                        focus: all
+                        highPriorityCount: 3
+                        includeSystem: true
+                        limit: 50
+                        mediumPriorityCount: 3
+                        note: example
+                        pendingCount: 3
+                        publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        reviewedCount: 3
+                        staleDays: 1
+                        submittedAt: "2026-01-15T09:30:00Z"
+                        submittedByUserId: 1
+                        tenantId: 1
+                        totalCount: 3
+              schema:
+                $ref: "#/components/schemas/AccessReviewAttestationListOutputBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: tenant admin 用 access review attestation 履歴を返す
+      tags:
+        - Tenant Administration
+    post:
+      description: |-
+        tenant admin 用 access review attestation を作成する。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: submitTenantAccessReviewAttestation
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            maxLength: 64
+            minLength: 3
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  focus: all
+                  includeSystem: true
+                  limit: 50
+                  note: example
+                  staleDays: 1
+            schema:
+              $ref: "#/components/schemas/AccessReviewAttestationCreateBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    createdAt: "2026-01-15T09:30:00Z"
+                    focus: all
+                    highPriorityCount: 3
+                    includeSystem: true
+                    limit: 50
+                    mediumPriorityCount: 3
+                    note: example
+                    pendingCount: 3
+                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    reviewedCount: 3
+                    staleDays: 1
+                    submittedAt: "2026-01-15T09:30:00Z"
+                    submittedByUserId: 1
+                    tenantId: 1
+                    totalCount: 3
+              schema:
+                $ref: "#/components/schemas/AccessReviewAttestationBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: tenant admin 用 access review attestation を作成する
+      tags:
+        - Tenant Administration
+  /api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/decisions/{fingerprint}:
+    put:
+      description: |-
+        tenant admin 用 access review decision を保存する。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: putTenantAccessReviewDecision
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            maxLength: 64
+            minLength: 3
+            type: string
+        - description: path 内の `fingerprint` を指定します。
+          example: example
+          in: path
+          name: fingerprint
+          required: true
+          schema:
+            maxLength: 64
+            minLength: 64
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `focus` です。
+          example: all
+          explode: false
+          in: query
+          name: focus
+          schema:
+            default: all
+            enum:
+              - all
+              - sensitive_permissions
+              - unused_groups
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
+          example: true
+          explode: false
+          in: query
+          name: includeSystem
+          schema:
+            default: false
+            type: boolean
+        - description: 結果の絞り込みや pagination に使う query parameter `staleDays` です。
+          example: 1
+          explode: false
+          in: query
+          name: staleDays
+          schema:
+            default: 90
+            format: int32
+            maximum: 3650
+            minimum: 1
+            type: integer
+        - description: 返却件数の上限です。大量の結果は pagination で分割してください。
+          example: 50
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 200
+            format: int32
+            maximum: 1000
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  decisionNote: example
+                  decisionStatus: approved
+                  nextReviewAt: "2026-01-15T09:30:00Z"
+            schema:
+              $ref: "#/components/schemas/AccessReviewDecisionWriteBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    createdAt: "2026-01-15T09:30:00Z"
+                    decidedAt: "2026-01-15T09:30:00Z"
+                    decidedByUserId: 1
+                    decisionNote: example
+                    decisionStatus: approved
+                    finding: example
+                    fingerprint: example
+                    nextReviewAt: "2026-01-15T09:30:00Z"
+                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    reviewKind: sensitive_permission
+                    subjectName: Acme
+                    subjectPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    subjectType: user
+                    tenantId: 1
+                    updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/AccessReviewDecisionBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: tenant admin 用 access review decision を保存する
       tags:
         - Tenant Administration
   /api/v1/admin/tenants/{tenantSlug}/iam/governance/direct-grants:
@@ -25291,6 +26159,330 @@ paths:
       responses:
         "204":
           description: 操作に成功しました。response body はありません。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+  /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests:
+    get:
+      description: |-
+        GET /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: listTenantIAMGroupJoinRequests
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+        - description: path 内の `groupPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: groupPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `status` です。
+          example: pending
+          explode: false
+          in: query
+          name: status
+          schema:
+            default: pending
+            enum:
+              - pending
+              - approved
+              - rejected
+              - cancelled
+              - all
+            type: string
+        - description: 返却件数の上限です。大量の結果は pagination で分割してください。
+          example: 50
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 100
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/IAMGroupJoinRequestListOutputBody.json
+                    items:
+                      - example
+              schema:
+                $ref: "#/components/schemas/IAMGroupJoinRequestListOutputBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+  /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/approve:
+    post:
+      description: |-
+        POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/approve。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: approveTenantIAMGroupJoinRequest
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+        - description: path 内の `groupPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: groupPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: path 内の `requestPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: requestPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  decisionNote: example
+            schema:
+              $ref: "#/components/schemas/IAMGroupJoinRequestDecisionBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/IAMGroupJoinRequestBody.json
+                    createdAt: "2026-01-15T09:30:00Z"
+                    decidedAt: "2026-01-15T09:30:00Z"
+                    decidedByUserId: 1
+                    decisionNote: example
+                    groupDisplayName: Acme
+                    groupName: Acme
+                    groupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    reason: example
+                    requestedExpiresAt: "2026-01-15T09:30:00Z"
+                    requesterDisplayName: Acme
+                    requesterEmail: demo@example.com
+                    requesterUserPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    status: pending
+                    tenantId: 1
+                    updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/IAMGroupJoinRequestBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+  /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/reject:
+    post:
+      description: |-
+        POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/reject。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: rejectTenantIAMGroupJoinRequest
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+        - description: path 内の `groupPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: groupPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: path 内の `requestPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: requestPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  decisionNote: example
+            schema:
+              $ref: "#/components/schemas/IAMGroupJoinRequestDecisionBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/IAMGroupJoinRequestBody.json
+                    createdAt: "2026-01-15T09:30:00Z"
+                    decidedAt: "2026-01-15T09:30:00Z"
+                    decidedByUserId: 1
+                    decisionNote: example
+                    groupDisplayName: Acme
+                    groupName: Acme
+                    groupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    reason: example
+                    requestedExpiresAt: "2026-01-15T09:30:00Z"
+                    requesterDisplayName: Acme
+                    requesterEmail: demo@example.com
+                    requesterUserPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    status: pending
+                    tenantId: 1
+                    updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/IAMGroupJoinRequestBody"
+          description: 操作に成功し、response body に結果を返します。
         default:
           content:
             application/problem+json:
@@ -46702,6 +47894,315 @@ paths:
       summary: 現在の user が利用できる tenants を返す
       tags:
         - Tenant Workspace
+  /api/v1/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests:
+    post:
+      description: |-
+        POST /api/v1/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: createTenantIAMGroupJoinRequest
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+        - description: path 内の `groupPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: groupPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  reason: example
+                  requestedExpiresAt: "2026-01-15T09:30:00Z"
+            schema:
+              $ref: "#/components/schemas/IAMGroupJoinRequestCreateBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    createdAt: "2026-01-15T09:30:00Z"
+                    decidedAt: "2026-01-15T09:30:00Z"
+                    decidedByUserId: 1
+                    decisionNote: example
+                    groupDisplayName: Acme
+                    groupName: Acme
+                    groupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    reason: example
+                    requestedExpiresAt: "2026-01-15T09:30:00Z"
+                    requesterDisplayName: Acme
+                    requesterEmail: demo@example.com
+                    requesterUserPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    status: pending
+                    tenantId: 1
+                    updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/IAMGroupJoinRequestBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+  /api/v1/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/cancel:
+    post:
+      description: |-
+        POST /api/v1/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/cancel。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: cancelTenantIAMGroupJoinRequest
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+        - description: path 内の `groupPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: groupPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: path 内の `requestPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: requestPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/IAMGroupJoinRequestBody.json
+                    createdAt: "2026-01-15T09:30:00Z"
+                    decidedAt: "2026-01-15T09:30:00Z"
+                    decidedByUserId: 1
+                    decisionNote: example
+                    groupDisplayName: Acme
+                    groupName: Acme
+                    groupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    reason: example
+                    requestedExpiresAt: "2026-01-15T09:30:00Z"
+                    requesterDisplayName: Acme
+                    requesterEmail: demo@example.com
+                    requesterUserPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    status: pending
+                    tenantId: 1
+                    updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/IAMGroupJoinRequestBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+  /api/v1/tenants/{tenantSlug}/iam/join-requests:
+    get:
+      description: |-
+        GET /api/v1/tenants/{tenantSlug}/iam/join-requests。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: listMyTenantIAMGroupJoinRequests
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `status` です。
+          example: pending
+          explode: false
+          in: query
+          name: status
+          schema:
+            default: all
+            enum:
+              - pending
+              - approved
+              - rejected
+              - cancelled
+              - all
+            type: string
+        - description: 返却件数の上限です。大量の結果は pagination で分割してください。
+          example: 50
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 100
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    items:
+                      - $schema: https://example.com/schemas/IAMGroupJoinRequestBody.json
+                        createdAt: "2026-01-15T09:30:00Z"
+                        decidedAt: "2026-01-15T09:30:00Z"
+                        decidedByUserId: 1
+                        decisionNote: example
+                        groupDisplayName: Acme
+                        groupName: Acme
+                        groupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        reason: example
+                        requestedExpiresAt: "2026-01-15T09:30:00Z"
+                        requesterDisplayName: Acme
+                        requesterEmail: demo@example.com
+                        requesterUserPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        status: pending
+                        tenantId: 1
+                        updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/IAMGroupJoinRequestListOutputBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
   /api/v1/todos:
     get:
       description: |-

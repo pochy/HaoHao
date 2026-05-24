@@ -2,6 +2,9 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -20,9 +23,20 @@ var (
 	ErrEffectivePermissionNotFound     = errors.New("effective permission target not found")
 )
 
+const (
+	AccessReviewDecisionApproved            = "approved"
+	AccessReviewDecisionRemediationRequired = "remediation_required"
+	AccessReviewDecisionRemediated          = "remediated"
+	AccessReviewDecisionDismissed           = "dismissed"
+
+	maxAccessReviewDecisionNoteLength    = 2000
+	maxAccessReviewAttestationNoteLength = 4000
+)
+
 type EffectivePermissionService struct {
 	queries *db.Queries
 	openFGA OpenFGAClient
+	audit   AuditRecorder
 	now     func() time.Time
 }
 
@@ -203,9 +217,12 @@ type AccessReviewReportSummary struct {
 	UserSubjectCount              int32
 	GroupSubjectCount             int32
 	DirectSensitivePrincipalCount int32
+	ReviewedItemCount             int32
+	PendingItemCount              int32
 }
 
 type AccessReviewReportItem struct {
+	Fingerprint       string
 	ReviewKind        string
 	Priority          string
 	SubjectType       string
@@ -227,12 +244,67 @@ type AccessReviewReportItem struct {
 	LastActivityAt    *time.Time
 	CreatedAt         *time.Time
 	UpdatedAt         *time.Time
+	DecisionStatus    string
+	DecisionNote      string
+	NextReviewAt      *time.Time
+	DecidedByUserID   *int64
+	DecidedAt         *time.Time
 	sortPriority      int
 	sortTime          time.Time
 	sortSubjectName   string
 	sortSubjectPublic string
 	source            string
 	principalType     string
+}
+
+type AccessReviewDecisionInput struct {
+	Status       string
+	Note         string
+	NextReviewAt *time.Time
+}
+
+type AccessReviewDecision struct {
+	PublicID        string
+	TenantID        int64
+	Fingerprint     string
+	ReviewKind      string
+	SubjectType     string
+	SubjectPublicID string
+	SubjectName     string
+	Finding         string
+	DecisionStatus  string
+	DecisionNote    string
+	NextReviewAt    *time.Time
+	DecidedByUserID *int64
+	DecidedAt       time.Time
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+type AccessReviewAttestationInput struct {
+	Focus         string
+	IncludeSystem bool
+	StaleDays     int32
+	Limit         int32
+	Note          string
+}
+
+type AccessReviewAttestation struct {
+	PublicID            string
+	TenantID            int64
+	Focus               string
+	IncludeSystem       bool
+	StaleDays           int32
+	Limit               int32
+	TotalCount          int32
+	ReviewedCount       int32
+	PendingCount        int32
+	HighPriorityCount   int32
+	MediumPriorityCount int32
+	Note                string
+	SubmittedByUserID   *int64
+	SubmittedAt         time.Time
+	CreatedAt           time.Time
 }
 
 type EffectivePermissionUser struct {
@@ -314,6 +386,13 @@ type EffectivePermissionCheck struct {
 
 func NewEffectivePermissionService(queries *db.Queries, openFGA OpenFGAClient) *EffectivePermissionService {
 	return &EffectivePermissionService{queries: queries, openFGA: openFGA, now: time.Now}
+}
+
+func (s *EffectivePermissionService) SetAuditRecorder(audit AuditRecorder) {
+	if s == nil {
+		return
+	}
+	s.audit = audit
 }
 
 func (s *EffectivePermissionService) DirectGrantReport(ctx context.Context, tenantSlug string, filter DirectGrantReportFilter) (DirectGrantReport, error) {
@@ -479,11 +558,167 @@ func (s *EffectivePermissionService) AccessReviewReport(ctx context.Context, ten
 	if int32(len(items)) > filter.Limit {
 		items = items[:filter.Limit]
 	}
+	for i := range items {
+		items[i].Fingerprint = accessReviewFingerprint(items[i])
+	}
+	if err := s.mergeAccessReviewDecisions(ctx, tenant.ID, items); err != nil {
+		return AccessReviewReport{}, err
+	}
 	return AccessReviewReport{
 		Tenant:  tenant,
 		Summary: summarizeAccessReviewReportItems(items),
 		Items:   items,
 	}, nil
+}
+
+func (s *EffectivePermissionService) UpsertAccessReviewDecision(ctx context.Context, actorUserID int64, tenantSlug, fingerprint string, filter AccessReviewReportFilter, input AccessReviewDecisionInput, auditCtx AuditContext) (AccessReviewDecision, error) {
+	if s == nil || s.queries == nil {
+		return AccessReviewDecision{}, fmt.Errorf("effective permission service is not configured")
+	}
+	fingerprint = strings.ToLower(strings.TrimSpace(fingerprint))
+	if fingerprint == "" {
+		return AccessReviewDecision{}, ErrEffectivePermissionInvalidInput
+	}
+	input, err := normalizeAccessReviewDecisionInput(input)
+	if err != nil {
+		return AccessReviewDecision{}, err
+	}
+	report, err := s.AccessReviewReport(ctx, tenantSlug, filter)
+	if err != nil {
+		return AccessReviewDecision{}, err
+	}
+	var item *AccessReviewReportItem
+	for i := range report.Items {
+		if report.Items[i].Fingerprint == fingerprint {
+			item = &report.Items[i]
+			break
+		}
+	}
+	if item == nil {
+		return AccessReviewDecision{}, ErrEffectivePermissionNotFound
+	}
+	snapshot, err := json.Marshal(accessReviewItemSnapshot(*item))
+	if err != nil {
+		return AccessReviewDecision{}, fmt.Errorf("marshal access review item snapshot: %w", err)
+	}
+	row, err := s.queries.UpsertIAMAccessReviewDecision(ctx, db.UpsertIAMAccessReviewDecisionParams{
+		TenantID:        report.Tenant.ID,
+		Fingerprint:     item.Fingerprint,
+		ReviewKind:      item.ReviewKind,
+		SubjectType:     item.SubjectType,
+		SubjectPublicID: item.SubjectPublicID,
+		SubjectName:     item.SubjectName,
+		Finding:         item.Finding,
+		ItemSnapshot:    snapshot,
+		DecisionStatus:  input.Status,
+		DecisionNote:    input.Note,
+		NextReviewAt:    timestamptzFromPtr(input.NextReviewAt),
+		DecidedByUserID: pgtype.Int8{Int64: actorUserID, Valid: true},
+	})
+	if err != nil {
+		return AccessReviewDecision{}, fmt.Errorf("upsert access review decision: %w", err)
+	}
+	decision := accessReviewDecisionFromDB(row)
+	if s.audit != nil {
+		auditCtx.TenantID = &report.Tenant.ID
+		s.audit.RecordBestEffort(ctx, AuditEventInput{
+			AuditContext: auditCtx,
+			Action:       "iam_access_review_decision.upsert",
+			TargetType:   "iam_access_review_item",
+			TargetID:     item.Fingerprint,
+			Metadata: map[string]any{
+				"reviewKind":     item.ReviewKind,
+				"decisionStatus": input.Status,
+			},
+		})
+	}
+	return decision, nil
+}
+
+func (s *EffectivePermissionService) SubmitAccessReviewAttestation(ctx context.Context, actorUserID int64, tenantSlug string, input AccessReviewAttestationInput, auditCtx AuditContext) (AccessReviewAttestation, error) {
+	if s == nil || s.queries == nil {
+		return AccessReviewAttestation{}, fmt.Errorf("effective permission service is not configured")
+	}
+	filter := normalizeAccessReviewReportFilter(AccessReviewReportFilter{
+		Focus:         input.Focus,
+		IncludeSystem: input.IncludeSystem,
+		StaleDays:     input.StaleDays,
+		Limit:         input.Limit,
+	})
+	note, err := normalizeAccessReviewAttestationNote(input.Note)
+	if err != nil {
+		return AccessReviewAttestation{}, err
+	}
+	report, err := s.AccessReviewReport(ctx, tenantSlug, filter)
+	if err != nil {
+		return AccessReviewAttestation{}, err
+	}
+	filterSnapshot, err := json.Marshal(accessReviewFilterSnapshot(filter))
+	if err != nil {
+		return AccessReviewAttestation{}, fmt.Errorf("marshal access review filter snapshot: %w", err)
+	}
+	row, err := s.queries.CreateIAMAccessReviewAttestation(ctx, db.CreateIAMAccessReviewAttestationParams{
+		TenantID:            report.Tenant.ID,
+		Focus:               filter.Focus,
+		IncludeSystem:       filter.IncludeSystem,
+		StaleDays:           filter.StaleDays,
+		ItemLimit:           filter.Limit,
+		TotalCount:          report.Summary.Total,
+		ReviewedCount:       report.Summary.ReviewedItemCount,
+		PendingCount:        report.Summary.PendingItemCount,
+		HighPriorityCount:   report.Summary.HighPriorityCount,
+		MediumPriorityCount: report.Summary.MediumPriorityCount,
+		FilterSnapshot:      filterSnapshot,
+		Note:                note,
+		SubmittedByUserID:   pgtype.Int8{Int64: actorUserID, Valid: true},
+	})
+	if err != nil {
+		return AccessReviewAttestation{}, fmt.Errorf("create access review attestation: %w", err)
+	}
+	attestation := accessReviewAttestationFromDB(row)
+	if s.audit != nil {
+		auditCtx.TenantID = &report.Tenant.ID
+		s.audit.RecordBestEffort(ctx, AuditEventInput{
+			AuditContext: auditCtx,
+			Action:       "iam_access_review_attestation.submit",
+			TargetType:   "iam_access_review_attestation",
+			TargetID:     attestation.PublicID,
+			Metadata: map[string]any{
+				"totalCount":    report.Summary.Total,
+				"reviewedCount": report.Summary.ReviewedItemCount,
+				"pendingCount":  report.Summary.PendingItemCount,
+			},
+		})
+	}
+	return attestation, nil
+}
+
+func (s *EffectivePermissionService) ListAccessReviewAttestations(ctx context.Context, tenantSlug string, limit int32) ([]AccessReviewAttestation, error) {
+	if s == nil || s.queries == nil {
+		return nil, fmt.Errorf("effective permission service is not configured")
+	}
+	tenant, err := s.queries.GetTenantBySlug(ctx, strings.ToLower(strings.TrimSpace(tenantSlug)))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrEffectivePermissionNotFound
+		}
+		return nil, fmt.Errorf("load tenant: %w", err)
+	}
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
+	rows, err := s.queries.ListIAMAccessReviewAttestationsForTenant(ctx, db.ListIAMAccessReviewAttestationsForTenantParams{
+		TenantID:   tenant.ID,
+		LimitCount: limit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list access review attestations: %w", err)
+	}
+	items := make([]AccessReviewAttestation, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, accessReviewAttestationFromDB(row))
+	}
+	return items, nil
 }
 
 func (s *EffectivePermissionService) Report(ctx context.Context, userPublicID string, tenantSlug string, checkInput *EffectivePermissionCheckInput) (EffectivePermissionReport, error) {
@@ -1872,6 +2107,123 @@ func accessReviewFocusMatches(filterFocus, itemFocus string) bool {
 	return filterFocus == "" || filterFocus == "all" || filterFocus == itemFocus
 }
 
+func normalizeAccessReviewDecisionInput(input AccessReviewDecisionInput) (AccessReviewDecisionInput, error) {
+	input.Status = strings.ToLower(strings.TrimSpace(input.Status))
+	switch input.Status {
+	case AccessReviewDecisionApproved, AccessReviewDecisionRemediationRequired, AccessReviewDecisionRemediated, AccessReviewDecisionDismissed:
+	default:
+		return AccessReviewDecisionInput{}, fmt.Errorf("%w: unsupported access review decision status", ErrEffectivePermissionInvalidInput)
+	}
+	input.Note = strings.TrimSpace(input.Note)
+	if len([]rune(input.Note)) > maxAccessReviewDecisionNoteLength {
+		return AccessReviewDecisionInput{}, fmt.Errorf("%w: access review decision note is too long", ErrEffectivePermissionInvalidInput)
+	}
+	return input, nil
+}
+
+func normalizeAccessReviewAttestationNote(note string) (string, error) {
+	note = strings.TrimSpace(note)
+	if len([]rune(note)) > maxAccessReviewAttestationNoteLength {
+		return "", fmt.Errorf("%w: access review attestation note is too long", ErrEffectivePermissionInvalidInput)
+	}
+	return note, nil
+}
+
+func (s *EffectivePermissionService) mergeAccessReviewDecisions(ctx context.Context, tenantID int64, items []AccessReviewReportItem) error {
+	if len(items) == 0 {
+		return nil
+	}
+	fingerprints := make([]string, 0, len(items))
+	for _, item := range items {
+		if item.Fingerprint != "" {
+			fingerprints = append(fingerprints, item.Fingerprint)
+		}
+	}
+	if len(fingerprints) == 0 {
+		return nil
+	}
+	rows, err := s.queries.ListIAMAccessReviewDecisionsForTenant(ctx, db.ListIAMAccessReviewDecisionsForTenantParams{
+		TenantID:     tenantID,
+		Fingerprints: fingerprints,
+	})
+	if err != nil {
+		return fmt.Errorf("list access review decisions: %w", err)
+	}
+	byFingerprint := make(map[string]db.IamAccessReviewDecision, len(rows))
+	for _, row := range rows {
+		byFingerprint[row.Fingerprint] = row
+	}
+	for i := range items {
+		row, ok := byFingerprint[items[i].Fingerprint]
+		if !ok {
+			continue
+		}
+		items[i].DecisionStatus = row.DecisionStatus
+		items[i].DecisionNote = row.DecisionNote
+		items[i].NextReviewAt = timePtrFromTimestamptz(row.NextReviewAt)
+		items[i].DecidedByUserID = int64PtrFromInt8(row.DecidedByUserID)
+		items[i].DecidedAt = timePtrFromTimestamptz(row.DecidedAt)
+	}
+	return nil
+}
+
+func accessReviewFingerprint(item AccessReviewReportItem) string {
+	reasons := append([]string(nil), item.Reasons...)
+	sort.Strings(reasons)
+	parts := []string{
+		item.ReviewKind,
+		item.SubjectType,
+		item.SubjectPublicID,
+		item.Finding,
+		item.PermissionKind,
+		item.RoleCode,
+		item.Action,
+		item.ResourceType,
+		item.ResourcePublicID,
+		item.GroupPublicID,
+		item.BindingPublicID,
+		strings.Join(reasons, ","),
+	}
+	for i, part := range parts {
+		parts[i] = strings.ToLower(strings.TrimSpace(part))
+	}
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
+	return hex.EncodeToString(sum[:])
+}
+
+func accessReviewItemSnapshot(item AccessReviewReportItem) map[string]any {
+	return map[string]any{
+		"fingerprint":      item.Fingerprint,
+		"reviewKind":       item.ReviewKind,
+		"priority":         item.Priority,
+		"subjectType":      item.SubjectType,
+		"subjectPublicId":  item.SubjectPublicID,
+		"subjectName":      item.SubjectName,
+		"subjectEmail":     item.SubjectEmail,
+		"finding":          item.Finding,
+		"recommendation":   item.Recommendation,
+		"permissionKind":   item.PermissionKind,
+		"roleCode":         item.RoleCode,
+		"action":           item.Action,
+		"resourceType":     item.ResourceType,
+		"resourcePublicId": item.ResourcePublicID,
+		"resourceName":     item.ResourceName,
+		"groupPublicId":    item.GroupPublicID,
+		"groupName":        item.GroupName,
+		"bindingPublicId":  item.BindingPublicID,
+		"reasons":          item.Reasons,
+	}
+}
+
+func accessReviewFilterSnapshot(filter AccessReviewReportFilter) map[string]any {
+	return map[string]any{
+		"focus":         filter.Focus,
+		"includeSystem": filter.IncludeSystem,
+		"staleDays":     filter.StaleDays,
+		"limit":         filter.Limit,
+	}
+}
+
 func accessReviewSensitiveItem(item SensitivePermissionReportItem) AccessReviewReportItem {
 	recommendation := "review_group_binding_and_membership"
 	if item.PrincipalType == "user" {
@@ -1996,8 +2348,53 @@ func summarizeAccessReviewReportItems(items []AccessReviewReportItem) AccessRevi
 			(item.source == "direct" || item.source == "local_override" || item.source == "provider_claim" || item.source == "scim" || item.source == "tenant_role_override") {
 			summary.DirectSensitivePrincipalCount++
 		}
+		if item.DecisionStatus == "" {
+			summary.PendingItemCount++
+		} else {
+			summary.ReviewedItemCount++
+		}
 	}
 	return summary
+}
+
+func accessReviewDecisionFromDB(row db.IamAccessReviewDecision) AccessReviewDecision {
+	return AccessReviewDecision{
+		PublicID:        row.PublicID.String(),
+		TenantID:        row.TenantID,
+		Fingerprint:     row.Fingerprint,
+		ReviewKind:      row.ReviewKind,
+		SubjectType:     row.SubjectType,
+		SubjectPublicID: row.SubjectPublicID,
+		SubjectName:     row.SubjectName,
+		Finding:         row.Finding,
+		DecisionStatus:  row.DecisionStatus,
+		DecisionNote:    row.DecisionNote,
+		NextReviewAt:    timePtrFromTimestamptz(row.NextReviewAt),
+		DecidedByUserID: int64PtrFromInt8(row.DecidedByUserID),
+		DecidedAt:       row.DecidedAt.Time,
+		CreatedAt:       row.CreatedAt.Time,
+		UpdatedAt:       row.UpdatedAt.Time,
+	}
+}
+
+func accessReviewAttestationFromDB(row db.IamAccessReviewAttestation) AccessReviewAttestation {
+	return AccessReviewAttestation{
+		PublicID:            row.PublicID.String(),
+		TenantID:            row.TenantID,
+		Focus:               row.Focus,
+		IncludeSystem:       row.IncludeSystem,
+		StaleDays:           row.StaleDays,
+		Limit:               row.ItemLimit,
+		TotalCount:          row.TotalCount,
+		ReviewedCount:       row.ReviewedCount,
+		PendingCount:        row.PendingCount,
+		HighPriorityCount:   row.HighPriorityCount,
+		MediumPriorityCount: row.MediumPriorityCount,
+		Note:                row.Note,
+		SubmittedByUserID:   int64PtrFromInt8(row.SubmittedByUserID),
+		SubmittedAt:         row.SubmittedAt.Time,
+		CreatedAt:           row.CreatedAt.Time,
+	}
 }
 
 func accessReviewReasonContains(values []string, target string) bool {

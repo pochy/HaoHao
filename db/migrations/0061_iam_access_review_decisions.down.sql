@@ -1,0 +1,8 @@
+DROP INDEX IF EXISTS iam_access_review_attestations_tenant_submitted_idx;
+DROP INDEX IF EXISTS iam_access_review_attestations_public_id_key;
+DROP TABLE IF EXISTS iam_access_review_attestations;
+
+DROP INDEX IF EXISTS iam_access_review_decisions_tenant_status_idx;
+DROP INDEX IF EXISTS iam_access_review_decisions_tenant_fingerprint_key;
+DROP INDEX IF EXISTS iam_access_review_decisions_public_id_key;
+DROP TABLE IF EXISTS iam_access_review_decisions;

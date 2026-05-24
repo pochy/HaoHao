@@ -1633,6 +1633,46 @@ type FileObject struct {
 	Metadata                 []byte             `json:"metadata"`
 }
 
+type IamAccessReviewAttestation struct {
+	ID                  int64              `json:"id"`
+	PublicID            uuid.UUID          `json:"public_id"`
+	TenantID            int64              `json:"tenant_id"`
+	Focus               string             `json:"focus"`
+	IncludeSystem       bool               `json:"include_system"`
+	StaleDays           int32              `json:"stale_days"`
+	ItemLimit           int32              `json:"item_limit"`
+	TotalCount          int32              `json:"total_count"`
+	ReviewedCount       int32              `json:"reviewed_count"`
+	PendingCount        int32              `json:"pending_count"`
+	HighPriorityCount   int32              `json:"high_priority_count"`
+	MediumPriorityCount int32              `json:"medium_priority_count"`
+	FilterSnapshot      []byte             `json:"filter_snapshot"`
+	Note                string             `json:"note"`
+	SubmittedByUserID   pgtype.Int8        `json:"submitted_by_user_id"`
+	SubmittedAt         pgtype.Timestamptz `json:"submitted_at"`
+	CreatedAt           pgtype.Timestamptz `json:"created_at"`
+}
+
+type IamAccessReviewDecision struct {
+	ID              int64              `json:"id"`
+	PublicID        uuid.UUID          `json:"public_id"`
+	TenantID        int64              `json:"tenant_id"`
+	Fingerprint     string             `json:"fingerprint"`
+	ReviewKind      string             `json:"review_kind"`
+	SubjectType     string             `json:"subject_type"`
+	SubjectPublicID string             `json:"subject_public_id"`
+	SubjectName     string             `json:"subject_name"`
+	Finding         string             `json:"finding"`
+	ItemSnapshot    []byte             `json:"item_snapshot"`
+	DecisionStatus  string             `json:"decision_status"`
+	DecisionNote    string             `json:"decision_note"`
+	NextReviewAt    pgtype.Timestamptz `json:"next_review_at"`
+	DecidedByUserID pgtype.Int8        `json:"decided_by_user_id"`
+	DecidedAt       pgtype.Timestamptz `json:"decided_at"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+}
+
 type IamGroup struct {
 	ID              int64              `json:"id"`
 	PublicID        uuid.UUID          `json:"public_id"`

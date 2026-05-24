@@ -20,6 +20,101 @@ export type AcceptTenantInvitationRequestBody = {
     token: string;
 };
 
+export type AccessReviewAttestationBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    focus: 'all' | 'sensitive_permissions' | 'unused_groups';
+    highPriorityCount: number;
+    includeSystem: boolean;
+    /**
+     * pagination で返す最大件数です。
+     */
+    limit: number;
+    mediumPriorityCount: number;
+    note?: string;
+    pendingCount: number;
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    reviewedCount: number;
+    staleDays: number;
+    submittedAt: string;
+    submittedByUserId?: number;
+    tenantId: number;
+    totalCount: number;
+};
+
+export type AccessReviewAttestationCreateBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    focus?: 'all' | 'sensitive_permissions' | 'unused_groups';
+    includeSystem?: boolean;
+    /**
+     * pagination で返す最大件数です。
+     */
+    limit?: number;
+    note?: string;
+    staleDays?: number;
+};
+
+export type AccessReviewAttestationListOutputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<AccessReviewAttestationBody> | null;
+};
+
+export type AccessReviewDecisionBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    decidedAt: string;
+    decidedByUserId?: number;
+    decisionNote?: string;
+    decisionStatus: 'approved' | 'remediation_required' | 'remediated' | 'dismissed';
+    finding: string;
+    fingerprint: string;
+    nextReviewAt?: string;
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    reviewKind: 'sensitive_permission' | 'unused_group';
+    subjectName: string;
+    subjectPublicId: string;
+    subjectType: 'user' | 'group';
+    tenantId: number;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type AccessReviewDecisionWriteBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    decisionNote?: string;
+    decisionStatus: 'approved' | 'remediation_required' | 'remediated' | 'dismissed';
+    nextReviewAt?: string;
+};
+
 export type AccessReviewReportBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -37,10 +132,16 @@ export type AccessReviewReportItemBody = {
      * RFC3339 UTC の timestamp です。
      */
     createdAt?: string;
+    decidedAt?: string;
+    decidedByUserId?: number;
+    decisionNote?: string;
+    decisionStatus?: 'approved' | 'remediation_required' | 'remediated' | 'dismissed';
     finding: string;
+    fingerprint: string;
     groupName?: string;
     groupPublicId?: string;
     lastActivityAt?: string;
+    nextReviewAt?: string;
     permissionKind?: string;
     priority: 'high' | 'medium';
     reasons: Array<string> | null;
@@ -74,6 +175,8 @@ export type AccessReviewReportSummaryBody = {
     groupSubjectCount: number;
     highPriorityCount: number;
     mediumPriorityCount: number;
+    pendingItemCount: number;
+    reviewedItemCount: number;
     sensitivePermissionItemCount: number;
     total: number;
     unusedGroupItemCount: number;
@@ -4100,6 +4203,66 @@ export type IamGroupDriveBindingListOutputBody = {
     items: Array<IamGroupDriveBindingBody> | null;
 };
 
+export type IamGroupJoinRequestBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    decidedAt?: string;
+    decidedByUserId?: number;
+    decisionNote?: string;
+    groupDisplayName: string;
+    groupName: string;
+    groupPublicId: string;
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    reason: string;
+    requestedExpiresAt?: string;
+    requesterDisplayName: string;
+    requesterEmail: string;
+    requesterUserPublicId: string;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+    tenantId: number;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type IamGroupJoinRequestCreateBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    reason?: string;
+    requestedExpiresAt?: string;
+};
+
+export type IamGroupJoinRequestDecisionBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    decisionNote?: string;
+};
+
+export type IamGroupJoinRequestListOutputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<IamGroupJoinRequestBody> | null;
+};
+
 export type IamGroupListOutputBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -6083,6 +6246,81 @@ export type AcceptDriveShareInvitationBodyWritable = {
 
 export type AcceptTenantInvitationRequestBodyWritable = {
     token: string;
+};
+
+export type AccessReviewAttestationBodyWritable = {
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    focus: 'all' | 'sensitive_permissions' | 'unused_groups';
+    highPriorityCount: number;
+    includeSystem: boolean;
+    /**
+     * pagination で返す最大件数です。
+     */
+    limit: number;
+    mediumPriorityCount: number;
+    note?: string;
+    pendingCount: number;
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    reviewedCount: number;
+    staleDays: number;
+    submittedAt: string;
+    submittedByUserId?: number;
+    tenantId: number;
+    totalCount: number;
+};
+
+export type AccessReviewAttestationCreateBodyWritable = {
+    focus?: 'all' | 'sensitive_permissions' | 'unused_groups';
+    includeSystem?: boolean;
+    /**
+     * pagination で返す最大件数です。
+     */
+    limit?: number;
+    note?: string;
+    staleDays?: number;
+};
+
+export type AccessReviewAttestationListOutputBodyWritable = {
+    items: Array<AccessReviewAttestationBodyWritable> | null;
+};
+
+export type AccessReviewDecisionBodyWritable = {
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    decidedAt: string;
+    decidedByUserId?: number;
+    decisionNote?: string;
+    decisionStatus: 'approved' | 'remediation_required' | 'remediated' | 'dismissed';
+    finding: string;
+    fingerprint: string;
+    nextReviewAt?: string;
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    reviewKind: 'sensitive_permission' | 'unused_group';
+    subjectName: string;
+    subjectPublicId: string;
+    subjectType: 'user' | 'group';
+    tenantId: number;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type AccessReviewDecisionWriteBodyWritable = {
+    decisionNote?: string;
+    decisionStatus: 'approved' | 'remediation_required' | 'remediated' | 'dismissed';
+    nextReviewAt?: string;
 };
 
 export type AccessReviewReportBodyWritable = {
@@ -8354,6 +8592,50 @@ export type IamGroupDriveBindingCreateBodyWritable = {
 
 export type IamGroupDriveBindingListOutputBodyWritable = {
     items: Array<IamGroupDriveBindingBodyWritable> | null;
+};
+
+export type IamGroupJoinRequestBodyWritable = {
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    decidedAt?: string;
+    decidedByUserId?: number;
+    decisionNote?: string;
+    groupDisplayName: string;
+    groupName: string;
+    groupPublicId: string;
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    reason: string;
+    requestedExpiresAt?: string;
+    requesterDisplayName: string;
+    requesterEmail: string;
+    requesterUserPublicId: string;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+    tenantId: number;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type IamGroupJoinRequestCreateBodyWritable = {
+    reason?: string;
+    requestedExpiresAt?: string;
+};
+
+export type IamGroupJoinRequestDecisionBodyWritable = {
+    decisionNote?: string;
+};
+
+export type IamGroupJoinRequestListOutputBodyWritable = {
+    items: Array<IamGroupJoinRequestBodyWritable> | null;
 };
 
 export type IamGroupListOutputBodyWritable = {
@@ -13150,6 +13432,140 @@ export type GetTenantAccessReviewReportResponses = {
 
 export type GetTenantAccessReviewReportResponse = GetTenantAccessReviewReportResponses[keyof GetTenantAccessReviewReportResponses];
 
+export type ListTenantAccessReviewAttestationsData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: {
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/attestations';
+};
+
+export type ListTenantAccessReviewAttestationsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantAccessReviewAttestationsError = ListTenantAccessReviewAttestationsErrors[keyof ListTenantAccessReviewAttestationsErrors];
+
+export type ListTenantAccessReviewAttestationsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: AccessReviewAttestationListOutputBody;
+};
+
+export type ListTenantAccessReviewAttestationsResponse = ListTenantAccessReviewAttestationsResponses[keyof ListTenantAccessReviewAttestationsResponses];
+
+export type SubmitTenantAccessReviewAttestationData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: AccessReviewAttestationCreateBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/attestations';
+};
+
+export type SubmitTenantAccessReviewAttestationErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type SubmitTenantAccessReviewAttestationError = SubmitTenantAccessReviewAttestationErrors[keyof SubmitTenantAccessReviewAttestationErrors];
+
+export type SubmitTenantAccessReviewAttestationResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: AccessReviewAttestationBody;
+};
+
+export type SubmitTenantAccessReviewAttestationResponse = SubmitTenantAccessReviewAttestationResponses[keyof SubmitTenantAccessReviewAttestationResponses];
+
+export type PutTenantAccessReviewDecisionData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: AccessReviewDecisionWriteBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `fingerprint` を指定します。
+         */
+        fingerprint: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `focus` です。
+         */
+        focus?: 'all' | 'sensitive_permissions' | 'unused_groups';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
+         */
+        includeSystem?: boolean;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `staleDays` です。
+         */
+        staleDays?: number;
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/decisions/{fingerprint}';
+};
+
+export type PutTenantAccessReviewDecisionErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type PutTenantAccessReviewDecisionError = PutTenantAccessReviewDecisionErrors[keyof PutTenantAccessReviewDecisionErrors];
+
+export type PutTenantAccessReviewDecisionResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: AccessReviewDecisionBody;
+};
+
+export type PutTenantAccessReviewDecisionResponse = PutTenantAccessReviewDecisionResponses[keyof PutTenantAccessReviewDecisionResponses];
+
 export type GetTenantDirectGrantReportData = {
     body?: never;
     path: {
@@ -13844,6 +14260,143 @@ export type DeleteTenantIamGroupDriveBindingResponses = {
 };
 
 export type DeleteTenantIamGroupDriveBindingResponse = DeleteTenantIamGroupDriveBindingResponses[keyof DeleteTenantIamGroupDriveBindingResponses];
+
+export type ListTenantIamGroupJoinRequestsData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `status` です。
+         */
+        status?: 'pending' | 'approved' | 'rejected' | 'cancelled' | 'all';
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests';
+};
+
+export type ListTenantIamGroupJoinRequestsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamGroupJoinRequestsError = ListTenantIamGroupJoinRequestsErrors[keyof ListTenantIamGroupJoinRequestsErrors];
+
+export type ListTenantIamGroupJoinRequestsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupJoinRequestListOutputBody;
+};
+
+export type ListTenantIamGroupJoinRequestsResponse = ListTenantIamGroupJoinRequestsResponses[keyof ListTenantIamGroupJoinRequestsResponses];
+
+export type ApproveTenantIamGroupJoinRequestData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupJoinRequestDecisionBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `requestPublicId` を指定します。
+         */
+        requestPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/approve';
+};
+
+export type ApproveTenantIamGroupJoinRequestErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ApproveTenantIamGroupJoinRequestError = ApproveTenantIamGroupJoinRequestErrors[keyof ApproveTenantIamGroupJoinRequestErrors];
+
+export type ApproveTenantIamGroupJoinRequestResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupJoinRequestBody;
+};
+
+export type ApproveTenantIamGroupJoinRequestResponse = ApproveTenantIamGroupJoinRequestResponses[keyof ApproveTenantIamGroupJoinRequestResponses];
+
+export type RejectTenantIamGroupJoinRequestData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupJoinRequestDecisionBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `requestPublicId` を指定します。
+         */
+        requestPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/reject';
+};
+
+export type RejectTenantIamGroupJoinRequestErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type RejectTenantIamGroupJoinRequestError = RejectTenantIamGroupJoinRequestErrors[keyof RejectTenantIamGroupJoinRequestErrors];
+
+export type RejectTenantIamGroupJoinRequestResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupJoinRequestBody;
+};
+
+export type RejectTenantIamGroupJoinRequestResponse = RejectTenantIamGroupJoinRequestResponses[keyof RejectTenantIamGroupJoinRequestResponses];
 
 export type ListTenantIamGroupMembersData = {
     body?: never;
@@ -22766,6 +23319,132 @@ export type ListTenantsResponses = {
 };
 
 export type ListTenantsResponse = ListTenantsResponses[keyof ListTenantsResponses];
+
+export type CreateTenantIamGroupJoinRequestData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupJoinRequestCreateBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests';
+};
+
+export type CreateTenantIamGroupJoinRequestErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type CreateTenantIamGroupJoinRequestError = CreateTenantIamGroupJoinRequestErrors[keyof CreateTenantIamGroupJoinRequestErrors];
+
+export type CreateTenantIamGroupJoinRequestResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupJoinRequestBody;
+};
+
+export type CreateTenantIamGroupJoinRequestResponse = CreateTenantIamGroupJoinRequestResponses[keyof CreateTenantIamGroupJoinRequestResponses];
+
+export type CancelTenantIamGroupJoinRequestData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `requestPublicId` を指定します。
+         */
+        requestPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/cancel';
+};
+
+export type CancelTenantIamGroupJoinRequestErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type CancelTenantIamGroupJoinRequestError = CancelTenantIamGroupJoinRequestErrors[keyof CancelTenantIamGroupJoinRequestErrors];
+
+export type CancelTenantIamGroupJoinRequestResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupJoinRequestBody;
+};
+
+export type CancelTenantIamGroupJoinRequestResponse = CancelTenantIamGroupJoinRequestResponses[keyof CancelTenantIamGroupJoinRequestResponses];
+
+export type ListMyTenantIamGroupJoinRequestsData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `status` です。
+         */
+        status?: 'pending' | 'approved' | 'rejected' | 'cancelled' | 'all';
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/tenants/{tenantSlug}/iam/join-requests';
+};
+
+export type ListMyTenantIamGroupJoinRequestsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListMyTenantIamGroupJoinRequestsError = ListMyTenantIamGroupJoinRequestsErrors[keyof ListMyTenantIamGroupJoinRequestsErrors];
+
+export type ListMyTenantIamGroupJoinRequestsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupJoinRequestListOutputBody;
+};
+
+export type ListMyTenantIamGroupJoinRequestsResponse = ListMyTenantIamGroupJoinRequestsResponses[keyof ListMyTenantIamGroupJoinRequestsResponses];
 
 export type ListTodosData = {
     body?: never;

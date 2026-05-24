@@ -150,9 +150,12 @@ type AccessReviewReportSummaryBody struct {
 	UserSubjectCount              int32 `json:"userSubjectCount"`
 	GroupSubjectCount             int32 `json:"groupSubjectCount"`
 	DirectSensitivePrincipalCount int32 `json:"directSensitivePrincipalCount"`
+	ReviewedItemCount             int32 `json:"reviewedItemCount"`
+	PendingItemCount              int32 `json:"pendingItemCount"`
 }
 
 type AccessReviewReportItemBody struct {
+	Fingerprint      string     `json:"fingerprint"`
 	ReviewKind       string     `json:"reviewKind" enum:"sensitive_permission,unused_group"`
 	Priority         string     `json:"priority" enum:"high,medium"`
 	SubjectType      string     `json:"subjectType" enum:"user,group"`
@@ -174,6 +177,11 @@ type AccessReviewReportItemBody struct {
 	LastActivityAt   *time.Time `json:"lastActivityAt,omitempty" format:"date-time"`
 	CreatedAt        *time.Time `json:"createdAt,omitempty" format:"date-time"`
 	UpdatedAt        *time.Time `json:"updatedAt,omitempty" format:"date-time"`
+	DecisionStatus   string     `json:"decisionStatus,omitempty" enum:"approved,remediation_required,remediated,dismissed"`
+	DecisionNote     string     `json:"decisionNote,omitempty"`
+	NextReviewAt     *time.Time `json:"nextReviewAt,omitempty" format:"date-time"`
+	DecidedByUserID  *int64     `json:"decidedByUserId,omitempty"`
+	DecidedAt        *time.Time `json:"decidedAt,omitempty" format:"date-time"`
 }
 
 type AccessReviewReportBody struct {
@@ -184,6 +192,70 @@ type AccessReviewReportBody struct {
 
 type AccessReviewReportOutput struct {
 	Body AccessReviewReportBody
+}
+
+type AccessReviewDecisionBody struct {
+	PublicID        string     `json:"publicId" format:"uuid"`
+	TenantID        int64      `json:"tenantId"`
+	Fingerprint     string     `json:"fingerprint"`
+	ReviewKind      string     `json:"reviewKind" enum:"sensitive_permission,unused_group"`
+	SubjectType     string     `json:"subjectType" enum:"user,group"`
+	SubjectPublicID string     `json:"subjectPublicId" format:"uuid"`
+	SubjectName     string     `json:"subjectName"`
+	Finding         string     `json:"finding"`
+	DecisionStatus  string     `json:"decisionStatus" enum:"approved,remediation_required,remediated,dismissed"`
+	DecisionNote    string     `json:"decisionNote,omitempty"`
+	NextReviewAt    *time.Time `json:"nextReviewAt,omitempty" format:"date-time"`
+	DecidedByUserID *int64     `json:"decidedByUserId,omitempty"`
+	DecidedAt       time.Time  `json:"decidedAt" format:"date-time"`
+	CreatedAt       time.Time  `json:"createdAt" format:"date-time"`
+	UpdatedAt       time.Time  `json:"updatedAt" format:"date-time"`
+}
+
+type AccessReviewDecisionOutput struct {
+	Body AccessReviewDecisionBody
+}
+
+type AccessReviewAttestationBody struct {
+	PublicID            string    `json:"publicId" format:"uuid"`
+	TenantID            int64     `json:"tenantId"`
+	Focus               string    `json:"focus" enum:"all,sensitive_permissions,unused_groups"`
+	IncludeSystem       bool      `json:"includeSystem"`
+	StaleDays           int32     `json:"staleDays"`
+	Limit               int32     `json:"limit"`
+	TotalCount          int32     `json:"totalCount"`
+	ReviewedCount       int32     `json:"reviewedCount"`
+	PendingCount        int32     `json:"pendingCount"`
+	HighPriorityCount   int32     `json:"highPriorityCount"`
+	MediumPriorityCount int32     `json:"mediumPriorityCount"`
+	Note                string    `json:"note,omitempty"`
+	SubmittedByUserID   *int64    `json:"submittedByUserId,omitempty"`
+	SubmittedAt         time.Time `json:"submittedAt" format:"date-time"`
+	CreatedAt           time.Time `json:"createdAt" format:"date-time"`
+}
+
+type AccessReviewAttestationOutput struct {
+	Body AccessReviewAttestationBody
+}
+
+type AccessReviewAttestationListOutput struct {
+	Body struct {
+		Items []AccessReviewAttestationBody `json:"items"`
+	}
+}
+
+type AccessReviewDecisionWriteBody struct {
+	DecisionStatus string     `json:"decisionStatus" enum:"approved,remediation_required,remediated,dismissed"`
+	DecisionNote   string     `json:"decisionNote,omitempty" maxLength:"2000"`
+	NextReviewAt   *time.Time `json:"nextReviewAt,omitempty" format:"date-time"`
+}
+
+type AccessReviewAttestationCreateBody struct {
+	Focus         string `json:"focus,omitempty" enum:"all,sensitive_permissions,unused_groups"`
+	IncludeSystem bool   `json:"includeSystem,omitempty"`
+	StaleDays     int32  `json:"staleDays,omitempty" minimum:"1" maximum:"3650"`
+	Limit         int32  `json:"limit,omitempty" minimum:"1" maximum:"1000"`
+	Note          string `json:"note,omitempty" maxLength:"4000"`
 }
 
 type GetTenantDirectGrantReportInput struct {
@@ -220,6 +292,31 @@ type GetTenantAccessReviewReportInput struct {
 	IncludeSystem bool        `query:"includeSystem,omitempty" default:"false"`
 	StaleDays     int32       `query:"staleDays,omitempty" minimum:"1" maximum:"3650" default:"90"`
 	Limit         int32       `query:"limit,omitempty" minimum:"1" maximum:"1000" default:"200"`
+}
+
+type PutTenantAccessReviewDecisionInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug    string      `path:"tenantSlug" minLength:"3" maxLength:"64"`
+	Fingerprint   string      `path:"fingerprint" minLength:"64" maxLength:"64"`
+	Focus         string      `query:"focus,omitempty" enum:"all,sensitive_permissions,unused_groups" default:"all"`
+	IncludeSystem bool        `query:"includeSystem,omitempty" default:"false"`
+	StaleDays     int32       `query:"staleDays,omitempty" minimum:"1" maximum:"3650" default:"90"`
+	Limit         int32       `query:"limit,omitempty" minimum:"1" maximum:"1000" default:"200"`
+	Body          AccessReviewDecisionWriteBody
+}
+
+type PostTenantAccessReviewAttestationInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug    string      `path:"tenantSlug" minLength:"3" maxLength:"64"`
+	Body          AccessReviewAttestationCreateBody
+}
+
+type ListTenantAccessReviewAttestationsInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	TenantSlug    string      `path:"tenantSlug" minLength:"3" maxLength:"64"`
+	Limit         int32       `query:"limit,omitempty" minimum:"1" maximum:"200" default:"100"`
 }
 
 func registerIAMGovernanceRoutes(api huma.API, deps Dependencies) {
@@ -325,6 +422,88 @@ func registerIAMGovernanceRoutes(api huma.API, deps Dependencies) {
 			return nil, toAccessReviewReportHTTPError(err)
 		}
 		return &AccessReviewReportOutput{Body: toAccessReviewReportBody(report)}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "putTenantAccessReviewDecision",
+		Method:      http.MethodPut,
+		Path:        "/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/decisions/{fingerprint}",
+		Summary:     "tenant admin 用 access review decision を保存する",
+		Tags:        []string{DocTagTenantAdministration},
+		Security:    []map[string][]string{{"cookieAuth": {}}},
+	}, func(ctx context.Context, input *PutTenantAccessReviewDecisionInput) (*AccessReviewDecisionOutput, error) {
+		if deps.EffectivePermissionService == nil {
+			return nil, huma.Error503ServiceUnavailable("effective permission service is not configured")
+		}
+		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		decision, err := deps.EffectivePermissionService.UpsertAccessReviewDecision(ctx, current.User.ID, tenant.Slug, input.Fingerprint, service.AccessReviewReportFilter{
+			Focus:         input.Focus,
+			IncludeSystem: input.IncludeSystem,
+			StaleDays:     input.StaleDays,
+			Limit:         input.Limit,
+		}, service.AccessReviewDecisionInput{
+			Status:       input.Body.DecisionStatus,
+			Note:         input.Body.DecisionNote,
+			NextReviewAt: input.Body.NextReviewAt,
+		}, sessionAuditContext(ctx, current, &tenant.ID))
+		if err != nil {
+			return nil, toAccessReviewReportHTTPError(err)
+		}
+		return &AccessReviewDecisionOutput{Body: toAccessReviewDecisionBody(decision)}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "submitTenantAccessReviewAttestation",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/attestations",
+		Summary:     "tenant admin 用 access review attestation を作成する",
+		Tags:        []string{DocTagTenantAdministration},
+		Security:    []map[string][]string{{"cookieAuth": {}}},
+	}, func(ctx context.Context, input *PostTenantAccessReviewAttestationInput) (*AccessReviewAttestationOutput, error) {
+		if deps.EffectivePermissionService == nil {
+			return nil, huma.Error503ServiceUnavailable("effective permission service is not configured")
+		}
+		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		attestation, err := deps.EffectivePermissionService.SubmitAccessReviewAttestation(ctx, current.User.ID, tenant.Slug, service.AccessReviewAttestationInput{
+			Focus:         input.Body.Focus,
+			IncludeSystem: input.Body.IncludeSystem,
+			StaleDays:     input.Body.StaleDays,
+			Limit:         input.Body.Limit,
+			Note:          input.Body.Note,
+		}, sessionAuditContext(ctx, current, &tenant.ID))
+		if err != nil {
+			return nil, toAccessReviewReportHTTPError(err)
+		}
+		return &AccessReviewAttestationOutput{Body: toAccessReviewAttestationBody(attestation)}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "listTenantAccessReviewAttestations",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/attestations",
+		Summary:     "tenant admin 用 access review attestation 履歴を返す",
+		Tags:        []string{DocTagTenantAdministration},
+		Security:    []map[string][]string{{"cookieAuth": {}}},
+	}, func(ctx context.Context, input *ListTenantAccessReviewAttestationsInput) (*AccessReviewAttestationListOutput, error) {
+		if deps.EffectivePermissionService == nil {
+			return nil, huma.Error503ServiceUnavailable("effective permission service is not configured")
+		}
+		if _, _, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug); err != nil {
+			return nil, err
+		}
+		attestations, err := deps.EffectivePermissionService.ListAccessReviewAttestations(ctx, input.TenantSlug, input.Limit)
+		if err != nil {
+			return nil, toAccessReviewReportHTTPError(err)
+		}
+		out := &AccessReviewAttestationListOutput{}
+		out.Body.Items = accessReviewAttestationBodies(attestations)
+		return out, nil
 	})
 }
 
@@ -464,11 +643,14 @@ func toAccessReviewReportBody(report service.AccessReviewReport) AccessReviewRep
 			UserSubjectCount:              report.Summary.UserSubjectCount,
 			GroupSubjectCount:             report.Summary.GroupSubjectCount,
 			DirectSensitivePrincipalCount: report.Summary.DirectSensitivePrincipalCount,
+			ReviewedItemCount:             report.Summary.ReviewedItemCount,
+			PendingItemCount:              report.Summary.PendingItemCount,
 		},
 		Items: make([]AccessReviewReportItemBody, 0, len(report.Items)),
 	}
 	for _, item := range report.Items {
 		body.Items = append(body.Items, AccessReviewReportItemBody{
+			Fingerprint:      item.Fingerprint,
 			ReviewKind:       item.ReviewKind,
 			Priority:         item.Priority,
 			SubjectType:      item.SubjectType,
@@ -490,9 +672,62 @@ func toAccessReviewReportBody(report service.AccessReviewReport) AccessReviewRep
 			LastActivityAt:   item.LastActivityAt,
 			CreatedAt:        item.CreatedAt,
 			UpdatedAt:        item.UpdatedAt,
+			DecisionStatus:   item.DecisionStatus,
+			DecisionNote:     item.DecisionNote,
+			NextReviewAt:     item.NextReviewAt,
+			DecidedByUserID:  item.DecidedByUserID,
+			DecidedAt:        item.DecidedAt,
 		})
 	}
 	return body
+}
+
+func toAccessReviewDecisionBody(item service.AccessReviewDecision) AccessReviewDecisionBody {
+	return AccessReviewDecisionBody{
+		PublicID:        item.PublicID,
+		TenantID:        item.TenantID,
+		Fingerprint:     item.Fingerprint,
+		ReviewKind:      item.ReviewKind,
+		SubjectType:     item.SubjectType,
+		SubjectPublicID: item.SubjectPublicID,
+		SubjectName:     item.SubjectName,
+		Finding:         item.Finding,
+		DecisionStatus:  item.DecisionStatus,
+		DecisionNote:    item.DecisionNote,
+		NextReviewAt:    item.NextReviewAt,
+		DecidedByUserID: item.DecidedByUserID,
+		DecidedAt:       item.DecidedAt,
+		CreatedAt:       item.CreatedAt,
+		UpdatedAt:       item.UpdatedAt,
+	}
+}
+
+func accessReviewAttestationBodies(items []service.AccessReviewAttestation) []AccessReviewAttestationBody {
+	out := make([]AccessReviewAttestationBody, 0, len(items))
+	for _, item := range items {
+		out = append(out, toAccessReviewAttestationBody(item))
+	}
+	return out
+}
+
+func toAccessReviewAttestationBody(item service.AccessReviewAttestation) AccessReviewAttestationBody {
+	return AccessReviewAttestationBody{
+		PublicID:            item.PublicID,
+		TenantID:            item.TenantID,
+		Focus:               item.Focus,
+		IncludeSystem:       item.IncludeSystem,
+		StaleDays:           item.StaleDays,
+		Limit:               item.Limit,
+		TotalCount:          item.TotalCount,
+		ReviewedCount:       item.ReviewedCount,
+		PendingCount:        item.PendingCount,
+		HighPriorityCount:   item.HighPriorityCount,
+		MediumPriorityCount: item.MediumPriorityCount,
+		Note:                item.Note,
+		SubmittedByUserID:   item.SubmittedByUserID,
+		SubmittedAt:         item.SubmittedAt,
+		CreatedAt:           item.CreatedAt,
+	}
 }
 
 func toDirectGrantReportHTTPError(err error) error {

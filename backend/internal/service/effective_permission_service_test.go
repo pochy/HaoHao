@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -270,9 +271,50 @@ func TestNormalizeAccessReviewReportFilter(t *testing.T) {
 	}
 }
 
+func TestNormalizeAccessReviewDecisionInput(t *testing.T) {
+	got, err := normalizeAccessReviewDecisionInput(AccessReviewDecisionInput{
+		Status: " Remediation_Required ",
+		Note:   " Needs owner confirmation ",
+	})
+	if err != nil {
+		t.Fatalf("normalizeAccessReviewDecisionInput() error = %v", err)
+	}
+	if got.Status != AccessReviewDecisionRemediationRequired || got.Note != "Needs owner confirmation" {
+		t.Fatalf("normalized decision = %#v", got)
+	}
+
+	if _, err := normalizeAccessReviewDecisionInput(AccessReviewDecisionInput{Status: "unknown"}); !errors.Is(err, ErrEffectivePermissionInvalidInput) {
+		t.Fatalf("normalizeAccessReviewDecisionInput() error = %v, want %v", err, ErrEffectivePermissionInvalidInput)
+	}
+}
+
+func TestAccessReviewFingerprintStableAndDistinct(t *testing.T) {
+	item := AccessReviewReportItem{
+		ReviewKind:       "sensitive_permission",
+		SubjectType:      "user",
+		SubjectPublicID:  "user-1",
+		Finding:          "sensitive_permission",
+		PermissionKind:   "drive_permission",
+		RoleCode:         "editor",
+		ResourceType:     "drive_file",
+		ResourcePublicID: "file-1",
+		Reasons:          []string{"b", "a"},
+	}
+	reordered := item
+	reordered.Reasons = []string{"a", "b"}
+	if accessReviewFingerprint(item) != accessReviewFingerprint(reordered) {
+		t.Fatalf("fingerprint changed for reordered reasons")
+	}
+	changed := item
+	changed.RoleCode = "owner"
+	if accessReviewFingerprint(item) == accessReviewFingerprint(changed) {
+		t.Fatalf("fingerprint did not change for role change")
+	}
+}
+
 func TestAccessReviewReportSummary(t *testing.T) {
 	items := []AccessReviewReportItem{
-		{ReviewKind: "sensitive_permission", Priority: "high", SubjectType: "user", source: "direct", principalType: "user"},
+		{ReviewKind: "sensitive_permission", Priority: "high", SubjectType: "user", DecisionStatus: AccessReviewDecisionApproved, source: "direct", principalType: "user"},
 		{ReviewKind: "sensitive_permission", Priority: "high", SubjectType: "group", source: "iam_group", principalType: "group"},
 		{ReviewKind: "unused_group", Priority: "medium", SubjectType: "group"},
 	}
@@ -284,7 +326,9 @@ func TestAccessReviewReportSummary(t *testing.T) {
 		got.MediumPriorityCount != 1 ||
 		got.UserSubjectCount != 1 ||
 		got.GroupSubjectCount != 2 ||
-		got.DirectSensitivePrincipalCount != 1 {
+		got.DirectSensitivePrincipalCount != 1 ||
+		got.ReviewedItemCount != 1 ||
+		got.PendingItemCount != 2 {
 		t.Fatalf("access review summary = %#v", got)
 	}
 }

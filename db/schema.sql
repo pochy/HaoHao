@@ -11932,6 +11932,69 @@ CREATE INDEX iam_group_join_requests_tenant_status_idx ON public.iam_group_join_
 CREATE INDEX iam_group_join_requests_group_status_idx ON public.iam_group_join_requests USING btree (group_id, status, created_at DESC, id DESC);
 CREATE INDEX iam_group_join_requests_requester_idx ON public.iam_group_join_requests USING btree (requester_user_id, tenant_id, created_at DESC, id DESC);
 
+CREATE TABLE public.iam_access_review_decisions (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    public_id uuid DEFAULT public.uuidv7() NOT NULL,
+    tenant_id bigint NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+    fingerprint text NOT NULL,
+    review_kind text NOT NULL,
+    subject_type text NOT NULL,
+    subject_public_id text NOT NULL,
+    subject_name text DEFAULT ''::text NOT NULL,
+    finding text NOT NULL,
+    item_snapshot jsonb DEFAULT '{}'::jsonb NOT NULL,
+    decision_status text NOT NULL,
+    decision_note text DEFAULT ''::text NOT NULL,
+    next_review_at timestamp with time zone,
+    decided_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    decided_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT iam_access_review_decisions_review_kind_check CHECK ((review_kind = ANY (ARRAY['sensitive_permission'::text, 'unused_group'::text]))),
+    CONSTRAINT iam_access_review_decisions_subject_type_check CHECK ((subject_type = ANY (ARRAY['user'::text, 'group'::text]))),
+    CONSTRAINT iam_access_review_decisions_decision_status_check CHECK ((decision_status = ANY (ARRAY['approved'::text, 'remediation_required'::text, 'remediated'::text, 'dismissed'::text]))),
+    CONSTRAINT iam_access_review_decisions_fingerprint_check CHECK ((btrim(fingerprint) <> ''::text)),
+    CONSTRAINT iam_access_review_decisions_subject_public_id_check CHECK ((btrim(subject_public_id) <> ''::text)),
+    CONSTRAINT iam_access_review_decisions_finding_check CHECK ((btrim(finding) <> ''::text)),
+    CONSTRAINT iam_access_review_decisions_decision_note_check CHECK ((btrim(decision_note) = decision_note))
+);
+
+CREATE UNIQUE INDEX iam_access_review_decisions_public_id_key ON public.iam_access_review_decisions USING btree (public_id);
+CREATE UNIQUE INDEX iam_access_review_decisions_tenant_fingerprint_key ON public.iam_access_review_decisions USING btree (tenant_id, fingerprint);
+CREATE INDEX iam_access_review_decisions_tenant_status_idx ON public.iam_access_review_decisions USING btree (tenant_id, decision_status, updated_at DESC, id DESC);
+
+CREATE TABLE public.iam_access_review_attestations (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    public_id uuid DEFAULT public.uuidv7() NOT NULL,
+    tenant_id bigint NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+    focus text NOT NULL,
+    include_system boolean DEFAULT false NOT NULL,
+    stale_days integer NOT NULL,
+    item_limit integer NOT NULL,
+    total_count integer NOT NULL,
+    reviewed_count integer NOT NULL,
+    pending_count integer NOT NULL,
+    high_priority_count integer NOT NULL,
+    medium_priority_count integer NOT NULL,
+    filter_snapshot jsonb DEFAULT '{}'::jsonb NOT NULL,
+    note text DEFAULT ''::text NOT NULL,
+    submitted_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    submitted_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT iam_access_review_attestations_focus_check CHECK ((btrim(focus) <> ''::text)),
+    CONSTRAINT iam_access_review_attestations_stale_days_check CHECK ((stale_days > 0)),
+    CONSTRAINT iam_access_review_attestations_item_limit_check CHECK ((item_limit > 0)),
+    CONSTRAINT iam_access_review_attestations_total_count_check CHECK ((total_count >= 0)),
+    CONSTRAINT iam_access_review_attestations_reviewed_count_check CHECK ((reviewed_count >= 0)),
+    CONSTRAINT iam_access_review_attestations_pending_count_check CHECK ((pending_count >= 0)),
+    CONSTRAINT iam_access_review_attestations_high_priority_count_check CHECK ((high_priority_count >= 0)),
+    CONSTRAINT iam_access_review_attestations_medium_priority_count_check CHECK ((medium_priority_count >= 0)),
+    CONSTRAINT iam_access_review_attestations_note_check CHECK ((btrim(note) = note))
+);
+
+CREATE UNIQUE INDEX iam_access_review_attestations_public_id_key ON public.iam_access_review_attestations USING btree (public_id);
+CREATE INDEX iam_access_review_attestations_tenant_submitted_idx ON public.iam_access_review_attestations USING btree (tenant_id, submitted_at DESC, id DESC);
+
 CREATE TABLE public.iam_group_bindings (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     public_id uuid DEFAULT uuidv7() NOT NULL,
