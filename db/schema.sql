@@ -11906,6 +11906,32 @@ CREATE TABLE public.iam_group_owners (
 CREATE UNIQUE INDEX iam_group_owners_active_key ON public.iam_group_owners USING btree (group_id, user_id) WHERE (deleted_at IS NULL);
 CREATE INDEX iam_group_owners_user_idx ON public.iam_group_owners USING btree (user_id) WHERE (deleted_at IS NULL);
 
+CREATE TABLE public.iam_group_join_requests (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    public_id uuid DEFAULT public.uuidv7() NOT NULL,
+    tenant_id bigint NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+    group_id bigint NOT NULL REFERENCES public.iam_groups(id) ON DELETE CASCADE,
+    requester_user_id bigint NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    reason text DEFAULT ''::text NOT NULL,
+    requested_expires_at timestamp with time zone,
+    status text DEFAULT 'pending'::text NOT NULL,
+    decided_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    decided_at timestamp with time zone,
+    decision_note text DEFAULT ''::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT iam_group_join_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'cancelled'::text]))),
+    CONSTRAINT iam_group_join_requests_reason_check CHECK ((btrim(reason) = reason)),
+    CONSTRAINT iam_group_join_requests_decision_note_check CHECK ((btrim(decision_note) = decision_note)),
+    CONSTRAINT iam_group_join_requests_decision_shape_check CHECK ((((status = 'pending'::text) AND (decided_by_user_id IS NULL) AND (decided_at IS NULL)) OR ((status <> 'pending'::text) AND (decided_by_user_id IS NOT NULL) AND (decided_at IS NOT NULL))))
+);
+
+CREATE UNIQUE INDEX iam_group_join_requests_public_id_key ON public.iam_group_join_requests USING btree (public_id);
+CREATE UNIQUE INDEX iam_group_join_requests_pending_user_group_key ON public.iam_group_join_requests USING btree (group_id, requester_user_id) WHERE (status = 'pending'::text);
+CREATE INDEX iam_group_join_requests_tenant_status_idx ON public.iam_group_join_requests USING btree (tenant_id, status, created_at DESC, id DESC);
+CREATE INDEX iam_group_join_requests_group_status_idx ON public.iam_group_join_requests USING btree (group_id, status, created_at DESC, id DESC);
+CREATE INDEX iam_group_join_requests_requester_idx ON public.iam_group_join_requests USING btree (requester_user_id, tenant_id, created_at DESC, id DESC);
+
 CREATE TABLE public.iam_group_bindings (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     public_id uuid DEFAULT uuidv7() NOT NULL,

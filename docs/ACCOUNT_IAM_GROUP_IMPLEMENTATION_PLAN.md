@@ -837,7 +837,7 @@ scripts/smoke-scim-groups.sh
 
 ## Phase 8: Governance / review / expiry
 
-Status: Phase 8A の expiry enforcement は実装済み。IAM group membership、tenant role binding、Drive binding、Data Access binding は `expires_at` を持ち、期限切れは runtime authorization と effective permission で無効扱いにする。OpenFGA tuple は `not_expired` condition を使い、Drive / Data Access の resource permission も期限に従う。Phase 8B では Direct grant detection report API を追加し、tenant 内の user 直接付与を tenant admin / platform system admin が棚卸しできるようにした。Phase 8C では Sensitive permission report API を追加し、tenant role / Drive / Data Access の高リスク権限を user / group principal 単位で棚卸しできるようにした。Phase 8D では Unused group detection report API を追加し、tenant IAM group の member / owner / binding / sync error / stale 状態を棚卸しできるようにした。Phase 8E では Access review report API を追加し、Sensitive permission と Unused group findings を tenant admin が定期レビューしやすい queue として横断表示できるようにした。
+Status: Phase 8A の expiry enforcement は実装済み。IAM group membership、tenant role binding、Drive binding、Data Access binding は `expires_at` を持ち、期限切れは runtime authorization と effective permission で無効扱いにする。OpenFGA tuple は `not_expired` condition を使い、Drive / Data Access の resource permission も期限に従う。Phase 8B では Direct grant detection report API を追加し、tenant 内の user 直接付与を tenant admin / platform system admin が棚卸しできるようにした。Phase 8C では Sensitive permission report API を追加し、tenant role / Drive / Data Access の高リスク権限を user / group principal 単位で棚卸しできるようにした。Phase 8D では Unused group detection report API を追加し、tenant IAM group の member / owner / binding / sync error / stale 状態を棚卸しできるようにした。Phase 8E では Access review report API を追加し、Sensitive permission と Unused group findings を tenant admin が定期レビューしやすい queue として横断表示できるようにした。Phase 8F では Tenant IAM group join request / approval workflow API を追加し、tenant member の本人申請、requester cancel、group owner / tenant admin による approve / reject を監査できるようにした。
 
 ### 目的
 
@@ -889,11 +889,17 @@ Enterprise 運用に必要な棚卸し、期限、申請、レビューを追加
 - Sensitive permission と Unused group findings を `reviewKind` / `priority` / `recommendation` 付きの review item に正規化
 - `focus=all|sensitive_permissions|unused_groups`
 - `includeSystem` / `staleDays` / `limit` による Access review report filter
+- `iam_group_join_requests`
+- `POST /api/v1/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests`
+- `GET /api/v1/tenants/{tenantSlug}/iam/join-requests`
+- `POST /api/v1/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/cancel`
+- `GET /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests`
+- `POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/approve`
+- `POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/reject`
+- Join request の `pending|approved|rejected|cancelled` status と audit event
 
 後続に残す範囲:
 
-- Join request
-- Approval workflow
 - Periodic access review UI
 - Review decision persistence / attestation workflow
 
@@ -905,6 +911,8 @@ Enterprise 運用に必要な棚卸し、期限、申請、レビューを追加
 - Sensitive permission を持つ user / group を API で一覧化できる。
 - 未使用または要確認の tenant IAM group を API で一覧化できる。
 - 定期レビュー対象を priority / recommendation 付きで API から一覧化できる。
+- Tenant member が自分自身の IAM group join request を作成・取消できる。
+- Group owner / tenant admin が join request を承認・却下でき、承認時に member / OpenFGA / Data Access sync が既存 member add と同じ経路で反映される。
 
 ### 動作確認
 
@@ -927,6 +935,24 @@ curl -fsS \
 curl -fsS \
   'http://127.0.0.1:18084/api/v1/admin/tenants/acme/iam/governance/access-review?focus=all&staleDays=90&limit=1000' \
   -H 'Cookie: SESSION_ID=...'
+
+curl -fsS \
+  -X POST 'http://127.0.0.1:18084/api/v1/tenants/acme/iam/groups/{groupPublicId}/join-requests' \
+  -H 'Cookie: SESSION_ID=...' \
+  -H 'X-CSRF-Token: ...' \
+  -H 'Content-Type: application/json' \
+  -d '{"reason":"Need access for onboarding"}'
+
+curl -fsS \
+  'http://127.0.0.1:18084/api/v1/admin/tenants/acme/iam/groups/{groupPublicId}/join-requests?status=pending' \
+  -H 'Cookie: SESSION_ID=...'
+
+curl -fsS \
+  -X POST 'http://127.0.0.1:18084/api/v1/admin/tenants/acme/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/approve' \
+  -H 'Cookie: SESSION_ID=...' \
+  -H 'X-CSRF-Token: ...' \
+  -H 'Content-Type: application/json' \
+  -d '{"decisionNote":"Approved"}'
 ```
 
 追加 smoke の候補:

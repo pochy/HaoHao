@@ -75,6 +75,45 @@ func TestNormalizeIAMGroupInputRejectsSystemGroup(t *testing.T) {
 	}
 }
 
+func TestNormalizeIAMGroupJoinRequestInput(t *testing.T) {
+	expiresAt := time.Now().Add(time.Hour)
+	got, err := normalizeIAMGroupJoinRequestInput(IAMGroupJoinRequestInput{
+		Reason:             " Please add me ",
+		RequestedExpiresAt: &expiresAt,
+	})
+	if err != nil {
+		t.Fatalf("normalizeIAMGroupJoinRequestInput() error = %v", err)
+	}
+	if got.Reason != "Please add me" || got.RequestedExpiresAt != &expiresAt {
+		t.Fatalf("normalized join request = %#v", got)
+	}
+
+	past := time.Now().Add(-time.Hour)
+	if _, err := normalizeIAMGroupJoinRequestInput(IAMGroupJoinRequestInput{RequestedExpiresAt: &past}); !errors.Is(err, ErrIAMGroupInvalidInput) {
+		t.Fatalf("normalizeIAMGroupJoinRequestInput() past expiry error = %v, want %v", err, ErrIAMGroupInvalidInput)
+	}
+}
+
+func TestNormalizeIAMGroupJoinRequestStatusFilter(t *testing.T) {
+	got, err := normalizeIAMGroupJoinRequestStatusFilter(" Approved ")
+	if err != nil {
+		t.Fatalf("normalizeIAMGroupJoinRequestStatusFilter() error = %v", err)
+	}
+	if got != IAMGroupJoinRequestStatusApproved {
+		t.Fatalf("status = %q, want %q", got, IAMGroupJoinRequestStatusApproved)
+	}
+	got, err = normalizeIAMGroupJoinRequestStatusFilter("all")
+	if err != nil {
+		t.Fatalf("normalizeIAMGroupJoinRequestStatusFilter(all) error = %v", err)
+	}
+	if got != "" {
+		t.Fatalf("status all = %q, want empty", got)
+	}
+	if _, err := normalizeIAMGroupJoinRequestStatusFilter("unknown"); !errors.Is(err, ErrIAMGroupInvalidInput) {
+		t.Fatalf("normalizeIAMGroupJoinRequestStatusFilter() error = %v, want %v", err, ErrIAMGroupInvalidInput)
+	}
+}
+
 func TestEnsureIAMGroupMutableRejectsExternallyManagedGroup(t *testing.T) {
 	if err := ensureIAMGroupMutable(IAMGroup{Source: IAMGroupSourceSCIM}); !errors.Is(err, ErrIAMGroupExternal) {
 		t.Fatalf("ensureIAMGroupMutable() error = %v, want %v", err, ErrIAMGroupExternal)

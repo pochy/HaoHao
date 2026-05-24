@@ -1671,6 +1671,22 @@ type IamGroupBinding struct {
 	UpdatedAt                pgtype.Timestamptz `json:"updated_at"`
 }
 
+type IamGroupJoinRequest struct {
+	ID                 int64              `json:"id"`
+	PublicID           uuid.UUID          `json:"public_id"`
+	TenantID           int64              `json:"tenant_id"`
+	GroupID            int64              `json:"group_id"`
+	RequesterUserID    int64              `json:"requester_user_id"`
+	Reason             string             `json:"reason"`
+	RequestedExpiresAt pgtype.Timestamptz `json:"requested_expires_at"`
+	Status             string             `json:"status"`
+	DecidedByUserID    pgtype.Int8        `json:"decided_by_user_id"`
+	DecidedAt          pgtype.Timestamptz `json:"decided_at"`
+	DecisionNote       string             `json:"decision_note"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+}
+
 type IamGroupMember struct {
 	ID            int64              `json:"id"`
 	GroupID       int64              `json:"group_id"`

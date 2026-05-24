@@ -47,27 +47,38 @@ const (
 	IAMGroupBindingStatusActive      = "active"
 	IAMGroupBindingStatusRevoked     = "revoked"
 
-	maxIAMGroupNameLength        = 160
-	maxIAMGroupDisplayNameLength = 200
-	maxIAMGroupDescriptionLength = 2000
+	IAMGroupJoinRequestStatusPending   = "pending"
+	IAMGroupJoinRequestStatusApproved  = "approved"
+	IAMGroupJoinRequestStatusRejected  = "rejected"
+	IAMGroupJoinRequestStatusCancelled = "cancelled"
+
+	maxIAMGroupNameLength         = 160
+	maxIAMGroupDisplayNameLength  = 200
+	maxIAMGroupDescriptionLength  = 2000
+	maxIAMGroupJoinReasonLength   = 2000
+	maxIAMGroupDecisionNoteLength = 2000
 )
 
 var (
-	ErrIAMGroupInvalidInput  = errors.New("invalid iam group input")
-	ErrIAMGroupNotFound      = errors.New("iam group not found")
-	ErrIAMGroupDuplicate     = errors.New("iam group already exists")
-	ErrIAMGroupUserNotFound  = errors.New("iam group user not found")
-	ErrIAMGroupUserInactive  = errors.New("iam group user inactive")
-	ErrIAMGroupTenantUser    = errors.New("iam group user is not an active tenant member")
-	ErrIAMGroupSystem        = errors.New("system iam group cannot be modified")
-	ErrIAMGroupExternal      = errors.New("externally managed iam group cannot be modified locally")
-	ErrIAMGroupTenantPolicy  = errors.New("iam group tenant policy does not allow this tenant")
-	ErrIAMGroupLastOwner     = errors.New("cannot remove the last iam group owner")
-	ErrIAMGroupBindingRole   = errors.New("unsupported iam group binding role")
-	ErrIAMGroupBindingScope  = errors.New("invalid iam group binding scope")
-	ErrIAMGroupDriveResource = errors.New("iam group drive resource not found")
-	ErrIAMGroupDataResource  = errors.New("iam group data access resource not found")
-	ErrIAMGroupBindingSync   = errors.New("iam group binding sync failed")
+	ErrIAMGroupInvalidInput          = errors.New("invalid iam group input")
+	ErrIAMGroupNotFound              = errors.New("iam group not found")
+	ErrIAMGroupDuplicate             = errors.New("iam group already exists")
+	ErrIAMGroupUserNotFound          = errors.New("iam group user not found")
+	ErrIAMGroupUserInactive          = errors.New("iam group user inactive")
+	ErrIAMGroupTenantUser            = errors.New("iam group user is not an active tenant member")
+	ErrIAMGroupSystem                = errors.New("system iam group cannot be modified")
+	ErrIAMGroupExternal              = errors.New("externally managed iam group cannot be modified locally")
+	ErrIAMGroupTenantPolicy          = errors.New("iam group tenant policy does not allow this tenant")
+	ErrIAMGroupLastOwner             = errors.New("cannot remove the last iam group owner")
+	ErrIAMGroupBindingRole           = errors.New("unsupported iam group binding role")
+	ErrIAMGroupBindingScope          = errors.New("invalid iam group binding scope")
+	ErrIAMGroupDriveResource         = errors.New("iam group drive resource not found")
+	ErrIAMGroupDataResource          = errors.New("iam group data access resource not found")
+	ErrIAMGroupBindingSync           = errors.New("iam group binding sync failed")
+	ErrIAMGroupJoinRequestNotFound   = errors.New("iam group join request not found")
+	ErrIAMGroupJoinRequestDuplicate  = errors.New("iam group join request already exists")
+	ErrIAMGroupJoinRequestNotPending = errors.New("iam group join request is not pending")
+	ErrIAMGroupAlreadyMember         = errors.New("user is already an iam group member")
 )
 
 type IAMGroup struct {
@@ -196,6 +207,37 @@ type IAMGroupDataAccessBindingInput struct {
 	ResourcePublicID string
 	RoleCode         string
 	ExpiresAt        *time.Time
+}
+
+type IAMGroupJoinRequest struct {
+	ID                    int64
+	PublicID              string
+	TenantID              int64
+	GroupID               int64
+	GroupPublicID         string
+	GroupName             string
+	GroupDisplayName      string
+	RequesterUserID       int64
+	RequesterUserPublicID string
+	RequesterEmail        string
+	RequesterDisplayName  string
+	Reason                string
+	RequestedExpiresAt    *time.Time
+	Status                string
+	DecidedByUserID       *int64
+	DecidedAt             *time.Time
+	DecisionNote          string
+	CreatedAt             pgtype.Timestamptz
+	UpdatedAt             pgtype.Timestamptz
+}
+
+type IAMGroupJoinRequestInput struct {
+	Reason             string
+	RequestedExpiresAt *time.Time
+}
+
+type IAMGroupJoinRequestDecisionInput struct {
+	DecisionNote string
 }
 
 type IAMGroupInput struct {
@@ -432,6 +474,130 @@ func (s *IAMGroupService) AddMember(ctx context.Context, actorUserID int64, grou
 
 func (s *IAMGroupService) RemoveMember(ctx context.Context, actorUserID int64, groupPublicID, userPublicID string, auditCtx AuditContext) error {
 	return s.removePrincipal(ctx, actorUserID, groupPublicID, userPublicID, false, auditCtx)
+}
+
+func (s *IAMGroupService) CreateJoinRequest(ctx context.Context, requesterUserID, tenantID int64, groupPublicID string, input IAMGroupJoinRequestInput, auditCtx AuditContext) (IAMGroupJoinRequest, error) {
+	if err := s.ensureConfigured(true); err != nil {
+		return IAMGroupJoinRequest{}, err
+	}
+	normalized, err := normalizeIAMGroupJoinRequestInput(input)
+	if err != nil {
+		return IAMGroupJoinRequest{}, err
+	}
+	group, err := s.getGroupByPublicID(ctx, groupPublicID)
+	if err != nil {
+		return IAMGroupJoinRequest{}, err
+	}
+	if !iamGroupInTenant(group, tenantID) || group.Status != IAMGroupStatusActive {
+		return IAMGroupJoinRequest{}, ErrIAMGroupNotFound
+	}
+	if err := ensureIAMGroupMutable(group); err != nil {
+		return IAMGroupJoinRequest{}, err
+	}
+	if err := s.validateGroupUser(ctx, group.TenantID, requesterUserID); err != nil {
+		return IAMGroupJoinRequest{}, err
+	}
+	member, err := s.queries.UserIsActiveIAMGroupMember(ctx, db.UserIsActiveIAMGroupMemberParams{GroupID: group.ID, UserID: requesterUserID})
+	if err != nil {
+		return IAMGroupJoinRequest{}, fmt.Errorf("check iam group member: %w", err)
+	}
+	if member {
+		return IAMGroupJoinRequest{}, ErrIAMGroupAlreadyMember
+	}
+	row, err := s.queries.CreateIAMGroupJoinRequest(ctx, db.CreateIAMGroupJoinRequestParams{
+		TenantID:           tenantID,
+		GroupID:            group.ID,
+		RequesterUserID:    requesterUserID,
+		Reason:             normalized.Reason,
+		RequestedExpiresAt: timestamptzFromPtr(normalized.RequestedExpiresAt),
+	})
+	if isUniqueViolation(err) {
+		return IAMGroupJoinRequest{}, ErrIAMGroupJoinRequestDuplicate
+	}
+	if err != nil {
+		return IAMGroupJoinRequest{}, fmt.Errorf("create iam group join request: %w", err)
+	}
+	out, err := s.iamGroupJoinRequestFromDB(ctx, row, group)
+	if err != nil {
+		return IAMGroupJoinRequest{}, err
+	}
+	auditCtx.TenantID = &tenantID
+	s.audit.RecordBestEffort(ctx, AuditEventInput{
+		AuditContext: auditCtx,
+		Action:       "iam_group_join_request.create",
+		TargetType:   "iam_group",
+		TargetID:     group.PublicID,
+		Metadata: map[string]any{
+			"requestPublicId": out.PublicID,
+			"expiresAt":       normalized.RequestedExpiresAt,
+		},
+	})
+	return out, nil
+}
+
+func (s *IAMGroupService) ListJoinRequestsForRequester(ctx context.Context, requesterUserID, tenantID int64, status string, limit int32) ([]IAMGroupJoinRequest, error) {
+	if err := s.ensureConfigured(false); err != nil {
+		return nil, err
+	}
+	status, err := normalizeIAMGroupJoinRequestStatusFilter(status)
+	if err != nil {
+		return nil, err
+	}
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
+	rows, err := s.queries.ListIAMGroupJoinRequestsForRequester(ctx, db.ListIAMGroupJoinRequestsForRequesterParams{
+		TenantID:        tenantID,
+		RequesterUserID: requesterUserID,
+		Status:          status,
+		LimitCount:      limit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list iam group join requests for requester: %w", err)
+	}
+	return iamGroupJoinRequestsFromRequesterRows(rows), nil
+}
+
+func (s *IAMGroupService) ListJoinRequestsForGroup(ctx context.Context, tenantID int64, groupPublicID, status string, limit int32) ([]IAMGroupJoinRequest, error) {
+	if err := s.ensureConfigured(false); err != nil {
+		return nil, err
+	}
+	status, err := normalizeIAMGroupJoinRequestStatusFilter(status)
+	if err != nil {
+		return nil, err
+	}
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
+	group, err := s.getGroupByPublicID(ctx, groupPublicID)
+	if err != nil {
+		return nil, err
+	}
+	if !iamGroupInTenant(group, tenantID) {
+		return nil, ErrIAMGroupNotFound
+	}
+	rows, err := s.queries.ListIAMGroupJoinRequestsForGroup(ctx, db.ListIAMGroupJoinRequestsForGroupParams{
+		TenantID:   tenantID,
+		GroupID:    group.ID,
+		Status:     status,
+		LimitCount: limit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list iam group join requests for group: %w", err)
+	}
+	return iamGroupJoinRequestsFromGroupRows(rows), nil
+}
+
+func (s *IAMGroupService) ApproveJoinRequest(ctx context.Context, actorUserID, tenantID int64, groupPublicID, requestPublicID string, input IAMGroupJoinRequestDecisionInput, auditCtx AuditContext) (IAMGroupJoinRequest, error) {
+	return s.decideJoinRequest(ctx, actorUserID, tenantID, groupPublicID, requestPublicID, IAMGroupJoinRequestStatusApproved, input, auditCtx)
+}
+
+func (s *IAMGroupService) RejectJoinRequest(ctx context.Context, actorUserID, tenantID int64, groupPublicID, requestPublicID string, input IAMGroupJoinRequestDecisionInput, auditCtx AuditContext) (IAMGroupJoinRequest, error) {
+	return s.decideJoinRequest(ctx, actorUserID, tenantID, groupPublicID, requestPublicID, IAMGroupJoinRequestStatusRejected, input, auditCtx)
+}
+
+func (s *IAMGroupService) CancelJoinRequest(ctx context.Context, actorUserID, tenantID int64, groupPublicID, requestPublicID string, auditCtx AuditContext) (IAMGroupJoinRequest, error) {
+	return s.decideJoinRequest(ctx, actorUserID, tenantID, groupPublicID, requestPublicID, IAMGroupJoinRequestStatusCancelled, IAMGroupJoinRequestDecisionInput{}, auditCtx)
 }
 
 func (s *IAMGroupService) UpdateMemberExpiry(ctx context.Context, actorUserID int64, groupPublicID, userPublicID string, expiresAt *time.Time, auditCtx AuditContext) (IAMGroupPrincipal, error) {
@@ -1387,6 +1553,102 @@ func (s *IAMGroupService) removePrincipal(ctx context.Context, actorUserID int64
 	return nil
 }
 
+func (s *IAMGroupService) decideJoinRequest(ctx context.Context, actorUserID, tenantID int64, groupPublicID, requestPublicID, status string, input IAMGroupJoinRequestDecisionInput, auditCtx AuditContext) (IAMGroupJoinRequest, error) {
+	if err := s.ensureConfigured(true); err != nil {
+		return IAMGroupJoinRequest{}, err
+	}
+	note, err := normalizeIAMGroupDecisionNote(input.DecisionNote)
+	if err != nil {
+		return IAMGroupJoinRequest{}, err
+	}
+	group, err := s.getGroupByPublicID(ctx, groupPublicID)
+	if err != nil {
+		return IAMGroupJoinRequest{}, err
+	}
+	if !iamGroupInTenant(group, tenantID) || group.Status != IAMGroupStatusActive {
+		return IAMGroupJoinRequest{}, ErrIAMGroupNotFound
+	}
+	if err := ensureIAMGroupMutable(group); err != nil {
+		return IAMGroupJoinRequest{}, err
+	}
+	requestID, err := uuid.Parse(strings.TrimSpace(requestPublicID))
+	if err != nil {
+		return IAMGroupJoinRequest{}, ErrIAMGroupJoinRequestNotFound
+	}
+	request, err := s.queries.GetIAMGroupJoinRequestByPublicIDForGroup(ctx, db.GetIAMGroupJoinRequestByPublicIDForGroupParams{
+		PublicID: requestID,
+		GroupID:  group.ID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return IAMGroupJoinRequest{}, ErrIAMGroupJoinRequestNotFound
+	}
+	if err != nil {
+		return IAMGroupJoinRequest{}, fmt.Errorf("get iam group join request: %w", err)
+	}
+	if request.TenantID != tenantID {
+		return IAMGroupJoinRequest{}, ErrIAMGroupJoinRequestNotFound
+	}
+	if request.Status != IAMGroupJoinRequestStatusPending {
+		return IAMGroupJoinRequest{}, ErrIAMGroupJoinRequestNotPending
+	}
+	if status == IAMGroupJoinRequestStatusCancelled && request.RequesterUserID != actorUserID {
+		return IAMGroupJoinRequest{}, ErrIAMGroupJoinRequestNotFound
+	}
+	if status == IAMGroupJoinRequestStatusApproved {
+		user, err := s.queries.GetUserByID(ctx, request.RequesterUserID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return IAMGroupJoinRequest{}, ErrIAMGroupUserNotFound
+		}
+		if err != nil {
+			return IAMGroupJoinRequest{}, fmt.Errorf("get iam group join request requester: %w", err)
+		}
+		if err := s.AddMember(ctx, actorUserID, groupPublicID, user.PublicID.String(), timePtrFromTimestamptz(request.RequestedExpiresAt), auditCtx); err != nil {
+			if errors.Is(err, ErrIAMGroupDuplicate) {
+				return IAMGroupJoinRequest{}, ErrIAMGroupAlreadyMember
+			}
+			return IAMGroupJoinRequest{}, err
+		}
+	}
+	decided, err := s.queries.DecideIAMGroupJoinRequest(ctx, db.DecideIAMGroupJoinRequestParams{
+		Status:          status,
+		DecidedByUserID: pgtype.Int8{Int64: actorUserID, Valid: true},
+		DecisionNote:    note,
+		ID:              request.ID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return IAMGroupJoinRequest{}, ErrIAMGroupJoinRequestNotPending
+	}
+	if err != nil {
+		return IAMGroupJoinRequest{}, fmt.Errorf("decide iam group join request: %w", err)
+	}
+	out, err := s.iamGroupJoinRequestFromDB(ctx, decided, group)
+	if err != nil {
+		return IAMGroupJoinRequest{}, err
+	}
+	auditCtx.TenantID = &tenantID
+	action := "iam_group_join_request." + status
+	if status == IAMGroupJoinRequestStatusApproved {
+		action = "iam_group_join_request.approve"
+	}
+	if status == IAMGroupJoinRequestStatusRejected {
+		action = "iam_group_join_request.reject"
+	}
+	if status == IAMGroupJoinRequestStatusCancelled {
+		action = "iam_group_join_request.cancel"
+	}
+	s.audit.RecordBestEffort(ctx, AuditEventInput{
+		AuditContext: auditCtx,
+		Action:       action,
+		TargetType:   "iam_group",
+		TargetID:     group.PublicID,
+		Metadata: map[string]any{
+			"requestPublicId": out.PublicID,
+			"requesterUserId": out.RequesterUserPublicID,
+		},
+	})
+	return out, nil
+}
+
 func (s *IAMGroupService) getGroupByPublicID(ctx context.Context, groupPublicID string) (IAMGroup, error) {
 	id, err := uuid.Parse(strings.TrimSpace(groupPublicID))
 	if err != nil {
@@ -1767,6 +2029,45 @@ func validIAMGroupSource(value string) bool {
 	}
 }
 
+func normalizeIAMGroupJoinRequestInput(input IAMGroupJoinRequestInput) (IAMGroupJoinRequestInput, error) {
+	input.Reason = strings.TrimSpace(input.Reason)
+	if len([]rune(input.Reason)) > maxIAMGroupJoinReasonLength {
+		return IAMGroupJoinRequestInput{}, fmt.Errorf("%w: invalid join request reason", ErrIAMGroupInvalidInput)
+	}
+	if input.RequestedExpiresAt != nil && !input.RequestedExpiresAt.After(time.Now()) {
+		return IAMGroupJoinRequestInput{}, fmt.Errorf("%w: join request expiry must be in the future", ErrIAMGroupInvalidInput)
+	}
+	return input, nil
+}
+
+func normalizeIAMGroupDecisionNote(value string) (string, error) {
+	value = strings.TrimSpace(value)
+	if len([]rune(value)) > maxIAMGroupDecisionNoteLength {
+		return "", fmt.Errorf("%w: invalid join request decision note", ErrIAMGroupInvalidInput)
+	}
+	return value, nil
+}
+
+func normalizeIAMGroupJoinRequestStatusFilter(status string) (string, error) {
+	status = strings.ToLower(strings.TrimSpace(status))
+	if status == "" || status == "all" {
+		return "", nil
+	}
+	if validIAMGroupJoinRequestStatus(status) {
+		return status, nil
+	}
+	return "", fmt.Errorf("%w: unsupported join request status", ErrIAMGroupInvalidInput)
+}
+
+func validIAMGroupJoinRequestStatus(status string) bool {
+	switch status {
+	case IAMGroupJoinRequestStatusPending, IAMGroupJoinRequestStatusApproved, IAMGroupJoinRequestStatusRejected, IAMGroupJoinRequestStatusCancelled:
+		return true
+	default:
+		return false
+	}
+}
+
 func ensureIAMGroupMutable(group IAMGroup) error {
 	if group.Source == IAMGroupSourceSystem || group.GroupType == IAMGroupTypeSystem {
 		return ErrIAMGroupSystem
@@ -1779,6 +2080,10 @@ func ensureIAMGroupMutable(group IAMGroup) error {
 
 func iamGroupBindingRevocable(status string) bool {
 	return status == IAMGroupBindingStatusActive || status == IAMGroupBindingStatusPendingSync
+}
+
+func iamGroupInTenant(group IAMGroup, tenantID int64) bool {
+	return group.ScopeType == IAMGroupScopeTenant && group.TenantID != nil && *group.TenantID == tenantID
 }
 
 func validateIAMGroupTenantBindingScope(group IAMGroup, scopeTenantID int64) error {
@@ -2017,6 +2322,93 @@ func iamGroupFromDB(row db.IamGroup) IAMGroup {
 		CreatedAt:       row.CreatedAt,
 		UpdatedAt:       row.UpdatedAt,
 	}
+}
+
+func (s *IAMGroupService) iamGroupJoinRequestFromDB(ctx context.Context, row db.IamGroupJoinRequest, group IAMGroup) (IAMGroupJoinRequest, error) {
+	user, err := s.queries.GetUserByID(ctx, row.RequesterUserID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return IAMGroupJoinRequest{}, ErrIAMGroupUserNotFound
+	}
+	if err != nil {
+		return IAMGroupJoinRequest{}, fmt.Errorf("get iam group join request requester: %w", err)
+	}
+	return IAMGroupJoinRequest{
+		ID:                    row.ID,
+		PublicID:              row.PublicID.String(),
+		TenantID:              row.TenantID,
+		GroupID:               row.GroupID,
+		GroupPublicID:         group.PublicID,
+		GroupName:             group.Name,
+		GroupDisplayName:      group.DisplayName,
+		RequesterUserID:       row.RequesterUserID,
+		RequesterUserPublicID: user.PublicID.String(),
+		RequesterEmail:        user.Email,
+		RequesterDisplayName:  user.DisplayName,
+		Reason:                row.Reason,
+		RequestedExpiresAt:    timePtrFromTimestamptz(row.RequestedExpiresAt),
+		Status:                row.Status,
+		DecidedByUserID:       int64PtrFromInt8(row.DecidedByUserID),
+		DecidedAt:             timePtrFromTimestamptz(row.DecidedAt),
+		DecisionNote:          row.DecisionNote,
+		CreatedAt:             row.CreatedAt,
+		UpdatedAt:             row.UpdatedAt,
+	}, nil
+}
+
+func iamGroupJoinRequestsFromRequesterRows(rows []db.ListIAMGroupJoinRequestsForRequesterRow) []IAMGroupJoinRequest {
+	items := make([]IAMGroupJoinRequest, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, IAMGroupJoinRequest{
+			ID:                    row.ID,
+			PublicID:              row.PublicID.String(),
+			TenantID:              row.TenantID,
+			GroupID:               row.GroupID,
+			GroupPublicID:         row.GroupPublicID.String(),
+			GroupName:             row.GroupName,
+			GroupDisplayName:      row.GroupDisplayName,
+			RequesterUserID:       row.RequesterUserID,
+			RequesterUserPublicID: row.RequesterUserPublicID.String(),
+			RequesterEmail:        row.RequesterEmail,
+			RequesterDisplayName:  row.RequesterDisplayName,
+			Reason:                row.Reason,
+			RequestedExpiresAt:    timePtrFromTimestamptz(row.RequestedExpiresAt),
+			Status:                row.Status,
+			DecidedByUserID:       int64PtrFromInt8(row.DecidedByUserID),
+			DecidedAt:             timePtrFromTimestamptz(row.DecidedAt),
+			DecisionNote:          row.DecisionNote,
+			CreatedAt:             row.CreatedAt,
+			UpdatedAt:             row.UpdatedAt,
+		})
+	}
+	return items
+}
+
+func iamGroupJoinRequestsFromGroupRows(rows []db.ListIAMGroupJoinRequestsForGroupRow) []IAMGroupJoinRequest {
+	items := make([]IAMGroupJoinRequest, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, IAMGroupJoinRequest{
+			ID:                    row.ID,
+			PublicID:              row.PublicID.String(),
+			TenantID:              row.TenantID,
+			GroupID:               row.GroupID,
+			GroupPublicID:         row.GroupPublicID.String(),
+			GroupName:             row.GroupName,
+			GroupDisplayName:      row.GroupDisplayName,
+			RequesterUserID:       row.RequesterUserID,
+			RequesterUserPublicID: row.RequesterUserPublicID.String(),
+			RequesterEmail:        row.RequesterEmail,
+			RequesterDisplayName:  row.RequesterDisplayName,
+			Reason:                row.Reason,
+			RequestedExpiresAt:    timePtrFromTimestamptz(row.RequestedExpiresAt),
+			Status:                row.Status,
+			DecidedByUserID:       int64PtrFromInt8(row.DecidedByUserID),
+			DecidedAt:             timePtrFromTimestamptz(row.DecidedAt),
+			DecisionNote:          row.DecisionNote,
+			CreatedAt:             row.CreatedAt,
+			UpdatedAt:             row.UpdatedAt,
+		})
+	}
+	return items
 }
 
 func iamGroupBindingFromDB(row db.IamGroupBinding) IAMGroupBinding {

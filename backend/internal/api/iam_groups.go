@@ -59,6 +59,35 @@ type IAMGroupPrincipalOutput struct {
 	Body IAMGroupMemberBody
 }
 
+type IAMGroupJoinRequestBody struct {
+	PublicID              string     `json:"publicId" format:"uuid"`
+	TenantID              int64      `json:"tenantId"`
+	GroupPublicID         string     `json:"groupPublicId" format:"uuid"`
+	GroupName             string     `json:"groupName"`
+	GroupDisplayName      string     `json:"groupDisplayName"`
+	RequesterUserPublicID string     `json:"requesterUserPublicId" format:"uuid"`
+	RequesterEmail        string     `json:"requesterEmail"`
+	RequesterDisplayName  string     `json:"requesterDisplayName"`
+	Reason                string     `json:"reason"`
+	RequestedExpiresAt    *time.Time `json:"requestedExpiresAt,omitempty" format:"date-time"`
+	Status                string     `json:"status" enum:"pending,approved,rejected,cancelled"`
+	DecidedByUserID       *int64     `json:"decidedByUserId,omitempty"`
+	DecidedAt             *time.Time `json:"decidedAt,omitempty" format:"date-time"`
+	DecisionNote          string     `json:"decisionNote,omitempty"`
+	CreatedAt             time.Time  `json:"createdAt" format:"date-time"`
+	UpdatedAt             time.Time  `json:"updatedAt" format:"date-time"`
+}
+
+type IAMGroupJoinRequestListOutput struct {
+	Body struct {
+		Items []IAMGroupJoinRequestBody `json:"items"`
+	}
+}
+
+type IAMGroupJoinRequestOutput struct {
+	Body IAMGroupJoinRequestBody
+}
+
 type IAMGroupBindingBody struct {
 	PublicID               string     `json:"publicId" format:"uuid"`
 	ScopeType              string     `json:"scopeType" enum:"tenant"`
@@ -185,6 +214,15 @@ type IAMGroupPrincipalWriteBody struct {
 
 type IAMGroupPrincipalExpiryBody struct {
 	ExpiresAt *time.Time `json:"expiresAt,omitempty" format:"date-time"`
+}
+
+type IAMGroupJoinRequestCreateBody struct {
+	Reason             string     `json:"reason,omitempty" maxLength:"2000"`
+	RequestedExpiresAt *time.Time `json:"requestedExpiresAt,omitempty" format:"date-time"`
+}
+
+type IAMGroupJoinRequestDecisionBody struct {
+	DecisionNote string `json:"decisionNote,omitempty" maxLength:"2000"`
 }
 
 type IAMGroupBindingWriteBody struct {
@@ -386,6 +424,46 @@ type TenantIAMGroupPrincipalUpdateInput struct {
 	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
 	UserPublicID  string      `path:"userPublicId" format:"uuid"`
 	Body          IAMGroupPrincipalExpiryBody
+}
+
+type CreateTenantIAMGroupJoinRequestInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug    string      `path:"tenantSlug"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+	Body          IAMGroupJoinRequestCreateBody
+}
+
+type ListMyTenantIAMGroupJoinRequestsInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	TenantSlug    string      `path:"tenantSlug"`
+	Status        string      `query:"status" enum:"pending,approved,rejected,cancelled,all" default:"all"`
+	Limit         int32       `query:"limit" minimum:"1" maximum:"200" default:"100"`
+}
+
+type CancelTenantIAMGroupJoinRequestInput struct {
+	SessionCookie   http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken       string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug      string      `path:"tenantSlug"`
+	GroupPublicID   string      `path:"groupPublicId" format:"uuid"`
+	RequestPublicID string      `path:"requestPublicId" format:"uuid"`
+}
+
+type ListTenantIAMGroupJoinRequestsInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	TenantSlug    string      `path:"tenantSlug"`
+	GroupPublicID string      `path:"groupPublicId" format:"uuid"`
+	Status        string      `query:"status" enum:"pending,approved,rejected,cancelled,all" default:"pending"`
+	Limit         int32       `query:"limit" minimum:"1" maximum:"200" default:"100"`
+}
+
+type DecideTenantIAMGroupJoinRequestInput struct {
+	SessionCookie   http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken       string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug      string      `path:"tenantSlug"`
+	GroupPublicID   string      `path:"groupPublicId" format:"uuid"`
+	RequestPublicID string      `path:"requestPublicId" format:"uuid"`
+	Body            IAMGroupJoinRequestDecisionBody
 }
 
 type ReplaceTenantIAMGroupBindingsInput struct {
@@ -886,7 +964,86 @@ func registerTenantIAMGroupRoutes(api huma.API, deps Dependencies) {
 		return &IAMGroupNoContentOutput{}, nil
 	})
 
+	registerTenantIAMGroupJoinRequestRoutes(api, deps)
 	registerTenantIAMGroupPrincipalRoutes(api, deps)
+}
+
+func registerTenantIAMGroupJoinRequestRoutes(api huma.API, deps Dependencies) {
+	huma.Register(api, huma.Operation{OperationID: "createTenantIAMGroupJoinRequest", Method: http.MethodPost, Path: "/api/v1/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *CreateTenantIAMGroupJoinRequestInput) (*IAMGroupJoinRequestOutput, error) {
+		current, tenant, err := requireTenantIAMGroupRequester(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		request, err := deps.IAMGroupService.CreateJoinRequest(ctx, current.User.ID, tenant.ID, input.GroupPublicID, iamGroupJoinRequestInput(input.Body), sessionAuditContext(ctx, current, &tenant.ID))
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupJoinRequestOutput{Body: toIAMGroupJoinRequestBody(request)}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "listMyTenantIAMGroupJoinRequests", Method: http.MethodGet, Path: "/api/v1/tenants/{tenantSlug}/iam/join-requests", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ListMyTenantIAMGroupJoinRequestsInput) (*IAMGroupJoinRequestListOutput, error) {
+		current, tenant, err := requireTenantIAMGroupRequester(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		requests, err := deps.IAMGroupService.ListJoinRequestsForRequester(ctx, current.User.ID, tenant.ID, input.Status, input.Limit)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		out := &IAMGroupJoinRequestListOutput{}
+		out.Body.Items = iamGroupJoinRequestBodies(requests)
+		return out, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "cancelTenantIAMGroupJoinRequest", Method: http.MethodPost, Path: "/api/v1/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/cancel", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *CancelTenantIAMGroupJoinRequestInput) (*IAMGroupJoinRequestOutput, error) {
+		current, tenant, err := requireTenantIAMGroupRequester(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		request, err := deps.IAMGroupService.CancelJoinRequest(ctx, current.User.ID, tenant.ID, input.GroupPublicID, input.RequestPublicID, sessionAuditContext(ctx, current, &tenant.ID))
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupJoinRequestOutput{Body: toIAMGroupJoinRequestBody(request)}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroupJoinRequests", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ListTenantIAMGroupJoinRequestsInput) (*IAMGroupJoinRequestListOutput, error) {
+		_, tenant, err := requireTenantIAMGroupMemberManager(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug, input.GroupPublicID)
+		if err != nil {
+			return nil, err
+		}
+		requests, err := deps.IAMGroupService.ListJoinRequestsForGroup(ctx, tenant.ID, input.GroupPublicID, input.Status, input.Limit)
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		out := &IAMGroupJoinRequestListOutput{}
+		out.Body.Items = iamGroupJoinRequestBodies(requests)
+		return out, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "approveTenantIAMGroupJoinRequest", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/approve", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DecideTenantIAMGroupJoinRequestInput) (*IAMGroupJoinRequestOutput, error) {
+		current, tenant, err := requireTenantIAMGroupMemberManager(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug, input.GroupPublicID)
+		if err != nil {
+			return nil, err
+		}
+		request, err := deps.IAMGroupService.ApproveJoinRequest(ctx, current.User.ID, tenant.ID, input.GroupPublicID, input.RequestPublicID, iamGroupJoinRequestDecisionInput(input.Body), sessionAuditContext(ctx, current, &tenant.ID))
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupJoinRequestOutput{Body: toIAMGroupJoinRequestBody(request)}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "rejectTenantIAMGroupJoinRequest", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/reject", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DecideTenantIAMGroupJoinRequestInput) (*IAMGroupJoinRequestOutput, error) {
+		current, tenant, err := requireTenantIAMGroupMemberManager(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug, input.GroupPublicID)
+		if err != nil {
+			return nil, err
+		}
+		request, err := deps.IAMGroupService.RejectJoinRequest(ctx, current.User.ID, tenant.ID, input.GroupPublicID, input.RequestPublicID, iamGroupJoinRequestDecisionInput(input.Body), sessionAuditContext(ctx, current, &tenant.ID))
+		if err != nil {
+			return nil, toIAMGroupHTTPError(ctx, deps, err)
+		}
+		return &IAMGroupJoinRequestOutput{Body: toIAMGroupJoinRequestBody(request)}, nil
+	})
 }
 
 func registerTenantIAMGroupPrincipalRoutes(api huma.API, deps Dependencies) {
@@ -1249,6 +1406,20 @@ func requireTenantIAMGroupMemberManager(ctx context.Context, deps Dependencies, 
 	return current, detail.Tenant, nil
 }
 
+func requireTenantIAMGroupRequester(ctx context.Context, deps Dependencies, sessionID, csrfToken, tenantSlug string) (service.CurrentSession, service.TenantAccess, error) {
+	if deps.IAMGroupService == nil {
+		return service.CurrentSession{}, service.TenantAccess{}, huma.Error503ServiceUnavailable("iam group service is not configured")
+	}
+	current, tenant, err := requireActiveTenantRole(ctx, deps, sessionID, csrfToken, "", "iam group service")
+	if err != nil {
+		return service.CurrentSession{}, service.TenantAccess{}, err
+	}
+	if normalizeTenantSlugForAuth(tenant.Slug) != normalizeTenantSlugForAuth(tenantSlug) {
+		return service.CurrentSession{}, service.TenantAccess{}, huma.Error403Forbidden("active tenant must match tenant slug")
+	}
+	return current, tenant, nil
+}
+
 func currentIAMGroupSession(ctx context.Context, deps Dependencies, sessionID, csrfToken string) (service.CurrentSession, service.AuthContext, error) {
 	if deps.IAMGroupService == nil {
 		return service.CurrentSession{}, service.AuthContext{}, huma.Error503ServiceUnavailable("iam group service is not configured")
@@ -1331,6 +1502,46 @@ func iamGroupPrincipalBody(item service.IAMGroupPrincipal) IAMGroupMemberBody {
 		AddedByUserID: item.AddedByUserID,
 		ExpiresAt:     item.ExpiresAt,
 		CreatedAt:     item.CreatedAt.Time,
+	}
+}
+
+func iamGroupJoinRequestInput(body IAMGroupJoinRequestCreateBody) service.IAMGroupJoinRequestInput {
+	return service.IAMGroupJoinRequestInput{
+		Reason:             body.Reason,
+		RequestedExpiresAt: body.RequestedExpiresAt,
+	}
+}
+
+func iamGroupJoinRequestDecisionInput(body IAMGroupJoinRequestDecisionBody) service.IAMGroupJoinRequestDecisionInput {
+	return service.IAMGroupJoinRequestDecisionInput{DecisionNote: body.DecisionNote}
+}
+
+func iamGroupJoinRequestBodies(items []service.IAMGroupJoinRequest) []IAMGroupJoinRequestBody {
+	out := make([]IAMGroupJoinRequestBody, 0, len(items))
+	for _, item := range items {
+		out = append(out, toIAMGroupJoinRequestBody(item))
+	}
+	return out
+}
+
+func toIAMGroupJoinRequestBody(item service.IAMGroupJoinRequest) IAMGroupJoinRequestBody {
+	return IAMGroupJoinRequestBody{
+		PublicID:              item.PublicID,
+		TenantID:              item.TenantID,
+		GroupPublicID:         item.GroupPublicID,
+		GroupName:             item.GroupName,
+		GroupDisplayName:      item.GroupDisplayName,
+		RequesterUserPublicID: item.RequesterUserPublicID,
+		RequesterEmail:        item.RequesterEmail,
+		RequesterDisplayName:  item.RequesterDisplayName,
+		Reason:                item.Reason,
+		RequestedExpiresAt:    item.RequestedExpiresAt,
+		Status:                item.Status,
+		DecidedByUserID:       item.DecidedByUserID,
+		DecidedAt:             item.DecidedAt,
+		DecisionNote:          item.DecisionNote,
+		CreatedAt:             item.CreatedAt.Time,
+		UpdatedAt:             item.UpdatedAt.Time,
 	}
 }
 
@@ -1573,6 +1784,14 @@ func toIAMGroupHTTPError(ctx context.Context, deps Dependencies, err error) erro
 		return huma.Error404NotFound("user not found")
 	case errors.Is(err, service.ErrIAMGroupDuplicate):
 		return huma.Error409Conflict("iam group already exists")
+	case errors.Is(err, service.ErrIAMGroupJoinRequestDuplicate):
+		return huma.Error409Conflict("iam group join request already exists")
+	case errors.Is(err, service.ErrIAMGroupJoinRequestNotFound):
+		return huma.Error404NotFound("iam group join request not found")
+	case errors.Is(err, service.ErrIAMGroupJoinRequestNotPending):
+		return huma.Error409Conflict("iam group join request is not pending")
+	case errors.Is(err, service.ErrIAMGroupAlreadyMember):
+		return huma.Error409Conflict("user is already an iam group member")
 	case errors.Is(err, service.ErrIAMGroupUserInactive):
 		return huma.Error409Conflict("user is inactive")
 	case errors.Is(err, service.ErrIAMGroupTenantUser):
