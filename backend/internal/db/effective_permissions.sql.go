@@ -693,3 +693,245 @@ func (q *Queries) ListEffectiveTenantRoleRows(ctx context.Context, userID int64)
 	}
 	return items, nil
 }
+
+const listSensitiveDataAccessGroupGrantReportRows = `-- name: ListSensitiveDataAccessGroupGrantReportRows :many
+SELECT
+    g.id AS grant_id,
+    pg.public_id AS group_public_id,
+    pg.name AS group_name,
+    pg.deleted_at AS group_deleted_at,
+    g.resource_type,
+    COALESCE(g.resource_public_id::text, '') AS resource_public_id,
+    CASE
+        WHEN g.resource_type = 'data_scope' THEN 'Tenant data scope'
+        ELSE COALESCE(d.name, wt.display_name, dp.name, '')
+    END AS resource_name,
+    g.action,
+    g.created_at,
+    g.revoked_at
+FROM dataset_permission_grants g
+JOIN dataset_permission_groups pg ON pg.id = g.subject_group_id
+LEFT JOIN datasets d ON g.resource_type = 'dataset' AND d.public_id = g.resource_public_id AND d.tenant_id = g.tenant_id
+LEFT JOIN dataset_work_tables wt ON g.resource_type = 'work_table' AND wt.public_id = g.resource_public_id AND wt.tenant_id = g.tenant_id
+LEFT JOIN data_pipelines dp ON g.resource_type = 'data_pipeline' AND dp.public_id = g.resource_public_id AND dp.tenant_id = g.tenant_id
+WHERE g.tenant_id = $1
+  AND g.subject_type = 'group'
+ORDER BY g.created_at DESC, pg.name ASC, g.resource_type ASC, resource_name ASC, g.action ASC
+`
+
+type ListSensitiveDataAccessGroupGrantReportRowsRow struct {
+	GrantID          int64              `json:"grant_id"`
+	GroupPublicID    uuid.UUID          `json:"group_public_id"`
+	GroupName        string             `json:"group_name"`
+	GroupDeletedAt   pgtype.Timestamptz `json:"group_deleted_at"`
+	ResourceType     string             `json:"resource_type"`
+	ResourcePublicID interface{}        `json:"resource_public_id"`
+	ResourceName     interface{}        `json:"resource_name"`
+	Action           string             `json:"action"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	RevokedAt        pgtype.Timestamptz `json:"revoked_at"`
+}
+
+func (q *Queries) ListSensitiveDataAccessGroupGrantReportRows(ctx context.Context, tenantID int64) ([]ListSensitiveDataAccessGroupGrantReportRowsRow, error) {
+	rows, err := q.db.Query(ctx, listSensitiveDataAccessGroupGrantReportRows, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSensitiveDataAccessGroupGrantReportRowsRow
+	for rows.Next() {
+		var i ListSensitiveDataAccessGroupGrantReportRowsRow
+		if err := rows.Scan(
+			&i.GrantID,
+			&i.GroupPublicID,
+			&i.GroupName,
+			&i.GroupDeletedAt,
+			&i.ResourceType,
+			&i.ResourcePublicID,
+			&i.ResourceName,
+			&i.Action,
+			&i.CreatedAt,
+			&i.RevokedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSensitiveDriveGroupShareReportRows = `-- name: ListSensitiveDriveGroupShareReportRows :many
+SELECT
+    s.public_id AS share_public_id,
+    dg.public_id AS group_public_id,
+    dg.name AS group_name,
+    dg.deleted_at AS group_deleted_at,
+    s.resource_type,
+    COALESCE(df.public_id::text, fo.public_id::text, '') AS resource_public_id,
+    COALESCE(df.name, fo.original_filename, '') AS resource_name,
+    s.role,
+    s.status,
+    s.created_at,
+    s.updated_at,
+    s.revoked_at
+FROM drive_resource_shares s
+JOIN drive_groups dg ON dg.id = s.subject_id AND dg.tenant_id = s.tenant_id
+LEFT JOIN drive_folders df ON s.resource_type = 'folder' AND df.id = s.resource_id AND df.tenant_id = s.tenant_id
+LEFT JOIN file_objects fo ON s.resource_type = 'file' AND fo.id = s.resource_id AND fo.tenant_id = s.tenant_id AND fo.purpose = 'drive'
+WHERE s.tenant_id = $1
+  AND s.subject_type = 'group'
+ORDER BY s.created_at DESC, dg.name ASC, s.resource_type ASC, resource_name ASC, s.role ASC
+`
+
+type ListSensitiveDriveGroupShareReportRowsRow struct {
+	SharePublicID    uuid.UUID          `json:"share_public_id"`
+	GroupPublicID    uuid.UUID          `json:"group_public_id"`
+	GroupName        string             `json:"group_name"`
+	GroupDeletedAt   pgtype.Timestamptz `json:"group_deleted_at"`
+	ResourceType     string             `json:"resource_type"`
+	ResourcePublicID interface{}        `json:"resource_public_id"`
+	ResourceName     string             `json:"resource_name"`
+	Role             string             `json:"role"`
+	Status           string             `json:"status"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	RevokedAt        pgtype.Timestamptz `json:"revoked_at"`
+}
+
+func (q *Queries) ListSensitiveDriveGroupShareReportRows(ctx context.Context, tenantID int64) ([]ListSensitiveDriveGroupShareReportRowsRow, error) {
+	rows, err := q.db.Query(ctx, listSensitiveDriveGroupShareReportRows, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSensitiveDriveGroupShareReportRowsRow
+	for rows.Next() {
+		var i ListSensitiveDriveGroupShareReportRowsRow
+		if err := rows.Scan(
+			&i.SharePublicID,
+			&i.GroupPublicID,
+			&i.GroupName,
+			&i.GroupDeletedAt,
+			&i.ResourceType,
+			&i.ResourcePublicID,
+			&i.ResourceName,
+			&i.Role,
+			&i.Status,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.RevokedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSensitiveIAMGroupBindingReportRows = `-- name: ListSensitiveIAMGroupBindingReportRows :many
+SELECT
+    g.public_id AS group_public_id,
+    g.name AS group_name,
+    g.display_name AS group_display_name,
+    g.status AS group_status,
+    g.deleted_at AS group_deleted_at,
+    b.public_id AS binding_public_id,
+    b.scope_type,
+    b.scope_resource_id,
+    CASE
+        WHEN b.scope_type = 'tenant' THEN ''
+        WHEN b.scope_type = 'data_scope' THEN COALESCE(tas.public_id::text, '')
+        ELSE COALESCE(w.public_id::text, df.public_id::text, fo.public_id::text, d.public_id::text, wt.public_id::text, dp.public_id::text, '')
+    END AS resource_public_id,
+    CASE
+        WHEN b.scope_type = 'tenant' THEN t.display_name
+        WHEN b.scope_type = 'data_scope' THEN 'Tenant data scope'
+        ELSE COALESCE(w.name, df.name, fo.original_filename, d.name, wt.display_name, dp.name, '')
+    END AS resource_name,
+    b.role_code,
+    b.status,
+    b.expires_at,
+    b.sync_error,
+    b.synced_at,
+    b.created_at,
+    b.updated_at,
+    b.revoked_at
+FROM iam_group_bindings b
+JOIN iam_groups g ON g.id = b.group_id
+JOIN tenants t ON t.id = b.scope_tenant_id
+LEFT JOIN drive_workspaces w ON b.scope_type = 'drive_workspace' AND w.id = b.scope_resource_id AND w.tenant_id = b.scope_tenant_id
+LEFT JOIN drive_folders df ON b.scope_type = 'drive_folder' AND df.id = b.scope_resource_id AND df.tenant_id = b.scope_tenant_id
+LEFT JOIN file_objects fo ON b.scope_type = 'drive_file' AND fo.id = b.scope_resource_id AND fo.tenant_id = b.scope_tenant_id AND fo.purpose = 'drive'
+LEFT JOIN datasets d ON b.scope_type = 'dataset' AND d.id = b.scope_resource_id AND d.tenant_id = b.scope_tenant_id
+LEFT JOIN dataset_work_tables wt ON b.scope_type = 'work_table' AND wt.id = b.scope_resource_id AND wt.tenant_id = b.scope_tenant_id
+LEFT JOIN data_pipelines dp ON b.scope_type = 'data_pipeline' AND dp.id = b.scope_resource_id AND dp.tenant_id = b.scope_tenant_id
+LEFT JOIN tenant_data_access_scopes tas ON b.scope_type = 'data_scope' AND tas.tenant_id = b.scope_tenant_id
+WHERE b.scope_tenant_id = $1
+ORDER BY b.created_at DESC, g.name ASC, b.scope_type ASC, resource_name ASC, b.role_code ASC
+`
+
+type ListSensitiveIAMGroupBindingReportRowsRow struct {
+	GroupPublicID    uuid.UUID          `json:"group_public_id"`
+	GroupName        string             `json:"group_name"`
+	GroupDisplayName string             `json:"group_display_name"`
+	GroupStatus      string             `json:"group_status"`
+	GroupDeletedAt   pgtype.Timestamptz `json:"group_deleted_at"`
+	BindingPublicID  uuid.UUID          `json:"binding_public_id"`
+	ScopeType        string             `json:"scope_type"`
+	ScopeResourceID  pgtype.Int8        `json:"scope_resource_id"`
+	ResourcePublicID interface{}        `json:"resource_public_id"`
+	ResourceName     interface{}        `json:"resource_name"`
+	RoleCode         string             `json:"role_code"`
+	Status           string             `json:"status"`
+	ExpiresAt        pgtype.Timestamptz `json:"expires_at"`
+	SyncError        string             `json:"sync_error"`
+	SyncedAt         pgtype.Timestamptz `json:"synced_at"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	RevokedAt        pgtype.Timestamptz `json:"revoked_at"`
+}
+
+func (q *Queries) ListSensitiveIAMGroupBindingReportRows(ctx context.Context, tenantID int64) ([]ListSensitiveIAMGroupBindingReportRowsRow, error) {
+	rows, err := q.db.Query(ctx, listSensitiveIAMGroupBindingReportRows, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSensitiveIAMGroupBindingReportRowsRow
+	for rows.Next() {
+		var i ListSensitiveIAMGroupBindingReportRowsRow
+		if err := rows.Scan(
+			&i.GroupPublicID,
+			&i.GroupName,
+			&i.GroupDisplayName,
+			&i.GroupStatus,
+			&i.GroupDeletedAt,
+			&i.BindingPublicID,
+			&i.ScopeType,
+			&i.ScopeResourceID,
+			&i.ResourcePublicID,
+			&i.ResourceName,
+			&i.RoleCode,
+			&i.Status,
+			&i.ExpiresAt,
+			&i.SyncError,
+			&i.SyncedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.RevokedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

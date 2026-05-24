@@ -79,6 +79,59 @@ type DirectGrantReportItem struct {
 	sortResourcePublic string
 }
 
+type SensitivePermissionReportFilter struct {
+	Kind            string
+	PrincipalType   string
+	IncludeInactive bool
+	Limit           int32
+}
+
+type SensitivePermissionReport struct {
+	Tenant  EffectivePermissionTenant
+	Summary SensitivePermissionReportSummary
+	Items   []SensitivePermissionReportItem
+}
+
+type SensitivePermissionReportSummary struct {
+	Total                 int32
+	UserPrincipalCount    int32
+	GroupPrincipalCount   int32
+	TenantRoleCount       int32
+	DrivePermissionCount  int32
+	DataPermissionCount   int32
+	DirectSourceCount     int32
+	IAMGroupSourceCount   int32
+	OtherGroupSourceCount int32
+}
+
+type SensitivePermissionReportItem struct {
+	PermissionKind     string
+	PermissionID       string
+	PrincipalType      string
+	PrincipalPublicID  string
+	PrincipalName      string
+	PrincipalEmail     string
+	Source             string
+	RoleCode           string
+	Action             string
+	ResourceType       string
+	ResourcePublicID   string
+	ResourceName       string
+	GroupPublicID      string
+	GroupName          string
+	BindingPublicID    string
+	Status             string
+	Effective          bool
+	Reason             string
+	CreatedAt          *time.Time
+	UpdatedAt          *time.Time
+	RevokedAt          *time.Time
+	ExpiresAt          *time.Time
+	sortCreatedAt      time.Time
+	sortResourceName   string
+	sortResourcePublic string
+}
+
 type EffectivePermissionUser struct {
 	ID          int64
 	PublicID    string
@@ -200,6 +253,44 @@ func (s *EffectivePermissionService) DirectGrantReport(ctx context.Context, tena
 		report.Items = report.Items[:filter.Limit]
 	}
 	report.Summary = summarizeDirectGrantReportItems(report.Items)
+	return report, nil
+}
+
+func (s *EffectivePermissionService) SensitivePermissionReport(ctx context.Context, tenantSlug string, filter SensitivePermissionReportFilter) (SensitivePermissionReport, error) {
+	if s == nil || s.queries == nil {
+		return SensitivePermissionReport{}, fmt.Errorf("effective permission service is not configured")
+	}
+	filter = normalizeSensitivePermissionReportFilter(filter)
+	tenant, err := s.queries.GetTenantBySlug(ctx, strings.ToLower(strings.TrimSpace(tenantSlug)))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return SensitivePermissionReport{}, ErrEffectivePermissionNotFound
+		}
+		return SensitivePermissionReport{}, fmt.Errorf("load tenant: %w", err)
+	}
+	report := SensitivePermissionReport{
+		Tenant: EffectivePermissionTenant{ID: tenant.ID, Slug: tenant.Slug, DisplayName: tenant.DisplayName},
+	}
+	if sensitiveKindMatches(filter.Kind, "tenant_role") {
+		if err := s.appendSensitiveTenantRoles(ctx, tenant.ID, filter, &report); err != nil {
+			return SensitivePermissionReport{}, err
+		}
+	}
+	if sensitiveKindMatches(filter.Kind, "drive_permission") {
+		if err := s.appendSensitiveDrivePermissions(ctx, tenant.ID, filter, &report); err != nil {
+			return SensitivePermissionReport{}, err
+		}
+	}
+	if sensitiveKindMatches(filter.Kind, "data_access_permission") {
+		if err := s.appendSensitiveDataAccessPermissions(ctx, tenant.ID, filter, &report); err != nil {
+			return SensitivePermissionReport{}, err
+		}
+	}
+	sortSensitivePermissionReportItems(report.Items)
+	if int32(len(report.Items)) > filter.Limit {
+		report.Items = report.Items[:filter.Limit]
+	}
+	report.Summary = summarizeSensitivePermissionReportItems(report.Items)
 	return report, nil
 }
 
@@ -616,6 +707,310 @@ func (s *EffectivePermissionService) appendDirectGrantDataAccessGrants(ctx conte
 	return nil
 }
 
+func (s *EffectivePermissionService) appendSensitiveTenantRoles(ctx context.Context, tenantID int64, filter SensitivePermissionReportFilter, report *SensitivePermissionReport) error {
+	if principalTypeMatches(filter.PrincipalType, "user") {
+		rows, err := s.queries.ListDirectGrantTenantRoleReportRows(ctx, tenantID)
+		if err != nil {
+			return fmt.Errorf("list sensitive direct tenant roles: %w", err)
+		}
+		for _, row := range rows {
+			if row.RoleCode != "tenant_admin" {
+				continue
+			}
+			userActive := !row.DeactivatedAt.Valid
+			active := userActive && row.Active
+			if !filter.IncludeInactive && !active {
+				continue
+			}
+			report.Items = append(report.Items, SensitivePermissionReportItem{
+				PermissionKind:    "tenant_role",
+				PrincipalType:     "user",
+				PrincipalPublicID: row.UserPublicID.String(),
+				PrincipalName:     row.DisplayName,
+				PrincipalEmail:    row.Email,
+				Source:            row.Source,
+				RoleCode:          row.RoleCode,
+				Status:            directGrantBoolStatus(row.Active),
+				Effective:         active,
+				Reason:            tenantRoleReason(userActive, true, row.Active),
+				CreatedAt:         effectiveTimePtr(row.CreatedAt.Time, row.CreatedAt.Valid),
+				UpdatedAt:         effectiveTimePtr(row.UpdatedAt.Time, row.UpdatedAt.Valid),
+				sortCreatedAt:     directGrantSortTime(row.CreatedAt),
+			})
+		}
+		overrides, err := s.queries.ListDirectGrantTenantRoleOverrideReportRows(ctx, tenantID)
+		if err != nil {
+			return fmt.Errorf("list sensitive tenant role overrides: %w", err)
+		}
+		for _, row := range overrides {
+			if row.RoleCode != "tenant_admin" {
+				continue
+			}
+			userActive := !row.DeactivatedAt.Valid
+			active := userActive && row.Effect == "allow"
+			if !filter.IncludeInactive && !active {
+				continue
+			}
+			reason := "override_allow"
+			if !userActive {
+				reason = "user_deactivated"
+			} else if row.Effect == "deny" {
+				reason = "override_deny"
+			}
+			report.Items = append(report.Items, SensitivePermissionReportItem{
+				PermissionKind:    "tenant_role",
+				PrincipalType:     "user",
+				PrincipalPublicID: row.UserPublicID.String(),
+				PrincipalName:     row.DisplayName,
+				PrincipalEmail:    row.Email,
+				Source:            "tenant_role_override",
+				RoleCode:          row.RoleCode,
+				Status:            row.Effect,
+				Effective:         active,
+				Reason:            reason,
+				CreatedAt:         effectiveTimePtr(row.CreatedAt.Time, row.CreatedAt.Valid),
+				UpdatedAt:         effectiveTimePtr(row.UpdatedAt.Time, row.UpdatedAt.Valid),
+				sortCreatedAt:     directGrantSortTime(row.CreatedAt),
+			})
+		}
+	}
+	if principalTypeMatches(filter.PrincipalType, "group") {
+		rows, err := s.queries.ListSensitiveIAMGroupBindingReportRows(ctx, tenantID)
+		if err != nil {
+			return fmt.Errorf("list sensitive iam group tenant roles: %w", err)
+		}
+		for _, row := range rows {
+			if row.ScopeType != IAMGroupScopeTenant || row.RoleCode != "tenant_admin" {
+				continue
+			}
+			active, reason := sensitiveIAMGroupBindingActive(row)
+			if !filter.IncludeInactive && !active {
+				continue
+			}
+			report.Items = append(report.Items, sensitiveIAMGroupBindingItem(row, "tenant_role", active, reason))
+		}
+	}
+	return nil
+}
+
+func (s *EffectivePermissionService) appendSensitiveDrivePermissions(ctx context.Context, tenantID int64, filter SensitivePermissionReportFilter, report *SensitivePermissionReport) error {
+	if principalTypeMatches(filter.PrincipalType, "user") {
+		rows, err := s.queries.ListDirectGrantDriveShareReportRows(ctx, tenantID)
+		if err != nil {
+			return fmt.Errorf("list sensitive direct drive shares: %w", err)
+		}
+		for _, row := range rows {
+			if !sensitiveDriveRole(row.Role) {
+				continue
+			}
+			userActive := !row.DeactivatedAt.Valid
+			active := userActive && row.Status == "active"
+			if !filter.IncludeInactive && !active {
+				continue
+			}
+			reason := "active"
+			if !userActive {
+				reason = "user_deactivated"
+			} else if row.Status != "active" {
+				reason = row.Status
+			}
+			resourceType := driveScopeType(row.ResourceType)
+			resourcePublicID := fmt.Sprint(row.ResourcePublicID)
+			report.Items = append(report.Items, SensitivePermissionReportItem{
+				PermissionKind:     "drive_permission",
+				PermissionID:       row.SharePublicID.String(),
+				PrincipalType:      "user",
+				PrincipalPublicID:  row.UserPublicID.String(),
+				PrincipalName:      row.DisplayName,
+				PrincipalEmail:     row.Email,
+				Source:             "direct",
+				RoleCode:           row.Role,
+				ResourceType:       resourceType,
+				ResourcePublicID:   resourcePublicID,
+				ResourceName:       row.ResourceName,
+				Status:             row.Status,
+				Effective:          active,
+				Reason:             reason,
+				CreatedAt:          effectiveTimePtr(row.CreatedAt.Time, row.CreatedAt.Valid),
+				UpdatedAt:          effectiveTimePtr(row.UpdatedAt.Time, row.UpdatedAt.Valid),
+				RevokedAt:          effectiveTimePtr(row.RevokedAt.Time, row.RevokedAt.Valid),
+				sortCreatedAt:      directGrantSortTime(row.CreatedAt),
+				sortResourceName:   row.ResourceName,
+				sortResourcePublic: resourcePublicID,
+			})
+		}
+	}
+	if principalTypeMatches(filter.PrincipalType, "group") {
+		groupShares, err := s.queries.ListSensitiveDriveGroupShareReportRows(ctx, tenantID)
+		if err != nil {
+			return fmt.Errorf("list sensitive drive group shares: %w", err)
+		}
+		for _, row := range groupShares {
+			if !sensitiveDriveRole(row.Role) {
+				continue
+			}
+			groupActive := !row.GroupDeletedAt.Valid
+			active := groupActive && row.Status == "active"
+			if !filter.IncludeInactive && !active {
+				continue
+			}
+			reason := "active"
+			if !groupActive {
+				reason = "group_inactive"
+			} else if row.Status != "active" {
+				reason = row.Status
+			}
+			resourceType := driveScopeType(row.ResourceType)
+			resourcePublicID := fmt.Sprint(row.ResourcePublicID)
+			report.Items = append(report.Items, SensitivePermissionReportItem{
+				PermissionKind:     "drive_permission",
+				PermissionID:       row.SharePublicID.String(),
+				PrincipalType:      "group",
+				PrincipalPublicID:  row.GroupPublicID.String(),
+				PrincipalName:      row.GroupName,
+				Source:             "drive_group",
+				RoleCode:           row.Role,
+				ResourceType:       resourceType,
+				ResourcePublicID:   resourcePublicID,
+				ResourceName:       row.ResourceName,
+				Status:             row.Status,
+				Effective:          active,
+				Reason:             reason,
+				CreatedAt:          effectiveTimePtr(row.CreatedAt.Time, row.CreatedAt.Valid),
+				UpdatedAt:          effectiveTimePtr(row.UpdatedAt.Time, row.UpdatedAt.Valid),
+				RevokedAt:          effectiveTimePtr(row.RevokedAt.Time, row.RevokedAt.Valid),
+				sortCreatedAt:      directGrantSortTime(row.CreatedAt),
+				sortResourceName:   row.ResourceName,
+				sortResourcePublic: resourcePublicID,
+			})
+		}
+		iamRows, err := s.queries.ListSensitiveIAMGroupBindingReportRows(ctx, tenantID)
+		if err != nil {
+			return fmt.Errorf("list sensitive iam group drive bindings: %w", err)
+		}
+		for _, row := range iamRows {
+			if !strings.HasPrefix(row.ScopeType, "drive_") || !sensitiveDriveRole(row.RoleCode) {
+				continue
+			}
+			active, reason := sensitiveIAMGroupBindingActive(row)
+			if !filter.IncludeInactive && !active {
+				continue
+			}
+			report.Items = append(report.Items, sensitiveIAMGroupBindingItem(row, "drive_permission", active, reason))
+		}
+	}
+	return nil
+}
+
+func (s *EffectivePermissionService) appendSensitiveDataAccessPermissions(ctx context.Context, tenantID int64, filter SensitivePermissionReportFilter, report *SensitivePermissionReport) error {
+	if principalTypeMatches(filter.PrincipalType, "user") {
+		rows, err := s.queries.ListDirectGrantDataAccessReportRows(ctx, tenantID)
+		if err != nil {
+			return fmt.Errorf("list sensitive direct data access grants: %w", err)
+		}
+		for _, row := range rows {
+			if !sensitiveDataAction(row.ResourceType, row.Action) {
+				continue
+			}
+			userActive := !row.DeactivatedAt.Valid
+			active := userActive && !row.RevokedAt.Valid
+			if !filter.IncludeInactive && !active {
+				continue
+			}
+			reason := "active"
+			if !userActive {
+				reason = "user_deactivated"
+			} else if row.RevokedAt.Valid {
+				reason = "revoked"
+			}
+			resourcePublicID := fmt.Sprint(row.ResourcePublicID)
+			resourceName := fmt.Sprint(row.ResourceName)
+			report.Items = append(report.Items, SensitivePermissionReportItem{
+				PermissionKind:     "data_access_permission",
+				PermissionID:       fmt.Sprint(row.GrantID),
+				PrincipalType:      "user",
+				PrincipalPublicID:  row.UserPublicID.String(),
+				PrincipalName:      row.DisplayName,
+				PrincipalEmail:     row.Email,
+				Source:             "direct",
+				RoleCode:           row.Action,
+				Action:             row.Action,
+				ResourceType:       row.ResourceType,
+				ResourcePublicID:   resourcePublicID,
+				ResourceName:       resourceName,
+				Status:             directGrantRevokedStatus(row.RevokedAt.Valid),
+				Effective:          active,
+				Reason:             reason,
+				CreatedAt:          effectiveTimePtr(row.CreatedAt.Time, row.CreatedAt.Valid),
+				RevokedAt:          effectiveTimePtr(row.RevokedAt.Time, row.RevokedAt.Valid),
+				sortCreatedAt:      directGrantSortTime(row.CreatedAt),
+				sortResourceName:   resourceName,
+				sortResourcePublic: resourcePublicID,
+			})
+		}
+	}
+	if principalTypeMatches(filter.PrincipalType, "group") {
+		groupGrants, err := s.queries.ListSensitiveDataAccessGroupGrantReportRows(ctx, tenantID)
+		if err != nil {
+			return fmt.Errorf("list sensitive data access group grants: %w", err)
+		}
+		for _, row := range groupGrants {
+			if !sensitiveDataAction(row.ResourceType, row.Action) {
+				continue
+			}
+			groupActive := !row.GroupDeletedAt.Valid
+			active := groupActive && !row.RevokedAt.Valid
+			if !filter.IncludeInactive && !active {
+				continue
+			}
+			reason := "active"
+			if !groupActive {
+				reason = "group_inactive"
+			} else if row.RevokedAt.Valid {
+				reason = "revoked"
+			}
+			resourcePublicID := fmt.Sprint(row.ResourcePublicID)
+			resourceName := fmt.Sprint(row.ResourceName)
+			report.Items = append(report.Items, SensitivePermissionReportItem{
+				PermissionKind:     "data_access_permission",
+				PermissionID:       fmt.Sprint(row.GrantID),
+				PrincipalType:      "group",
+				PrincipalPublicID:  row.GroupPublicID.String(),
+				PrincipalName:      row.GroupName,
+				Source:             "data_access_group",
+				RoleCode:           row.Action,
+				Action:             row.Action,
+				ResourceType:       row.ResourceType,
+				ResourcePublicID:   resourcePublicID,
+				ResourceName:       resourceName,
+				Status:             directGrantRevokedStatus(row.RevokedAt.Valid),
+				Effective:          active,
+				Reason:             reason,
+				CreatedAt:          effectiveTimePtr(row.CreatedAt.Time, row.CreatedAt.Valid),
+				RevokedAt:          effectiveTimePtr(row.RevokedAt.Time, row.RevokedAt.Valid),
+				sortCreatedAt:      directGrantSortTime(row.CreatedAt),
+				sortResourceName:   resourceName,
+				sortResourcePublic: resourcePublicID,
+			})
+		}
+		iamRows, err := s.queries.ListSensitiveIAMGroupBindingReportRows(ctx, tenantID)
+		if err != nil {
+			return fmt.Errorf("list sensitive iam group data access bindings: %w", err)
+		}
+		for _, row := range iamRows {
+			if !sensitiveDataAction(row.ScopeType, row.RoleCode) {
+				continue
+			}
+			active, reason := sensitiveIAMGroupBindingActive(row)
+			if !filter.IncludeInactive && !active {
+				continue
+			}
+			report.Items = append(report.Items, sensitiveIAMGroupBindingItem(row, "data_access_permission", active, reason))
+		}
+	}
+	return nil
+}
+
 func (s *EffectivePermissionService) check(ctx context.Context, user EffectivePermissionUser, tenantFilter *db.Tenant, input EffectivePermissionCheckInput, sources []EffectiveResourcePermissionSource) (EffectivePermissionCheck, error) {
 	normalized, tenant, object, err := s.normalizeCheck(ctx, tenantFilter, input)
 	if err != nil {
@@ -933,6 +1328,176 @@ func summarizeDirectGrantReportItems(items []DirectGrantReportItem) DirectGrantR
 			summary.DriveShareCount++
 		case "data_access_grant":
 			summary.DataAccessGrantCount++
+		}
+	}
+	return summary
+}
+
+func normalizeSensitivePermissionReportFilter(filter SensitivePermissionReportFilter) SensitivePermissionReportFilter {
+	filter.Kind = strings.ToLower(strings.TrimSpace(filter.Kind))
+	if filter.Kind == "" {
+		filter.Kind = "all"
+	}
+	if filter.Kind != "all" &&
+		filter.Kind != "tenant_role" &&
+		filter.Kind != "drive_permission" &&
+		filter.Kind != "data_access_permission" {
+		filter.Kind = "all"
+	}
+	filter.PrincipalType = strings.ToLower(strings.TrimSpace(filter.PrincipalType))
+	if filter.PrincipalType == "" {
+		filter.PrincipalType = "all"
+	}
+	if filter.PrincipalType != "all" && filter.PrincipalType != "user" && filter.PrincipalType != "group" {
+		filter.PrincipalType = "all"
+	}
+	if filter.Limit <= 0 {
+		filter.Limit = 200
+	}
+	if filter.Limit > 1000 {
+		filter.Limit = 1000
+	}
+	return filter
+}
+
+func sensitiveKindMatches(filterKind, itemKind string) bool {
+	filterKind = strings.ToLower(strings.TrimSpace(filterKind))
+	itemKind = strings.ToLower(strings.TrimSpace(itemKind))
+	return filterKind == "" || filterKind == "all" || filterKind == itemKind
+}
+
+func principalTypeMatches(filterPrincipalType, itemPrincipalType string) bool {
+	filterPrincipalType = strings.ToLower(strings.TrimSpace(filterPrincipalType))
+	itemPrincipalType = strings.ToLower(strings.TrimSpace(itemPrincipalType))
+	return filterPrincipalType == "" || filterPrincipalType == "all" || filterPrincipalType == itemPrincipalType
+}
+
+func sensitiveDriveRole(role string) bool {
+	switch strings.ToLower(strings.TrimSpace(role)) {
+	case string(DriveRoleOwner), string(DriveRoleEditor):
+		return true
+	default:
+		return false
+	}
+}
+
+func sensitiveDataAction(resourceType, action string) bool {
+	resourceType = strings.ToLower(strings.TrimSpace(resourceType))
+	action = strings.ToLower(strings.TrimSpace(action))
+	switch resourceType {
+	case DataResourceDataPipeline:
+		return action == DataActionRun || action == DataActionManagePermissions || action == "can_manage"
+	case DataResourceDataset, DataResourceWorkTable:
+		return action == DataActionExport || action == DataActionManagePermissions || action == "can_manage"
+	default:
+		return false
+	}
+}
+
+func sensitiveIAMGroupBindingActive(row db.ListSensitiveIAMGroupBindingReportRowsRow) (bool, string) {
+	switch {
+	case row.GroupStatus != IAMGroupStatusActive || row.GroupDeletedAt.Valid:
+		return false, "group_inactive"
+	case row.Status != IAMGroupBindingStatusActive:
+		return false, row.Status
+	case row.ExpiresAt.Valid && !row.ExpiresAt.Time.After(time.Now()):
+		return false, "expired"
+	case strings.TrimSpace(row.SyncError) != "":
+		return false, "sync_error"
+	default:
+		return true, "active"
+	}
+}
+
+func sensitiveIAMGroupBindingItem(row db.ListSensitiveIAMGroupBindingReportRowsRow, permissionKind string, active bool, reason string) SensitivePermissionReportItem {
+	resourcePublicID := fmt.Sprint(row.ResourcePublicID)
+	resourceName := fmt.Sprint(row.ResourceName)
+	item := SensitivePermissionReportItem{
+		PermissionKind:     permissionKind,
+		PermissionID:       row.BindingPublicID.String(),
+		PrincipalType:      "group",
+		PrincipalPublicID:  row.GroupPublicID.String(),
+		PrincipalName:      row.GroupDisplayName,
+		Source:             "iam_group",
+		RoleCode:           row.RoleCode,
+		Action:             row.RoleCode,
+		ResourceType:       row.ScopeType,
+		ResourcePublicID:   resourcePublicID,
+		ResourceName:       resourceName,
+		GroupPublicID:      row.GroupPublicID.String(),
+		GroupName:          row.GroupName,
+		BindingPublicID:    row.BindingPublicID.String(),
+		Status:             row.Status,
+		Effective:          active,
+		Reason:             reason,
+		CreatedAt:          effectiveTimePtr(row.CreatedAt.Time, row.CreatedAt.Valid),
+		UpdatedAt:          effectiveTimePtr(row.UpdatedAt.Time, row.UpdatedAt.Valid),
+		RevokedAt:          effectiveTimePtr(row.RevokedAt.Time, row.RevokedAt.Valid),
+		ExpiresAt:          effectiveTimePtr(row.ExpiresAt.Time, row.ExpiresAt.Valid),
+		sortCreatedAt:      directGrantSortTime(row.CreatedAt),
+		sortResourceName:   resourceName,
+		sortResourcePublic: resourcePublicID,
+	}
+	if row.ScopeType == IAMGroupScopeTenant {
+		item.ResourceType = ""
+		item.ResourcePublicID = ""
+		item.ResourceName = ""
+		item.Action = ""
+	}
+	return item
+}
+
+func sortSensitivePermissionReportItems(items []SensitivePermissionReportItem) {
+	sort.SliceStable(items, func(i, j int) bool {
+		if !items[i].sortCreatedAt.Equal(items[j].sortCreatedAt) {
+			return items[i].sortCreatedAt.After(items[j].sortCreatedAt)
+		}
+		if items[i].PermissionKind != items[j].PermissionKind {
+			return items[i].PermissionKind < items[j].PermissionKind
+		}
+		if items[i].PrincipalType != items[j].PrincipalType {
+			return items[i].PrincipalType < items[j].PrincipalType
+		}
+		if items[i].PrincipalName != items[j].PrincipalName {
+			return items[i].PrincipalName < items[j].PrincipalName
+		}
+		if items[i].RoleCode != items[j].RoleCode {
+			return items[i].RoleCode < items[j].RoleCode
+		}
+		if items[i].ResourceType != items[j].ResourceType {
+			return items[i].ResourceType < items[j].ResourceType
+		}
+		if items[i].sortResourceName != items[j].sortResourceName {
+			return items[i].sortResourceName < items[j].sortResourceName
+		}
+		return items[i].sortResourcePublic < items[j].sortResourcePublic
+	})
+}
+
+func summarizeSensitivePermissionReportItems(items []SensitivePermissionReportItem) SensitivePermissionReportSummary {
+	summary := SensitivePermissionReportSummary{Total: int32(len(items))}
+	for _, item := range items {
+		switch item.PrincipalType {
+		case "user":
+			summary.UserPrincipalCount++
+		case "group":
+			summary.GroupPrincipalCount++
+		}
+		switch item.PermissionKind {
+		case "tenant_role":
+			summary.TenantRoleCount++
+		case "drive_permission":
+			summary.DrivePermissionCount++
+		case "data_access_permission":
+			summary.DataPermissionCount++
+		}
+		switch item.Source {
+		case "direct", "local_override", "provider_claim", "scim", "tenant_role_override":
+			summary.DirectSourceCount++
+		case "iam_group":
+			summary.IAMGroupSourceCount++
+		default:
+			summary.OtherGroupSourceCount++
 		}
 	}
 	return summary

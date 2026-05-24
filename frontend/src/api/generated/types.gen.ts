@@ -4712,6 +4712,77 @@ export type SelectTenantOutputBody = {
     activeTenant: TenantBody;
 };
 
+export type SensitivePermissionReportBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<SensitivePermissionReportItemBody> | null;
+    summary: SensitivePermissionReportSummaryBody;
+    tenant: EffectivePermissionTenantBody;
+};
+
+export type SensitivePermissionReportItemBody = {
+    action?: string;
+    bindingPublicId?: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt?: string;
+    effective: boolean;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
+    groupName?: string;
+    groupPublicId?: string;
+    permissionId?: string;
+    permissionKind: 'tenant_role' | 'drive_permission' | 'data_access_permission';
+    principalEmail?: string;
+    principalName: string;
+    principalPublicId: string;
+    principalType: 'user' | 'group';
+    reason: string;
+    resourceName?: string;
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId?: string;
+    /**
+     * `file` や `folder` など、対象 resource の種類です。
+     */
+    resourceType?: string;
+    revokedAt?: string;
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCode?: string;
+    /**
+     * record の発生元または permission の由来です。
+     */
+    source: string;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt?: string;
+};
+
+export type SensitivePermissionReportSummaryBody = {
+    dataPermissionCount: number;
+    directSourceCount: number;
+    drivePermissionCount: number;
+    groupPrincipalCount: number;
+    iamGroupSourceCount: number;
+    otherGroupSourceCount: number;
+    tenantRoleCount: number;
+    total: number;
+    userPrincipalCount: number;
+};
+
 export type SessionBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -8532,6 +8603,12 @@ export type SelectTenantInputBodyWritable = {
 
 export type SelectTenantOutputBodyWritable = {
     activeTenant: TenantBody;
+};
+
+export type SensitivePermissionReportBodyWritable = {
+    items: Array<SensitivePermissionReportItemBody> | null;
+    summary: SensitivePermissionReportSummaryBody;
+    tenant: EffectivePermissionTenantBody;
 };
 
 export type SessionBodyWritable = {
@@ -12937,6 +13014,53 @@ export type GetTenantDirectGrantReportResponses = {
 };
 
 export type GetTenantDirectGrantReportResponse = GetTenantDirectGrantReportResponses[keyof GetTenantDirectGrantReportResponses];
+
+export type GetTenantSensitivePermissionReportData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `kind` です。
+         */
+        kind?: 'all' | 'tenant_role' | 'drive_permission' | 'data_access_permission';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `principalType` です。
+         */
+        principalType?: 'all' | 'user' | 'group';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `includeInactive` です。
+         */
+        includeInactive?: boolean;
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/sensitive-permissions';
+};
+
+export type GetTenantSensitivePermissionReportErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantSensitivePermissionReportError = GetTenantSensitivePermissionReportErrors[keyof GetTenantSensitivePermissionReportErrors];
+
+export type GetTenantSensitivePermissionReportResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: SensitivePermissionReportBody;
+};
+
+export type GetTenantSensitivePermissionReportResponse = GetTenantSensitivePermissionReportResponses[keyof GetTenantSensitivePermissionReportResponses];
 
 export type ListTenantIamGroupsData = {
     body?: never;
