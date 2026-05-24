@@ -1037,6 +1037,7 @@ CREATE TABLE public.dataset_permission_groups (
     name text NOT NULL,
     description text DEFAULT ''::text NOT NULL,
     system_key text,
+    iam_group_id bigint,
     created_by_user_id bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -2353,6 +2354,7 @@ CREATE TABLE public.drive_groups (
     name text NOT NULL,
     description text DEFAULT ''::text NOT NULL,
     created_by_user_id bigint NOT NULL,
+    iam_group_id bigint,
     deleted_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -7153,6 +7155,7 @@ CREATE INDEX dataset_permission_group_members_user_idx ON public.dataset_permiss
 --
 
 CREATE UNIQUE INDEX dataset_permission_groups_public_id_key ON public.dataset_permission_groups USING btree (public_id);
+CREATE INDEX dataset_permission_groups_iam_group_id_idx ON public.dataset_permission_groups USING btree (iam_group_id) WHERE (iam_group_id IS NOT NULL);
 
 
 --
@@ -7650,6 +7653,7 @@ CREATE UNIQUE INDEX drive_groups_active_name_key ON public.drive_groups USING bt
 --
 
 CREATE UNIQUE INDEX drive_groups_public_id_key ON public.drive_groups USING btree (public_id);
+CREATE INDEX drive_groups_iam_group_id_idx ON public.drive_groups USING btree (iam_group_id) WHERE (iam_group_id IS NOT NULL);
 
 
 --
@@ -11865,13 +11869,14 @@ CREATE TABLE public.iam_groups (
     CONSTRAINT iam_groups_group_type_check CHECK ((group_type = ANY (ARRAY['org'::text, 'access'::text, 'collaboration'::text, 'enforcement'::text, 'system'::text]))),
     CONSTRAINT iam_groups_name_check CHECK ((btrim(name) <> ''::text)),
     CONSTRAINT iam_groups_display_name_check CHECK ((btrim(display_name) <> ''::text)),
-    CONSTRAINT iam_groups_source_check CHECK ((source = ANY (ARRAY['local'::text, 'scim'::text, 'provider_claim'::text, 'system'::text]))),
+    CONSTRAINT iam_groups_source_check CHECK ((source = ANY (ARRAY['local'::text, 'scim'::text, 'provider_claim'::text, 'system'::text, 'drive_group'::text, 'dataset_permission_group'::text]))),
     CONSTRAINT iam_groups_status_check CHECK ((status = ANY (ARRAY['active'::text, 'archived'::text]))),
     CONSTRAINT iam_groups_scope_tenant_check CHECK ((((scope_type = 'platform'::text) AND (tenant_id IS NULL)) OR ((scope_type = 'tenant'::text) AND (tenant_id IS NOT NULL)))),
     CONSTRAINT iam_groups_external_id_check CHECK (((external_id IS NULL) OR (btrim(external_id) <> ''::text)))
 );
 
 CREATE UNIQUE INDEX iam_groups_public_id_key ON public.iam_groups USING btree (public_id);
+CREATE UNIQUE INDEX iam_groups_legacy_external_id_key ON public.iam_groups USING btree (source, external_id) WHERE ((source = ANY (ARRAY['drive_group'::text, 'dataset_permission_group'::text])) AND (external_id IS NOT NULL) AND (deleted_at IS NULL));
 CREATE UNIQUE INDEX iam_groups_platform_active_name_key ON public.iam_groups USING btree (lower(name)) WHERE ((scope_type = 'platform'::text) AND (status = 'active'::text) AND (deleted_at IS NULL));
 CREATE UNIQUE INDEX iam_groups_scim_external_id_key ON public.iam_groups USING btree (external_id) WHERE ((source = 'scim'::text) AND (external_id IS NOT NULL) AND (deleted_at IS NULL));
 CREATE UNIQUE INDEX iam_groups_tenant_active_name_key ON public.iam_groups USING btree (tenant_id, lower(name)) WHERE ((scope_type = 'tenant'::text) AND (status = 'active'::text) AND (deleted_at IS NULL));
@@ -12083,6 +12088,12 @@ CREATE TABLE public.iam_group_tenant_policies (
 CREATE UNIQUE INDEX iam_group_tenant_policies_public_id_key ON public.iam_group_tenant_policies USING btree (public_id);
 CREATE UNIQUE INDEX iam_group_tenant_policies_active_group_tenant_key ON public.iam_group_tenant_policies USING btree (group_id, tenant_id) WHERE (status = 'active'::text);
 CREATE INDEX iam_group_tenant_policies_group_idx ON public.iam_group_tenant_policies USING btree (group_id, status, tenant_id);
+
+ALTER TABLE ONLY public.drive_groups
+    ADD CONSTRAINT drive_groups_iam_group_id_fkey FOREIGN KEY (iam_group_id) REFERENCES public.iam_groups(id) ON DELETE SET NULL;
+
+ALTER TABLE ONLY public.dataset_permission_groups
+    ADD CONSTRAINT dataset_permission_groups_iam_group_id_fkey FOREIGN KEY (iam_group_id) REFERENCES public.iam_groups(id) ON DELETE SET NULL;
 
 --
 -- PostgreSQL database dump complete

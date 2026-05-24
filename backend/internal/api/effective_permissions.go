@@ -64,6 +64,15 @@ type EffectiveResourcePermissionBody struct {
 	OpenFGAUser      string                        `json:"openfgaUser,omitempty"`
 	OpenFGARelation  string                        `json:"openfgaRelation,omitempty"`
 	OpenFGAObject    string                        `json:"openfgaObject,omitempty"`
+	InheritancePath  []EffectivePermissionPathBody `json:"inheritancePath,omitempty"`
+}
+
+type EffectivePermissionPathBody struct {
+	ResourceType     string `json:"resourceType"`
+	ResourcePublicID string `json:"resourcePublicId,omitempty" format:"uuid"`
+	ResourceName     string `json:"resourceName,omitempty"`
+	Relation         string `json:"relation"`
+	Reason           string `json:"reason"`
 }
 
 type EffectiveOpenFGATupleBody struct {
@@ -83,6 +92,7 @@ type EffectivePermissionCheckBody struct {
 	Action           string                            `json:"action"`
 	Tuple            *EffectiveOpenFGATupleBody        `json:"tuple,omitempty"`
 	MatchedSources   []EffectiveResourcePermissionBody `json:"matchedSources"`
+	ExplanationPaths []EffectivePermissionPathBody     `json:"explanationPaths,omitempty"`
 	OpenFGAError     string                            `json:"openfgaError,omitempty"`
 }
 
@@ -244,7 +254,7 @@ func toEffectiveRoleSourceBody(item service.EffectiveRoleSource) EffectiveRoleSo
 }
 
 func toEffectiveResourcePermissionBody(item service.EffectiveResourcePermissionSource) EffectiveResourcePermissionBody {
-	return EffectiveResourcePermissionBody{
+	body := EffectiveResourcePermissionBody{
 		PermissionID:     item.PermissionID,
 		PermissionKind:   item.PermissionKind,
 		ScopeType:        item.ScopeType,
@@ -269,6 +279,10 @@ func toEffectiveResourcePermissionBody(item service.EffectiveResourcePermissionS
 		OpenFGARelation:  item.OpenFGARelation,
 		OpenFGAObject:    item.OpenFGAObject,
 	}
+	for _, step := range item.InheritancePath {
+		body.InheritancePath = append(body.InheritancePath, toEffectivePermissionPathBody(step))
+	}
+	return body
 }
 
 func toEffectivePermissionCheckBody(item service.EffectivePermissionCheck) EffectivePermissionCheckBody {
@@ -290,7 +304,20 @@ func toEffectivePermissionCheckBody(item service.EffectivePermissionCheck) Effec
 	for _, source := range item.MatchedSources {
 		body.MatchedSources = append(body.MatchedSources, toEffectiveResourcePermissionBody(source))
 	}
+	for _, step := range item.ExplanationPaths {
+		body.ExplanationPaths = append(body.ExplanationPaths, toEffectivePermissionPathBody(step))
+	}
 	return body
+}
+
+func toEffectivePermissionPathBody(item service.EffectivePermissionPathStep) EffectivePermissionPathBody {
+	return EffectivePermissionPathBody{
+		ResourceType:     item.ResourceType,
+		ResourcePublicID: item.ResourcePublicID,
+		ResourceName:     item.ResourceName,
+		Relation:         item.Relation,
+		Reason:           item.Reason,
+	}
 }
 
 func toEffectivePermissionHTTPError(err error) error {

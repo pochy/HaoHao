@@ -39,6 +39,8 @@ const (
 	IAMGroupSourceSCIM          = "scim"
 	IAMGroupSourceProviderClaim = "provider_claim"
 	IAMGroupSourceSystem        = "system"
+	IAMGroupSourceDriveGroup    = "drive_group"
+	IAMGroupSourceDataGroup     = "dataset_permission_group"
 
 	IAMGroupStatusActive   = "active"
 	IAMGroupStatusArchived = "archived"
@@ -2008,6 +2010,9 @@ func normalizeIAMGroupInput(input IAMGroupInput, create bool) (IAMGroupInput, er
 	if input.Source == IAMGroupSourceSystem || input.GroupType == IAMGroupTypeSystem {
 		return IAMGroupInput{}, ErrIAMGroupSystem
 	}
+	if input.Source == IAMGroupSourceDriveGroup || input.Source == IAMGroupSourceDataGroup {
+		return IAMGroupInput{}, ErrIAMGroupExternal
+	}
 	return input, nil
 }
 
@@ -2022,7 +2027,7 @@ func validIAMGroupType(value string) bool {
 
 func validIAMGroupSource(value string) bool {
 	switch value {
-	case IAMGroupSourceLocal, IAMGroupSourceSCIM, IAMGroupSourceProviderClaim, IAMGroupSourceSystem:
+	case IAMGroupSourceLocal, IAMGroupSourceSCIM, IAMGroupSourceProviderClaim, IAMGroupSourceSystem, IAMGroupSourceDriveGroup, IAMGroupSourceDataGroup:
 		return true
 	default:
 		return false
@@ -2072,7 +2077,7 @@ func ensureIAMGroupMutable(group IAMGroup) error {
 	if group.Source == IAMGroupSourceSystem || group.GroupType == IAMGroupTypeSystem {
 		return ErrIAMGroupSystem
 	}
-	if group.Source == IAMGroupSourceSCIM {
+	if group.Source == IAMGroupSourceSCIM || group.Source == IAMGroupSourceDriveGroup || group.Source == IAMGroupSourceDataGroup {
 		return ErrIAMGroupExternal
 	}
 	return nil

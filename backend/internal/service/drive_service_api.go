@@ -984,6 +984,9 @@ func (s *DriveService) UpdateGroup(ctx context.Context, tenantID, actorUserID in
 		return DriveGroup{}, fmt.Errorf("update drive group: %w", err)
 	}
 	updated := driveGroupFromDB(row)
+	if _, err := s.ensureDriveIAMGroup(ctx, updated, actor.UserID); err != nil {
+		return DriveGroup{}, err
+	}
 	s.recordAuditBestEffort(ctx, actor, auditCtx, "drive.group.update", "drive_group", updated.PublicID, nil)
 	return updated, nil
 }
@@ -1023,6 +1026,9 @@ func (s *DriveService) DeleteGroup(ctx context.Context, tenantID, actorUserID in
 		return ErrDriveNotFound
 	} else if err != nil {
 		return fmt.Errorf("delete drive group: %w", err)
+	}
+	if err := s.archiveDriveIAMGroup(ctx, group); err != nil {
+		return err
 	}
 	s.recordAuditBestEffort(ctx, actor, auditCtx, "drive.group.delete", "drive_group", group.PublicID, nil)
 	return nil

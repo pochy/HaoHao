@@ -196,7 +196,7 @@ func main() {
 		ImportMinFreeBytes:  cfg.ClickHouseImportMinFreeBytes,
 		ImportDiskFactor:    cfg.ClickHouseImportDiskFactor,
 	})
-	datasetAuthorizationService := service.NewDatasetAuthorizationService(queries, openFGAClient, cfg.OpenFGA.Enabled, cfg.OpenFGA.FailClosed)
+	datasetAuthorizationService := service.NewDatasetAuthorizationService(pool, queries, openFGAClient, cfg.OpenFGA.Enabled, cfg.OpenFGA.FailClosed)
 	iamGroupService.SetDatasetAuthorizationService(datasetAuthorizationService)
 	medallionCatalogService := service.NewMedallionCatalogService(queries, driveService, datasetService)
 	dataPipelineService := service.NewDataPipelineService(pool, queries, outboxService, datasetService, medallionCatalogService, auditService)

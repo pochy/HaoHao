@@ -166,7 +166,7 @@ INSERT INTO dataset_permission_groups (
     $3,
     $4
 )
-RETURNING id, public_id, tenant_id, name, description, system_key, created_by_user_id, created_at, updated_at, deleted_at
+RETURNING id, public_id, tenant_id, name, description, system_key, iam_group_id, created_by_user_id, created_at, updated_at, deleted_at
 `
 
 type CreateDatasetPermissionGroupParams struct {
@@ -191,6 +191,7 @@ func (q *Queries) CreateDatasetPermissionGroup(ctx context.Context, arg CreateDa
 		&i.Name,
 		&i.Description,
 		&i.SystemKey,
+		&i.IamGroupID,
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -215,7 +216,7 @@ INSERT INTO dataset_permission_groups (
 )
 ON CONFLICT (tenant_id, system_key) WHERE system_key IS NOT NULL AND deleted_at IS NULL DO UPDATE
 SET updated_at = dataset_permission_groups.updated_at
-RETURNING id, public_id, tenant_id, name, description, system_key, created_by_user_id, created_at, updated_at, deleted_at
+RETURNING id, public_id, tenant_id, name, description, system_key, iam_group_id, created_by_user_id, created_at, updated_at, deleted_at
 `
 
 type EnsureDatasetManagersGroupParams struct {
@@ -233,6 +234,7 @@ func (q *Queries) EnsureDatasetManagersGroup(ctx context.Context, arg EnsureData
 		&i.Name,
 		&i.Description,
 		&i.SystemKey,
+		&i.IamGroupID,
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -260,7 +262,7 @@ SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,
     updated_at = now()
-RETURNING id, public_id, tenant_id, name, description, system_key, created_by_user_id, created_at, updated_at, deleted_at
+RETURNING id, public_id, tenant_id, name, description, system_key, iam_group_id, created_by_user_id, created_at, updated_at, deleted_at
 `
 
 type EnsureIAMDatasetPermissionGroupParams struct {
@@ -287,6 +289,7 @@ func (q *Queries) EnsureIAMDatasetPermissionGroup(ctx context.Context, arg Ensur
 		&i.Name,
 		&i.Description,
 		&i.SystemKey,
+		&i.IamGroupID,
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -317,7 +320,7 @@ func (q *Queries) EnsureTenantDataAccessScope(ctx context.Context, tenantID int6
 }
 
 const getDatasetPermissionGroupByIDForTenant = `-- name: GetDatasetPermissionGroupByIDForTenant :one
-SELECT id, public_id, tenant_id, name, description, system_key, created_by_user_id, created_at, updated_at, deleted_at
+SELECT id, public_id, tenant_id, name, description, system_key, iam_group_id, created_by_user_id, created_at, updated_at, deleted_at
 FROM dataset_permission_groups
 WHERE tenant_id = $1
   AND id = $2
@@ -340,6 +343,7 @@ func (q *Queries) GetDatasetPermissionGroupByIDForTenant(ctx context.Context, ar
 		&i.Name,
 		&i.Description,
 		&i.SystemKey,
+		&i.IamGroupID,
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -349,7 +353,7 @@ func (q *Queries) GetDatasetPermissionGroupByIDForTenant(ctx context.Context, ar
 }
 
 const getDatasetPermissionGroupByPublicIDForTenant = `-- name: GetDatasetPermissionGroupByPublicIDForTenant :one
-SELECT id, public_id, tenant_id, name, description, system_key, created_by_user_id, created_at, updated_at, deleted_at
+SELECT id, public_id, tenant_id, name, description, system_key, iam_group_id, created_by_user_id, created_at, updated_at, deleted_at
 FROM dataset_permission_groups
 WHERE tenant_id = $1
   AND public_id = $2
@@ -372,6 +376,7 @@ func (q *Queries) GetDatasetPermissionGroupByPublicIDForTenant(ctx context.Conte
 		&i.Name,
 		&i.Description,
 		&i.SystemKey,
+		&i.IamGroupID,
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -548,7 +553,7 @@ func (q *Queries) ListDatasetPermissionGroupMembers(ctx context.Context, groupID
 }
 
 const listDatasetPermissionGroups = `-- name: ListDatasetPermissionGroups :many
-SELECT id, public_id, tenant_id, name, description, system_key, created_by_user_id, created_at, updated_at, deleted_at
+SELECT id, public_id, tenant_id, name, description, system_key, iam_group_id, created_by_user_id, created_at, updated_at, deleted_at
 FROM dataset_permission_groups
 WHERE tenant_id = $1
   AND deleted_at IS NULL
@@ -577,6 +582,7 @@ func (q *Queries) ListDatasetPermissionGroups(ctx context.Context, arg ListDatas
 			&i.Name,
 			&i.Description,
 			&i.SystemKey,
+			&i.IamGroupID,
 			&i.CreatedByUserID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -744,7 +750,7 @@ WHERE tenant_id = $1
   AND public_id = $2
   AND system_key IS NULL
   AND deleted_at IS NULL
-RETURNING id, public_id, tenant_id, name, description, system_key, created_by_user_id, created_at, updated_at, deleted_at
+RETURNING id, public_id, tenant_id, name, description, system_key, iam_group_id, created_by_user_id, created_at, updated_at, deleted_at
 `
 
 type SoftDeleteDatasetPermissionGroupParams struct {
@@ -762,6 +768,7 @@ func (q *Queries) SoftDeleteDatasetPermissionGroup(ctx context.Context, arg Soft
 		&i.Name,
 		&i.Description,
 		&i.SystemKey,
+		&i.IamGroupID,
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -834,7 +841,7 @@ WHERE tenant_id = $3
   AND public_id = $4
   AND system_key IS NULL
   AND deleted_at IS NULL
-RETURNING id, public_id, tenant_id, name, description, system_key, created_by_user_id, created_at, updated_at, deleted_at
+RETURNING id, public_id, tenant_id, name, description, system_key, iam_group_id, created_by_user_id, created_at, updated_at, deleted_at
 `
 
 type UpdateDatasetPermissionGroupParams struct {
@@ -859,6 +866,7 @@ func (q *Queries) UpdateDatasetPermissionGroup(ctx context.Context, arg UpdateDa
 		&i.Name,
 		&i.Description,
 		&i.SystemKey,
+		&i.IamGroupID,
 		&i.CreatedByUserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,

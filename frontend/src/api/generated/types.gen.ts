@@ -3680,6 +3680,7 @@ export type EffectivePermissionCheckBody = {
     action: string;
     allowed: boolean;
     decision: string;
+    explanationPaths?: Array<EffectivePermissionPathBody> | null;
     matchedSources: Array<EffectiveResourcePermissionBody> | null;
     openfgaError?: string;
     reason: string;
@@ -3694,6 +3695,20 @@ export type EffectivePermissionCheckBody = {
     resourceType: string;
     tenant?: EffectivePermissionTenantBody;
     tuple?: EffectiveOpenFgaTupleBody;
+};
+
+export type EffectivePermissionPathBody = {
+    reason: string;
+    relation: string;
+    resourceName?: string;
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId?: string;
+    /**
+     * `file` や `folder` など、対象 resource の種類です。
+     */
+    resourceType: string;
 };
 
 export type EffectivePermissionReportBody = {
@@ -3751,6 +3766,7 @@ export type EffectiveResourcePermissionBody = {
     expiresAt?: string;
     groupName?: string;
     groupPublicId?: string;
+    inheritancePath?: Array<EffectivePermissionPathBody> | null;
     openfgaObject?: string;
     openfgaRelation?: string;
     openfgaUser?: string;
@@ -11196,6 +11212,72 @@ export type RemoveTenantAdminDataAccessGroupMemberResponses = {
 };
 
 export type RemoveTenantAdminDataAccessGroupMemberResponse = RemoveTenantAdminDataAccessGroupMemberResponses[keyof RemoveTenantAdminDataAccessGroupMemberResponses];
+
+export type GetTenantAdminDataAccessOpenFgaDriftData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/drift';
+};
+
+export type GetTenantAdminDataAccessOpenFgaDriftErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantAdminDataAccessOpenFgaDriftError = GetTenantAdminDataAccessOpenFgaDriftErrors[keyof GetTenantAdminDataAccessOpenFgaDriftErrors];
+
+export type GetTenantAdminDataAccessOpenFgaDriftResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: TenantAdminDriveSyncOutputBody;
+};
+
+export type GetTenantAdminDataAccessOpenFgaDriftResponse = GetTenantAdminDataAccessOpenFgaDriftResponses[keyof GetTenantAdminDataAccessOpenFgaDriftResponses];
+
+export type RepairTenantAdminDataAccessOpenFgaSyncData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/repair';
+};
+
+export type RepairTenantAdminDataAccessOpenFgaSyncErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type RepairTenantAdminDataAccessOpenFgaSyncError = RepairTenantAdminDataAccessOpenFgaSyncErrors[keyof RepairTenantAdminDataAccessOpenFgaSyncErrors];
+
+export type RepairTenantAdminDataAccessOpenFgaSyncResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: TenantAdminDriveSyncOutputBody;
+};
+
+export type RepairTenantAdminDataAccessOpenFgaSyncResponse = RepairTenantAdminDataAccessOpenFgaSyncResponses[keyof RepairTenantAdminDataAccessOpenFgaSyncResponses];
 
 export type ListTenantAdminDataAccessScopePermissionsData = {
     body?: never;

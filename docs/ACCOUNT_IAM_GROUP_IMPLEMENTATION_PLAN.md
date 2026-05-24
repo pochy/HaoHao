@@ -592,10 +592,16 @@ Phase 5B Data Access:
 - OpenFGA / Data Access sync に失敗した binding は `pending_sync` と `sync_error` を残し、active allow として扱わない。
 - 既存の Data Access group API と `dataset_permission_groups` は維持する。
 
-未実装の範囲:
+今回追加済みの範囲:
 
 - IAM group と既存 Drive group / Dataset permission group の統合 migration
-- Data Access binding の drift check / repair 専用 API
+  - `drive_groups.iam_group_id`
+  - `dataset_permission_groups.iam_group_id`
+  - `iam_groups.source = drive_group | dataset_permission_group`
+  - 既存 group / member / owner の backfill
+  - 新規 Drive group / Dataset permission group 作成、更新、member 追加削除時の IAM group 同期
+- Data Access binding / grant / group member / tenant data scope の OpenFGA drift check / repair API
+- 既存 Drive group / Dataset permission group 由来の IAM group は source system 側管理にし、通常 IAM group API からの直接変更は禁止する
 
 追加 API:
 
@@ -615,6 +621,9 @@ DELETE /api/v1/admin/iam/groups/{groupPublicId}/data-access-bindings/{bindingPub
 GET    /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings
 POST   /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings
 DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings/{bindingPublicId}
+
+GET    /api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/drift
+POST   /api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/repair
 ```
 
 OpenFGA tuple:
@@ -648,7 +657,7 @@ dataset_group:<derived_dataset_permission_group_public_id>#member runner data_pi
 - Group member removal 後に OpenFGA check が拒否になる。
 - OpenFGA tuple write 失敗時に DB は active allow として扱わない。
 - Drive の drift check が DB と OpenFGA のずれを検出できる。
-- Data Access の drift check / repair は後続実装対象。
+- Data Access の drift check / repair が DB と OpenFGA のずれを検出、修復できる。
 
 ### 動作確認
 
@@ -675,6 +684,7 @@ make smoke-openfga
 ```text
 scripts/smoke-iam-group-drive-bindings.sh
 scripts/smoke-iam-group-data-access-bindings.sh
+scripts/smoke-iam-group-non-ui-remaining.sh
 ```
 
 確認する scenario:
@@ -685,7 +695,7 @@ scripts/smoke-iam-group-data-access-bindings.sh
 - user に直接 Dataset permission を付けず、group binding だけで Dataset を閲覧できる。
 - group から user を外すと Dataset 閲覧が拒否される。
 - binding を revoke すると Dataset 閲覧が拒否される。
-- Drift repair 後、OpenFGA check と DB effective permission が一致する。Data Access 側は後続実装対象。
+- Drift repair 後、OpenFGA check と DB effective permission が一致する。
 
 ## Phase 6: Effective permission preview
 
@@ -737,12 +747,18 @@ checkAction
 - OpenFGA check は API 全体を失敗させず、`allowed` / `denied` / `unavailable` として返す。
 - `pending_sync`、`revoked`、`expired`、`sync_error`、`member_removed`、`group_inactive` を effective=false の理由として返す。
 
+今回追加済みの範囲:
+
+- 既存 Drive group 経由の share explanation
+- 既存 Dataset permission group 経由の grant explanation
+- OpenFGA inheritance path の説明
+  - Drive file / folder は parent folder / workspace 経由の継承 path を返す
+  - Data resource は tenant data scope 経由の path を返す
+  - check response は `explanationPaths`、resource source は `inheritancePath` を返す
+
 後続に残す範囲:
 
 - 管理画面 UI
-- 既存 Drive group 経由の share explanation
-- 既存 Dataset permission group 経由の grant explanation
-- OpenFGA inheritance path の完全な説明
 
 ### 完了条件
 

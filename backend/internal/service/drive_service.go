@@ -441,6 +441,9 @@ func (s *DriveService) CreateGroup(ctx context.Context, tenantID, actorUserID in
 		return DriveGroup{}, fmt.Errorf("create drive group: %w", err)
 	}
 	group := driveGroupFromDB(row)
+	if _, err := s.ensureDriveIAMGroup(ctx, group, actor.UserID); err != nil {
+		return DriveGroup{}, err
+	}
 	s.recordAuditBestEffort(ctx, actor, auditCtx, "drive.group.create", "drive_group", group.PublicID, nil)
 	return group, nil
 }
@@ -474,6 +477,9 @@ func (s *DriveService) AddGroupMember(ctx context.Context, tenantID, actorUserID
 		s.auditFailed(ctx, actor, "drive.group_member.add", "drive_group_member", fmt.Sprintf("%d", member.ID), err, auditCtx)
 		return err
 	}
+	if err := s.syncDriveIAMGroupMember(ctx, group, userID, actor.UserID, false); err != nil {
+		return err
+	}
 	s.recordAuditBestEffort(ctx, actor, auditCtx, "drive.group_member.add", "drive_group", group.PublicID, map[string]any{
 		"userId": userID,
 	})
@@ -504,9 +510,113 @@ func (s *DriveService) RemoveGroupMember(ctx context.Context, tenantID, actorUse
 	} else if err != nil {
 		return fmt.Errorf("remove drive group member: %w", err)
 	}
+	if err := s.syncDriveIAMGroupMember(ctx, group, userID, actor.UserID, true); err != nil {
+		return err
+	}
 	s.recordAuditBestEffort(ctx, actor, auditCtx, "drive.group_member.remove", "drive_group", group.PublicID, map[string]any{
 		"userId": userID,
 	})
+	return nil
+}
+
+func (s *DriveService) ensureDriveIAMGroup(ctx context.Context, group DriveGroup, actorUserID int64) (int64, error) {
+	if s == nil || s.pool == nil {
+		return 0, nil
+	}
+	externalID := "drive_group:" + group.PublicID
+	var iamGroupID int64
+	err := s.pool.QueryRow(ctx, `
+INSERT INTO iam_groups (
+    tenant_id,
+    scope_type,
+    group_type,
+    name,
+    display_name,
+    description,
+    source,
+    external_id,
+    status,
+    created_by_user_id
+) VALUES (
+    $1,
+    'tenant',
+    'collaboration',
+    'drive_group_' || $2,
+    $3,
+    $4,
+    'drive_group',
+    $5,
+    'active',
+    $6
+)
+ON CONFLICT (source, external_id) WHERE source IN ('drive_group', 'dataset_permission_group') AND external_id IS NOT NULL AND deleted_at IS NULL DO UPDATE
+SET display_name = EXCLUDED.display_name,
+    description = EXCLUDED.description,
+    status = 'active',
+    updated_at = now()
+RETURNING id`, group.TenantID, group.PublicID, group.Name, group.Description, externalID, actorUserID).Scan(&iamGroupID)
+	if err != nil {
+		return 0, fmt.Errorf("ensure drive iam group link: %w", err)
+	}
+	if _, err := s.pool.Exec(ctx, `UPDATE drive_groups SET iam_group_id = $1, updated_at = now() WHERE id = $2 AND tenant_id = $3`, iamGroupID, group.ID, group.TenantID); err != nil {
+		return 0, fmt.Errorf("link drive group to iam group: %w", err)
+	}
+	if actorUserID > 0 {
+		if _, err := s.pool.Exec(ctx, `
+INSERT INTO iam_group_owners (group_id, user_id, added_by_user_id)
+VALUES ($1, $2, $2)
+ON CONFLICT (group_id, user_id) WHERE deleted_at IS NULL DO NOTHING`, iamGroupID, actorUserID); err != nil {
+			return 0, fmt.Errorf("sync drive iam group owner: %w", err)
+		}
+	}
+	return iamGroupID, nil
+}
+
+func (s *DriveService) syncDriveIAMGroupMember(ctx context.Context, group DriveGroup, userID, actorUserID int64, removed bool) error {
+	iamGroupID, err := s.ensureDriveIAMGroup(ctx, group, actorUserID)
+	if err != nil {
+		return err
+	}
+	if iamGroupID == 0 || userID == 0 {
+		return nil
+	}
+	if removed {
+		if _, err := s.pool.Exec(ctx, `
+UPDATE iam_group_members
+SET deleted_at = COALESCE(deleted_at, now()),
+    updated_at = now()
+WHERE group_id = $1
+  AND user_id = $2
+  AND deleted_at IS NULL`, iamGroupID, userID); err != nil {
+			return fmt.Errorf("remove drive iam group member: %w", err)
+		}
+		return nil
+	}
+	if _, err := s.pool.Exec(ctx, `
+INSERT INTO iam_group_members (group_id, user_id, added_by_user_id)
+VALUES ($1, $2, $3)
+ON CONFLICT (group_id, user_id) WHERE deleted_at IS NULL DO UPDATE
+SET added_by_user_id = EXCLUDED.added_by_user_id,
+    updated_at = now()`, iamGroupID, userID, actorUserID); err != nil {
+		return fmt.Errorf("sync drive iam group member: %w", err)
+	}
+	return nil
+}
+
+func (s *DriveService) archiveDriveIAMGroup(ctx context.Context, group DriveGroup) error {
+	if s == nil || s.pool == nil {
+		return nil
+	}
+	if _, err := s.pool.Exec(ctx, `
+UPDATE iam_groups
+SET status = 'archived',
+    deleted_at = COALESCE(deleted_at, now()),
+    updated_at = now()
+WHERE id = (SELECT iam_group_id FROM drive_groups WHERE id = $1 AND tenant_id = $2)
+  AND source = 'drive_group'
+  AND status = 'active'`, group.ID, group.TenantID); err != nil {
+		return fmt.Errorf("archive drive iam group: %w", err)
+	}
 	return nil
 }
 

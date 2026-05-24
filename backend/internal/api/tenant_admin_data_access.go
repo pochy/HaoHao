@@ -149,6 +149,12 @@ type TenantAdminDataAccessScopePermissionUpdateInput struct {
 	Body          TenantAdminDataAccessPermissionWriteBody
 }
 
+type TenantAdminDataAccessMutationInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug    string      `path:"tenantSlug"`
+}
+
 func registerTenantAdminDataAccessRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{OperationID: "listTenantAdminDataAccessGroups", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/data-access/groups", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessGroupListInput) (*TenantAdminDataAccessGroupListOutput, error) {
 		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
@@ -264,6 +270,30 @@ func registerTenantAdminDataAccessRoutes(api huma.API, deps Dependencies) {
 			return nil, toDatasetDataAccessHTTPError(ctx, deps, "put tenant admin data access scope permissions", err)
 		}
 		return &TenantAdminDataAccessNoContentOutput{}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "getTenantAdminDataAccessOpenFGADrift", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/drift", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessScopePermissionInput) (*TenantAdminDriveSyncOutput, error) {
+		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		result, err := deps.DatasetAuthorizationService.OpenFGADrift(ctx, tenant.ID)
+		if err != nil {
+			return nil, toDatasetDataAccessHTTPError(ctx, deps, "get tenant admin data access openfga drift", err)
+		}
+		return toTenantAdminDriveSyncOutput(result), nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "repairTenantAdminDataAccessOpenFGASync", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/repair", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessMutationInput) (*TenantAdminDriveSyncOutput, error) {
+		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		result, err := deps.DatasetAuthorizationService.RepairOpenFGASync(ctx, tenant.ID, current.User.ID)
+		if err != nil {
+			return nil, toDatasetDataAccessHTTPError(ctx, deps, "repair tenant admin data access openfga sync", err)
+		}
+		return toTenantAdminDriveSyncOutput(result), nil
 	})
 }
 

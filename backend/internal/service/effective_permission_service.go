@@ -361,6 +361,15 @@ type EffectiveResourcePermissionSource struct {
 	OpenFGAUser      string
 	OpenFGARelation  string
 	OpenFGAObject    string
+	InheritancePath  []EffectivePermissionPathStep
+}
+
+type EffectivePermissionPathStep struct {
+	ResourceType     string
+	ResourcePublicID string
+	ResourceName     string
+	Relation         string
+	Reason           string
 }
 
 type EffectivePermissionCheckInput struct {
@@ -381,6 +390,7 @@ type EffectivePermissionCheck struct {
 	Action           string
 	Tuple            *OpenFGATuple
 	MatchedSources   []EffectiveResourcePermissionSource
+	ExplanationPaths []EffectivePermissionPathStep
 	OpenFGAError     string
 }
 
@@ -1524,6 +1534,7 @@ func (s *EffectivePermissionService) check(ctx context.Context, user EffectivePe
 		return EffectivePermissionCheck{}, err
 	}
 	tuple := OpenFGATuple{User: openFGAUser(user.PublicID), Relation: normalized.Action, Object: object}
+	matched, paths := s.explainMatchingSources(ctx, tenant, normalized, sources)
 	check := EffectivePermissionCheck{
 		Requested:        true,
 		Decision:         "denied",
@@ -1533,7 +1544,8 @@ func (s *EffectivePermissionService) check(ctx context.Context, user EffectivePe
 		ResourcePublicID: normalized.ResourcePublicID,
 		Action:           normalized.Action,
 		Tuple:            &tuple,
-		MatchedSources:   matchingSources(normalized, sources),
+		MatchedSources:   matched,
+		ExplanationPaths: paths,
 	}
 	if s.openFGA == nil {
 		check.Decision = "unavailable"
@@ -1659,6 +1671,117 @@ func sourceTuple(userPublicID string, source EffectiveResourcePermissionSource) 
 	return nil
 }
 
+func (s *EffectivePermissionService) explainMatchingSources(ctx context.Context, tenant db.Tenant, input EffectivePermissionCheckInput, sources []EffectiveResourcePermissionSource) ([]EffectiveResourcePermissionSource, []EffectivePermissionPathStep) {
+	matched := make([]EffectiveResourcePermissionSource, 0)
+	paths := make([]EffectivePermissionPathStep, 0)
+	exact := matchingSources(input, sources)
+	matched = append(matched, exact...)
+	for _, source := range sources {
+		if !source.Effective || source.ResourcePublicID == "" {
+			continue
+		}
+		if source.ResourceType == input.ResourceType && source.ResourcePublicID == input.ResourcePublicID {
+			continue
+		}
+		path, ok := s.inheritancePathForSource(ctx, tenant, input, source)
+		if !ok {
+			continue
+		}
+		source.InheritancePath = path
+		matched = append(matched, source)
+		paths = append(paths, path...)
+	}
+	return matched, paths
+}
+
+func (s *EffectivePermissionService) inheritancePathForSource(ctx context.Context, tenant db.Tenant, input EffectivePermissionCheckInput, source EffectiveResourcePermissionSource) ([]EffectivePermissionPathStep, bool) {
+	switch input.ResourceType {
+	case IAMGroupScopeDriveFile:
+		if !driveRoleAllowsAction(source.RoleCode, input.Action) {
+			return nil, false
+		}
+		return s.driveFileInheritancePath(ctx, tenant.ID, input.ResourcePublicID, source)
+	case IAMGroupScopeDriveFolder:
+		if !driveRoleAllowsAction(source.RoleCode, input.Action) {
+			return nil, false
+		}
+		return s.driveFolderInheritancePath(ctx, tenant.ID, input.ResourcePublicID, source)
+	case DataResourceDataset, DataResourceWorkTable, DataResourceDataPipeline:
+		if source.ResourceType == DataResourceScope && dataScopeActionAllows(input.ResourceType, source.Action, input.Action) {
+			return []EffectivePermissionPathStep{{
+				ResourceType:     DataResourceScope,
+				ResourcePublicID: source.ResourcePublicID,
+				ResourceName:     source.ResourceName,
+				Relation:         "scope",
+				Reason:           "inherited_from_data_scope",
+			}}, true
+		}
+	}
+	return nil, false
+}
+
+func (s *EffectivePermissionService) driveFileInheritancePath(ctx context.Context, tenantID int64, filePublicID string, source EffectiveResourcePermissionSource) ([]EffectivePermissionPathStep, bool) {
+	parsed, err := uuid.Parse(filePublicID)
+	if err != nil {
+		return nil, false
+	}
+	file, err := s.queries.GetDriveFileByPublicIDForTenant(ctx, db.GetDriveFileByPublicIDForTenantParams{PublicID: parsed, TenantID: tenantID})
+	if err != nil {
+		return nil, false
+	}
+	if source.ResourceType == IAMGroupScopeDriveWorkspace && file.WorkspaceID.Valid {
+		workspace, err := s.queries.GetDriveWorkspaceByIDForTenant(ctx, db.GetDriveWorkspaceByIDForTenantParams{ID: file.WorkspaceID.Int64, TenantID: tenantID})
+		if err == nil && workspace.PublicID.String() == source.ResourcePublicID {
+			return []EffectivePermissionPathStep{{ResourceType: IAMGroupScopeDriveWorkspace, ResourcePublicID: source.ResourcePublicID, ResourceName: workspace.Name, Relation: "workspace", Reason: "inherited_from_workspace"}}, true
+		}
+	}
+	if source.ResourceType != IAMGroupScopeDriveFolder || !file.DriveFolderID.Valid {
+		return nil, false
+	}
+	return s.driveFolderAncestorPath(ctx, tenantID, file.DriveFolderID.Int64, source.ResourcePublicID)
+}
+
+func (s *EffectivePermissionService) driveFolderInheritancePath(ctx context.Context, tenantID int64, folderPublicID string, source EffectiveResourcePermissionSource) ([]EffectivePermissionPathStep, bool) {
+	parsed, err := uuid.Parse(folderPublicID)
+	if err != nil {
+		return nil, false
+	}
+	folder, err := s.queries.GetDriveFolderByPublicIDForTenant(ctx, db.GetDriveFolderByPublicIDForTenantParams{PublicID: parsed, TenantID: tenantID})
+	if err != nil {
+		return nil, false
+	}
+	if source.ResourceType == IAMGroupScopeDriveWorkspace && folder.WorkspaceID.Valid {
+		workspace, err := s.queries.GetDriveWorkspaceByIDForTenant(ctx, db.GetDriveWorkspaceByIDForTenantParams{ID: folder.WorkspaceID.Int64, TenantID: tenantID})
+		if err == nil && workspace.PublicID.String() == source.ResourcePublicID {
+			return []EffectivePermissionPathStep{{ResourceType: IAMGroupScopeDriveWorkspace, ResourcePublicID: source.ResourcePublicID, ResourceName: workspace.Name, Relation: "workspace", Reason: "inherited_from_workspace"}}, true
+		}
+	}
+	if source.ResourceType != IAMGroupScopeDriveFolder || !folder.ParentFolderID.Valid {
+		return nil, false
+	}
+	return s.driveFolderAncestorPath(ctx, tenantID, folder.ParentFolderID.Int64, source.ResourcePublicID)
+}
+
+func (s *EffectivePermissionService) driveFolderAncestorPath(ctx context.Context, tenantID, folderID int64, sourceFolderPublicID string) ([]EffectivePermissionPathStep, bool) {
+	path := make([]EffectivePermissionPathStep, 0)
+	for folderID > 0 {
+		folder, err := s.queries.GetDriveFolderByIDForTenant(ctx, db.GetDriveFolderByIDForTenantParams{ID: folderID, TenantID: tenantID})
+		if err != nil {
+			return nil, false
+		}
+		step := EffectivePermissionPathStep{ResourceType: IAMGroupScopeDriveFolder, ResourcePublicID: folder.PublicID.String(), ResourceName: folder.Name, Relation: "parent", Reason: "inherited_from_parent"}
+		path = append(path, step)
+		if folder.PublicID.String() == sourceFolderPublicID {
+			return path, true
+		}
+		if !folder.ParentFolderID.Valid {
+			break
+		}
+		folderID = folder.ParentFolderID.Int64
+	}
+	return nil, false
+}
+
 func matchingSources(input EffectivePermissionCheckInput, sources []EffectiveResourcePermissionSource) []EffectiveResourcePermissionSource {
 	out := make([]EffectiveResourcePermissionSource, 0)
 	for _, source := range sources {
@@ -1674,12 +1797,33 @@ func matchingSources(input EffectivePermissionCheckInput, sources []EffectiveRes
 				out = append(out, source)
 			}
 		default:
-			if source.Action == input.Action || source.RoleCode == input.Action {
+			if dataActionAllows(source.Action, input.Action) || source.RoleCode == input.Action {
 				out = append(out, source)
 			}
 		}
 	}
 	return out
+}
+
+func dataActionAllows(sourceAction, requestedAction string) bool {
+	if sourceAction == requestedAction {
+		return true
+	}
+	switch sourceAction {
+	case DataActionManagePermissions:
+		return requestedAction == DataActionView || requestedAction == DataActionQuery || requestedAction == DataActionExport
+	case DataActionQuery:
+		return requestedAction == DataActionExport
+	default:
+		return false
+	}
+}
+
+func dataScopeActionAllows(resourceType, sourceAction, requestedAction string) bool {
+	if sourceAction == DataActionView {
+		return requestedAction == DataActionView
+	}
+	return dataActionAllows(sourceAction, requestedAction)
 }
 
 func driveScopeType(resourceType string) string {

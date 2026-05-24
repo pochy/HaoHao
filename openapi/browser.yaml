@@ -9343,6 +9343,14 @@ components:
           examples:
             - example
           type: string
+        explanationPaths:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/EffectivePermissionPathBody"
+          type:
+            - array
+            - "null"
         matchedSources:
           examples:
             - - support
@@ -9390,6 +9398,37 @@ components:
         - resourceType
         - action
         - matchedSources
+      type: object
+    EffectivePermissionPathBody:
+      additionalProperties: false
+      properties:
+        reason:
+          examples:
+            - example
+          type: string
+        relation:
+          examples:
+            - example
+          type: string
+        resourceName:
+          examples:
+            - support
+          type: string
+        resourcePublicId:
+          description: 対象 resource の public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        resourceType:
+          description: "`file` や `folder` など、対象 resource の種類です。"
+          examples:
+            - support
+          type: string
+      required:
+        - resourceType
+        - relation
+        - reason
       type: object
     EffectivePermissionReportBody:
       additionalProperties: false
@@ -9533,6 +9572,14 @@ components:
             - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
           format: uuid
           type: string
+        inheritancePath:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/EffectivePermissionPathBody"
+          type:
+            - array
+            - "null"
         openfgaObject:
           examples:
             - example
@@ -19210,6 +19257,141 @@ paths:
         - cookieAuth: []
       tags:
         - Tenant Administration
+  /api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/drift:
+    get:
+      description: |-
+        GET /api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/drift。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: getTenantAdminDataAccessOpenFGADrift
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/TenantAdminDriveSyncOutputBody.json
+                    dryRun: true
+                    items:
+                      - example
+              schema:
+                $ref: "#/components/schemas/TenantAdminDriveSyncOutputBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+  /api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/repair:
+    post:
+      description: |-
+        POST /api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/repair。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: repairTenantAdminDataAccessOpenFGASync
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/TenantAdminDriveSyncOutputBody.json
+                    dryRun: true
+                    items:
+                      - example
+              schema:
+                $ref: "#/components/schemas/TenantAdminDriveSyncOutputBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
   /api/v1/admin/tenants/{tenantSlug}/data-access/scope/permissions:
     get:
       description: |-
@@ -28150,6 +28332,8 @@ paths:
                       action: example
                       allowed: true
                       decision: example
+                      explanationPaths:
+                        - example
                       matchedSources:
                         - support
                       openfgaError: example
@@ -28969,6 +29153,8 @@ paths:
                       action: example
                       allowed: true
                       decision: example
+                      explanationPaths:
+                        - {}
                       matchedSources:
                         - {}
                       openfgaError: example
@@ -29006,6 +29192,7 @@ paths:
                         expiresAt: "2026-01-15T09:30:00Z"
                         groupName: Acme
                         groupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        inheritancePath: []
                         openfgaObject: example
                         openfgaRelation: example
                         openfgaUser: example

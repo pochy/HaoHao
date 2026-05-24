@@ -57,7 +57,7 @@ INSERT INTO drive_groups (
     $3,
     $4
 )
-RETURNING id, public_id, tenant_id, name, description, created_by_user_id, deleted_at, created_at, updated_at
+RETURNING id, public_id, tenant_id, name, description, created_by_user_id, iam_group_id, deleted_at, created_at, updated_at
 `
 
 type CreateDriveGroupParams struct {
@@ -82,6 +82,7 @@ func (q *Queries) CreateDriveGroup(ctx context.Context, arg CreateDriveGroupPara
 		&i.Name,
 		&i.Description,
 		&i.CreatedByUserID,
+		&i.IamGroupID,
 		&i.DeletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -90,7 +91,7 @@ func (q *Queries) CreateDriveGroup(ctx context.Context, arg CreateDriveGroupPara
 }
 
 const getDriveGroupByIDForTenant = `-- name: GetDriveGroupByIDForTenant :one
-SELECT id, public_id, tenant_id, name, description, created_by_user_id, deleted_at, created_at, updated_at
+SELECT id, public_id, tenant_id, name, description, created_by_user_id, iam_group_id, deleted_at, created_at, updated_at
 FROM drive_groups
 WHERE id = $1
   AND tenant_id = $2
@@ -112,6 +113,7 @@ func (q *Queries) GetDriveGroupByIDForTenant(ctx context.Context, arg GetDriveGr
 		&i.Name,
 		&i.Description,
 		&i.CreatedByUserID,
+		&i.IamGroupID,
 		&i.DeletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -120,7 +122,7 @@ func (q *Queries) GetDriveGroupByIDForTenant(ctx context.Context, arg GetDriveGr
 }
 
 const getDriveGroupByPublicIDForTenant = `-- name: GetDriveGroupByPublicIDForTenant :one
-SELECT id, public_id, tenant_id, name, description, created_by_user_id, deleted_at, created_at, updated_at
+SELECT id, public_id, tenant_id, name, description, created_by_user_id, iam_group_id, deleted_at, created_at, updated_at
 FROM drive_groups
 WHERE public_id = $1
   AND tenant_id = $2
@@ -142,6 +144,7 @@ func (q *Queries) GetDriveGroupByPublicIDForTenant(ctx context.Context, arg GetD
 		&i.Name,
 		&i.Description,
 		&i.CreatedByUserID,
+		&i.IamGroupID,
 		&i.DeletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -186,7 +189,7 @@ func (q *Queries) ListDriveGroupMembers(ctx context.Context, groupID int64) ([]D
 }
 
 const listDriveGroups = `-- name: ListDriveGroups :many
-SELECT id, public_id, tenant_id, name, description, created_by_user_id, deleted_at, created_at, updated_at
+SELECT id, public_id, tenant_id, name, description, created_by_user_id, iam_group_id, deleted_at, created_at, updated_at
 FROM drive_groups
 WHERE tenant_id = $1
   AND deleted_at IS NULL
@@ -215,6 +218,7 @@ func (q *Queries) ListDriveGroups(ctx context.Context, arg ListDriveGroupsParams
 			&i.Name,
 			&i.Description,
 			&i.CreatedByUserID,
+			&i.IamGroupID,
 			&i.DeletedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -230,7 +234,7 @@ func (q *Queries) ListDriveGroups(ctx context.Context, arg ListDriveGroupsParams
 }
 
 const listDriveGroupsForUser = `-- name: ListDriveGroupsForUser :many
-SELECT g.id, g.public_id, g.tenant_id, g.name, g.description, g.created_by_user_id, g.deleted_at, g.created_at, g.updated_at
+SELECT g.id, g.public_id, g.tenant_id, g.name, g.description, g.created_by_user_id, g.iam_group_id, g.deleted_at, g.created_at, g.updated_at
 FROM drive_groups g
 JOIN drive_group_members gm ON gm.group_id = g.id
 WHERE gm.user_id = $1
@@ -261,6 +265,7 @@ func (q *Queries) ListDriveGroupsForUser(ctx context.Context, arg ListDriveGroup
 			&i.Name,
 			&i.Description,
 			&i.CreatedByUserID,
+			&i.IamGroupID,
 			&i.DeletedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -314,7 +319,7 @@ SET
 WHERE id = $1
   AND tenant_id = $2
   AND deleted_at IS NULL
-RETURNING id, public_id, tenant_id, name, description, created_by_user_id, deleted_at, created_at, updated_at
+RETURNING id, public_id, tenant_id, name, description, created_by_user_id, iam_group_id, deleted_at, created_at, updated_at
 `
 
 type SoftDeleteDriveGroupParams struct {
@@ -332,6 +337,7 @@ func (q *Queries) SoftDeleteDriveGroup(ctx context.Context, arg SoftDeleteDriveG
 		&i.Name,
 		&i.Description,
 		&i.CreatedByUserID,
+		&i.IamGroupID,
 		&i.DeletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -348,7 +354,7 @@ SET
 WHERE id = $3
   AND tenant_id = $4
   AND deleted_at IS NULL
-RETURNING id, public_id, tenant_id, name, description, created_by_user_id, deleted_at, created_at, updated_at
+RETURNING id, public_id, tenant_id, name, description, created_by_user_id, iam_group_id, deleted_at, created_at, updated_at
 `
 
 type UpdateDriveGroupParams struct {
@@ -373,6 +379,7 @@ func (q *Queries) UpdateDriveGroup(ctx context.Context, arg UpdateDriveGroupPara
 		&i.Name,
 		&i.Description,
 		&i.CreatedByUserID,
+		&i.IamGroupID,
 		&i.DeletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,

@@ -454,6 +454,7 @@ type DatasetPermissionGroup struct {
 	Name            string             `json:"name"`
 	Description     string             `json:"description"`
 	SystemKey       pgtype.Text        `json:"system_key"`
+	IamGroupID      pgtype.Int8        `json:"iam_group_id"`
 	CreatedByUserID pgtype.Int8        `json:"created_by_user_id"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
@@ -937,6 +938,7 @@ type DriveGroup struct {
 	Name            string             `json:"name"`
 	Description     string             `json:"description"`
 	CreatedByUserID int64              `json:"created_by_user_id"`
+	IamGroupID      pgtype.Int8        `json:"iam_group_id"`
 	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
