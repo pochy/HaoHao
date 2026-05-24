@@ -1458,10 +1458,12 @@ Phase 12 後の local/dev bootstrap は、DB migration の互換検査ではな�
 - superadmin user は `superadmin@haohao.local / <generated-dev-superadmin-password>` とし、既存 user でも password を再設定する。
 - 開発用 user は `acme-admin@example.com / Password1!` とし、既存 user でも password を再設定する。
 - setup script に旧 table / column の存在確認を追加しない。clean baseline の検証は migration / schema / static check / smoke で行う。
-- setup script 完了後の `AUTH_MODE=zitadel` sanity check は必須とする。backend が既に起動済みの場合も、管理下の pid なら再起動し、stale `.env` のまま `local` mode で動いていないことを確認する。
+- setup script 完了後の `AUTH_MODE=zitadel` sanity check は必須とする。backend / frontend は既存 process を再利用せず、`make backend-start` / `make frontend-start` で管理下 process として起動し直す。
 - 開発中のログ確認は `make dev-ps`、`make dev-logs`、`make backend-logs`、`make frontend-logs`、`make docker-logs` を標準入口にする。scenario 失敗時に Docker / backend / frontend / Zitadel のログを読めない状態を残さない。
 - API-only business scenario は `make smoke-iam-business-zitadel` を標準入口にする。この target は cleanup-only 実行後に本シナリオを実行し、最後に cleanup を行う。
 - scenario 失敗時は `.dev/diagnostics/iam-scenario/<runId>/` に screenshot、HTML、Playwright trace、API error、backend log tail、Docker/Zitadel log tail を保存する。Cookie 値や password は保存しない。
+- ClickHouse は fresh image / volume 直後に startup が healthcheck より遅れることがある。Compose の healthcheck には十分な `start_period` を置き、Caddy は ClickHouse の `service_started` だけに依存させる。実利用可否は `make clickhouse-wait` と backend `/readyz` で確認する。
+- `make backend-start` / `make frontend-start` は `nohup` で起動し、`.dev/pids/*.pid` と `.dev/logs/*.log` を正本にする。`make dev-ps` は pid file と port listener を併記し、stale pid と実 process を切り分けられるようにする。
 
 2026-05-24 の実環境確認:
 

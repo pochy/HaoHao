@@ -1,5 +1,6 @@
 SHELL := /bin/bash
 
+ROOT_DIR := $(CURDIR)
 export-env = set -a && source .env && set +a
 AIR_BIN ?= air
 DOCKER_COMPOSE := $(shell if docker compose version >/dev/null 2>&1; then echo "docker compose"; elif command -v docker-compose >/dev/null 2>&1; then echo "docker-compose"; else echo "docker compose"; fi)
@@ -262,7 +263,13 @@ backend-dev: air-check db-up clickhouse-wait
 backend-start: backend-stop air-check db-up clickhouse-wait
 	@mkdir -p $(DEV_PID_DIR) $(DEV_LOG_DIR)
 	@echo "Starting backend in background. Log: $(BACKEND_LOG_FILE)"
-	@($(export-env) && $(AIR_BIN) -c .air.toml >$(BACKEND_LOG_FILE) 2>&1 & echo $$! > $(BACKEND_PID_FILE))
+	@setsid -f bash -lc 'cd "$(ROOT_DIR)" && set -a && source .env && set +a && exec $(AIR_BIN) -c .air.toml >"$(ROOT_DIR)/$(BACKEND_LOG_FILE)" 2>&1 < /dev/null'
+	@for _ in $$(seq 1 30); do \
+		pid=$$(lsof -ti tcp:$(BACKEND_PORT) -sTCP:LISTEN 2>/dev/null | head -n 1 || true); \
+		if test -n "$$pid"; then echo "$$pid" > $(BACKEND_PID_FILE); break; fi; \
+		sleep 1; \
+	done
+	@test -s $(BACKEND_PID_FILE) || { echo "Backend did not start. Log:"; tail -n 120 $(BACKEND_LOG_FILE); exit 1; }
 	@echo "Backend pid: $$(cat $(BACKEND_PID_FILE))"
 
 backend-run: db-up clickhouse-wait
@@ -273,15 +280,29 @@ backend-stop:
 		pid=$$(cat $(BACKEND_PID_FILE)); \
 		if kill -0 "$$pid" >/dev/null 2>&1; then \
 			echo "Stopping backend pid $$pid"; \
-			kill "$$pid"; \
+			pgid=$$(ps -o pgid= -p "$$pid" 2>/dev/null | tr -d ' ' || true); \
+			if test -n "$$pgid"; then kill -- -$$pgid 2>/dev/null || true; else kill "$$pid" 2>/dev/null || true; fi; \
 		fi; \
 		rm -f $(BACKEND_PID_FILE); \
+	fi
+	@if command -v pgrep >/dev/null 2>&1 && test -d /proc; then \
+		current_pgid=$$(ps -o pgid= -p $$$$ 2>/dev/null | tr -d ' ' || true); \
+		for pid in $$(pgrep -x air 2>/dev/null || true); do \
+			cwd=$$(readlink "/proc/$$pid/cwd" 2>/dev/null || true); \
+			if test "$$cwd" = "$(ROOT_DIR)"; then \
+				pgid=$$(ps -o pgid= -p "$$pid" 2>/dev/null | tr -d ' ' || true); \
+				if test -n "$$pgid" && test "$$pgid" != "$$current_pgid"; then echo "Stopping backend air process group $$pgid"; kill -- -$$pgid 2>/dev/null || true; else kill "$$pid" 2>/dev/null || true; fi; \
+			fi; \
+		done; \
 	fi
 	@if command -v lsof >/dev/null 2>&1; then \
 		pids=$$(lsof -ti tcp:$(BACKEND_PORT) -sTCP:LISTEN 2>/dev/null || true); \
 		if test -n "$$pids"; then \
 			echo "Stopping backend listener(s) on port $(BACKEND_PORT): $$pids"; \
-			kill $$pids; \
+			for pid in $$pids; do \
+				pgid=$$(ps -o pgid= -p "$$pid" 2>/dev/null | tr -d ' ' || true); \
+				if test -n "$$pgid"; then kill -- -$$pgid 2>/dev/null || true; else kill "$$pid" 2>/dev/null || true; fi; \
+			done; \
 		fi; \
 	fi
 
@@ -313,7 +334,13 @@ frontend-dev:
 frontend-start: frontend-stop
 	@mkdir -p $(DEV_PID_DIR) $(DEV_LOG_DIR)
 	@echo "Starting frontend in background. Log: $(FRONTEND_LOG_FILE)"
-	@(make frontend-dev >$(FRONTEND_LOG_FILE) 2>&1 & echo $$! > $(FRONTEND_PID_FILE))
+	@setsid -f bash -lc 'cd "$(ROOT_DIR)/frontend" && exec npm run dev >"$(ROOT_DIR)/$(FRONTEND_LOG_FILE)" 2>&1 < /dev/null'
+	@for _ in $$(seq 1 30); do \
+		pid=$$(lsof -ti tcp:$(FRONTEND_PORT) -sTCP:LISTEN 2>/dev/null | head -n 1 || true); \
+		if test -n "$$pid"; then echo "$$pid" > $(FRONTEND_PID_FILE); break; fi; \
+		sleep 1; \
+	done
+	@test -s $(FRONTEND_PID_FILE) || { echo "Frontend did not start. Log:"; tail -n 120 $(FRONTEND_LOG_FILE); exit 1; }
 	@echo "Frontend pid: $$(cat $(FRONTEND_PID_FILE))"
 
 frontend-stop:
@@ -321,7 +348,8 @@ frontend-stop:
 		pid=$$(cat $(FRONTEND_PID_FILE)); \
 		if kill -0 "$$pid" >/dev/null 2>&1; then \
 			echo "Stopping frontend pid $$pid"; \
-			kill "$$pid"; \
+			pgid=$$(ps -o pgid= -p "$$pid" 2>/dev/null | tr -d ' ' || true); \
+			if test -n "$$pgid"; then kill -- -$$pgid 2>/dev/null || true; else kill "$$pid" 2>/dev/null || true; fi; \
 		fi; \
 		rm -f $(FRONTEND_PID_FILE); \
 	fi
@@ -329,7 +357,10 @@ frontend-stop:
 		pids=$$(lsof -ti tcp:$(FRONTEND_PORT) -sTCP:LISTEN 2>/dev/null || true); \
 		if test -n "$$pids"; then \
 			echo "Stopping frontend listener(s) on port $(FRONTEND_PORT): $$pids"; \
-			kill $$pids; \
+			for pid in $$pids; do \
+				pgid=$$(ps -o pgid= -p "$$pid" 2>/dev/null | tr -d ' ' || true); \
+				if test -n "$$pgid"; then kill -- -$$pgid 2>/dev/null || true; else kill "$$pid" 2>/dev/null || true; fi; \
+			done; \
 		fi; \
 	fi
 
@@ -350,15 +381,19 @@ dev-ps: zitadel-env
 	@echo "App pid files:"
 	@for item in backend frontend; do \
 		file="$(DEV_PID_DIR)/$$item.pid"; \
+		port=""; \
+		if test "$$item" = "backend"; then port="$(BACKEND_PORT)"; else port="$(FRONTEND_PORT)"; fi; \
+		listeners=""; \
+		if command -v lsof >/dev/null 2>&1; then listeners=$$(lsof -ti tcp:$$port -sTCP:LISTEN 2>/dev/null | tr '\n' ',' | sed 's/,$$//' || true); fi; \
 		if test -f "$$file"; then \
 			pid=$$(cat "$$file"); \
 			if kill -0 "$$pid" >/dev/null 2>&1; then \
-				echo "  $$item: pid=$$pid running"; \
+				if test -n "$$listeners"; then echo "  $$item: pid=$$pid running, listener=$$listeners"; else echo "  $$item: pid=$$pid running, listener=none"; fi; \
 			else \
-				echo "  $$item: pid=$$pid not running"; \
+				if test -n "$$listeners"; then echo "  $$item: pid=$$pid stale, listener=$$listeners"; else echo "  $$item: pid=$$pid stale, listener=none"; fi; \
 			fi; \
 		else \
-			echo "  $$item: no pid file"; \
+			if test -n "$$listeners"; then echo "  $$item: no pid file, listener=$$listeners"; else echo "  $$item: no pid file, listener=none"; fi; \
 		fi; \
 	done
 	@echo ""

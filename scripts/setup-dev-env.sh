@@ -297,43 +297,6 @@ head_ready() {
   curl -fsSI "$url" >/dev/null 2>&1
 }
 
-stop_pid_file() {
-  local pid_file="$1"
-  local name="$2"
-  if [[ ! -f "$pid_file" ]]; then
-    return 0
-  fi
-  local pid
-  pid="$(cat "$pid_file")"
-  if [[ -n "$pid" ]] && kill -0 "$pid" >/dev/null 2>&1; then
-    info "$name を再起動します (pid: $pid)"
-    kill "$pid" >/dev/null 2>&1 || true
-    sleep 1
-  fi
-  rm -f "$pid_file"
-}
-
-pid_file_running() {
-  local pid_file="$1"
-  [[ -f "$pid_file" ]] || return 1
-  local pid
-  pid="$(cat "$pid_file")"
-  [[ -n "$pid" ]] && kill -0 "$pid" >/dev/null 2>&1
-}
-
-start_background() {
-  local name="$1"
-  local pid_file="$2"
-  local log_file="$3"
-  shift 3
-
-  stop_pid_file "$pid_file" "$name"
-  info "$name をバックグラウンド起動します"
-  mkdir -p "$(dirname "$pid_file")" "$(dirname "$log_file")"
-  ( "$@" >"$log_file" 2>&1 & echo $! > "$pid_file" )
-  ok "$name started: pid=$(cat "$pid_file"), log=$log_file"
-}
-
 info "前提コマンドを確認します"
 require_command go "Go 1.26.0 をインストールしてください。"
 require_command node "Node.js 22 をインストールしてください。"
@@ -467,31 +430,13 @@ scripts/create-dev-zitadel-user.sh \
 if [[ "$START_APP" == "1" ]]; then
   info "HaoHao backend/frontend を起動します"
   mkdir -p .dev/logs .dev/pids
-  if url_ready "http://127.0.0.1:8080/readyz"; then
-    if pid_file_running ".dev/pids/backend.pid"; then
-      info "既存の管理下 backend を .env 更新後の状態で再起動します"
-      start_background "backend" ".dev/pids/backend.pid" ".dev/logs/backend.log" env "PATH=$PATH" make backend-dev
-      wait_for_url "http://127.0.0.1:8080/readyz" "HaoHao backend"
-      BACKEND_STARTED=1
-    else
-      warn "HaoHao backend は管理外プロセスとして既に起動しています: http://127.0.0.1:8080"
-      warn "今回更新した .env が反映されていない可能性があります。sanity check が失敗する場合は管理外 backend を停止してください。"
-      BACKEND_REUSED=1
-    fi
-  else
-    start_background "backend" ".dev/pids/backend.pid" ".dev/logs/backend.log" env "PATH=$PATH" make backend-dev
-    wait_for_url "http://127.0.0.1:8080/readyz" "HaoHao backend"
-    BACKEND_STARTED=1
-  fi
+  make backend-start
+  wait_for_url "http://127.0.0.1:8080/readyz" "HaoHao backend"
+  BACKEND_STARTED=1
 
-  if head_ready "http://127.0.0.1:5173/"; then
-    ok "HaoHao frontend は既に起動しています: http://127.0.0.1:5173/"
-    FRONTEND_REUSED=1
-  else
-    start_background "frontend" ".dev/pids/frontend.pid" ".dev/logs/frontend.log" make frontend-dev
-    wait_for_head "http://127.0.0.1:5173/" "HaoHao frontend"
-    FRONTEND_STARTED=1
-  fi
+  make frontend-start
+  wait_for_head "http://127.0.0.1:5173/" "HaoHao frontend"
+  FRONTEND_STARTED=1
 else
   info "--skip-app 指定のため backend/frontend 起動をスキップします"
 fi

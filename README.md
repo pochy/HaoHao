@@ -103,6 +103,8 @@ make docker-logs            # compose と Zitadel compose の log tail
 make smoke-iam-business-zitadel
 ```
 
+`make backend-start` / `make frontend-start` は `.dev/pids/*.pid` と `.dev/logs/*.log` を作成し、terminal を閉じても process が残るように起動します。`make dev-ps` は pid file と port listener の両方を表示するため、stale pid file と実際の listen 状態を切り分けられます。
+
 `make smoke-iam-business-zitadel` は Zitadel の実ブラウザログインを使う IAM business scenario です。失敗時は `.dev/diagnostics/iam-scenario/<runId>/` に screenshot、HTML、Playwright trace、API error、backend log tail、Docker/Zitadel log tail を保存します。Cookie 値や password は保存しません。
 
 2026-05-24 の再確認では、`make smoke-iam-business-zitadel` により cleanup-only、preflight、本シナリオ、final cleanup が完了し、`iam business scenarios ok` / `cleanup complete` を確認しています。以後、IAM / tenant / group / Drive / Data Access / Pipeline まわりの API-only regression はこの make target を標準入口にします。
