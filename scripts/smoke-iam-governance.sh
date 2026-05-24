@@ -16,6 +16,10 @@ TENANT_SLUG="$RUN_ID"
 ADMIN_EMAIL="$RUN_ID-admin@example.com"
 TARGET_EMAIL="$RUN_ID-target@example.com"
 GROUP_NAME="$RUN_ID-admins"
+UNUSED_GROUP_NAME="$RUN_ID-unused-empty"
+HEALTHY_GROUP_NAME="$RUN_ID-healthy"
+SYNC_ERROR_GROUP_NAME="$RUN_ID-sync-error"
+EXPIRED_GROUP_NAME="$RUN_ID-expired-binding"
 DRIVE_GROUP_NAME="$RUN_ID-drive-editors"
 DATA_GROUP_NAME="$RUN_ID-data-exporters"
 
@@ -329,6 +333,63 @@ INSERT INTO dataset_permission_grants (
 )
 SELECT dataset.tenant_id, 'dataset', dataset.public_id, 'group', data_group.id, 'can_export', admin_user.id
 FROM dataset, data_group, admin_user;
+
+WITH tenant_row AS (
+  SELECT id FROM tenants WHERE slug = '$TENANT_SLUG'
+),
+admin_user AS (
+  SELECT id FROM users WHERE email = '$ADMIN_EMAIL'
+),
+target_user AS (
+  SELECT id FROM users WHERE email = '$TARGET_EMAIL'
+),
+unused_group AS (
+  INSERT INTO iam_groups (tenant_id, scope_type, group_type, name, display_name, created_by_user_id, created_at, updated_at)
+  SELECT tenant_row.id, 'tenant', 'access', '$UNUSED_GROUP_NAME', 'IAM Governance Smoke Empty', admin_user.id, now() - interval '120 days', now() - interval '120 days'
+  FROM tenant_row, admin_user
+  RETURNING id
+),
+healthy_group AS (
+  INSERT INTO iam_groups (tenant_id, scope_type, group_type, name, display_name, created_by_user_id)
+  SELECT tenant_row.id, 'tenant', 'access', '$HEALTHY_GROUP_NAME', 'IAM Governance Smoke Healthy', admin_user.id
+  FROM tenant_row, admin_user
+  RETURNING id
+),
+sync_group AS (
+  INSERT INTO iam_groups (tenant_id, scope_type, group_type, name, display_name, source, created_by_user_id)
+  SELECT tenant_row.id, 'tenant', 'access', '$SYNC_ERROR_GROUP_NAME', 'IAM Governance Smoke Sync Error', 'scim', admin_user.id
+  FROM tenant_row, admin_user
+  RETURNING id
+),
+expired_group AS (
+  INSERT INTO iam_groups (tenant_id, scope_type, group_type, name, display_name, created_by_user_id)
+  SELECT tenant_row.id, 'tenant', 'access', '$EXPIRED_GROUP_NAME', 'IAM Governance Smoke Expired Binding', admin_user.id
+  FROM tenant_row, admin_user
+  RETURNING id
+),
+healthy_member AS (
+  INSERT INTO iam_group_members (group_id, user_id, added_by_user_id)
+  SELECT healthy_group.id, target_user.id, admin_user.id
+  FROM healthy_group, target_user, admin_user
+),
+healthy_owner AS (
+  INSERT INTO iam_group_owners (group_id, user_id, added_by_user_id)
+  SELECT healthy_group.id, admin_user.id, admin_user.id
+  FROM healthy_group, admin_user
+),
+healthy_binding AS (
+  INSERT INTO iam_group_bindings (group_id, scope_type, scope_tenant_id, role_code, status, created_by_user_id)
+  SELECT healthy_group.id, 'tenant', tenant_row.id, 'tenant_user', 'active', admin_user.id
+  FROM healthy_group, tenant_row, admin_user
+),
+sync_binding AS (
+  INSERT INTO iam_group_bindings (group_id, scope_type, scope_tenant_id, role_code, status, sync_error, created_by_user_id)
+  SELECT sync_group.id, 'tenant', tenant_row.id, 'tenant_user', 'pending_sync', 'smoke sync error', admin_user.id
+  FROM sync_group, tenant_row, admin_user
+)
+INSERT INTO iam_group_bindings (group_id, scope_type, scope_tenant_id, role_code, status, expires_at, created_by_user_id)
+SELECT expired_group.id, 'tenant', tenant_row.id, 'tenant_user', 'active', now() - interval '1 day', admin_user.id
+FROM expired_group, tenant_row, admin_user;
 SQL
 
 login() {
@@ -373,6 +434,30 @@ rg '"permissionKind":"drive_permission"' "$REPORT_FILE" >/dev/null
 rg '"principalType":"user"' "$REPORT_FILE" >/dev/null
 if rg '"principalType":"group"' "$REPORT_FILE" >/dev/null; then
   echo "principalType=user filter returned a group item: $(cat "$REPORT_FILE")" >&2
+  exit 1
+fi
+
+curl -fsS -c "$ADMIN_COOKIE" -b "$ADMIN_COOKIE" \
+  "$BASE_URL/api/v1/admin/tenants/$TENANT_SLUG/iam/governance/unused-groups?staleDays=90&limit=1000" >"$REPORT_FILE"
+rg "\"name\":\"$UNUSED_GROUP_NAME\"" "$REPORT_FILE" >/dev/null
+rg "\"name\":\"$SYNC_ERROR_GROUP_NAME\"" "$REPORT_FILE" >/dev/null
+rg "\"name\":\"$EXPIRED_GROUP_NAME\"" "$REPORT_FILE" >/dev/null
+rg '"no_active_members"' "$REPORT_FILE" >/dev/null
+rg '"no_owners"' "$REPORT_FILE" >/dev/null
+rg '"no_bindings"' "$REPORT_FILE" >/dev/null
+rg '"no_effective_bindings"' "$REPORT_FILE" >/dev/null
+rg '"sync_error"' "$REPORT_FILE" >/dev/null
+rg '"stale"' "$REPORT_FILE" >/dev/null
+if rg "\"name\":\"$HEALTHY_GROUP_NAME\"" "$REPORT_FILE" >/dev/null; then
+  echo "healthy group returned in unused report: $(cat "$REPORT_FILE")" >&2
+  exit 1
+fi
+
+curl -fsS -c "$ADMIN_COOKIE" -b "$ADMIN_COOKIE" \
+  "$BASE_URL/api/v1/admin/tenants/$TENANT_SLUG/iam/governance/unused-groups?reason=sync_error&source=scim&limit=1000" >"$REPORT_FILE"
+rg "\"name\":\"$SYNC_ERROR_GROUP_NAME\"" "$REPORT_FILE" >/dev/null
+if rg "\"name\":\"$UNUSED_GROUP_NAME\"" "$REPORT_FILE" >/dev/null; then
+  echo "reason/source filter returned unrelated group: $(cat "$REPORT_FILE")" >&2
   exit 1
 fi
 

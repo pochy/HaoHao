@@ -837,7 +837,7 @@ scripts/smoke-scim-groups.sh
 
 ## Phase 8: Governance / review / expiry
 
-Status: Phase 8A の expiry enforcement は実装済み。IAM group membership、tenant role binding、Drive binding、Data Access binding は `expires_at` を持ち、期限切れは runtime authorization と effective permission で無効扱いにする。OpenFGA tuple は `not_expired` condition を使い、Drive / Data Access の resource permission も期限に従う。Phase 8B では Direct grant detection report API を追加し、tenant 内の user 直接付与を tenant admin / platform system admin が棚卸しできるようにした。Phase 8C では Sensitive permission report API を追加し、tenant role / Drive / Data Access の高リスク権限を user / group principal 単位で棚卸しできるようにした。
+Status: Phase 8A の expiry enforcement は実装済み。IAM group membership、tenant role binding、Drive binding、Data Access binding は `expires_at` を持ち、期限切れは runtime authorization と effective permission で無効扱いにする。OpenFGA tuple は `not_expired` condition を使い、Drive / Data Access の resource permission も期限に従う。Phase 8B では Direct grant detection report API を追加し、tenant 内の user 直接付与を tenant admin / platform system admin が棚卸しできるようにした。Phase 8C では Sensitive permission report API を追加し、tenant role / Drive / Data Access の高リスク権限を user / group principal 単位で棚卸しできるようにした。Phase 8D では Unused group detection report API を追加し、tenant IAM group の member / owner / binding / sync error / stale 状態を棚卸しできるようにした。
 
 ### 目的
 
@@ -876,13 +876,21 @@ Enterprise 運用に必要な棚卸し、期限、申請、レビューを追加
 - `principalType=all|user|group`
 - `includeInactive` / `limit` による Sensitive permission report filter
 - Group principal は group-level grant / binding として検出し、member 展開はしない
+- `GET /api/v1/admin/tenants/{tenantSlug}/iam/governance/unused-groups`
+- Tenant IAM group の unused reason:
+  - `no_active_members`
+  - `no_owners`
+  - `no_bindings`
+  - `no_effective_bindings`
+  - `sync_error`
+  - `stale`
+- `reason` / `source` / `includeSystem` / `staleDays` / `limit` による Unused group report filter
 
 後続に残す範囲:
 
 - Join request
 - Approval workflow
 - Periodic access review UI / API
-- Unused group detection report
 
 ### 完了条件
 
@@ -890,6 +898,7 @@ Enterprise 運用に必要な棚卸し、期限、申請、レビューを追加
 - Group owner / tenant admin が membership review できる。
 - Direct grant が検出される。
 - Sensitive permission を持つ user / group を API で一覧化できる。
+- 未使用または要確認の tenant IAM group を API で一覧化できる。
 
 ### 動作確認
 
@@ -903,6 +912,10 @@ API / DB smoke:
 ```shell
 curl -fsS \
   'http://127.0.0.1:18084/api/v1/admin/tenants/acme/iam/governance/sensitive-permissions?includeInactive=false&limit=1000' \
+  -H 'Cookie: SESSION_ID=...'
+
+curl -fsS \
+  'http://127.0.0.1:18084/api/v1/admin/tenants/acme/iam/governance/unused-groups?reason=all&staleDays=90&limit=1000' \
   -H 'Cookie: SESSION_ID=...'
 ```
 

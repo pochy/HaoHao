@@ -132,6 +132,55 @@ type SensitivePermissionReportItem struct {
 	sortResourcePublic string
 }
 
+type UnusedGroupReportFilter struct {
+	Reason        string
+	Source        string
+	IncludeSystem bool
+	StaleDays     int32
+	Limit         int32
+}
+
+type UnusedGroupReport struct {
+	Tenant  EffectivePermissionTenant
+	Summary UnusedGroupReportSummary
+	Items   []UnusedGroupReportItem
+}
+
+type UnusedGroupReportSummary struct {
+	Total                    int32
+	NoActiveMembersCount     int32
+	NoOwnersCount            int32
+	NoBindingsCount          int32
+	NoEffectiveBindingsCount int32
+	SyncErrorCount           int32
+	StaleCount               int32
+	LocalSourceCount         int32
+	SCIMSourceCount          int32
+	ProviderClaimSourceCount int32
+	SystemSourceCount        int32
+}
+
+type UnusedGroupReportItem struct {
+	GroupPublicID         string
+	Name                  string
+	DisplayName           string
+	GroupType             string
+	Source                string
+	Reasons               []string
+	ActiveMemberCount     int64
+	MemberCount           int64
+	ActiveOwnerCount      int64
+	OwnerCount            int64
+	BindingCount          int64
+	EffectiveBindingCount int64
+	SyncErrorCount        int64
+	ExpiredBindingCount   int64
+	LastActivityAt        *time.Time
+	CreatedAt             *time.Time
+	UpdatedAt             *time.Time
+	sortLastActivityAt    time.Time
+}
+
 type EffectivePermissionUser struct {
 	ID          int64
 	PublicID    string
@@ -291,6 +340,47 @@ func (s *EffectivePermissionService) SensitivePermissionReport(ctx context.Conte
 		report.Items = report.Items[:filter.Limit]
 	}
 	report.Summary = summarizeSensitivePermissionReportItems(report.Items)
+	return report, nil
+}
+
+func (s *EffectivePermissionService) UnusedGroupReport(ctx context.Context, tenantSlug string, filter UnusedGroupReportFilter) (UnusedGroupReport, error) {
+	if s == nil || s.queries == nil {
+		return UnusedGroupReport{}, fmt.Errorf("effective permission service is not configured")
+	}
+	filter = normalizeUnusedGroupReportFilter(filter)
+	tenant, err := s.queries.GetTenantBySlug(ctx, strings.ToLower(strings.TrimSpace(tenantSlug)))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return UnusedGroupReport{}, ErrEffectivePermissionNotFound
+		}
+		return UnusedGroupReport{}, fmt.Errorf("load tenant: %w", err)
+	}
+	rows, err := s.queries.ListUnusedIAMGroupReportRows(ctx, db.ListUnusedIAMGroupReportRowsParams{
+		TenantID:      tenant.ID,
+		IncludeSystem: filter.IncludeSystem,
+		SourceFilter:  filter.Source,
+	})
+	if err != nil {
+		return UnusedGroupReport{}, fmt.Errorf("list unused iam groups: %w", err)
+	}
+	staleBefore := s.now().AddDate(0, 0, -int(filter.StaleDays))
+	report := UnusedGroupReport{
+		Tenant: EffectivePermissionTenant{ID: tenant.ID, Slug: tenant.Slug, DisplayName: tenant.DisplayName},
+		Items:  make([]UnusedGroupReportItem, 0, len(rows)),
+	}
+	for _, row := range rows {
+		reasons := unusedGroupReasons(row, staleBefore)
+		if len(reasons) == 0 || !unusedGroupReasonMatches(filter.Reason, reasons) {
+			continue
+		}
+		item := unusedGroupReportItem(row, reasons)
+		report.Items = append(report.Items, item)
+	}
+	sortUnusedGroupReportItems(report.Items)
+	if int32(len(report.Items)) > filter.Limit {
+		report.Items = report.Items[:filter.Limit]
+	}
+	report.Summary = summarizeUnusedGroupReportItems(report.Items)
 	return report, nil
 }
 
@@ -1498,6 +1588,152 @@ func summarizeSensitivePermissionReportItems(items []SensitivePermissionReportIt
 			summary.IAMGroupSourceCount++
 		default:
 			summary.OtherGroupSourceCount++
+		}
+	}
+	return summary
+}
+
+func normalizeUnusedGroupReportFilter(filter UnusedGroupReportFilter) UnusedGroupReportFilter {
+	filter.Reason = strings.ToLower(strings.TrimSpace(filter.Reason))
+	if filter.Reason == "" {
+		filter.Reason = "all"
+	}
+	switch filter.Reason {
+	case "all", "no_active_members", "no_owners", "no_bindings", "no_effective_bindings", "sync_error", "stale":
+	default:
+		filter.Reason = "all"
+	}
+	filter.Source = strings.ToLower(strings.TrimSpace(filter.Source))
+	if filter.Source == "" {
+		filter.Source = "all"
+	}
+	switch filter.Source {
+	case "all", IAMGroupSourceLocal, IAMGroupSourceSCIM, IAMGroupSourceProviderClaim:
+	default:
+		filter.Source = "all"
+	}
+	if filter.StaleDays <= 0 {
+		filter.StaleDays = 90
+	}
+	if filter.StaleDays > 3650 {
+		filter.StaleDays = 3650
+	}
+	if filter.Limit <= 0 {
+		filter.Limit = 200
+	}
+	if filter.Limit > 1000 {
+		filter.Limit = 1000
+	}
+	return filter
+}
+
+func unusedGroupReasons(row db.ListUnusedIAMGroupReportRowsRow, staleBefore time.Time) []string {
+	reasons := make([]string, 0, 6)
+	if row.ActiveMemberCount == 0 {
+		reasons = append(reasons, "no_active_members")
+	}
+	if row.ActiveOwnerCount == 0 {
+		reasons = append(reasons, "no_owners")
+	}
+	if row.BindingCount == 0 {
+		reasons = append(reasons, "no_bindings")
+	}
+	if row.BindingCount > 0 && row.EffectiveBindingCount == 0 {
+		reasons = append(reasons, "no_effective_bindings")
+	}
+	if row.SyncErrorCount > 0 {
+		reasons = append(reasons, "sync_error")
+	}
+	if row.LastActivityAt.Valid && row.LastActivityAt.Time.Before(staleBefore) {
+		reasons = append(reasons, "stale")
+	}
+	return reasons
+}
+
+func unusedGroupReasonMatches(filterReason string, reasons []string) bool {
+	filterReason = strings.ToLower(strings.TrimSpace(filterReason))
+	if filterReason == "" || filterReason == "all" {
+		return true
+	}
+	for _, reason := range reasons {
+		if reason == filterReason {
+			return true
+		}
+	}
+	return false
+}
+
+func unusedGroupReportItem(row db.ListUnusedIAMGroupReportRowsRow, reasons []string) UnusedGroupReportItem {
+	lastActivityAt := effectiveTimePtr(row.LastActivityAt.Time, row.LastActivityAt.Valid)
+	sortTime := time.Time{}
+	if lastActivityAt != nil {
+		sortTime = *lastActivityAt
+	}
+	return UnusedGroupReportItem{
+		GroupPublicID:         row.GroupPublicID.String(),
+		Name:                  row.Name,
+		DisplayName:           row.DisplayName,
+		GroupType:             row.GroupType,
+		Source:                row.Source,
+		Reasons:               append([]string(nil), reasons...),
+		ActiveMemberCount:     row.ActiveMemberCount,
+		MemberCount:           row.MemberCount,
+		ActiveOwnerCount:      row.ActiveOwnerCount,
+		OwnerCount:            row.OwnerCount,
+		BindingCount:          row.BindingCount,
+		EffectiveBindingCount: row.EffectiveBindingCount,
+		SyncErrorCount:        row.SyncErrorCount,
+		ExpiredBindingCount:   row.ExpiredBindingCount,
+		LastActivityAt:        lastActivityAt,
+		CreatedAt:             effectiveTimePtr(row.CreatedAt.Time, row.CreatedAt.Valid),
+		UpdatedAt:             effectiveTimePtr(row.UpdatedAt.Time, row.UpdatedAt.Valid),
+		sortLastActivityAt:    sortTime,
+	}
+}
+
+func sortUnusedGroupReportItems(items []UnusedGroupReportItem) {
+	sort.SliceStable(items, func(i, j int) bool {
+		if !items[i].sortLastActivityAt.Equal(items[j].sortLastActivityAt) {
+			return items[i].sortLastActivityAt.Before(items[j].sortLastActivityAt)
+		}
+		if items[i].Source != items[j].Source {
+			return items[i].Source < items[j].Source
+		}
+		if items[i].Name != items[j].Name {
+			return items[i].Name < items[j].Name
+		}
+		return items[i].GroupPublicID < items[j].GroupPublicID
+	})
+}
+
+func summarizeUnusedGroupReportItems(items []UnusedGroupReportItem) UnusedGroupReportSummary {
+	summary := UnusedGroupReportSummary{Total: int32(len(items))}
+	for _, item := range items {
+		for _, reason := range item.Reasons {
+			switch reason {
+			case "no_active_members":
+				summary.NoActiveMembersCount++
+			case "no_owners":
+				summary.NoOwnersCount++
+			case "no_bindings":
+				summary.NoBindingsCount++
+			case "no_effective_bindings":
+				summary.NoEffectiveBindingsCount++
+			case "sync_error":
+				summary.SyncErrorCount++
+			case "stale":
+				summary.StaleCount++
+			}
+		}
+		switch item.Source {
+		case IAMGroupSourceLocal:
+			summary.LocalSourceCount++
+		case IAMGroupSourceSCIM:
+			summary.SCIMSourceCount++
+		case IAMGroupSourceProviderClaim:
+			summary.ProviderClaimSourceCount++
+		case IAMGroupSourceSystem:
+			summary.SystemSourceCount++
 		}
 	}
 	return summary

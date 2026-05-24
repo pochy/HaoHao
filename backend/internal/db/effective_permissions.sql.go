@@ -935,3 +935,153 @@ func (q *Queries) ListSensitiveIAMGroupBindingReportRows(ctx context.Context, te
 	}
 	return items, nil
 }
+
+const listUnusedIAMGroupReportRows = `-- name: ListUnusedIAMGroupReportRows :many
+WITH member_counts AS (
+    SELECT
+        gm.group_id,
+        COUNT(*) FILTER (
+            WHERE gm.deleted_at IS NULL
+              AND (gm.expires_at IS NULL OR gm.expires_at > now())
+              AND u.deactivated_at IS NULL
+        )::bigint AS active_member_count,
+        COUNT(*) FILTER (WHERE gm.deleted_at IS NULL)::bigint AS member_count,
+        MAX(gm.updated_at) AS last_member_activity_at
+    FROM iam_group_members gm
+    JOIN users u ON u.id = gm.user_id
+    GROUP BY gm.group_id
+),
+owner_counts AS (
+    SELECT
+        go.group_id,
+        COUNT(*) FILTER (
+            WHERE go.deleted_at IS NULL
+              AND u.deactivated_at IS NULL
+        )::bigint AS active_owner_count,
+        COUNT(*) FILTER (WHERE go.deleted_at IS NULL)::bigint AS owner_count,
+        MAX(go.updated_at) AS last_owner_activity_at
+    FROM iam_group_owners go
+    JOIN users u ON u.id = go.user_id
+    GROUP BY go.group_id
+),
+binding_counts AS (
+    SELECT
+        b.group_id,
+        COUNT(*) FILTER (WHERE b.status IN ('pending_sync', 'active'))::bigint AS binding_count,
+        COUNT(*) FILTER (
+            WHERE b.status = 'active'
+              AND (b.expires_at IS NULL OR b.expires_at > now())
+              AND b.sync_error = ''
+        )::bigint AS effective_binding_count,
+        COUNT(*) FILTER (
+            WHERE b.status IN ('pending_sync', 'active')
+              AND b.sync_error <> ''
+        )::bigint AS sync_error_count,
+        COUNT(*) FILTER (
+            WHERE b.status IN ('pending_sync', 'active')
+              AND b.expires_at IS NOT NULL
+              AND b.expires_at <= now()
+        )::bigint AS expired_binding_count,
+        MAX(b.updated_at) AS last_binding_activity_at
+    FROM iam_group_bindings b
+    GROUP BY b.group_id
+)
+SELECT
+    g.public_id AS group_public_id,
+    g.name,
+    g.display_name,
+    g.group_type,
+    g.source,
+    COALESCE(mc.active_member_count, 0)::bigint AS active_member_count,
+    COALESCE(mc.member_count, 0)::bigint AS member_count,
+    COALESCE(oc.active_owner_count, 0)::bigint AS active_owner_count,
+    COALESCE(oc.owner_count, 0)::bigint AS owner_count,
+    COALESCE(bc.binding_count, 0)::bigint AS binding_count,
+    COALESCE(bc.effective_binding_count, 0)::bigint AS effective_binding_count,
+    COALESCE(bc.sync_error_count, 0)::bigint AS sync_error_count,
+    COALESCE(bc.expired_binding_count, 0)::bigint AS expired_binding_count,
+    GREATEST(
+        g.updated_at,
+        COALESCE(mc.last_member_activity_at, '-infinity'::timestamptz),
+        COALESCE(oc.last_owner_activity_at, '-infinity'::timestamptz),
+        COALESCE(bc.last_binding_activity_at, '-infinity'::timestamptz)
+    )::timestamptz AS last_activity_at,
+    g.created_at,
+    g.updated_at
+FROM iam_groups g
+LEFT JOIN member_counts mc ON mc.group_id = g.id
+LEFT JOIN owner_counts oc ON oc.group_id = g.id
+LEFT JOIN binding_counts bc ON bc.group_id = g.id
+WHERE g.scope_type = 'tenant'
+  AND g.tenant_id = $1::bigint
+  AND g.status = 'active'
+  AND g.deleted_at IS NULL
+  AND ($2::boolean OR (g.source <> 'system' AND g.group_type <> 'system'))
+  AND (
+      $3::text = 'all'
+      OR g.source = $3::text
+  )
+ORDER BY last_activity_at ASC, g.name ASC, g.id ASC
+`
+
+type ListUnusedIAMGroupReportRowsParams struct {
+	TenantID      int64  `json:"tenant_id"`
+	IncludeSystem bool   `json:"include_system"`
+	SourceFilter  string `json:"source_filter"`
+}
+
+type ListUnusedIAMGroupReportRowsRow struct {
+	GroupPublicID         uuid.UUID          `json:"group_public_id"`
+	Name                  string             `json:"name"`
+	DisplayName           string             `json:"display_name"`
+	GroupType             string             `json:"group_type"`
+	Source                string             `json:"source"`
+	ActiveMemberCount     int64              `json:"active_member_count"`
+	MemberCount           int64              `json:"member_count"`
+	ActiveOwnerCount      int64              `json:"active_owner_count"`
+	OwnerCount            int64              `json:"owner_count"`
+	BindingCount          int64              `json:"binding_count"`
+	EffectiveBindingCount int64              `json:"effective_binding_count"`
+	SyncErrorCount        int64              `json:"sync_error_count"`
+	ExpiredBindingCount   int64              `json:"expired_binding_count"`
+	LastActivityAt        pgtype.Timestamptz `json:"last_activity_at"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ListUnusedIAMGroupReportRows(ctx context.Context, arg ListUnusedIAMGroupReportRowsParams) ([]ListUnusedIAMGroupReportRowsRow, error) {
+	rows, err := q.db.Query(ctx, listUnusedIAMGroupReportRows, arg.TenantID, arg.IncludeSystem, arg.SourceFilter)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUnusedIAMGroupReportRowsRow
+	for rows.Next() {
+		var i ListUnusedIAMGroupReportRowsRow
+		if err := rows.Scan(
+			&i.GroupPublicID,
+			&i.Name,
+			&i.DisplayName,
+			&i.GroupType,
+			&i.Source,
+			&i.ActiveMemberCount,
+			&i.MemberCount,
+			&i.ActiveOwnerCount,
+			&i.OwnerCount,
+			&i.BindingCount,
+			&i.EffectiveBindingCount,
+			&i.SyncErrorCount,
+			&i.ExpiredBindingCount,
+			&i.LastActivityAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

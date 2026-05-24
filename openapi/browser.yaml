@@ -14292,6 +14292,216 @@ components:
       required:
         - items
       type: object
+    UnusedGroupReportBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/UnusedGroupReportBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/UnusedGroupReportItemBody"
+          type:
+            - array
+            - "null"
+        summary:
+          $ref: "#/components/schemas/UnusedGroupReportSummaryBody"
+          examples:
+            - example
+        tenant:
+          $ref: "#/components/schemas/EffectivePermissionTenantBody"
+          examples:
+            - example
+      required:
+        - tenant
+        - summary
+        - items
+      type: object
+    UnusedGroupReportItemBody:
+      additionalProperties: false
+      properties:
+        activeMemberCount:
+          examples:
+            - 3
+          format: int64
+          type: integer
+        activeOwnerCount:
+          examples:
+            - 3
+          format: int64
+          type: integer
+        bindingCount:
+          examples:
+            - 3
+          format: int64
+          type: integer
+        createdAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        displayName:
+          description: 画面表示や検索で使う名前です。
+          examples:
+            - Acme
+          type: string
+        effectiveBindingCount:
+          examples:
+            - 3
+          format: int64
+          type: integer
+        expiredBindingCount:
+          examples:
+            - 3
+          format: int64
+          type: integer
+        groupPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        groupType:
+          examples:
+            - example
+          type: string
+        lastActivityAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        memberCount:
+          examples:
+            - 3
+          format: int64
+          type: integer
+        name:
+          description: 画面表示や検索で使う名前です。
+          examples:
+            - Acme
+          type: string
+        ownerCount:
+          examples:
+            - 3
+          format: int64
+          type: integer
+        reasons:
+          examples:
+            - - example
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        source:
+          description: record の発生元または permission の由来です。
+          examples:
+            - support
+          type: string
+        syncErrorCount:
+          examples:
+            - 3
+          format: int64
+          type: integer
+        updatedAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+      required:
+        - groupPublicId
+        - name
+        - displayName
+        - groupType
+        - source
+        - reasons
+        - activeMemberCount
+        - memberCount
+        - activeOwnerCount
+        - ownerCount
+        - bindingCount
+        - effectiveBindingCount
+        - syncErrorCount
+        - expiredBindingCount
+      type: object
+    UnusedGroupReportSummaryBody:
+      additionalProperties: false
+      properties:
+        localSourceCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        noActiveMembersCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        noBindingsCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        noEffectiveBindingsCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        noOwnersCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        providerClaimSourceCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        scimSourceCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        staleCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        syncErrorCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        systemSourceCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        total:
+          examples:
+            - 1
+          format: int32
+          type: integer
+      required:
+        - total
+        - noActiveMembersCount
+        - noOwnersCount
+        - noBindingsCount
+        - noEffectiveBindingsCount
+        - syncErrorCount
+        - staleCount
+        - localSourceCount
+        - scimSourceCount
+        - providerClaimSourceCount
+        - systemSourceCount
+      type: object
     UpdateAccountProfileInputBody:
       additionalProperties: false
       properties:
@@ -23414,6 +23624,163 @@ paths:
       security:
         - cookieAuth: []
       summary: tenant admin 用 sensitive permission report を返す
+      tags:
+        - Tenant Administration
+  /api/v1/admin/tenants/{tenantSlug}/iam/governance/unused-groups:
+    get:
+      description: |-
+        tenant admin 用 unused IAM group report を返す。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: getTenantUnusedGroupReport
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            maxLength: 64
+            minLength: 3
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `reason` です。
+          example: all
+          explode: false
+          in: query
+          name: reason
+          schema:
+            default: all
+            enum:
+              - all
+              - no_active_members
+              - no_owners
+              - no_bindings
+              - no_effective_bindings
+              - sync_error
+              - stale
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `source` です。
+          example: all
+          explode: false
+          in: query
+          name: source
+          schema:
+            default: all
+            enum:
+              - all
+              - local
+              - scim
+              - provider_claim
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
+          example: true
+          explode: false
+          in: query
+          name: includeSystem
+          schema:
+            default: false
+            type: boolean
+        - description: 結果の絞り込みや pagination に使う query parameter `staleDays` です。
+          example: 1
+          explode: false
+          in: query
+          name: staleDays
+          schema:
+            default: 90
+            format: int32
+            maximum: 3650
+            minimum: 1
+            type: integer
+        - description: 返却件数の上限です。大量の結果は pagination で分割してください。
+          example: 50
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 200
+            format: int32
+            maximum: 1000
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    items:
+                      - activeMemberCount: 3
+                        activeOwnerCount: 3
+                        bindingCount: 3
+                        createdAt: "2026-01-15T09:30:00Z"
+                        displayName: Acme
+                        effectiveBindingCount: 3
+                        expiredBindingCount: 3
+                        groupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        groupType: example
+                        lastActivityAt: "2026-01-15T09:30:00Z"
+                        memberCount: 3
+                        name: Acme
+                        ownerCount: 3
+                        reasons:
+                          - example
+                        source: support
+                        syncErrorCount: 3
+                        updatedAt: "2026-01-15T09:30:00Z"
+                    summary:
+                      localSourceCount: 3
+                      noActiveMembersCount: 3
+                      noBindingsCount: 3
+                      noEffectiveBindingsCount: 3
+                      noOwnersCount: 3
+                      providerClaimSourceCount: 3
+                      scimSourceCount: 3
+                      staleCount: 3
+                      syncErrorCount: 3
+                      systemSourceCount: 3
+                      total: 1
+                    tenant:
+                      displayName: Acme
+                      id: 1
+                      slug: example
+              schema:
+                $ref: "#/components/schemas/UnusedGroupReportBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: tenant admin 用 unused IAM group report を返す
       tags:
         - Tenant Administration
   /api/v1/admin/tenants/{tenantSlug}/iam/groups:

@@ -303,3 +303,90 @@ LEFT JOIN data_pipelines dp ON b.scope_type = 'data_pipeline' AND dp.id = b.scop
 LEFT JOIN tenant_data_access_scopes tas ON b.scope_type = 'data_scope' AND tas.tenant_id = b.scope_tenant_id
 WHERE b.scope_tenant_id = sqlc.arg(tenant_id)
 ORDER BY b.created_at DESC, g.name ASC, b.scope_type ASC, resource_name ASC, b.role_code ASC;
+
+-- name: ListUnusedIAMGroupReportRows :many
+WITH member_counts AS (
+    SELECT
+        gm.group_id,
+        COUNT(*) FILTER (
+            WHERE gm.deleted_at IS NULL
+              AND (gm.expires_at IS NULL OR gm.expires_at > now())
+              AND u.deactivated_at IS NULL
+        )::bigint AS active_member_count,
+        COUNT(*) FILTER (WHERE gm.deleted_at IS NULL)::bigint AS member_count,
+        MAX(gm.updated_at) AS last_member_activity_at
+    FROM iam_group_members gm
+    JOIN users u ON u.id = gm.user_id
+    GROUP BY gm.group_id
+),
+owner_counts AS (
+    SELECT
+        go.group_id,
+        COUNT(*) FILTER (
+            WHERE go.deleted_at IS NULL
+              AND u.deactivated_at IS NULL
+        )::bigint AS active_owner_count,
+        COUNT(*) FILTER (WHERE go.deleted_at IS NULL)::bigint AS owner_count,
+        MAX(go.updated_at) AS last_owner_activity_at
+    FROM iam_group_owners go
+    JOIN users u ON u.id = go.user_id
+    GROUP BY go.group_id
+),
+binding_counts AS (
+    SELECT
+        b.group_id,
+        COUNT(*) FILTER (WHERE b.status IN ('pending_sync', 'active'))::bigint AS binding_count,
+        COUNT(*) FILTER (
+            WHERE b.status = 'active'
+              AND (b.expires_at IS NULL OR b.expires_at > now())
+              AND b.sync_error = ''
+        )::bigint AS effective_binding_count,
+        COUNT(*) FILTER (
+            WHERE b.status IN ('pending_sync', 'active')
+              AND b.sync_error <> ''
+        )::bigint AS sync_error_count,
+        COUNT(*) FILTER (
+            WHERE b.status IN ('pending_sync', 'active')
+              AND b.expires_at IS NOT NULL
+              AND b.expires_at <= now()
+        )::bigint AS expired_binding_count,
+        MAX(b.updated_at) AS last_binding_activity_at
+    FROM iam_group_bindings b
+    GROUP BY b.group_id
+)
+SELECT
+    g.public_id AS group_public_id,
+    g.name,
+    g.display_name,
+    g.group_type,
+    g.source,
+    COALESCE(mc.active_member_count, 0)::bigint AS active_member_count,
+    COALESCE(mc.member_count, 0)::bigint AS member_count,
+    COALESCE(oc.active_owner_count, 0)::bigint AS active_owner_count,
+    COALESCE(oc.owner_count, 0)::bigint AS owner_count,
+    COALESCE(bc.binding_count, 0)::bigint AS binding_count,
+    COALESCE(bc.effective_binding_count, 0)::bigint AS effective_binding_count,
+    COALESCE(bc.sync_error_count, 0)::bigint AS sync_error_count,
+    COALESCE(bc.expired_binding_count, 0)::bigint AS expired_binding_count,
+    GREATEST(
+        g.updated_at,
+        COALESCE(mc.last_member_activity_at, '-infinity'::timestamptz),
+        COALESCE(oc.last_owner_activity_at, '-infinity'::timestamptz),
+        COALESCE(bc.last_binding_activity_at, '-infinity'::timestamptz)
+    )::timestamptz AS last_activity_at,
+    g.created_at,
+    g.updated_at
+FROM iam_groups g
+LEFT JOIN member_counts mc ON mc.group_id = g.id
+LEFT JOIN owner_counts oc ON oc.group_id = g.id
+LEFT JOIN binding_counts bc ON bc.group_id = g.id
+WHERE g.scope_type = 'tenant'
+  AND g.tenant_id = sqlc.arg(tenant_id)::bigint
+  AND g.status = 'active'
+  AND g.deleted_at IS NULL
+  AND (sqlc.arg(include_system)::boolean OR (g.source <> 'system' AND g.group_type <> 'system'))
+  AND (
+      sqlc.arg(source_filter)::text = 'all'
+      OR g.source = sqlc.arg(source_filter)::text
+  )
+ORDER BY last_activity_at ASC, g.name ASC, g.id ASC;

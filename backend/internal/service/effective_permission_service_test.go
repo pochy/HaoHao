@@ -1,6 +1,14 @@
 package service
 
-import "testing"
+import (
+	"testing"
+	"time"
+
+	db "example.com/haohao/backend/internal/db"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
 
 func TestDriveRoleAllowsAction(t *testing.T) {
 	tests := []struct {
@@ -160,5 +168,87 @@ func TestSensitivePermissionReportSummary(t *testing.T) {
 		got.IAMGroupSourceCount != 1 ||
 		got.OtherGroupSourceCount != 1 {
 		t.Fatalf("sensitive permission summary = %#v", got)
+	}
+}
+
+func TestNormalizeUnusedGroupReportFilter(t *testing.T) {
+	got := normalizeUnusedGroupReportFilter(UnusedGroupReportFilter{})
+	if got.Reason != "all" || got.Source != "all" || got.StaleDays != 90 || got.Limit != 200 || got.IncludeSystem {
+		t.Fatalf("default unused group filter = %#v", got)
+	}
+
+	got = normalizeUnusedGroupReportFilter(UnusedGroupReportFilter{
+		Reason:        "sync_error",
+		Source:        IAMGroupSourceSCIM,
+		IncludeSystem: true,
+		StaleDays:     5000,
+		Limit:         2000,
+	})
+	if got.Reason != "sync_error" || got.Source != IAMGroupSourceSCIM || !got.IncludeSystem || got.StaleDays != 3650 || got.Limit != 1000 {
+		t.Fatalf("bounded unused group filter = %#v", got)
+	}
+
+	got = normalizeUnusedGroupReportFilter(UnusedGroupReportFilter{Reason: "unknown", Source: "system", StaleDays: -1, Limit: -1})
+	if got.Reason != "all" || got.Source != "all" || got.StaleDays != 90 || got.Limit != 200 {
+		t.Fatalf("fallback unused group filter = %#v", got)
+	}
+}
+
+func TestUnusedGroupReasons(t *testing.T) {
+	now := time.Date(2026, 5, 24, 12, 0, 0, 0, time.UTC)
+	row := db.ListUnusedIAMGroupReportRowsRow{
+		GroupPublicID:         uuid.New(),
+		Name:                  "stale-empty",
+		DisplayName:           "Stale Empty",
+		GroupType:             IAMGroupTypeAccess,
+		Source:                IAMGroupSourceLocal,
+		ActiveMemberCount:     0,
+		ActiveOwnerCount:      0,
+		BindingCount:          1,
+		EffectiveBindingCount: 0,
+		SyncErrorCount:        1,
+		LastActivityAt:        pgtype.Timestamptz{Time: now.AddDate(0, 0, -91), Valid: true},
+	}
+	got := unusedGroupReasons(row, now.AddDate(0, 0, -90))
+	want := []string{"no_active_members", "no_owners", "no_effective_bindings", "sync_error", "stale"}
+	if len(got) != len(want) {
+		t.Fatalf("unused group reasons = %#v, want %#v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("unused group reasons = %#v, want %#v", got, want)
+		}
+	}
+
+	row.ActiveMemberCount = 1
+	row.ActiveOwnerCount = 1
+	row.EffectiveBindingCount = 1
+	row.SyncErrorCount = 0
+	row.LastActivityAt = pgtype.Timestamptz{Time: now, Valid: true}
+	if got := unusedGroupReasons(row, now.AddDate(0, 0, -90)); len(got) != 0 {
+		t.Fatalf("healthy group reasons = %#v, want empty", got)
+	}
+}
+
+func TestUnusedGroupReportSummary(t *testing.T) {
+	items := []UnusedGroupReportItem{
+		{Source: IAMGroupSourceLocal, Reasons: []string{"no_active_members", "no_bindings"}},
+		{Source: IAMGroupSourceSCIM, Reasons: []string{"sync_error"}},
+		{Source: IAMGroupSourceProviderClaim, Reasons: []string{"stale", "no_owners"}},
+		{Source: IAMGroupSourceSystem, Reasons: []string{"no_effective_bindings"}},
+	}
+	got := summarizeUnusedGroupReportItems(items)
+	if got.Total != 4 ||
+		got.NoActiveMembersCount != 1 ||
+		got.NoOwnersCount != 1 ||
+		got.NoBindingsCount != 1 ||
+		got.NoEffectiveBindingsCount != 1 ||
+		got.SyncErrorCount != 1 ||
+		got.StaleCount != 1 ||
+		got.LocalSourceCount != 1 ||
+		got.SCIMSourceCount != 1 ||
+		got.ProviderClaimSourceCount != 1 ||
+		got.SystemSourceCount != 1 {
+		t.Fatalf("unused group summary = %#v", got)
 	}
 }

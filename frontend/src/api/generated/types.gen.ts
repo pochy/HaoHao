@@ -5714,6 +5714,65 @@ export type TodoListBody = {
     items: Array<TodoBody> | null;
 };
 
+export type UnusedGroupReportBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<UnusedGroupReportItemBody> | null;
+    summary: UnusedGroupReportSummaryBody;
+    tenant: EffectivePermissionTenantBody;
+};
+
+export type UnusedGroupReportItemBody = {
+    activeMemberCount: number;
+    activeOwnerCount: number;
+    bindingCount: number;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt?: string;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName: string;
+    effectiveBindingCount: number;
+    expiredBindingCount: number;
+    groupPublicId: string;
+    groupType: string;
+    lastActivityAt?: string;
+    memberCount: number;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name: string;
+    ownerCount: number;
+    reasons: Array<string> | null;
+    /**
+     * record の発生元または permission の由来です。
+     */
+    source: string;
+    syncErrorCount: number;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt?: string;
+};
+
+export type UnusedGroupReportSummaryBody = {
+    localSourceCount: number;
+    noActiveMembersCount: number;
+    noBindingsCount: number;
+    noEffectiveBindingsCount: number;
+    noOwnersCount: number;
+    providerClaimSourceCount: number;
+    scimSourceCount: number;
+    staleCount: number;
+    syncErrorCount: number;
+    systemSourceCount: number;
+    total: number;
+};
+
 export type UpdateAccountProfileInputBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -9077,6 +9136,12 @@ export type TodoBodyWritable = {
 
 export type TodoListBodyWritable = {
     items: Array<TodoBodyWritable> | null;
+};
+
+export type UnusedGroupReportBodyWritable = {
+    items: Array<UnusedGroupReportItemBody> | null;
+    summary: UnusedGroupReportSummaryBody;
+    tenant: EffectivePermissionTenantBody;
 };
 
 export type UpdateAccountProfileInputBodyWritable = {
@@ -13061,6 +13126,57 @@ export type GetTenantSensitivePermissionReportResponses = {
 };
 
 export type GetTenantSensitivePermissionReportResponse = GetTenantSensitivePermissionReportResponses[keyof GetTenantSensitivePermissionReportResponses];
+
+export type GetTenantUnusedGroupReportData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `reason` です。
+         */
+        reason?: 'all' | 'no_active_members' | 'no_owners' | 'no_bindings' | 'no_effective_bindings' | 'sync_error' | 'stale';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `source` です。
+         */
+        source?: 'all' | 'local' | 'scim' | 'provider_claim';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
+         */
+        includeSystem?: boolean;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `staleDays` です。
+         */
+        staleDays?: number;
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/unused-groups';
+};
+
+export type GetTenantUnusedGroupReportErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantUnusedGroupReportError = GetTenantUnusedGroupReportErrors[keyof GetTenantUnusedGroupReportErrors];
+
+export type GetTenantUnusedGroupReportResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: UnusedGroupReportBody;
+};
+
+export type GetTenantUnusedGroupReportResponse = GetTenantUnusedGroupReportResponses[keyof GetTenantUnusedGroupReportResponses];
 
 export type ListTenantIamGroupsData = {
     body?: never;
