@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { ArrowLeft, KeyRound, RefreshCw, Trash2, UsersRound } from 'lucide-vue-next'
+import { ArrowLeft, KeyRound, Plus, RefreshCw, Search, Trash2, UsersRound } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 
 import { toApiErrorMessage } from '../api/client'
-import { fetchTenantEffectivePermissions, fetchTenantIamGroupDetail, fetchTenantIamGroups } from '../api/iam'
+import {
+  addTenantIamGroupMemberItem,
+  fetchTenantEffectivePermissions,
+  fetchTenantIamGroupDetail,
+  fetchTenantIamGroups,
+  removeTenantIamGroupMemberItem,
+} from '../api/iam'
 import type {
   EffectivePermissionReportBody,
   EffectiveResourcePermissionBody,
@@ -33,7 +39,11 @@ const loading = ref(false)
 const saving = ref(false)
 const errorMessage = ref('')
 const message = ref('')
+const allGroups = ref<IamGroupBody[]>([])
 const groups = ref<IamGroupBody[]>([])
+const addingGroups = ref(false)
+const groupSearch = ref('')
+const selectedGroupPublicIds = ref<string[]>([])
 const effectivePermissions = ref<EffectivePermissionReportBody | null>(null)
 
 const userPublicId = computed(() => String(route.params.userPublicId ?? ''))
@@ -71,6 +81,23 @@ const permissionRows = computed(() => [
     reason: permission.reason,
   })),
 ])
+const currentGroupPublicIds = computed(() => new Set(groups.value.map((group) => group.publicId)))
+const availableGroups = computed(() => allGroups.value.filter((group) => (
+  group.status === 'active' && !currentGroupPublicIds.value.has(group.publicId)
+)))
+const filteredAvailableGroups = computed(() => {
+  const query = groupSearch.value.trim().toLowerCase()
+  if (!query) {
+    return availableGroups.value
+  }
+  return availableGroups.value.filter((group) => [
+    group.displayName,
+    group.name,
+    group.groupType,
+    group.publicId,
+  ].some((value) => String(value ?? '').toLowerCase().includes(query)))
+})
+const canAddGroups = computed(() => selectedGroupPublicIds.value.length > 0 && !saving.value)
 
 onMounted(() => {
   void load()
@@ -88,10 +115,11 @@ async function load() {
     }
     await tenantAdminStore.loadOne(activeTenantSlug.value)
     const [groupItems, report] = await Promise.all([
-      loadUserGroups(),
+      loadGroupMemberships(),
       fetchTenantEffectivePermissions(activeTenantSlug.value, userPublicId.value).catch(() => null),
     ])
-    groups.value = groupItems
+    allGroups.value = groupItems.all
+    groups.value = groupItems.current
     effectivePermissions.value = report
   } catch (error) {
     errorMessage.value = toApiErrorMessage(error)
@@ -100,18 +128,68 @@ async function load() {
   }
 }
 
-async function loadUserGroups() {
+async function loadGroupMemberships() {
   if (!activeTenantSlug.value) {
-    return []
+    return { all: [], current: [] }
   }
   const items = await fetchTenantIamGroups(activeTenantSlug.value)
   const details = await Promise.all(items.map((group) => (
     fetchTenantIamGroupDetail(activeTenantSlug.value, group.publicId).catch(() => null)
   )))
-  return details
+  const current = details
     .filter((detail): detail is NonNullable<typeof detail> => Boolean(detail))
     .filter((detail) => detail.members.some((member) => member.userPublicId === userPublicId.value))
     .map((detail) => detail.group)
+
+  return { all: items, current }
+}
+
+async function addSelectedGroups() {
+  if (!activeTenantSlug.value || !user.value || !canAddGroups.value) {
+    return
+  }
+
+  const groupPublicIds = [...selectedGroupPublicIds.value]
+  saving.value = true
+  errorMessage.value = ''
+  message.value = ''
+  try {
+    await Promise.all(groupPublicIds.map((groupPublicId) => (
+      addTenantIamGroupMemberItem(activeTenantSlug.value, groupPublicId, {
+        userPublicId: user.value!.userPublicId,
+      })
+    )))
+    selectedGroupPublicIds.value = []
+    groupSearch.value = ''
+    addingGroups.value = false
+    await load()
+    message.value = `${n(groupPublicIds.length, 'integer')} 件のグループに追加しました。`
+  } catch (error) {
+    errorMessage.value = toApiErrorMessage(error)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function removeGroupMembership(group: IamGroupBody) {
+  if (!activeTenantSlug.value || !user.value || saving.value) {
+    return
+  }
+  if (!window.confirm(`${userLabel(user.value)} を ${group.displayName || group.name} から削除します。続行しますか？`)) {
+    return
+  }
+  saving.value = true
+  errorMessage.value = ''
+  message.value = ''
+  try {
+    await removeTenantIamGroupMemberItem(activeTenantSlug.value, group.publicId, user.value.userPublicId)
+    await load()
+    message.value = `${group.displayName || group.name} から削除しました。`
+  } catch (error) {
+    errorMessage.value = toApiErrorMessage(error)
+  } finally {
+    saving.value = false
+  }
 }
 
 async function requestPasswordReset() {
@@ -279,7 +357,95 @@ function permissionSource(permission: EffectiveResourcePermissionBody) {
       <EmptyState v-else title="表示する許可がありません" message="このユーザーに有効な tenant role または resource permission がありません。" />
     </DataCard>
 
-    <DataCard v-else-if="activeTab === 'groups'" title="グループ">
+    <DataCard v-else-if="activeTab === 'groups'" title="ユーザーグループのメンバーシップ">
+      <div class="iam-toolbar">
+        <p class="muted-text">
+          ユーザーは IAM group を通じて tenant role と resource permission を継承します。
+        </p>
+        <div class="action-row">
+          <button class="secondary-button" :disabled="loading" type="button" @click="load">
+            <RefreshCw :size="16" aria-hidden="true" />
+            {{ loading ? t('common.refreshing') : t('common.refresh') }}
+          </button>
+          <button class="primary-button" :disabled="saving" type="button" @click="addingGroups = true">
+            <Plus :size="16" aria-hidden="true" />
+            ユーザーをグループに追加
+          </button>
+        </div>
+      </div>
+
+      <section v-if="addingGroups" class="stack">
+        <div class="section-header">
+          <div>
+            <h3>その他のグループ ({{ n(availableGroups.length, 'integer') }})</h3>
+            <p class="muted-text">
+              {{ user ? userLabel(user) : 'このユーザー' }} を追加するグループを選択します。
+            </p>
+          </div>
+          <RouterLink class="secondary-button link-button" to="/iam/groups/new">
+            <Plus :size="16" aria-hidden="true" />
+            グループを作成
+          </RouterLink>
+        </div>
+
+        <label class="iam-search-field">
+          <Search :size="16" aria-hidden="true" />
+          <input v-model="groupSearch" type="search" placeholder="検索" autocomplete="off">
+        </label>
+
+        <div v-if="filteredAvailableGroups.length > 0" class="admin-table iam-table">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">
+                  <span class="sr-only">選択</span>
+                </th>
+                <th scope="col">グループ名</th>
+                <th scope="col">タイプ</th>
+                <th scope="col">状態</th>
+                <th scope="col">作成日</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="group in filteredAvailableGroups" :key="group.publicId">
+                <td>
+                  <input
+                    v-model="selectedGroupPublicIds"
+                    :value="group.publicId"
+                    type="checkbox"
+                    :aria-label="`${group.displayName || group.name} を選択`"
+                  >
+                </td>
+                <td>
+                  <RouterLink class="text-link iam-group-name-link" :to="`/iam/groups/${group.publicId}`">
+                    <UsersRound :size="16" aria-hidden="true" />
+                    <strong>{{ group.displayName || group.name }}</strong>
+                  </RouterLink>
+                  <span class="cell-subtle">{{ group.name }}</span>
+                </td>
+                <td class="monospace-cell">{{ group.groupType }}</td>
+                <td>
+                  <StatusBadge :tone="group.status === 'active' ? 'success' : 'warning'">
+                    {{ group.status }}
+                  </StatusBadge>
+                </td>
+                <td>{{ group.createdAt ? new Date(group.createdAt).toLocaleString() : '-' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <EmptyState v-else title="追加できるグループがありません" message="このユーザーが未所属の active group はありません。" />
+
+        <div class="iam-form-actions">
+          <button class="secondary-button" :disabled="saving" type="button" @click="addingGroups = false">
+            キャンセル
+          </button>
+          <button class="primary-button" :disabled="!canAddGroups" type="button" @click="addSelectedGroups">
+            ユーザーをグループに追加
+          </button>
+        </div>
+      </section>
+
       <div v-if="groups.length > 0" class="admin-table iam-table">
         <table>
           <thead>
@@ -287,6 +453,7 @@ function permissionSource(permission: EffectiveResourcePermissionBody) {
               <th scope="col">グループ名</th>
               <th scope="col">タイプ</th>
               <th scope="col">状態</th>
+              <th scope="col">操作</th>
             </tr>
           </thead>
           <tbody>
@@ -303,6 +470,11 @@ function permissionSource(permission: EffectiveResourcePermissionBody) {
                 <StatusBadge :tone="group.status === 'active' ? 'success' : 'warning'">
                   {{ group.status }}
                 </StatusBadge>
+              </td>
+              <td>
+                <button class="icon-button danger" :disabled="saving" type="button" :aria-label="`${group.displayName || group.name} から削除`" @click="removeGroupMembership(group)">
+                  <Trash2 :size="16" aria-hidden="true" />
+                </button>
               </td>
             </tr>
           </tbody>

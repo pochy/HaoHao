@@ -409,6 +409,7 @@ LEFT JOIN dataset_work_tables wt ON b.scope_type = 'work_table' AND wt.id = b.sc
 LEFT JOIN data_pipelines dp ON b.scope_type = 'data_pipeline' AND dp.id = b.scope_resource_id AND dp.tenant_id = b.scope_tenant_id
 LEFT JOIN tenant_data_access_scopes tas ON b.scope_type = 'data_scope' AND tas.tenant_id = b.scope_tenant_id
 WHERE gm.user_id = $1
+  AND gm.deleted_at IS NULL
 ORDER BY t.slug ASC, b.scope_type ASC, scope_resource_name ASC, b.role_code ASC, b.id ASC
 `
 

@@ -48,6 +48,7 @@ const groupDefs = [
   { key: 'q4Migration', groupType: 'collaboration', name: 'project.q4-migration', displayName: 'Q4 Migration' },
   { key: 'contractorReviewers', groupType: 'access', name: 'external.partner.import-reviewers', displayName: 'Partner Import Reviewers' },
   { key: 'pipelineOwners', groupType: 'access', name: 'pipeline.owners', displayName: 'Pipeline Owners' },
+  { key: 'permissionRegression', groupType: 'access', name: 'access.effective-permission-regression', displayName: 'jjj' },
 ]
 
 const usersByTenant = Object.fromEntries(tenants.map((tenant) => [tenant.slug, buildUsers(tenant.slug)]))
@@ -592,6 +593,18 @@ async function addDriveBinding(adminSession, tenantSlug, group, resourcePublicId
   return binding
 }
 
+async function replaceTenantRoleBindings(adminSession, tenantSlug, group, items) {
+  const response = await adminSession.json(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/groups/${encodeURIComponent(group.publicId)}/bindings`, 'PUT', {
+    items,
+  })
+  for (const binding of response.items ?? []) {
+    if (!created.tenantBindings.some((item) => item.tenantSlug === tenantSlug && item.groupPublicId === group.publicId && item.bindingPublicId === binding.publicId)) {
+      created.tenantBindings.push({ tenantSlug, groupPublicId: group.publicId, bindingPublicId: binding.publicId })
+    }
+  }
+  return response.items ?? []
+}
+
 async function addDataBinding(adminSession, tenantSlug, group, scopeType, resourcePublicId, roleCode, expiresAt) {
   const binding = await adminSession.json(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/groups/${encodeURIComponent(group.publicId)}/data-access-bindings`, 'POST', {
     scopeType,
@@ -748,7 +761,23 @@ async function cleanup(superadmin) {
         created.groups.push(item)
       }
     }
+    for (const item of scenarioGroups) {
+      const bindings = await session.request(`/api/v1/admin/tenants/${tenantSlug}/iam/groups/${item.groupPublicId}/bindings`)
+        .then((list) => list.items ?? [])
+        .catch(() => [])
+      for (const binding of bindings) {
+        if (!created.tenantBindings.some((existing) => existing.tenantSlug === tenantSlug && existing.groupPublicId === item.groupPublicId && existing.bindingPublicId === binding.publicId)) {
+          created.tenantBindings.push({ tenantSlug, groupPublicId: item.groupPublicId, bindingPublicId: binding.publicId })
+        }
+      }
+    }
 
+    for (const item of [...created.tenantBindings].reverse().filter((entry) => entry.tenantSlug === tenantSlug)) {
+      await session.request(`/api/v1/admin/tenants/${tenantSlug}/iam/groups/${item.groupPublicId}/bindings/${item.bindingPublicId}`, {
+        method: 'DELETE',
+        headers: { 'X-CSRF-Token': session.csrfToken() },
+      }).catch(ignoreMissing)
+    }
     for (const item of [...created.driveBindings].reverse().filter((entry) => entry.tenantSlug === tenantSlug)) {
       await session.request(`/api/v1/admin/tenants/${tenantSlug}/iam/groups/${item.groupPublicId}/drive-bindings/${item.bindingPublicId}`, {
         method: 'DELETE',
@@ -1008,6 +1037,17 @@ async function runScenario(superadmin) {
   await contractor.request(`/api/v1/drive/files/${onboardingFile.publicId}/content`)
   await expectDriveContentDenied(contractor, salesFile.publicId)
 
+  // Regression guard: removing a user from an IAM group must remove that
+  // group's tenant roles and resource permissions from effective permissions.
+  await assertGroupMembershipEffectivePermissionsCleanup({
+    admin,
+    tenantSlug,
+    group: groups.permissionRegression,
+    userSession: outsider,
+    userPublicId: userIds[users.outsider.email],
+    driveFilePublicId: salesFile.publicId,
+  })
+
   // Removing and moving users between groups must immediately affect OpenFGA
   // checks for Drive file access.
   await removeGroupMember(admin, tenantSlug, groups.sales, userIds[users.sales3.email])
@@ -1072,6 +1112,66 @@ async function runScenario(superadmin) {
   const reportText = JSON.stringify(report)
   if (!reportText.includes('iam_group') || !reportText.includes('allowed')) {
     throw new Error(`effective permissions did not explain IAM group allow: ${reportText}`)
+  }
+}
+
+async function assertGroupMembershipEffectivePermissionsCleanup({ admin, tenantSlug, group, userSession, userPublicId, driveFilePublicId }) {
+  await replaceTenantRoleBindings(admin, tenantSlug, group, [{ roleCode: 'tenant_viewer' }])
+  await addDriveBinding(admin, tenantSlug, group, driveFilePublicId, 'viewer')
+
+  for (const iteration of [1, 2]) {
+    await addGroupMember(admin, tenantSlug, group, userPublicId)
+
+    const addedReport = await effectivePermissions(admin, tenantSlug, userPublicId)
+    assertHasGroupTenantRole(addedReport, group, 'tenant_viewer', `iteration ${iteration} add`)
+    assertHasGroupResourcePermission(addedReport, group, driveFilePublicId, `iteration ${iteration} add`)
+    await userSession.request(`/api/v1/drive/files/${driveFilePublicId}/content`)
+
+    await removeGroupMember(admin, tenantSlug, group, userPublicId)
+    await assertUserIsNotGroupMember(admin, tenantSlug, group, userPublicId)
+    await expectDriveContentDenied(userSession, driveFilePublicId)
+
+    const removedReport = await effectivePermissions(admin, tenantSlug, userPublicId)
+    assertNoStaleGroupPermission(removedReport, group, `iteration ${iteration} remove`)
+  }
+}
+
+async function effectivePermissions(adminSession, tenantSlug, userPublicId) {
+  return adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/users/${encodeURIComponent(userPublicId)}/effective-permissions`)
+}
+
+function assertHasGroupTenantRole(report, group, roleCode, label) {
+  const matches = (report.tenantRoles ?? []).filter((role) => (
+    role.groupPublicId === group.publicId && role.roleCode === roleCode && role.source === 'iam_group' && role.effective
+  ))
+  if (matches.length !== 1) {
+    throw new Error(`${label}: expected exactly one effective ${roleCode} role from ${group.displayName}; got ${JSON.stringify(report.tenantRoles ?? [])}`)
+  }
+}
+
+function assertHasGroupResourcePermission(report, group, resourcePublicId, label) {
+  const matches = (report.resourcePermissions ?? []).filter((permission) => (
+    permission.groupPublicId === group.publicId && permission.resourcePublicId === resourcePublicId && permission.source === 'iam_group' && permission.effective
+  ))
+  if (matches.length !== 1) {
+    throw new Error(`${label}: expected exactly one effective resource permission from ${group.displayName}; got ${JSON.stringify(report.resourcePermissions ?? [])}`)
+  }
+}
+
+async function assertUserIsNotGroupMember(adminSession, tenantSlug, group, userPublicId) {
+  const response = await adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/groups/${encodeURIComponent(group.publicId)}/members`)
+  const stillMember = (response.items ?? []).some((member) => member.userPublicId === userPublicId)
+  if (stillMember) {
+    throw new Error(`${group.displayName || group.name}: removed user still appears in active group members`)
+  }
+}
+
+function assertNoStaleGroupPermission(report, group, label) {
+  const tenantRoles = (report.tenantRoles ?? []).filter((role) => role.groupPublicId === group.publicId)
+  const resourcePermissions = (report.resourcePermissions ?? []).filter((permission) => permission.groupPublicId === group.publicId)
+  const reportText = JSON.stringify({ tenantRoles, resourcePermissions })
+  if (tenantRoles.length > 0 || resourcePermissions.length > 0 || reportText.includes('member_removed')) {
+    throw new Error(`${label}: stale permissions remain for removed group ${group.displayName}: ${reportText}`)
   }
 }
 
