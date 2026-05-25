@@ -51,7 +51,9 @@ INSERT INTO iam_group_bindings (
     $4,
     $5
 )
-ON CONFLICT (group_id, scope_tenant_id, role_code) WHERE status = 'active' DO UPDATE
+ON CONFLICT (group_id, scope_tenant_id, role_code)
+    WHERE status = 'active' AND scope_type = 'tenant'
+DO UPDATE
 SET
     expires_at = EXCLUDED.expires_at,
     updated_at = now()

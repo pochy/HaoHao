@@ -14,6 +14,7 @@ import {
   PanelLeftOpen,
   PlugZap,
   RadioTower,
+  ShieldCheck,
   Workflow,
 } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
@@ -60,6 +61,7 @@ const navigationGroups: NavigationGroup[] = [
   {
     labelKey: 'nav.groups.admin',
     items: [
+      { to: '/iam', labelKey: 'nav.items.iam', icon: ShieldCheck },
       { to: '/tenant-admin', labelKey: 'nav.items.tenants', icon: Building2 },
       { to: '/jobs', labelKey: 'nav.items.jobs', icon: ListChecks },
       { to: '/machine-clients', labelKey: 'nav.items.machineClients', icon: KeyRound },

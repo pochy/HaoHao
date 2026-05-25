@@ -14,7 +14,9 @@ INSERT INTO iam_group_bindings (
     sqlc.arg(expires_at),
     sqlc.arg(created_by_user_id)
 )
-ON CONFLICT (group_id, scope_tenant_id, role_code) WHERE status = 'active' DO UPDATE
+ON CONFLICT (group_id, scope_tenant_id, role_code)
+    WHERE status = 'active' AND scope_type = 'tenant'
+DO UPDATE
 SET
     expires_at = EXCLUDED.expires_at,
     updated_at = now()

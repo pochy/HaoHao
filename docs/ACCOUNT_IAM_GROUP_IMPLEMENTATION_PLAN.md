@@ -1389,14 +1389,14 @@ scripts/smoke-zitadel-step-up.sh
 
 ## Phase 12: 互換削除 / Clean IAM Baseline
 
-Status: Implemented / verification in progress。公開前でユーザーもいない前提で、後方互換を捨てて IAM / account / group 周りを新モデルに寄せ切る。
+Status: Implemented。公開前でユーザーもいない前提で、後方互換を捨てて IAM / account / group 周りを新モデルに寄せ切る。
 
 ### 前提
 
 - 既存 dev / local DB は reset 前提にする。既存 row を保持する migration、backfill、旧 role alias は作らない。
 - SCIM と Zitadel は互換レイヤーではなく正式な external identity 入力として残す。
 - `tenant_memberships`、`iam_groups`、`iam_group_members`、`iam_group_bindings` を正本にする。
-- UI は対象外。ただし OpenAPI / generated API から旧 endpoint は消す。
+- Phase 12 本体では UI を対象外にした。ただし Phase 12 後の確認で IAM 管理 UI の初期実装を追加し、OpenAPI / generated API から旧 endpoint が消えることと、新 UI が新 IAM group binding API だけを使うことを確認する。
 - 新規開発環境は `scripts/setup-dev-env.sh` 完了時点で `AUTH_MODE=zitadel` の HaoHao にログインできる状態にする。Phase 12 の stale schema 検査を setup script に入れるのではなく、初期設定の不足を解消する。
 - 開発用 Zitadel 初期化は、fresh volume で作成される admin PAT を使って Project / OIDC application / client secret を自動作成する。`login-client.pat` は login UI 用であり、HaoHao 用 Project / OIDC application 作成権限として扱わない。
 
@@ -1474,6 +1474,38 @@ Phase 12 後の local/dev bootstrap は、DB migration の互換検査ではな�
 - Admin の Tenants 画面で `Acme`、slug `acme`、state `ACTIVE` が表示された。
 - `make smoke-iam-business-zitadel` を再実行し、cleanup-only、preflight、本シナリオ、final cleanup が完了した。出力は `iam business scenarios ok` と `cleanup complete`。この再実行ではログイン失敗、Docker log 取得失敗、cleanup 失敗の blocker は発生していない。
 
+2026-05-25 の IAM UI 実装 / 検証:
+
+- IAM top page を追加した。
+  - `platform_system_superadmin` は HaoHao 自体、全 system、全 setting、全 tenant を管理できる最上位管理者として表示する。
+  - `platform_system_admin` は許可された system / tenant の管理者として表示し、全 tenant 所有者として扱わない。
+  - `tenant_admin` は active tenant のみ管理でき、別 tenant 管理は許可しない境界として表示する。
+- IAM group UI を追加した。
+  - `/iam/groups`: active tenant の IAM group 一覧。
+  - `/iam/groups/new`: IAM group 作成。初期 member 選択に対応する。
+  - `/iam/groups/:groupPublicId`: group 詳細。overview、users、owners、permissions、join requests を表示する。
+  - `/iam/groups/:groupPublicId/permissions/new`: tenant role / Drive / Data Access permission attach 画面。
+- Group detail の `Permissions` tab は旧 Drive group / Data Access group API を使わず、次の IAM group binding API だけを表示・操作する。
+  - tenant role binding
+  - Drive binding
+  - Data Access binding
+- Permissions tab の count / list は `revoked` binding を現在権限として扱わない。削除後に revoked row が履歴として残っても、UI では current permission から除外する。
+- Browser verification:
+  - `AUTH_MODE=zitadel` で `acme-admin@example.com / Password1!` により Zitadel login した。
+  - active tenant が `Acme / acme` であることを確認した。
+  - IAM group `jjj` の permission attach 画面から `tenant_viewer` を選択した。
+  - `PUT /api/v1/admin/tenants/acme/iam/groups/{groupPublicId}/bindings` が `200` で成功した。
+  - group detail の Permissions tab に `tenant_viewer` / `Tenant role` / `ACTIVE` が表示された。
+  - `DELETE /api/v1/admin/tenants/acme/iam/groups/{groupPublicId}/bindings/{bindingPublicId}` が `204` で成功した。
+  - 削除後、Permissions count が `0` になり、empty state に戻ることを確認した。
+- この UI 検証中に、tenant role binding 作成の `ON CONFLICT` 条件が実 DB の partial unique index と一致せず 500 になる問題を発見した。`CreateIAMGroupBinding` の conflict target を `status = 'active' AND scope_type = 'tenant'` に合わせ、`make sqlc` で generated query を更新した。
+- 修正後、DB 上で `EXPLAIN INSERT ... ON CONFLICT` が `iam_group_bindings_active_tenant_role_key` を conflict arbiter として使うことを確認した。
+- 確認コマンド:
+  - `PATH=/home/pochy/.asdf/installs/golang/1.26.0/packages/bin:$PATH make sqlc`
+  - `GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api`
+  - `npm run build`
+  - `git diff --check`
+
 ### 動作確認
 
 ```shell
@@ -1513,6 +1545,51 @@ Phase 12 完了後、UI 以外の IAM group / account authorization modernizatio
 - sync / repair / step-up の audit trail が残る。
 - UI 以外の smoke がすべて通る。
 
+## IAM 管理 UI の現在地
+
+Phase 12 後に、IAM 管理 UI の初期実装を開始した。
+
+実装済み:
+
+- Sidebar の Admin section に IAM entry を追加した。
+- IAM top page:
+  - 現在の管理境界を platform / tenant role として表示する。
+  - IAM resources と quick links を表示する。
+  - `platform_system_superadmin`、`platform_system_admin`、`tenant_admin` の意味を画面上で区別する。
+- IAM group list:
+  - active tenant の group 一覧、検索、permission count、status を表示する。
+- IAM group create:
+  - group name / display name / description / group type / initial members を入力して tenant IAM group を作成する。
+- IAM group detail:
+  - overview、users、owners、permissions、join requests を tab で表示する。
+  - users / owners の追加・削除を行う。
+  - permissions は tenant role / Drive / Data Access binding を統合して表示する。
+  - tab は query string に連動し、`?tab=permissions` などの deep link で直接表示できる。
+- IAM group permission attach:
+  - AWS IAM の policy attach 画面を参考に、current permissions と available permissions を分けて表示する。
+  - tenant role、Drive、Data Access の種別を選び、候補または manual public ID から binding を作成する。
+  - tenant role attach は既存 active tenant role binding と選択した role の union を `PUT .../bindings` で保存する。
+  - Drive / Data Access attach はそれぞれ `POST .../drive-bindings`、`POST .../data-access-bindings` を使う。
+
+現時点で意図的に未対応:
+
+- Platform scope IAM group の UI 管理。
+- Effective permission explanation UI。
+- Access review / governance UI との統合。
+- Zitadel / SCIM managed group の同期状態、drift、repair の UI。
+- Drive / Dataset / Pipeline 個別画面から IAM group binding を作る導線。
+- UI E2E test の固定化。現時点では agent-browser による手動 browser verification。
+
+UI 側の完了条件:
+
+- `AUTH_MODE=zitadel` の実ログイン session で、tenant admin が自 tenant の IAM group / member / owner / binding を管理できる。
+- tenant admin が別 tenant の IAM group / binding を管理できない。
+- superadmin / platform admin の UI 境界が support access / allowed tenant scope と矛盾しない。
+- tenant role / Drive / Data Access の binding 作成、表示、削除が UI から成功する。
+- binding 削除後、revoked row は current permissions として表示されない。
+- UI で作成した binding が API-only business scenario と同じ authorization 結果になる。
+- UI から同じ scenario を繰り返し実行でき、cleanup 後に test data が残らない。
+
 ## PR 分割案
 
 大きすぎる PR は避け、次の単位で分ける。
@@ -1530,6 +1607,8 @@ Phase 12 完了後、UI 以外の IAM group / account authorization modernizatio
 | 9 | Phase 9: External identity mapping foundation | あり |
 | 10 | Phase 10: External group / role sync + drift / repair | あり |
 | 11 | Phase 11: Zitadel step-up / MFA enforcement | あり |
+| 12 | Phase 12: clean baseline / legacy removal / bootstrap | あり |
+| 13 | IAM admin UI: dashboard / groups / permissions | UI 操作 |
 
 ## 最小リリーススコープ
 
@@ -1565,7 +1644,7 @@ Phase 12 完了後、UI 以外の IAM group / account authorization modernizatio
 - Group membership change は session / permission cache invalidation と連動する。
 - OpenFGA tuple write に成功するまで resource permission は有効扱いにしない。
 - OpenFGA model を変更したら `openfga/drive.fga.yaml` の model test を増やす。
-- UI は Phase 3 では最小でよく、Phase 6 で explanation を足す。
+- IAM admin UI は Phase 12 後に dashboard / groups / permissions の初期実装まで進んだ。今後は effective permission explanation、external sync / drift / repair、access review と統合する。
 - Audit は Phase 3 から必ず入れる。
 
 ## 総合確認
@@ -1597,7 +1676,7 @@ make smoke-common-services
 
 ## シナリオテスト / ユースケーステスト
 
-IAM 周りの UI が存在しない段階では、API に直接 request して、実業務に近い multi-tenant / 部署別権限フローを検証する。
+IAM 周りの検証は、まず API に直接 request して実業務に近い multi-tenant / 部署別権限フローを固定する。その後、同じシナリオを UI からも繰り返し実行できるようにする。
 
 ### 実行入口と診断
 

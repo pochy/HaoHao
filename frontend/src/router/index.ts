@@ -34,6 +34,11 @@ const JobDetailView = () => import('../views/JobDetailView.vue')
 const DriveView = () => import('../views/DriveView.vue')
 const DriveGroupsView = () => import('../views/DriveGroupsView.vue')
 const PublicDriveShareView = () => import('../views/PublicDriveShareView.vue')
+const IamDashboardView = () => import('../views/IamDashboardView.vue')
+const IamGroupsListView = () => import('../views/IamGroupsListView.vue')
+const IamGroupCreateView = () => import('../views/IamGroupCreateView.vue')
+const IamGroupDetailView = () => import('../views/IamGroupDetailView.vue')
+const IamGroupPermissionAttachView = () => import('../views/IamGroupPermissionAttachView.vue')
 const TenantAdminTenantsView = () => import('../views/TenantAdminTenantsView.vue')
 const TenantAdminTenantFormView = () => import('../views/TenantAdminTenantFormView.vue')
 const TenantAdminTenantShellView = () => import('../views/tenant-admin/TenantAdminTenantShellView.vue')
@@ -397,6 +402,66 @@ const router = createRouter({
         group: 'Public',
         titleKey: 'routes.publicDriveLink',
         groupKey: 'nav.groups.public',
+      },
+    },
+    {
+      path: '/iam',
+      name: 'iam-dashboard',
+      component: IamDashboardView,
+      meta: {
+        requiresAuth: true,
+        title: 'IAM',
+        group: 'Admin',
+        titleKey: 'nav.items.iam',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/groups',
+      name: 'iam-groups',
+      component: IamGroupsListView,
+      meta: {
+        requiresAuth: true,
+        title: 'IAM Groups',
+        group: 'Admin',
+        titleKey: 'routes.iamGroups',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/groups/new',
+      name: 'iam-group-new',
+      component: IamGroupCreateView,
+      meta: {
+        requiresAuth: true,
+        title: 'New IAM Group',
+        group: 'Admin',
+        titleKey: 'routes.iamGroupNew',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/groups/:groupPublicId/permissions/new',
+      name: 'iam-group-permission-new',
+      component: IamGroupPermissionAttachView,
+      meta: {
+        requiresAuth: true,
+        title: 'Attach IAM Group Permissions',
+        group: 'Admin',
+        titleKey: 'routes.iamGroupPermissionNew',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/groups/:groupPublicId',
+      name: 'iam-group-detail',
+      component: IamGroupDetailView,
+      meta: {
+        requiresAuth: true,
+        title: 'IAM Group Detail',
+        group: 'Admin',
+        titleKey: 'routes.iamGroupDetail',
+        groupKey: 'nav.groups.admin',
       },
     },
     {
