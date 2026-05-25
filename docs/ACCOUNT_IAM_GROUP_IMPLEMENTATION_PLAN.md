@@ -1603,19 +1603,28 @@ Phase 12 後に、IAM 管理 UI の初期実装を開始した。
   - permissions は tenant role / Drive / Data Access policy item を統合して表示し、trusted groups は IAM group detail へ deep link できる。
 - IAM role create:
   - `/iam/roles/new` で AWS IAM role create を参考にした 3 step wizard を実装した。
-  - Step 1 で role name / display name / description を入力する。
+  - Step 1 で role name / description を入力する。
   - Step 2 で trusted IAM groups と tenant role / Drive / Data Access permission items を選択する。
   - Step 3 で内容を確認し、`POST /api/v1/admin/tenants/{tenantSlug}/iam/roles` を実行する。
   - Drive は workspace / folder / file、Data Access は data scope / dataset / work table / data pipeline を対象にできる。
   - 作成時に選択 group へ IAM group binding を materialize し、以後の authorization は既存 IAM group binding / OpenFGA 経路を使う。
 - Backend:
-  - `iam_roles`、`iam_role_policy_items`、`iam_role_group_assignments`、`iam_role_materialized_bindings` を clean baseline migration として追加した。
+  - `0067_iam_roles` で `iam_roles`、`iam_role_policy_items`、`iam_role_group_assignments`、`iam_role_materialized_bindings` を clean baseline migration として追加した。
   - `GET/POST /api/v1/admin/tenants/{tenantSlug}/iam/roles` と `GET/PATCH/DELETE /api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}` を追加した。
   - `IAMRoleService` は role definition と group assignment を保存し、tenant role / Drive / Data Access policy item を既存 IAM group binding API に materialize する。
   - role archive は `iam_role_materialized_bindings` に記録された active binding だけを revoke し、role とは別に作られた同一権限を巻き込まない。
+- Generated / wiring:
+  - `IAMRoleService` を `backend/cmd/main`、`app.New` dependencies、OpenAPI export dependencies に接続した。
+  - `db/queries/iam_roles.sql`、SQLC generated、`db/schema.sql`、OpenAPI、frontend generated SDK / types を更新した。
+  - `frontend/src/api/iam.ts` に role list / create / detail / update / archive wrapper を追加した。
+- 2026-05-25 の調査結果:
+  - 初回の `/iam/roles` 500 は、backend が migration 67 前提のコードへ更新された一方で live DB の `schema_migrations` が version 66 のままだったことが原因と判断した。
+  - backend / frontend 再起動後、live DB は `67|false` になり、`iam_roles` 系 table が存在することを確認した。
+  - `agent-browser --session haohao-iam` で `acme-admin@example.com` の dev Zitadel login 後、`GET /api/v1/admin/tenants/acme/iam/roles` が `200`、body が `items: []` であることを確認した。
 - 2026-05-25 の確認コマンド:
+  - `make sqlc`
   - `make gen`
-  - `GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api ./backend/cmd/main`
+  - `GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api ./backend/internal/app ./backend/cmd/main -run '^$'`
   - `npm run build`
   - `git diff --check`
 
