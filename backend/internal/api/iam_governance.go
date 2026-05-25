@@ -63,28 +63,32 @@ type SensitivePermissionReportSummaryBody struct {
 }
 
 type SensitivePermissionReportItemBody struct {
-	PermissionKind    string     `json:"permissionKind" enum:"tenant_role,drive_permission,data_access_permission"`
-	PermissionID      string     `json:"permissionId,omitempty"`
-	PrincipalType     string     `json:"principalType" enum:"user,group"`
-	PrincipalPublicID string     `json:"principalPublicId" format:"uuid"`
-	PrincipalName     string     `json:"principalName"`
-	PrincipalEmail    string     `json:"principalEmail,omitempty" format:"email"`
-	Source            string     `json:"source"`
-	RoleCode          string     `json:"roleCode,omitempty"`
-	Action            string     `json:"action,omitempty"`
-	ResourceType      string     `json:"resourceType,omitempty"`
-	ResourcePublicID  string     `json:"resourcePublicId,omitempty" format:"uuid"`
-	ResourceName      string     `json:"resourceName,omitempty"`
-	GroupPublicID     string     `json:"groupPublicId,omitempty" format:"uuid"`
-	GroupName         string     `json:"groupName,omitempty"`
-	BindingPublicID   string     `json:"bindingPublicId,omitempty" format:"uuid"`
-	Status            string     `json:"status"`
-	Effective         bool       `json:"effective"`
-	Reason            string     `json:"reason"`
-	CreatedAt         *time.Time `json:"createdAt,omitempty" format:"date-time"`
-	UpdatedAt         *time.Time `json:"updatedAt,omitempty" format:"date-time"`
-	RevokedAt         *time.Time `json:"revokedAt,omitempty" format:"date-time"`
-	ExpiresAt         *time.Time `json:"expiresAt,omitempty" format:"date-time"`
+	PermissionKind     string     `json:"permissionKind" enum:"tenant_role,drive_permission,data_access_permission"`
+	PermissionID       string     `json:"permissionId,omitempty"`
+	PrincipalType      string     `json:"principalType" enum:"user,group"`
+	PrincipalPublicID  string     `json:"principalPublicId" format:"uuid"`
+	PrincipalName      string     `json:"principalName"`
+	PrincipalEmail     string     `json:"principalEmail,omitempty" format:"email"`
+	Source             string     `json:"source"`
+	RoleCode           string     `json:"roleCode,omitempty"`
+	Action             string     `json:"action,omitempty"`
+	CatalogAction      string     `json:"catalogAction,omitempty"`
+	CatalogLabelKey    string     `json:"catalogLabelKey,omitempty"`
+	Sensitivity        string     `json:"sensitivity,omitempty" enum:"standard,sensitive,high_risk"`
+	RequiredConditions []string   `json:"requiredConditions,omitempty"`
+	ResourceType       string     `json:"resourceType,omitempty"`
+	ResourcePublicID   string     `json:"resourcePublicId,omitempty" format:"uuid"`
+	ResourceName       string     `json:"resourceName,omitempty"`
+	GroupPublicID      string     `json:"groupPublicId,omitempty" format:"uuid"`
+	GroupName          string     `json:"groupName,omitempty"`
+	BindingPublicID    string     `json:"bindingPublicId,omitempty" format:"uuid"`
+	Status             string     `json:"status"`
+	Effective          bool       `json:"effective"`
+	Reason             string     `json:"reason"`
+	CreatedAt          *time.Time `json:"createdAt,omitempty" format:"date-time"`
+	UpdatedAt          *time.Time `json:"updatedAt,omitempty" format:"date-time"`
+	RevokedAt          *time.Time `json:"revokedAt,omitempty" format:"date-time"`
+	ExpiresAt          *time.Time `json:"expiresAt,omitempty" format:"date-time"`
 }
 
 type SensitivePermissionReportBody struct {
@@ -155,33 +159,37 @@ type AccessReviewReportSummaryBody struct {
 }
 
 type AccessReviewReportItemBody struct {
-	Fingerprint      string     `json:"fingerprint"`
-	ReviewKind       string     `json:"reviewKind" enum:"sensitive_permission,unused_group"`
-	Priority         string     `json:"priority" enum:"high,medium"`
-	SubjectType      string     `json:"subjectType" enum:"user,group"`
-	SubjectPublicID  string     `json:"subjectPublicId" format:"uuid"`
-	SubjectName      string     `json:"subjectName"`
-	SubjectEmail     string     `json:"subjectEmail,omitempty" format:"email"`
-	Finding          string     `json:"finding"`
-	Recommendation   string     `json:"recommendation"`
-	PermissionKind   string     `json:"permissionKind,omitempty"`
-	RoleCode         string     `json:"roleCode,omitempty"`
-	Action           string     `json:"action,omitempty"`
-	ResourceType     string     `json:"resourceType,omitempty"`
-	ResourcePublicID string     `json:"resourcePublicId,omitempty" format:"uuid"`
-	ResourceName     string     `json:"resourceName,omitempty"`
-	GroupPublicID    string     `json:"groupPublicId,omitempty" format:"uuid"`
-	GroupName        string     `json:"groupName,omitempty"`
-	BindingPublicID  string     `json:"bindingPublicId,omitempty" format:"uuid"`
-	Reasons          []string   `json:"reasons"`
-	LastActivityAt   *time.Time `json:"lastActivityAt,omitempty" format:"date-time"`
-	CreatedAt        *time.Time `json:"createdAt,omitempty" format:"date-time"`
-	UpdatedAt        *time.Time `json:"updatedAt,omitempty" format:"date-time"`
-	DecisionStatus   string     `json:"decisionStatus,omitempty" enum:"approved,remediation_required,remediated,dismissed"`
-	DecisionNote     string     `json:"decisionNote,omitempty"`
-	NextReviewAt     *time.Time `json:"nextReviewAt,omitempty" format:"date-time"`
-	DecidedByUserID  *int64     `json:"decidedByUserId,omitempty"`
-	DecidedAt        *time.Time `json:"decidedAt,omitempty" format:"date-time"`
+	Fingerprint        string     `json:"fingerprint"`
+	ReviewKind         string     `json:"reviewKind" enum:"sensitive_permission,unused_group"`
+	Priority           string     `json:"priority" enum:"high,medium"`
+	SubjectType        string     `json:"subjectType" enum:"user,group"`
+	SubjectPublicID    string     `json:"subjectPublicId" format:"uuid"`
+	SubjectName        string     `json:"subjectName"`
+	SubjectEmail       string     `json:"subjectEmail,omitempty" format:"email"`
+	Finding            string     `json:"finding"`
+	Recommendation     string     `json:"recommendation"`
+	PermissionKind     string     `json:"permissionKind,omitempty"`
+	RoleCode           string     `json:"roleCode,omitempty"`
+	Action             string     `json:"action,omitempty"`
+	CatalogAction      string     `json:"catalogAction,omitempty"`
+	CatalogLabelKey    string     `json:"catalogLabelKey,omitempty"`
+	Sensitivity        string     `json:"sensitivity,omitempty" enum:"standard,sensitive,high_risk"`
+	RequiredConditions []string   `json:"requiredConditions,omitempty"`
+	ResourceType       string     `json:"resourceType,omitempty"`
+	ResourcePublicID   string     `json:"resourcePublicId,omitempty" format:"uuid"`
+	ResourceName       string     `json:"resourceName,omitempty"`
+	GroupPublicID      string     `json:"groupPublicId,omitempty" format:"uuid"`
+	GroupName          string     `json:"groupName,omitempty"`
+	BindingPublicID    string     `json:"bindingPublicId,omitempty" format:"uuid"`
+	Reasons            []string   `json:"reasons"`
+	LastActivityAt     *time.Time `json:"lastActivityAt,omitempty" format:"date-time"`
+	CreatedAt          *time.Time `json:"createdAt,omitempty" format:"date-time"`
+	UpdatedAt          *time.Time `json:"updatedAt,omitempty" format:"date-time"`
+	DecisionStatus     string     `json:"decisionStatus,omitempty" enum:"approved,remediation_required,remediated,dismissed"`
+	DecisionNote       string     `json:"decisionNote,omitempty"`
+	NextReviewAt       *time.Time `json:"nextReviewAt,omitempty" format:"date-time"`
+	DecidedByUserID    *int64     `json:"decidedByUserId,omitempty"`
+	DecidedAt          *time.Time `json:"decidedAt,omitempty" format:"date-time"`
 }
 
 type AccessReviewReportBody struct {
@@ -564,29 +572,34 @@ func toSensitivePermissionReportBody(report service.SensitivePermissionReport) S
 		Items: make([]SensitivePermissionReportItemBody, 0, len(report.Items)),
 	}
 	for _, item := range report.Items {
+		metadata := iamCatalogMetadataForResourcePermission(item.PermissionKind, item.ResourceType, item.ResourceType, item.RoleCode, item.Action)
 		body.Items = append(body.Items, SensitivePermissionReportItemBody{
-			PermissionKind:    item.PermissionKind,
-			PermissionID:      item.PermissionID,
-			PrincipalType:     item.PrincipalType,
-			PrincipalPublicID: item.PrincipalPublicID,
-			PrincipalName:     item.PrincipalName,
-			PrincipalEmail:    item.PrincipalEmail,
-			Source:            item.Source,
-			RoleCode:          item.RoleCode,
-			Action:            item.Action,
-			ResourceType:      item.ResourceType,
-			ResourcePublicID:  item.ResourcePublicID,
-			ResourceName:      item.ResourceName,
-			GroupPublicID:     item.GroupPublicID,
-			GroupName:         item.GroupName,
-			BindingPublicID:   item.BindingPublicID,
-			Status:            item.Status,
-			Effective:         item.Effective,
-			Reason:            item.Reason,
-			CreatedAt:         item.CreatedAt,
-			UpdatedAt:         item.UpdatedAt,
-			RevokedAt:         item.RevokedAt,
-			ExpiresAt:         item.ExpiresAt,
+			PermissionKind:     item.PermissionKind,
+			PermissionID:       item.PermissionID,
+			PrincipalType:      item.PrincipalType,
+			PrincipalPublicID:  item.PrincipalPublicID,
+			PrincipalName:      item.PrincipalName,
+			PrincipalEmail:     item.PrincipalEmail,
+			Source:             item.Source,
+			RoleCode:           item.RoleCode,
+			Action:             item.Action,
+			CatalogAction:      metadata.Action,
+			CatalogLabelKey:    metadata.LabelKey,
+			Sensitivity:        metadata.Sensitivity,
+			RequiredConditions: metadata.RequiredConditions,
+			ResourceType:       item.ResourceType,
+			ResourcePublicID:   item.ResourcePublicID,
+			ResourceName:       item.ResourceName,
+			GroupPublicID:      item.GroupPublicID,
+			GroupName:          item.GroupName,
+			BindingPublicID:    item.BindingPublicID,
+			Status:             item.Status,
+			Effective:          item.Effective,
+			Reason:             item.Reason,
+			CreatedAt:          item.CreatedAt,
+			UpdatedAt:          item.UpdatedAt,
+			RevokedAt:          item.RevokedAt,
+			ExpiresAt:          item.ExpiresAt,
 		})
 	}
 	return body
@@ -652,34 +665,39 @@ func toAccessReviewReportBody(report service.AccessReviewReport) AccessReviewRep
 		Items: make([]AccessReviewReportItemBody, 0, len(report.Items)),
 	}
 	for _, item := range report.Items {
+		metadata := iamCatalogMetadataForResourcePermission(item.PermissionKind, item.ResourceType, item.ResourceType, item.RoleCode, item.Action)
 		body.Items = append(body.Items, AccessReviewReportItemBody{
-			Fingerprint:      item.Fingerprint,
-			ReviewKind:       item.ReviewKind,
-			Priority:         item.Priority,
-			SubjectType:      item.SubjectType,
-			SubjectPublicID:  item.SubjectPublicID,
-			SubjectName:      item.SubjectName,
-			SubjectEmail:     item.SubjectEmail,
-			Finding:          item.Finding,
-			Recommendation:   item.Recommendation,
-			PermissionKind:   item.PermissionKind,
-			RoleCode:         item.RoleCode,
-			Action:           item.Action,
-			ResourceType:     item.ResourceType,
-			ResourcePublicID: item.ResourcePublicID,
-			ResourceName:     item.ResourceName,
-			GroupPublicID:    item.GroupPublicID,
-			GroupName:        item.GroupName,
-			BindingPublicID:  item.BindingPublicID,
-			Reasons:          item.Reasons,
-			LastActivityAt:   item.LastActivityAt,
-			CreatedAt:        item.CreatedAt,
-			UpdatedAt:        item.UpdatedAt,
-			DecisionStatus:   item.DecisionStatus,
-			DecisionNote:     item.DecisionNote,
-			NextReviewAt:     item.NextReviewAt,
-			DecidedByUserID:  item.DecidedByUserID,
-			DecidedAt:        item.DecidedAt,
+			Fingerprint:        item.Fingerprint,
+			ReviewKind:         item.ReviewKind,
+			Priority:           item.Priority,
+			SubjectType:        item.SubjectType,
+			SubjectPublicID:    item.SubjectPublicID,
+			SubjectName:        item.SubjectName,
+			SubjectEmail:       item.SubjectEmail,
+			Finding:            item.Finding,
+			Recommendation:     item.Recommendation,
+			PermissionKind:     item.PermissionKind,
+			RoleCode:           item.RoleCode,
+			Action:             item.Action,
+			CatalogAction:      metadata.Action,
+			CatalogLabelKey:    metadata.LabelKey,
+			Sensitivity:        metadata.Sensitivity,
+			RequiredConditions: metadata.RequiredConditions,
+			ResourceType:       item.ResourceType,
+			ResourcePublicID:   item.ResourcePublicID,
+			ResourceName:       item.ResourceName,
+			GroupPublicID:      item.GroupPublicID,
+			GroupName:          item.GroupName,
+			BindingPublicID:    item.BindingPublicID,
+			Reasons:            item.Reasons,
+			LastActivityAt:     item.LastActivityAt,
+			CreatedAt:          item.CreatedAt,
+			UpdatedAt:          item.UpdatedAt,
+			DecisionStatus:     item.DecisionStatus,
+			DecisionNote:       item.DecisionNote,
+			NextReviewAt:       item.NextReviewAt,
+			DecidedByUserID:    item.DecidedByUserID,
+			DecidedAt:          item.DecidedAt,
 		})
 	}
 	return body

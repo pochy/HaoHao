@@ -1023,6 +1023,7 @@ async function runScenario(superadmin) {
   for (const def of groupDefs) {
     groups[def.key] = await ensureGroup(admin, tenantSlug, def)
   }
+  await assertActionCatalog(admin, tenantSlug)
 
   // Model a realistic department layout with overlapping membership, a
   // contractor access group, and a dedicated pipeline owner group.
@@ -1275,6 +1276,33 @@ async function runIamRoleScenario({ admin, tenantSlug, groups, contractor, admin
   assertNoGroupResourcePermission(removedReport, groups.contractorReviewers, salesFile.publicId, 'iam role archive')
   assertNoGroupResourcePermission(removedReport, groups.contractorReviewers, dataset.publicId, 'iam role archive')
   assertNoGroupResourcePermission(removedReport, groups.contractorReviewers, pipeline.publicId, 'iam role archive')
+}
+
+async function assertActionCatalog(admin, tenantSlug) {
+  const catalog = await admin.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/action-catalog`)
+  const items = catalog.items ?? []
+  const expected = [
+    { action: 'data.pipeline.run', iamBindingKind: 'data_access', iamRoleCode: 'can_run', sensitivity: 'high_risk' },
+    { action: 'data.pipeline.manage_permissions', iamBindingKind: 'data_access', iamRoleCode: 'can_manage_permissions', sensitivity: 'high_risk', requiredCondition: 'step_up' },
+    { action: 'data.dataset.export', iamBindingKind: 'data_access', iamRoleCode: 'can_export', directGrantAction: 'can_export', sensitivity: 'high_risk', requiredCondition: 'step_up' },
+    { action: 'drive.file.download', iamBindingKind: 'drive', iamRoleCode: 'viewer', sensitivity: 'standard' },
+    { action: 'data.scope.view', iamBindingKind: 'data_access', iamRoleCode: 'can_view', directGrantAction: 'can_view', sensitivity: 'standard' },
+  ]
+  for (const expectation of expected) {
+    const item = items.find((candidate) => candidate.action === expectation.action)
+    if (!item) {
+      throw new Error(`action catalog missing ${expectation.action}: ${JSON.stringify(items)}`)
+    }
+    for (const [key, value] of Object.entries(expectation)) {
+      if (key === 'action' || key === 'requiredCondition') continue
+      if (item[key] !== value) {
+        throw new Error(`action catalog ${expectation.action} expected ${key}=${value}; got ${JSON.stringify(item)}`)
+      }
+    }
+    if (expectation.requiredCondition && !(item.requiredConditions ?? []).includes(expectation.requiredCondition)) {
+      throw new Error(`action catalog ${expectation.action} missing required condition ${expectation.requiredCondition}: ${JSON.stringify(item)}`)
+    }
+  }
 }
 
 async function effectivePermissions(adminSession, tenantSlug, userPublicId) {

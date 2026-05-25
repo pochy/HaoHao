@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 
 import { fetchDataPipelines, type DataPipelineBody } from '../../api/data-pipelines'
 import { fetchDatasets, fetchDatasetWorkTables } from '../../api/datasets'
-import type { DatasetBody, DatasetWorkTableBody, TenantAdminDataAccessGrantBody } from '../../api/generated/types.gen'
+import type { DatasetBody, DatasetWorkTableBody, IamActionCatalogItemBody, TenantAdminDataAccessGrantBody } from '../../api/generated/types.gen'
 import {
   addTenantAdminDataAccessGroupMemberItem,
   createTenantAdminDataAccessGroupItem,
@@ -18,6 +18,7 @@ import {
   type TenantAdminDataAccessGroupBody,
 } from '../../api/tenant-admin'
 import { toApiErrorMessage } from '../../api/client'
+import { fetchTenantIamActionCatalog } from '../../api/iam'
 import { useTenantAdminDetailContext } from '../../tenant-admin/detail-context'
 
 type ResourceKind = DataAccessResourceType | 'scope'
@@ -29,14 +30,14 @@ type ResourceOption = {
   sublabel: string
 }
 
-const scopeActions = [
+const fallbackScopeActions = [
   { key: 'can_view', label: '全 Dataset / Work table / Pipeline を閲覧' },
   { key: 'can_create_dataset', label: 'Dataset 作成' },
   { key: 'can_create_work_table', label: 'Work table 作成' },
   { key: 'can_create_pipeline', label: 'Pipeline 作成' },
 ]
 
-const resourceActions = [
+const fallbackResourceActions = [
   { key: 'can_view', label: '閲覧' },
   { key: 'can_preview', label: 'Preview' },
   { key: 'can_query', label: 'Query / input 利用' },
@@ -46,7 +47,7 @@ const resourceActions = [
   { key: 'can_manage_permissions', label: '権限管理' },
 ]
 
-const pipelineActions = [
+const fallbackPipelineActions = [
   { key: 'can_view', label: '閲覧' },
   { key: 'can_preview', label: 'Preview' },
   { key: 'can_run', label: 'Run' },
@@ -62,6 +63,7 @@ const detail = useTenantAdminDetailContext()
 const { formatDate, store, tenant } = detail
 
 const groups = ref<TenantAdminDataAccessGroupBody[]>([])
+const actionCatalog = ref<IamActionCatalogItemBody[]>([])
 const selectedGroupPublicId = ref('')
 const selectedGroup = ref<TenantAdminDataAccessGroupBody | null>(null)
 const datasets = ref<DatasetBody[]>([])
@@ -123,13 +125,20 @@ const selectedResource = computed(() => (
 ))
 
 const availableActions = computed(() => {
+  const resourceType = selectedResource.value.type === 'scope' ? 'data_scope' : selectedResource.value.type
+  const catalogActions = actionCatalog.value
+    .filter((item) => item.resourceType === resourceType && item.directGrantAction)
+    .map((item) => ({ key: item.directGrantAction as string, label: actionLabel(item) }))
+  if (catalogActions.length > 0) {
+    return catalogActions
+  }
   if (selectedResource.value.type === 'scope') {
-    return scopeActions
+    return fallbackScopeActions
   }
   if (selectedResource.value.type === 'data_pipeline') {
-    return pipelineActions
+    return fallbackPipelineActions
   }
-  return resourceActions
+  return fallbackResourceActions
 })
 
 const grantsForSelectedSubject = computed(() => {
@@ -186,12 +195,14 @@ async function loadAll() {
   errorMessage.value = ''
   errorHint.value = ''
   try {
-    const [loadedGroups, loadedDatasets, loadedWorkTables, loadedPipelines] = await Promise.all([
+    const [loadedCatalog, loadedGroups, loadedDatasets, loadedWorkTables, loadedPipelines] = await Promise.all([
+      fetchTenantIamActionCatalog(slug).catch(() => []),
       fetchTenantAdminDataAccessGroups(slug),
       fetchDatasets(),
       fetchDatasetWorkTables(),
       fetchDataPipelines({ limit: 100 }),
     ])
+    actionCatalog.value = loadedCatalog
     groups.value = loadedGroups
     datasets.value = loadedDatasets
     workTables.value = loadedWorkTables
@@ -206,6 +217,14 @@ async function loadAll() {
   } finally {
     loading.value = false
   }
+}
+
+function actionLabel(item: IamActionCatalogItemBody) {
+  return item.action
+    .replace(/^data\./, '')
+    .split('.')
+    .map((part) => part.replace(/_/g, ' '))
+    .join(' / ')
 }
 
 async function loadSelectedGroup() {

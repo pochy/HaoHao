@@ -11,6 +11,7 @@ import { fetchDriveItems, fetchDriveWorkspaces, searchDriveItemsByKeyword } from
 import {
   createTenantIamGroupDataAccessBindingItem,
   createTenantIamGroupDriveBindingItem,
+  fetchTenantIamActionCatalog,
   fetchTenantIamGroupDetail,
   iamGroupPermissionRows,
   replaceTenantIamGroupTenantRoleBindings,
@@ -19,6 +20,7 @@ import {
 import type {
   DriveItemBody,
   DriveWorkspaceBody,
+  IamActionCatalogItemBody,
   IamGroupDataAccessBindingCreateBody,
   IamGroupDriveBindingCreateBody,
 } from '../api/generated/types.gen'
@@ -57,8 +59,8 @@ const tenantRoleOptions = [
   'data_pipeline_user',
   'customer_signal_user',
 ]
-const driveRoleOptions: DriveRoleCode[] = ['viewer', 'editor', 'owner']
-const dataRoleOptions: DataRoleCode[] = [
+const fallbackDriveRoleOptions: DriveRoleCode[] = ['viewer', 'editor', 'owner']
+const fallbackDataRoleOptions: DataRoleCode[] = [
   'can_view',
   'can_query',
   'can_export',
@@ -78,6 +80,7 @@ const detail = ref<IamGroupDetail | null>(null)
 const loading = ref(false)
 const saving = ref(false)
 const errorMessage = ref('')
+const actionCatalog = ref<IamActionCatalogItemBody[]>([])
 const attachType = ref<AttachType>('tenant_role')
 const search = ref('')
 const selectedKeys = ref<string[]>([])
@@ -113,6 +116,14 @@ const activeDataAccessKeys = computed(() => new Set(
     .filter((binding) => binding.status !== 'revoked')
     .map((binding) => dataAccessAttachKey(binding.scopeType, binding.roleCode, binding.resourcePublicId ?? '')) ?? [],
 ))
+const driveRoleOptions = computed<DriveRoleCode[]>(() => {
+  const roles = uniqueCatalogRoleCodes('drive', driveScopeType.value) as DriveRoleCode[]
+  return roles.length > 0 ? roles : fallbackDriveRoleOptions
+})
+const dataRoleOptions = computed<DataRoleCode[]>(() => {
+  const roles = uniqueCatalogRoleCodes('data_access', dataScopeType.value) as DataRoleCode[]
+  return roles.length > 0 ? roles : fallbackDataRoleOptions
+})
 const availableCandidates = computed<AttachCandidate[]>(() => {
   if (attachType.value === 'tenant_role') {
     return tenantRoleOptions.map((roleCode) => ({
@@ -187,17 +198,25 @@ async function load() {
 }
 
 async function loadCandidateSources() {
-  const [workspaceItems, datasetItems, workTableItems, pipelineResult] = await Promise.all([
+  const [catalogItems, workspaceItems, datasetItems, workTableItems, pipelineResult] = await Promise.all([
+    fetchTenantIamActionCatalog(activeTenantSlug.value).catch(() => []),
     fetchDriveWorkspaces().catch(() => []),
     fetchDatasets().catch(() => []),
     fetchDatasetWorkTables().catch(() => []),
     fetchDataPipelines({ limit: 100 }).catch(() => ({ items: [], nextCursor: '' })),
   ])
+  actionCatalog.value = catalogItems
   driveWorkspaces.value = workspaceItems
   datasets.value = datasetItems
   workTables.value = workTableItems
   pipelines.value = pipelineResult.items
   await loadDriveCandidates()
+}
+
+function uniqueCatalogRoleCodes(kind: string, scopeType: string) {
+  return Array.from(new Set(actionCatalog.value
+    .filter((item) => item.iamBindingKind === kind && item.scopeType === scopeType && item.iamRoleCode)
+    .map((item) => item.iamRoleCode as string)))
 }
 
 async function loadDriveCandidates() {

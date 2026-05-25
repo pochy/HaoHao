@@ -20,6 +20,7 @@ import {
   listTenantIamGroupJoinRequests,
   listTenantIamGroupMembers,
   listTenantIamGroupOwners,
+  listTenantIamActionCatalog,
   listTenantIamGroups,
   listTenantIamRoles,
   removeTenantIamGroupMember,
@@ -41,6 +42,7 @@ import type {
   IamGroupJoinRequestBody,
   IamGroupMemberBody,
   IamGroupPrincipalWriteBody,
+  IamActionCatalogItemBody,
   IamRoleBody,
   IamRoleCreateBody,
   IamRoleDetailBody,
@@ -51,6 +53,16 @@ function csrfHeaders() {
   return {
     'X-CSRF-Token': readCookie('XSRF-TOKEN') ?? '',
   }
+}
+
+export async function fetchTenantIamActionCatalog(tenantSlug: string): Promise<IamActionCatalogItemBody[]> {
+  const data = await listTenantIamActionCatalog({
+    path: { tenantSlug },
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as { items: IamActionCatalogItemBody[] | null }
+
+  return data.items ?? []
 }
 
 export type IamTenantSummary = {

@@ -65,6 +65,23 @@ func TestValidDataCheckAction(t *testing.T) {
 	}
 }
 
+func TestIAMActionCatalogLookup(t *testing.T) {
+	pipelineRun, ok := IAMActionCatalogForIAMBinding(IAMRolePolicyDataAccess, IAMGroupScopeDataPipeline, DataActionRun)
+	if !ok || pipelineRun.Action != "data.pipeline.run" || pipelineRun.Sensitivity != IAMActionSensitivityHighRisk {
+		t.Fatalf("pipeline run catalog item = %#v, ok=%v", pipelineRun, ok)
+	}
+
+	datasetExport, ok := IAMActionCatalogForDirectGrant(DataResourceDataset, DataActionExport)
+	if !ok || datasetExport.Action != "data.dataset.export" || len(datasetExport.RequiredConditions) != 1 || datasetExport.RequiredConditions[0] != IAMActionConditionStepUp {
+		t.Fatalf("dataset export catalog item = %#v, ok=%v", datasetExport, ok)
+	}
+
+	scopeView, ok := IAMActionCatalogForIAMBinding(IAMRolePolicyDataAccess, IAMGroupScopeDataScope, DataActionView)
+	if !ok || scopeView.Action != "data.scope.view" || len(scopeView.OpenFGARelations) != 3 {
+		t.Fatalf("data scope view catalog item = %#v, ok=%v", scopeView, ok)
+	}
+}
+
 func TestNormalizeDirectGrantReportFilter(t *testing.T) {
 	got := normalizeDirectGrantReportFilter(DirectGrantReportFilter{})
 	if got.Kind != "all" || got.Limit != 200 || got.IncludeInactive {

@@ -8,10 +8,11 @@ import { toApiErrorMessage } from '../api/client'
 import { fetchDataPipelines } from '../api/data-pipelines'
 import { fetchDatasetWorkTables, fetchDatasets } from '../api/datasets'
 import { fetchDriveItems, fetchDriveWorkspaces, searchDriveItemsByKeyword } from '../api/drive'
-import { createTenantIamRoleItem, fetchTenantIamGroups } from '../api/iam'
+import { createTenantIamRoleItem, fetchTenantIamActionCatalog, fetchTenantIamGroups } from '../api/iam'
 import type {
   DriveItemBody,
   DriveWorkspaceBody,
+  IamActionCatalogItemBody,
   IamGroupBody,
   IamRolePolicyItemWriteBody,
 } from '../api/generated/types.gen'
@@ -41,8 +42,8 @@ const tenantRoleOptions = [
   'data_pipeline_user',
   'customer_signal_user',
 ]
-const driveRoleOptions = ['viewer', 'editor', 'owner']
-const dataAccessRoleOptions = [
+const fallbackDriveRoleOptions = ['viewer', 'editor', 'owner']
+const fallbackDataAccessRoleOptions = [
   'can_view',
   'can_query',
   'can_export',
@@ -66,6 +67,7 @@ const step = ref<CreateStep>(1)
 const name = ref('')
 const description = ref('')
 const groups = ref<IamGroupBody[]>([])
+const actionCatalog = ref<IamActionCatalogItemBody[]>([])
 const selectedGroupIds = ref<string[]>([])
 const policies = ref<PolicyDraft[]>([])
 const policyKind = ref<PolicyKind>('tenant_role')
@@ -96,6 +98,14 @@ const canCreate = computed(() => (
   && !saving.value
 ))
 const selectedGroups = computed(() => groups.value.filter((group) => selectedGroupIds.value.includes(group.publicId)))
+const driveRoleOptions = computed(() => {
+  const roles = uniqueCatalogRoleCodes('drive', driveScopeType.value)
+  return roles.length > 0 ? roles : fallbackDriveRoleOptions
+})
+const dataAccessRoleOptions = computed(() => {
+  const roles = uniqueCatalogRoleCodes('data_access', dataScopeType.value)
+  return roles.length > 0 ? roles : fallbackDataAccessRoleOptions
+})
 const canAddPolicy = computed(() => {
   if (policyKind.value === 'tenant_role') {
     return true
@@ -179,13 +189,15 @@ async function load() {
       groups.value = []
       return
     }
-    const [groupItems, workspaceItems, datasetItems, workTableItems, pipelineResult] = await Promise.all([
+    const [catalogItems, groupItems, workspaceItems, datasetItems, workTableItems, pipelineResult] = await Promise.all([
+      fetchTenantIamActionCatalog(activeTenantSlug.value).catch(() => []),
       fetchTenantIamGroups(activeTenantSlug.value),
       fetchDriveWorkspaces().catch(() => []),
       fetchDatasets().catch(() => []),
       fetchDatasetWorkTables().catch(() => []),
       fetchDataPipelines({ limit: 100 }).catch(() => ({ items: [], nextCursor: '' })),
     ])
+    actionCatalog.value = catalogItems
     groups.value = groupItems
     driveWorkspaces.value = workspaceItems
     datasets.value = datasetItems
@@ -197,6 +209,12 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+function uniqueCatalogRoleCodes(kind: string, scopeType: string) {
+  return Array.from(new Set(actionCatalog.value
+    .filter((item) => item.iamBindingKind === kind && item.scopeType === scopeType && item.iamRoleCode)
+    .map((item) => item.iamRoleCode as string)))
 }
 
 async function loadDriveResources() {

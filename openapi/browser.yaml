@@ -383,6 +383,14 @@ components:
             - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
           format: uuid
           type: string
+        catalogAction:
+          examples:
+            - example
+          type: string
+        catalogLabelKey:
+          examples:
+            - example
+          type: string
         createdAt:
           description: RFC3339 UTC の timestamp です。
           examples:
@@ -462,6 +470,14 @@ components:
           examples:
             - example
           type: string
+        requiredConditions:
+          examples:
+            - - example
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         resourceName:
           examples:
             - support
@@ -488,6 +504,14 @@ components:
           description: resource に対して付与する role または tenant role code です。
           examples:
             - viewer
+          type: string
+        sensitivity:
+          enum:
+            - standard
+            - sensitive
+            - high_risk
+          examples:
+            - standard
           type: string
         subjectEmail:
           examples:
@@ -9284,6 +9308,14 @@ components:
           examples:
             - true
           type: boolean
+        catalogAction:
+          examples:
+            - example
+          type: string
+        catalogLabelKey:
+          examples:
+            - example
+          type: string
         decision:
           examples:
             - example
@@ -9316,6 +9348,14 @@ components:
           examples:
             - true
           type: boolean
+        requiredConditions:
+          examples:
+            - - example
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         resourcePublicId:
           description: 対象 resource の public UUID です。
           examples:
@@ -9326,6 +9366,14 @@ components:
           description: "`file` や `folder` など、対象 resource の種類です。"
           examples:
             - support
+          type: string
+        sensitivity:
+          enum:
+            - standard
+            - sensitive
+            - high_risk
+          examples:
+            - standard
           type: string
         tenant:
           $ref: "#/components/schemas/EffectivePermissionTenantBody"
@@ -9492,6 +9540,14 @@ components:
             - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
           format: uuid
           type: string
+        catalogAction:
+          examples:
+            - example
+          type: string
+        catalogLabelKey:
+          examples:
+            - example
+          type: string
         createdAt:
           description: RFC3339 UTC の timestamp です。
           examples:
@@ -9549,6 +9605,14 @@ components:
           examples:
             - example
           type: string
+        requiredConditions:
+          examples:
+            - - example
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         resourceName:
           examples:
             - support
@@ -9577,6 +9641,14 @@ components:
         scopeType:
           examples:
             - example
+          type: string
+        sensitivity:
+          enum:
+            - standard
+            - sensitive
+            - high_risk
+          examples:
+            - standard
           type: string
         source:
           description: record の発生元または permission の由来です。
@@ -10043,6 +10115,113 @@ components:
         - status
         - createdAt
         - updatedAt
+      type: object
+    IAMActionCatalogBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/IAMActionCatalogBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/IAMActionCatalogItemBody"
+          type:
+            - array
+            - "null"
+        tenant:
+          $ref: "#/components/schemas/EffectivePermissionTenantBody"
+          examples:
+            - example
+      required:
+        - tenant
+        - items
+      type: object
+    IAMActionCatalogItemBody:
+      additionalProperties: false
+      properties:
+        action:
+          examples:
+            - example
+          type: string
+        checkAction:
+          examples:
+            - example
+          type: string
+        directGrantAction:
+          examples:
+            - example
+          type: string
+        domain:
+          enum:
+            - drive
+            - data
+          examples:
+            - drive
+          type: string
+        iamBindingKind:
+          enum:
+            - drive
+            - data_access
+          examples:
+            - drive
+          type: string
+        iamRoleCode:
+          examples:
+            - viewer
+          type: string
+        labelKey:
+          examples:
+            - example
+          type: string
+        openfgaRelations:
+          examples:
+            - - example
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        requiredConditions:
+          examples:
+            - - example
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        resourceType:
+          description: "`file` や `folder` など、対象 resource の種類です。"
+          examples:
+            - support
+          type: string
+        scopeType:
+          examples:
+            - example
+          type: string
+        sensitivity:
+          enum:
+            - standard
+            - sensitive
+            - high_risk
+          examples:
+            - standard
+          type: string
+      required:
+        - action
+        - labelKey
+        - domain
+        - resourceType
+        - scopeType
+        - checkAction
+        - openfgaRelations
+        - sensitivity
+        - requiredConditions
       type: object
     IAMGroupBindingBody:
       additionalProperties: false
@@ -13149,6 +13328,14 @@ components:
             - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
           format: uuid
           type: string
+        catalogAction:
+          examples:
+            - example
+          type: string
+        catalogLabelKey:
+          examples:
+            - example
+          type: string
         createdAt:
           description: RFC3339 UTC の timestamp です。
           examples:
@@ -13211,6 +13398,14 @@ components:
           examples:
             - example
           type: string
+        requiredConditions:
+          examples:
+            - - example
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         resourceName:
           examples:
             - support
@@ -13235,6 +13430,14 @@ components:
           description: resource に対して付与する role または tenant role code です。
           examples:
             - viewer
+          type: string
+        sensitivity:
+          enum:
+            - standard
+            - sensitive
+            - high_risk
+          examples:
+            - standard
           type: string
         source:
           description: record の発生元または permission の由来です。
@@ -25184,6 +25387,86 @@ paths:
       summary: ready tenant data export を download する
       tags:
         - Data & Datasets
+  /api/v1/admin/tenants/{tenantSlug}/iam/action-catalog:
+    get:
+      description: |-
+        tenant IAM action catalog を返す。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: listTenantIAMActionCatalog
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    items:
+                      - action: example
+                        checkAction: example
+                        directGrantAction: example
+                        domain: drive
+                        iamBindingKind: drive
+                        iamRoleCode: viewer
+                        labelKey: example
+                        openfgaRelations:
+                          - example
+                        requiredConditions:
+                          - example
+                        resourceType: support
+                        scopeType: example
+                        sensitivity: standard
+                    tenant:
+                      displayName: Acme
+                      id: 1
+                      slug: example
+              schema:
+                $ref: "#/components/schemas/IAMActionCatalogBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: tenant IAM action catalog を返す
+      tags:
+        - Tenant Administration
   /api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review:
     get:
       description: |-
@@ -25265,6 +25548,8 @@ paths:
                     items:
                       - action: example
                         bindingPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        catalogAction: example
+                        catalogLabelKey: example
                         createdAt: "2026-01-15T09:30:00Z"
                         decidedAt: "2026-01-15T09:30:00Z"
                         decidedByUserId: 1
@@ -25281,11 +25566,14 @@ paths:
                         reasons:
                           - example
                         recommendation: example
+                        requiredConditions:
+                          - example
                         resourceName: support
                         resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         resourceType: support
                         reviewKind: sensitive_permission
                         roleCode: viewer
+                        sensitivity: standard
                         subjectEmail: demo@example.com
                         subjectName: Acme
                         subjectPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
@@ -25886,6 +26174,8 @@ paths:
                     items:
                       - action: example
                         bindingPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        catalogAction: example
+                        catalogLabelKey: example
                         createdAt: "2026-01-15T09:30:00Z"
                         effective: true
                         expiresAt: "2026-01-15T09:30:00Z"
@@ -25898,11 +26188,14 @@ paths:
                         principalPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         principalType: user
                         reason: example
+                        requiredConditions:
+                          - example
                         resourceName: support
                         resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         resourceType: support
                         revokedAt: "2026-01-15T09:30:00Z"
                         roleCode: viewer
+                        sensitivity: standard
                         source: support
                         status: active
                         updatedAt: "2026-01-15T09:30:00Z"
@@ -29804,6 +30097,8 @@ paths:
                     check:
                       action: example
                       allowed: true
+                      catalogAction: example
+                      catalogLabelKey: example
                       decision: example
                       explanationPaths:
                         - example
@@ -29812,8 +30107,11 @@ paths:
                       openfgaError: example
                       reason: example
                       requested: true
+                      requiredConditions:
+                        - example
                       resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       resourceType: support
+                      sensitivity: standard
                       tenant:
                         displayName: Acme
                         id: 1
@@ -30625,6 +30923,8 @@ paths:
                     check:
                       action: example
                       allowed: true
+                      catalogAction: example
+                      catalogLabelKey: example
                       decision: example
                       explanationPaths:
                         - {}
@@ -30633,8 +30933,11 @@ paths:
                       openfgaError: example
                       reason: example
                       requested: true
+                      requiredConditions:
+                        - example
                       resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       resourceType: support
+                      sensitivity: standard
                       tenant:
                         displayName: Acme
                         id: 1
@@ -30660,6 +30963,8 @@ paths:
                     resourcePermissions:
                       - action: example
                         bindingPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        catalogAction: example
+                        catalogLabelKey: example
                         createdAt: "2026-01-15T09:30:00Z"
                         effective: true
                         expiresAt: "2026-01-15T09:30:00Z"
@@ -30672,12 +30977,15 @@ paths:
                         permissionId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         permissionKind: example
                         reason: example
+                        requiredConditions:
+                          - example
                         resourceName: support
                         resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         resourceType: support
                         revokedAt: "2026-01-15T09:30:00Z"
                         roleCode: viewer
                         scopeType: example
+                        sensitivity: standard
                         source: support
                         syncedAt: "2026-01-15T09:30:00Z"
                         tenant: {}

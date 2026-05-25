@@ -128,6 +128,8 @@ export type AccessReviewReportBody = {
 export type AccessReviewReportItemBody = {
     action?: string;
     bindingPublicId?: string;
+    catalogAction?: string;
+    catalogLabelKey?: string;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -146,6 +148,7 @@ export type AccessReviewReportItemBody = {
     priority: 'high' | 'medium';
     reasons: Array<string> | null;
     recommendation: string;
+    requiredConditions?: Array<string> | null;
     resourceName?: string;
     /**
      * 対象 resource の public UUID です。
@@ -160,6 +163,7 @@ export type AccessReviewReportItemBody = {
      * resource に対して付与する role または tenant role code です。
      */
     roleCode?: string;
+    sensitivity?: 'standard' | 'sensitive' | 'high_risk';
     subjectEmail?: string;
     subjectName: string;
     subjectPublicId: string;
@@ -3644,12 +3648,15 @@ export type EffectiveOpenFgaTupleBody = {
 export type EffectivePermissionCheckBody = {
     action: string;
     allowed: boolean;
+    catalogAction?: string;
+    catalogLabelKey?: string;
     decision: string;
     explanationPaths?: Array<EffectivePermissionPathBody> | null;
     matchedSources: Array<EffectiveResourcePermissionBody> | null;
     openfgaError?: string;
     reason: string;
     requested: boolean;
+    requiredConditions?: Array<string> | null;
     /**
      * 対象 resource の public UUID です。
      */
@@ -3658,6 +3665,7 @@ export type EffectivePermissionCheckBody = {
      * `file` や `folder` など、対象 resource の種類です。
      */
     resourceType: string;
+    sensitivity?: 'standard' | 'sensitive' | 'high_risk';
     tenant?: EffectivePermissionTenantBody;
     tuple?: EffectiveOpenFgaTupleBody;
 };
@@ -3720,6 +3728,8 @@ export type EffectivePermissionUserBody = {
 export type EffectiveResourcePermissionBody = {
     action?: string;
     bindingPublicId?: string;
+    catalogAction?: string;
+    catalogLabelKey?: string;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -3738,6 +3748,7 @@ export type EffectiveResourcePermissionBody = {
     permissionId: string;
     permissionKind: string;
     reason: string;
+    requiredConditions?: Array<string> | null;
     resourceName?: string;
     /**
      * 対象 resource の public UUID です。
@@ -3753,6 +3764,7 @@ export type EffectiveResourcePermissionBody = {
      */
     roleCode?: string;
     scopeType: string;
+    sensitivity?: 'standard' | 'sensitive' | 'high_risk';
     /**
      * record の発生元または permission の由来です。
      */
@@ -3956,6 +3968,33 @@ export type FileObjectBody = {
      * RFC3339 UTC の timestamp です。
      */
     updatedAt: string;
+};
+
+export type IamActionCatalogBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<IamActionCatalogItemBody> | null;
+    tenant: EffectivePermissionTenantBody;
+};
+
+export type IamActionCatalogItemBody = {
+    action: string;
+    checkAction: string;
+    directGrantAction?: string;
+    domain: 'drive' | 'data';
+    iamBindingKind?: 'drive' | 'data_access';
+    iamRoleCode?: string;
+    labelKey: string;
+    openfgaRelations: Array<string> | null;
+    requiredConditions: Array<string> | null;
+    /**
+     * `file` や `folder` など、対象 resource の種類です。
+     */
+    resourceType: string;
+    scopeType: string;
+    sensitivity: 'standard' | 'sensitive' | 'high_risk';
 };
 
 export type IamGroupBindingBody = {
@@ -5170,6 +5209,8 @@ export type SensitivePermissionReportBody = {
 export type SensitivePermissionReportItemBody = {
     action?: string;
     bindingPublicId?: string;
+    catalogAction?: string;
+    catalogLabelKey?: string;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -5188,6 +5229,7 @@ export type SensitivePermissionReportItemBody = {
     principalPublicId: string;
     principalType: 'user' | 'group';
     reason: string;
+    requiredConditions?: Array<string> | null;
     resourceName?: string;
     /**
      * 対象 resource の public UUID です。
@@ -5202,6 +5244,7 @@ export type SensitivePermissionReportItemBody = {
      * resource に対して付与する role または tenant role code です。
      */
     roleCode?: string;
+    sensitivity?: 'standard' | 'sensitive' | 'high_risk';
     /**
      * record の発生元または permission の由来です。
      */
@@ -8649,6 +8692,11 @@ export type ExternalRoleMappingListOutputBodyWritable = {
 
 export type FileListOutputBodyWritable = {
     items: Array<FileObjectBody> | null;
+};
+
+export type IamActionCatalogBodyWritable = {
+    items: Array<IamActionCatalogItemBody> | null;
+    tenant: EffectivePermissionTenantBody;
 };
 
 export type IamGroupBindingListOutputBodyWritable = {
@@ -13885,6 +13933,36 @@ export type DownloadTenantDataExportResponses = {
 };
 
 export type DownloadTenantDataExportResponse = DownloadTenantDataExportResponses[keyof DownloadTenantDataExportResponses];
+
+export type ListTenantIamActionCatalogData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/action-catalog';
+};
+
+export type ListTenantIamActionCatalogErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamActionCatalogError = ListTenantIamActionCatalogErrors[keyof ListTenantIamActionCatalogErrors];
+
+export type ListTenantIamActionCatalogResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamActionCatalogBody;
+};
+
+export type ListTenantIamActionCatalogResponse = ListTenantIamActionCatalogResponses[keyof ListTenantIamActionCatalogResponses];
 
 export type GetTenantAccessReviewReportData = {
     body?: never;

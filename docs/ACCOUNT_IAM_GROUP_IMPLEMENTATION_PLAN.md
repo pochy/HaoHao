@@ -1697,6 +1697,8 @@ Drive / Dataset / Work table / Data Pipeline の最小権限を、部署・プ�
 
 Phase 14A: Action catalog
 
+Status: Implemented。DB schema と既存 authorization decision は変えず、静的 catalog を API / UI / effective permissions / governance report の共通 metadata として導入した。
+
 - tenant ごとの権限操作を `action_catalog` として API から返す。
 - 初期 catalog は Drive / Data / Pipeline に限定する。
 - action は既存 role code / OpenFGA relation と対応付ける。
@@ -1710,7 +1712,7 @@ drive.file.view / download / edit / delete / share
 data.dataset.view / preview / query / export / update / delete / manage_permissions
 data.work_table.view / preview / query / export / update / delete / manage_permissions
 data.pipeline.view / preview / run / update / delete / save_version / publish_version / manage_schedule / manage_permissions
-data.scope.create_dataset / create_work_table / create_pipeline
+data.scope.view / create_dataset / create_work_table / create_pipeline
 ```
 
 互換方針:
@@ -1719,6 +1721,37 @@ data.scope.create_dataset / create_work_table / create_pipeline
 - catalog item は既存 `scopeType` + `roleCode` + representative action へ map する。
 - UI は catalog label / sensitivity / requiredCondition を参照し、binding body は既存 shape を維持する。
 - effective permissions は catalog action と既存 role code の両方を返す。
+
+Implemented API:
+
+```text
+GET /api/v1/admin/tenants/{tenantSlug}/iam/action-catalog
+```
+
+Catalog item:
+
+```text
+action
+labelKey
+domain
+resourceType
+scopeType
+checkAction
+iamBindingKind
+iamRoleCode
+directGrantAction
+openfgaRelations[]
+sensitivity
+requiredConditions[]
+```
+
+実装済み連携:
+
+- IAM group attach / IAM role create UI は catalog の `iamBindingKind`、`scopeType`、`iamRoleCode` から Drive / Data Access の選択肢を作る。
+- Tenant Data Access UI は catalog の `directGrantAction` から direct grant action を作る。
+- Effective permissions、sensitive permission report、access review report は `catalogAction`、`catalogLabelKey`、`sensitivity`、`requiredConditions` を返す。
+- `can_export`、Drive `share`、`delete`、`manage_permissions` などは high-risk action として catalog から説明される。
+- `data.scope.view` は既存 Data Access / IAM group binding 互換のため catalog に含める。
 
 Phase 14B: Conditional policy item
 

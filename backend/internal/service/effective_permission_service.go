@@ -1757,25 +1757,21 @@ func principalTypeMatches(filterPrincipalType, itemPrincipalType string) bool {
 }
 
 func sensitiveDriveRole(role string) bool {
-	switch strings.ToLower(strings.TrimSpace(role)) {
-	case string(DriveRoleOwner), string(DriveRoleEditor):
-		return true
-	default:
-		return false
-	}
+	sensitivity := IAMActionCatalogSensitivityForIAMBinding(IAMRolePolicyDrive, IAMGroupScopeDriveFile, strings.ToLower(strings.TrimSpace(role)))
+	return sensitivity == IAMActionSensitivitySensitive || sensitivity == IAMActionSensitivityHighRisk
 }
 
 func sensitiveDataAction(resourceType, action string) bool {
 	resourceType = strings.ToLower(strings.TrimSpace(resourceType))
 	action = strings.ToLower(strings.TrimSpace(action))
-	switch resourceType {
-	case DataResourceDataPipeline:
-		return action == DataActionRun || action == DataActionManagePermissions || action == "can_manage"
-	case DataResourceDataset, DataResourceWorkTable:
-		return action == DataActionExport || action == DataActionManagePermissions || action == "can_manage"
-	default:
-		return false
+	if action == "can_manage" {
+		action = DataActionManagePermissions
 	}
+	if sensitivity := IAMActionCatalogSensitivityForDirectGrant(resourceType, action); sensitivity == IAMActionSensitivitySensitive || sensitivity == IAMActionSensitivityHighRisk {
+		return true
+	}
+	sensitivity := IAMActionCatalogSensitivityForIAMBinding(IAMRolePolicyDataAccess, resourceType, action)
+	return sensitivity == IAMActionSensitivitySensitive || sensitivity == IAMActionSensitivityHighRisk
 }
 
 func sensitiveIAMGroupBindingActive(row db.ListSensitiveIAMGroupBindingReportRowsRow) (bool, string) {
