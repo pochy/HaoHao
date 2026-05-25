@@ -50,11 +50,13 @@ const groupDefs = [
   { key: 'pipelineOwners', groupType: 'access', name: 'pipeline.owners', displayName: 'Pipeline Owners' },
   { key: 'permissionRegression', groupType: 'access', name: 'access.effective-permission-regression', displayName: 'jjj' },
 ]
+const roleNamePrefix = 'Customer Import Review Role'
 
 const usersByTenant = Object.fromEntries(tenants.map((tenant) => [tenant.slug, buildUsers(tenant.slug)]))
 // Track resources created in this process so the scenario can always clean up.
 // Existing scenario groups are also discovered during cleanup for interrupted runs.
 const created = {
+  roles: [],
   groups: [],
   groupMembers: [],
   driveBindings: [],
@@ -618,6 +620,38 @@ async function addDataBinding(adminSession, tenantSlug, group, scopeType, resour
   return binding
 }
 
+async function createIamRole(adminSession, tenantSlug, body) {
+  const role = await adminSession.json(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/roles`, 'POST', body)
+  created.roles.push({ tenantSlug, rolePublicId: role.publicId })
+  return role
+}
+
+async function getIamRole(adminSession, tenantSlug, rolePublicId) {
+  return adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/roles/${encodeURIComponent(rolePublicId)}`)
+}
+
+async function listIamRoles(adminSession, tenantSlug) {
+  const response = await adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/roles`)
+  return response.items ?? []
+}
+
+async function archiveIamRole(adminSession, tenantSlug, rolePublicId, { ignoreErrors = false } = {}) {
+  try {
+    await adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/roles/${encodeURIComponent(rolePublicId)}`, {
+      method: 'DELETE',
+      headers: { 'X-CSRF-Token': adminSession.csrfToken() },
+    })
+    created.roles = created.roles.filter((item) => !(item.tenantSlug === tenantSlug && item.rolePublicId === rolePublicId))
+  } catch (error) {
+    if (ignoreErrors) {
+      ignoreMissing(error)
+      created.roles = created.roles.filter((item) => !(item.tenantSlug === tenantSlug && item.rolePublicId === rolePublicId))
+      return
+    }
+    throw error
+  }
+}
+
 async function ensureWorkspace(session) {
   const workspaces = await session.request('/api/v1/drive/workspaces?limit=100')
   const existing = (workspaces.items ?? [])[0]
@@ -747,6 +781,20 @@ async function cleanup(superadmin) {
       await session.selectTenant(tenantSlug)
     } catch {
       // Continue best-effort cleanup.
+    }
+
+    const scenarioRoles = await listIamRoles(session, tenantSlug)
+      .then((roles) => roles
+        .filter((item) => String(item.name ?? '').startsWith(roleNamePrefix))
+        .map((item) => ({ tenantSlug, rolePublicId: item.publicId })))
+      .catch(() => [])
+    for (const item of scenarioRoles) {
+      if (!created.roles.some((existing) => existing.tenantSlug === item.tenantSlug && existing.rolePublicId === item.rolePublicId)) {
+        created.roles.push(item)
+      }
+    }
+    for (const item of [...created.roles].reverse().filter((entry) => entry.tenantSlug === tenantSlug)) {
+      await archiveIamRole(session, tenantSlug, item.rolePublicId, { ignoreErrors: true })
     }
 
     // Discover scenario groups by stable names so cleanup works after a failed
@@ -1085,6 +1133,19 @@ async function runScenario(superadmin) {
   await requestPipelineRun(onboardingUser, version.publicId, 200)
   await engineeringUser.expectStatus(`/api/v1/data-pipelines/${pipeline.publicId}`, 403)
 
+  await runIamRoleScenario({
+    admin,
+    tenantSlug,
+    groups,
+    contractor,
+    adminDeptUser,
+    salesFile,
+    dataset,
+    pipeline,
+    version,
+    contractorUserPublicId: userIds[users.contractor.email],
+  })
+
   await crossUser.request(`/api/v1/drive/files/${salesFile.publicId}/content`)
   await crossUser.request(`/api/v1/drive/files/${onboardingFile.publicId}/content`)
   await crossUser.request(`/api/v1/drive/files/${adminFile.publicId}/content`)
@@ -1137,8 +1198,114 @@ async function assertGroupMembershipEffectivePermissionsCleanup({ admin, tenantS
   }
 }
 
+async function runIamRoleScenario({ admin, tenantSlug, groups, contractor, adminDeptUser, salesFile, dataset, pipeline, version, contractorUserPublicId }) {
+  log('running iam role scenario')
+
+  await expectDriveContentDenied(contractor, salesFile.publicId)
+  await contractor.expectStatus(`/api/v1/datasets/${dataset.publicId}`, 403)
+  await contractor.expectStatus(`/api/v1/data-pipelines/${pipeline.publicId}`, 403)
+  await requestPipelineRun(contractor, version.publicId, 403)
+
+  const roleName = `${roleNamePrefix} ${runId}`
+  const policies = [
+    { kind: 'tenant_role', scopeType: 'tenant', roleCode: 'data_pipeline_user' },
+    { kind: 'drive', scopeType: 'drive_file', resourcePublicId: salesFile.publicId, roleCode: 'viewer' },
+    { kind: 'data_access', scopeType: 'dataset', resourcePublicId: dataset.publicId, roleCode: 'can_view' },
+    { kind: 'data_access', scopeType: 'data_pipeline', resourcePublicId: pipeline.publicId, roleCode: 'can_view' },
+    { kind: 'data_access', scopeType: 'data_pipeline', resourcePublicId: pipeline.publicId, roleCode: 'can_run' },
+    { kind: 'data_access', scopeType: 'data_scope', roleCode: 'can_create_work_table' },
+  ]
+  const role = await createIamRole(admin, tenantSlug, {
+    name: roleName,
+    description: 'Temporary quarter-end customer import review access for partner reviewers and administrators.',
+    groupPublicIds: [groups.contractorReviewers.publicId, groups.admin.publicId],
+    policyItems: policies,
+  })
+  assertIamRoleDetail(role, {
+    name: roleName,
+    groupPublicIds: [groups.contractorReviewers.publicId, groups.admin.publicId],
+    policies,
+    label: 'create response',
+  })
+
+  const detail = await getIamRole(admin, tenantSlug, role.publicId)
+  assertIamRoleDetail(detail, {
+    name: roleName,
+    groupPublicIds: [groups.contractorReviewers.publicId, groups.admin.publicId],
+    policies,
+    label: 'get response',
+  })
+
+  const listed = await listIamRoles(admin, tenantSlug)
+  const listItem = listed.find((item) => item.publicId === role.publicId)
+  if (!listItem || listItem.policyCount !== policies.length || listItem.groupCount !== 2 || listItem.status !== 'active') {
+    throw new Error(`role list did not include expected active role: ${JSON.stringify({ rolePublicId: role.publicId, listed })}`)
+  }
+
+  await contractor.selectTenant(tenantSlug)
+  await contractor.request(`/api/v1/drive/files/${salesFile.publicId}/content`)
+  await contractor.request(`/api/v1/datasets/${dataset.publicId}`)
+  await contractor.request(`/api/v1/data-pipelines/${pipeline.publicId}`)
+  await requestPipelineRun(contractor, version.publicId, 200)
+
+  const contractorReport = await effectivePermissions(admin, tenantSlug, contractorUserPublicId)
+  assertHasGroupTenantRole(contractorReport, groups.contractorReviewers, 'data_pipeline_user', 'iam role create')
+  assertHasGroupResourcePermission(contractorReport, groups.contractorReviewers, salesFile.publicId, 'iam role create')
+  assertHasGroupResourcePermission(contractorReport, groups.contractorReviewers, dataset.publicId, 'iam role create')
+  assertHasGroupResourcePermission(contractorReport, groups.contractorReviewers, pipeline.publicId, 'iam role create', 'can_view')
+  assertHasGroupResourcePermission(contractorReport, groups.contractorReviewers, pipeline.publicId, 'iam role create', 'can_run')
+
+  await archiveIamRole(admin, tenantSlug, role.publicId)
+
+  const afterArchiveList = await listIamRoles(admin, tenantSlug)
+  if (afterArchiveList.some((item) => item.publicId === role.publicId)) {
+    throw new Error(`archived role still appears in active role list: ${JSON.stringify(afterArchiveList)}`)
+  }
+
+  await contractor.selectTenant(tenantSlug)
+  await adminDeptUser.selectTenant(tenantSlug)
+  await expectDriveContentDenied(contractor, salesFile.publicId)
+  await contractor.expectStatus(`/api/v1/datasets/${dataset.publicId}`, 403)
+  await contractor.expectStatus(`/api/v1/data-pipelines/${pipeline.publicId}`, 403)
+  await requestPipelineRun(contractor, version.publicId, 403)
+  await adminDeptUser.request(`/api/v1/datasets/${dataset.publicId}`)
+
+  const removedReport = await effectivePermissions(admin, tenantSlug, contractorUserPublicId)
+  assertNoGroupTenantRole(removedReport, groups.contractorReviewers, 'data_pipeline_user', 'iam role archive')
+  assertNoGroupResourcePermission(removedReport, groups.contractorReviewers, salesFile.publicId, 'iam role archive')
+  assertNoGroupResourcePermission(removedReport, groups.contractorReviewers, dataset.publicId, 'iam role archive')
+  assertNoGroupResourcePermission(removedReport, groups.contractorReviewers, pipeline.publicId, 'iam role archive')
+}
+
 async function effectivePermissions(adminSession, tenantSlug, userPublicId) {
   return adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/users/${encodeURIComponent(userPublicId)}/effective-permissions`)
+}
+
+function assertIamRoleDetail(role, { name, groupPublicIds, policies, label }) {
+  if (role.name !== name || role.status !== 'active' || role.trustedEntityType !== 'iam_group') {
+    throw new Error(`${label}: unexpected role summary: ${JSON.stringify(role)}`)
+  }
+  const assignments = role.assignments ?? []
+  for (const groupPublicId of groupPublicIds) {
+    if (!assignments.some((assignment) => assignment.groupPublicId === groupPublicId && assignment.status === 'active')) {
+      throw new Error(`${label}: missing active role assignment for ${groupPublicId}: ${JSON.stringify(assignments)}`)
+    }
+  }
+  const actualPolicies = role.policies ?? []
+  for (const policy of policies) {
+    if (!actualPolicies.some((item) => (
+      item.kind === policy.kind &&
+      item.scopeType === normalizedPolicyScopeType(policy) &&
+      item.roleCode === policy.roleCode &&
+      (item.resourcePublicId ?? '') === (policy.resourcePublicId ?? '')
+    ))) {
+      throw new Error(`${label}: missing role policy ${JSON.stringify(policy)} from ${JSON.stringify(actualPolicies)}`)
+    }
+  }
+}
+
+function normalizedPolicyScopeType(policy) {
+  return policy.kind === 'tenant_role' ? 'tenant' : policy.scopeType
 }
 
 function assertHasGroupTenantRole(report, group, roleCode, label) {
@@ -1150,12 +1317,35 @@ function assertHasGroupTenantRole(report, group, roleCode, label) {
   }
 }
 
-function assertHasGroupResourcePermission(report, group, resourcePublicId, label) {
+function assertNoGroupTenantRole(report, group, roleCode, label) {
+  const matches = (report.tenantRoles ?? []).filter((role) => (
+    role.groupPublicId === group.publicId && role.roleCode === roleCode
+  ))
+  if (matches.length > 0) {
+    throw new Error(`${label}: stale ${roleCode} role remains from ${group.displayName}: ${JSON.stringify(matches)}`)
+  }
+}
+
+function assertHasGroupResourcePermission(report, group, resourcePublicId, label, roleCode = '') {
   const matches = (report.resourcePermissions ?? []).filter((permission) => (
-    permission.groupPublicId === group.publicId && permission.resourcePublicId === resourcePublicId && permission.source === 'iam_group' && permission.effective
+    permission.groupPublicId === group.publicId &&
+    permission.resourcePublicId === resourcePublicId &&
+    permission.source === 'iam_group' &&
+    permission.effective &&
+    (!roleCode || permission.roleCode === roleCode)
   ))
   if (matches.length !== 1) {
-    throw new Error(`${label}: expected exactly one effective resource permission from ${group.displayName}; got ${JSON.stringify(report.resourcePermissions ?? [])}`)
+    const roleText = roleCode ? ` ${roleCode}` : ''
+    throw new Error(`${label}: expected exactly one effective${roleText} resource permission from ${group.displayName}; got ${JSON.stringify(report.resourcePermissions ?? [])}`)
+  }
+}
+
+function assertNoGroupResourcePermission(report, group, resourcePublicId, label) {
+  const matches = (report.resourcePermissions ?? []).filter((permission) => (
+    permission.groupPublicId === group.publicId && permission.resourcePublicId === resourcePublicId
+  ))
+  if (matches.length > 0) {
+    throw new Error(`${label}: stale resource permission remains from ${group.displayName}: ${JSON.stringify(matches)}`)
   }
 }
 

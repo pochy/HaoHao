@@ -1655,6 +1655,233 @@ UI 側の完了条件:
 - UI で作成した binding が API-only business scenario と同じ authorization 結果になる。
 - UI から同じ scenario を繰り返し実行でき、cleanup 後に test data が残らない。
 
+## Phase 14: Fine-grained access control / boundary policy
+
+Status: Planned。AWS IAM 互換を目標にせず、HaoHao の業務 resource に合う細粒度 access control を、Zitadel / OpenFGA / HaoHao IAM の責務分離を維持したまま拡張する。
+
+### 目的
+
+Drive / Dataset / Work table / Data Pipeline の最小権限を、部署・プロジェクト・外部協力会社・期限付き業務・機密分類に耐える粒度まで細かくする。
+
+設計方針:
+
+- HaoHao DB を authorization source of truth にする。
+- OpenFGA は relation / inheritance / expiry を高速に判定する authorization index として使う。
+- Zitadel は user lifecycle、org / tenant mapping、group / role assignment、MFA / step-up の正本として使う。
+- 細かい resource policy は Zitadel に置かない。
+- v1 は explicit deny より Principal / Resource boundary を優先する。
+- 汎用 policy language は作らず、HaoHao の action catalog と structured condition で始める。
+
+### 現状分析
+
+既に使える土台:
+
+- `iam_group_bindings` は tenant role、Drive binding、Data Access binding を持てる。
+- `iam_role_policy_items` は tenant role / Drive / Data Access の reusable permission bundle として使える。
+- `IAMRoleService` は role definition を既存 IAM group binding に materialize し、runtime authorization は既存 OpenFGA 経路へ流れる。
+- `openfga/drive.fga` は workspace / folder / file / dataset / work_table / data_pipeline / data_scope の relation と `not_expired` condition を持つ。
+- `EffectivePermissionService` は direct / group / OpenFGA / expired / revoked / pending_sync / sync_error を説明できる。
+- Zitadel sync は org / group / role assignment を HaoHao tenant / IAM group / tenant role に同期できる。
+- Step-up は Zitadel auth strength を使って high-risk operation を保護できる。
+
+不足しているもの:
+
+- Drive / Data / Pipeline action の catalog が画面、API、governance、effective permissions で統一されていない。
+- allow grant の上限を狭める boundary がない。
+- `expiresAt` 以外の condition が policy item として表現されていない。
+- tenant admin / support access / break-glass と通常 resource permission の境界がまだ粗い。
+- resource classification や Drive tag / metadata を access decision に使う層がない。
+- fine-grained denial の理由が UI / report で十分に可視化されていない。
+
+### 実装内容
+
+Phase 14A: Action catalog
+
+- tenant ごとの権限操作を `action_catalog` として API から返す。
+- 初期 catalog は Drive / Data / Pipeline に限定する。
+- action は既存 role code / OpenFGA relation と対応付ける。
+
+初期 action:
+
+```text
+drive.workspace.view / edit / delete / share
+drive.folder.view / edit / delete / share
+drive.file.view / download / edit / delete / share
+data.dataset.view / preview / query / export / update / delete / manage_permissions
+data.work_table.view / preview / query / export / update / delete / manage_permissions
+data.pipeline.view / preview / run / update / delete / save_version / publish_version / manage_schedule / manage_permissions
+data.scope.create_dataset / create_work_table / create_pipeline
+```
+
+互換方針:
+
+- API の既存 `roleCode` はすぐ変更しない。
+- catalog item は既存 `scopeType` + `roleCode` + representative action へ map する。
+- UI は catalog label / sensitivity / requiredCondition を参照し、binding body は既存 shape を維持する。
+- effective permissions は catalog action と既存 role code の両方を返す。
+
+Phase 14B: Conditional policy item
+
+- IAM group binding と IAM role policy item に structured `conditions` を追加する。
+- 既存 `expiresAt` は互換維持し、内部では `conditions.expiresAt` と同等に扱う。
+- 初期 condition は実装負荷と効果のバランスで次に限定する。
+
+```text
+expiresAt
+requiresStepUp
+allowedClientIpCidrs
+resourceClassifications
+resourceTags
+allowedTriggerKinds
+```
+
+評価責務:
+
+- `expiresAt` は OpenFGA `not_expired` condition に同期する。
+- `requiresStepUp` は HaoHao service layer で Zitadel step-up state を評価する。
+- `allowedClientIpCidrs` は request metadata / audit request の client IP を使って HaoHao service layer で評価する。
+- `resourceClassifications` / `resourceTags` は HaoHao DB の Drive metadata、AI classification、dataset metadata を service layer で評価する。
+- OpenFGA に載せるのは relation と expiry までに限定し、resource metadata dependent condition は DB と同じ transaction boundary で評価する。
+
+Phase 14C: Principal / resource boundary
+
+- Access boundary は「許可」ではなく「上限制約」として扱う。
+- user / IAM group / tenant contractor / external managed group に boundary を付けられるようにする。
+- allow grant があっても、boundary 外の resource / action / condition は deny する。
+
+初期 boundary type:
+
+```text
+principal_resource_boundary
+principal_action_boundary
+external_user_boundary
+tenant_admin_break_glass_boundary
+```
+
+初期 API:
+
+```text
+GET    /api/v1/admin/tenants/{tenantSlug}/iam/action-catalog
+GET    /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries
+POST   /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries
+GET    /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}
+PATCH  /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}
+DELETE /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}
+```
+
+Boundary write body:
+
+```json
+{
+  "name": "External reviewer boundary",
+  "principalType": "iam_group",
+  "principalPublicId": "<group-public-id>",
+  "scopeType": "drive_folder",
+  "resourcePublicId": "<folder-public-id>",
+  "allowedActions": ["drive.file.view", "drive.file.download", "data.pipeline.view"],
+  "conditions": {
+    "expiresAt": "2026-06-30T23:59:59Z",
+    "requiresStepUp": false,
+    "resourceClassifications": ["public", "internal"]
+  }
+}
+```
+
+Decision order:
+
+```text
+1. tenant / resource ownership validation
+2. user / tenant membership / deactivation validation
+3. direct or group allow source lookup
+4. OpenFGA check for resource relation
+5. principal / resource boundary check
+6. condition check
+7. high-risk operation step-up check
+8. audit / effective permission explanation
+```
+
+Phase 14D: Tenant admin / break-glass narrowing
+
+- 通常 user API では `tenant_admin` の resource bypass を縮小する。
+- tenant admin が content / export / raw data へ触る場合は、管理 API、break-glass session、理由、step-up、audit を要求する。
+- metadata / permission management と content access を分ける。
+- support access は対象 tenant、理由、開始終了時刻、操作範囲を audit に残す。
+
+Phase 14E: Explanation / governance integration
+
+- Effective permission response に boundary / condition decision を追加する。
+
+追加 field:
+
+```text
+matchedActionCatalogItem
+boundaryDecision: allowed / denied / not_applicable
+boundaryPublicId
+conditionDecisions[]
+deniedBy: boundary / condition / openfga / tenant / deactivated_user / step_up
+```
+
+- Access review に boundary violation、overbroad grant、condition missing、break-glass usage を追加する。
+- Sensitive permission report は catalog の `sensitivity` を使って対象 action を決める。
+- UI は effective permission detail に allow source と denial source を分けて表示する。
+
+### 実装判断
+
+- AWS IAM の JSON policy、wildcard action、`NotAction`、汎用 `Deny` は v1 では採用しない。
+- Google Cloud IAM の Principal Access Boundary / Deny Policy の考え方は参考にするが、HaoHao では structured boundary と condition に限定する。
+- OpenFGA は source of truth にしない。DB に保存した binding / boundary / condition から必要 tuple だけを派生させる。
+- Zitadel role claim は coarse role と sync input に限定する。resource-level decision は HaoHao / OpenFGA で行う。
+- Role archive はこれまで通り role-owned materialized binding だけを revoke し、boundary は別 lifecycle とする。
+
+### 完了条件
+
+- Action catalog が Drive / Data / Pipeline の UI / API / governance / effective permissions で同じ意味を持つ。
+- IAM role / IAM group binding に条件を付けられる。
+- `expiresAt` は既存互換を維持しつつ condition として説明される。
+- Contractor / external group に boundary を付け、許可済み resource / action 以外が deny される。
+- `can_export` / `share` / `delete` / `manage_permissions` など high-risk action は sensitivity と step-up requirement を catalog から説明できる。
+- Resource classification / tag 条件で Drive / Dataset access を制限できる。
+- Tenant admin の content access は break-glass として通常 permission と区別される。
+- Effective permissions が allow source と boundary / condition / step-up による deny reason を説明できる。
+- Access review が overbroad grant と missing boundary を検出できる。
+
+### 動作確認
+
+Unit:
+
+```shell
+GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api
+```
+
+OpenFGA:
+
+```shell
+make test-openfga-model
+make smoke-openfga
+```
+
+Frontend:
+
+```shell
+npm --prefix frontend run build
+```
+
+Smoke:
+
+```shell
+make smoke-iam-business-zitadel
+```
+
+追加 scenario:
+
+- 外部協力会社 group に boundary を付け、指定 Drive file / Dataset / Pipeline 以外は deny になる。
+- Folder viewer を持つ user でも `restricted` classification file は boundary / condition で deny になる。
+- `can_export` grant を持つ user が step-up なしで export すると `step_up_required` になる。
+- `can_export` grant を持つ user が step-up 後に export できる。
+- `allowedClientIpCidrs` 外から同じ API を叩くと deny になる。
+- tenant admin が通常 user API で content access できず、break-glass API では理由 / step-up / audit 付きで access できる。
+- effective permissions に `allowedBy` と `deniedBy` が同時に説明される。
+
 ## PR 分割案
 
 大きすぎる PR は避け、次の単位で分ける。
@@ -1674,6 +1901,7 @@ UI 側の完了条件:
 | 11 | Phase 11: Zitadel step-up / MFA enforcement | あり |
 | 12 | Phase 12: clean baseline / legacy removal / bootstrap | あり |
 | 13 | IAM admin UI: dashboard / groups / permissions | UI 操作 |
+| 14 | Phase 14: action catalog / boundary / conditional policy | あり |
 
 ## 最小リリーススコープ
 
@@ -2331,3 +2559,7 @@ Tenant:
 - Zitadel: `https://zitadel.com/docs/apis/resources/mgmt/management-service-add-user-grant`
 - Zitadel: `https://zitadel.com/docs/apis/resources/group_service/group-service-list-groups`
 - Zitadel: `https://zitadel.com/docs/guides/manage/user/scim2`
+- OpenFGA: `https://openfga.dev/docs/modeling/conditions`
+- OpenFGA: `https://openfga.dev/docs/interacting/contextual-tuples`
+- Google Cloud IAM: `https://docs.cloud.google.com/iam/docs/principal-access-boundary-policies`
+- Google Cloud IAM: `https://docs.cloud.google.com/iam/docs/deny-overview`
