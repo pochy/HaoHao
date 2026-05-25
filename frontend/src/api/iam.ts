@@ -9,6 +9,7 @@ import {
   deleteTenantIamGroupDataAccessBinding,
   deleteTenantIamGroupDriveBinding,
   getPlatformEffectivePermissions,
+  getTenantEffectivePermissions,
   getTenantIamGroup,
   listTenantIamGroupBindings,
   listTenantIamGroupDataAccessBindings,
@@ -124,6 +125,17 @@ function isCurrentBinding(binding: { status: string }) {
 export async function fetchPlatformEffectivePermissions(userPublicId: string): Promise<EffectivePermissionReportBody> {
   return getPlatformEffectivePermissions({
     path: { userPublicId },
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<EffectivePermissionReportBody>
+}
+
+export async function fetchTenantEffectivePermissions(
+  tenantSlug: string,
+  userPublicId: string,
+): Promise<EffectivePermissionReportBody> {
+  return getTenantEffectivePermissions({
+    path: { tenantSlug, userPublicId },
     responseStyle: 'data',
     throwOnError: true,
   }) as unknown as Promise<EffectivePermissionReportBody>

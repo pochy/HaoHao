@@ -51,6 +51,20 @@ type TenantAdminMembershipRequestBody struct {
 	RoleCode  string `json:"roleCode" example:"todo_user"`
 }
 
+type TenantAdminUserCreateRequestBody struct {
+	Email          string   `json:"email" format:"email" example:"demo@example.com"`
+	DisplayName    string   `json:"displayName,omitempty" maxLength:"200" example:"Demo User"`
+	RoleCodes      []string `json:"roleCodes,omitempty" example:"tenant_user"`
+	GroupPublicIDs []string `json:"groupPublicIds,omitempty" format:"uuid"`
+}
+
+type TenantAdminUserCreateBody struct {
+	User              TenantAdminMembershipBody `json:"user"`
+	GroupPublicIDs    []string                  `json:"groupPublicIds"`
+	IdentityStatus    string                    `json:"identityStatus" example:"created"`
+	GeneratedPassword string                    `json:"generatedPassword,omitempty"`
+}
+
 type ListTenantAdminTenantsInput struct {
 	SessionCookie http.Cookie `cookie:"SESSION_ID"`
 }
@@ -113,6 +127,17 @@ type RequestTenantAdminMemberPasswordResetInput struct {
 	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
 	TenantSlug    string      `path:"tenantSlug" minLength:"3" maxLength:"64"`
 	UserPublicID  string      `path:"userPublicId" format:"uuid"`
+}
+
+type CreateTenantAdminUserInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug    string      `path:"tenantSlug" minLength:"3" maxLength:"64"`
+	Body          TenantAdminUserCreateRequestBody
+}
+
+type TenantAdminUserCreateOutput struct {
+	Body TenantAdminUserCreateBody
 }
 
 type TenantAdminPasswordResetOutput struct {
@@ -264,6 +289,32 @@ func registerTenantAdminRoutes(api huma.API, deps Dependencies) {
 			return nil, toTenantAdminHTTPError(err)
 		}
 		return &TenantAdminNoContentOutput{}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "createTenantAdminUser",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/admin/tenants/{tenantSlug}/users",
+		Summary:     "tenant admin 用 IAM user を作成する",
+		Tags:        []string{DocTagTenantAdministration},
+		Security: []map[string][]string{
+			{"cookieAuth": {}},
+		},
+	}, func(ctx context.Context, input *CreateTenantAdminUserInput) (*TenantAdminUserCreateOutput, error) {
+		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		result, err := deps.TenantAdminService.CreateUser(ctx, current.User.ID, tenant.Slug, service.TenantUserCreateInput{
+			Email:          input.Body.Email,
+			DisplayName:    input.Body.DisplayName,
+			RoleCodes:      input.Body.RoleCodes,
+			GroupPublicIDs: input.Body.GroupPublicIDs,
+		}, sessionAuditContext(ctx, current, &tenant.ID))
+		if err != nil {
+			return nil, toTenantAdminHTTPError(err)
+		}
+		return &TenantAdminUserCreateOutput{Body: toTenantAdminUserCreateBody(result)}, nil
 	})
 
 	huma.Register(api, huma.Operation{
@@ -460,6 +511,15 @@ func toTenantAdminMembershipBody(item service.TenantAdminMembership) TenantAdmin
 	return body
 }
 
+func toTenantAdminUserCreateBody(result service.TenantUserCreateResult) TenantAdminUserCreateBody {
+	return TenantAdminUserCreateBody{
+		User:              toTenantAdminMembershipBody(result.Membership),
+		GroupPublicIDs:    result.GroupPublicIDs,
+		IdentityStatus:    result.IdentityStatus,
+		GeneratedPassword: result.GeneratedPassword,
+	}
+}
+
 func toTenantAdminHTTPError(err error) error {
 	switch {
 	case errors.Is(err, service.ErrTenantAdminInvalidInput):
@@ -484,6 +544,14 @@ func toTenantAdminHTTPError(err error) error {
 		return huma.Error501NotImplemented("account identity management is not configured")
 	case errors.Is(err, service.ErrIdentityProvisioningUnavailable):
 		return huma.Error501NotImplemented("identity provisioning is not configured")
+	case errors.Is(err, service.ErrIAMGroupNotFound):
+		return huma.Error404NotFound("iam group not found")
+	case errors.Is(err, service.ErrIAMGroupInvalidInput):
+		return huma.Error400BadRequest("invalid iam group")
+	case errors.Is(err, service.ErrIAMGroupTenantPolicy):
+		return huma.Error403Forbidden("iam group is outside the tenant scope")
+	case errors.Is(err, service.ErrIAMGroupSystem), errors.Is(err, service.ErrIAMGroupExternal):
+		return huma.Error403Forbidden("iam group cannot be modified")
 	default:
 		return huma.Error500InternalServerError("internal server error")
 	}

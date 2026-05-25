@@ -180,7 +180,9 @@ func main() {
 	var accountIdentity service.AccountIdentityManager
 	if cfg.AuthMode == "zitadel" {
 		if cfg.ZitadelManagementAPIToken == "" {
-			tenantInvitationService.SetIdentityProvisioner(service.NewUnavailableIdentityProvisioner("ZITADEL_MANAGEMENT_API_TOKEN is required when AUTH_MODE=zitadel"))
+			unavailable := service.NewUnavailableIdentityProvisioner("ZITADEL_MANAGEMENT_API_TOKEN is required when AUTH_MODE=zitadel")
+			tenantInvitationService.SetIdentityProvisioner(unavailable)
+			tenantAdminService.SetIdentityProvisioner(unavailable)
 		} else {
 			zitadelUsers := service.NewZitadelUserProvisioningService(service.ZitadelUserProvisioningConfig{
 				Issuer:          cfg.ZitadelIssuer,
@@ -190,12 +192,14 @@ func main() {
 				DeliveryMode:    cfg.ZitadelInviteDeliveryMode,
 			})
 			tenantInvitationService.SetIdentityProvisioner(zitadelUsers)
+			tenantAdminService.SetIdentityProvisioner(zitadelUsers)
 			accountIdentity = zitadelUsers
 		}
 	}
 	accountService := service.NewAccountService(queries, sessionService, auditService, cfg.AuthMode, cfg.EnableLocalPasswordLogin, accountIdentity)
 	accountService.SetPasswordResetDependencies(pool, outboxService, cfg.FrontendBaseURL, cfg.PasswordResetTTL)
 	tenantAdminService.SetAccountService(accountService)
+	tenantAdminService.SetIAMGroupService(iamGroupService)
 	tenantDataExportService := service.NewTenantDataExportService(pool, queries, outboxService, fileService, auditService, cfg.DataExportTTL, entitlementService)
 	customerSignalImportService := service.NewCustomerSignalImportService(pool, queries, outboxService, fileService, entitlementService, auditService)
 	datasetService := service.NewDatasetService(pool, queries, outboxService, fileService, auditService, clickHouseConn, service.DatasetClickHouseConfig{

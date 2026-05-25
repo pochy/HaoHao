@@ -5682,6 +5682,37 @@ export type TenantAdminTenantRequestBody = {
     slug?: string;
 };
 
+export type TenantAdminUserCreateBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    generatedPassword?: string;
+    groupPublicIds: Array<string> | null;
+    identityStatus: string;
+    user: TenantAdminMembershipBody;
+};
+
+export type TenantAdminUserCreateRequestBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName?: string;
+    /**
+     * user または invitee の email address です。
+     */
+    email: string;
+    groupPublicIds?: Array<string> | null;
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCodes?: Array<string> | null;
+};
+
 export type TenantBody = {
     default: boolean;
     /**
@@ -9344,6 +9375,29 @@ export type TenantAdminTenantRequestBodyWritable = {
      */
     displayName: string;
     slug?: string;
+};
+
+export type TenantAdminUserCreateBodyWritable = {
+    generatedPassword?: string;
+    groupPublicIds: Array<string> | null;
+    identityStatus: string;
+    user: TenantAdminMembershipBody;
+};
+
+export type TenantAdminUserCreateRequestBodyWritable = {
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    displayName?: string;
+    /**
+     * user または invitee の email address です。
+     */
+    email: string;
+    groupPublicIds?: Array<string> | null;
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCodes?: Array<string> | null;
 };
 
 export type TenantDataExportBodyWritable = {
@@ -15343,6 +15397,45 @@ export type UpdateTenantSettingsResponses = {
 };
 
 export type UpdateTenantSettingsResponse = UpdateTenantSettingsResponses[keyof UpdateTenantSettingsResponses];
+
+export type CreateTenantAdminUserData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: TenantAdminUserCreateRequestBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/users';
+};
+
+export type CreateTenantAdminUserErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type CreateTenantAdminUserError = CreateTenantAdminUserErrors[keyof CreateTenantAdminUserErrors];
+
+export type CreateTenantAdminUserResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: TenantAdminUserCreateBody;
+};
+
+export type CreateTenantAdminUserResponse = CreateTenantAdminUserResponses[keyof CreateTenantAdminUserResponses];
 
 export type GetTenantEffectivePermissionsData = {
     body?: never;

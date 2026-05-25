@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"sort"
@@ -13,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -75,11 +78,27 @@ type TenantRoleGrantInput struct {
 	RoleCode  string
 }
 
+type TenantUserCreateInput struct {
+	Email          string
+	DisplayName    string
+	RoleCodes      []string
+	GroupPublicIDs []string
+}
+
+type TenantUserCreateResult struct {
+	Membership        TenantAdminMembership
+	GroupPublicIDs    []string
+	IdentityStatus    string
+	GeneratedPassword string
+}
+
 type TenantAdminService struct {
-	pool    *pgxpool.Pool
-	queries *db.Queries
-	audit   AuditRecorder
-	account *AccountService
+	pool        *pgxpool.Pool
+	queries     *db.Queries
+	audit       AuditRecorder
+	account     *AccountService
+	provisioner TenantInvitationIdentityProvisioner
+	iamGroups   *IAMGroupService
 }
 
 func NewTenantAdminService(pool *pgxpool.Pool, queries *db.Queries, audit AuditRecorder) *TenantAdminService {
@@ -95,6 +114,20 @@ func (s *TenantAdminService) SetAccountService(account *AccountService) {
 		return
 	}
 	s.account = account
+}
+
+func (s *TenantAdminService) SetIdentityProvisioner(provisioner TenantInvitationIdentityProvisioner) {
+	if s == nil {
+		return
+	}
+	s.provisioner = provisioner
+}
+
+func (s *TenantAdminService) SetIAMGroupService(iamGroups *IAMGroupService) {
+	if s == nil {
+		return
+	}
+	s.iamGroups = iamGroups
 }
 
 func (s *TenantAdminService) ListTenants(ctx context.Context) ([]TenantAdminTenant, error) {
@@ -417,6 +450,215 @@ func (s *TenantAdminService) GrantRole(ctx context.Context, tenantSlug string, i
 	return membership, nil
 }
 
+func (s *TenantAdminService) CreateUser(ctx context.Context, actorUserID int64, tenantSlug string, input TenantUserCreateInput, auditCtx AuditContext) (TenantUserCreateResult, error) {
+	if s == nil || s.pool == nil || s.queries == nil {
+		return TenantUserCreateResult{}, fmt.Errorf("tenant admin service is not configured")
+	}
+	if s.audit == nil {
+		return TenantUserCreateResult{}, fmt.Errorf("audit recorder is not configured")
+	}
+
+	normalizedSlug, err := normalizeTenantSlug(tenantSlug)
+	if err != nil {
+		return TenantUserCreateResult{}, err
+	}
+	email, err := normalizeTenantAdminUserEmail(input.Email)
+	if err != nil {
+		return TenantUserCreateResult{}, err
+	}
+	displayName := strings.TrimSpace(input.DisplayName)
+	if displayName == "" {
+		displayName = fallbackDisplayName(email, "")
+	}
+	roleCodes, err := normalizeTenantUserCreateRoleCodes(input.RoleCodes)
+	if err != nil {
+		return TenantUserCreateResult{}, err
+	}
+	groupPublicIDs := normalizeTenantUserCreateGroupPublicIDs(input.GroupPublicIDs)
+
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return TenantUserCreateResult{}, fmt.Errorf("begin tenant user create transaction: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(context.Background())
+	}()
+
+	qtx := s.queries.WithTx(tx)
+	tenant, err := qtx.GetTenantBySlug(ctx, normalizedSlug)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return TenantUserCreateResult{}, ErrTenantAdminTenantNotFound
+	}
+	if err != nil {
+		return TenantUserCreateResult{}, fmt.Errorf("load tenant: %w", err)
+	}
+	if !tenant.Active {
+		return TenantUserCreateResult{}, fmt.Errorf("%w: tenant is inactive", ErrTenantAdminInvalidInput)
+	}
+	if err := s.validateTenantUserCreateGroups(ctx, tenant.ID, groupPublicIDs); err != nil {
+		return TenantUserCreateResult{}, err
+	}
+
+	user, created, identityStatus, generatedPassword, err := s.resolveOrCreateTenantUser(ctx, qtx, email, displayName)
+	if err != nil {
+		return TenantUserCreateResult{}, err
+	}
+	if user.DeactivatedAt.Valid {
+		return TenantUserCreateResult{}, ErrTenantAdminUserInactive
+	}
+
+	roles, err := qtx.GetRolesByCode(ctx, roleCodes)
+	if err != nil {
+		return TenantUserCreateResult{}, fmt.Errorf("load tenant roles: %w", err)
+	}
+	if len(roles) != len(roleCodes) {
+		return TenantUserCreateResult{}, ErrTenantAdminRoleNotFound
+	}
+	for _, role := range roles {
+		if _, err := qtx.UpsertTenantAdminLocalMembership(ctx, db.UpsertTenantAdminLocalMembershipParams{
+			UserID:   user.ID,
+			TenantID: tenant.ID,
+			RoleID:   role.ID,
+		}); err != nil {
+			return TenantUserCreateResult{}, fmt.Errorf("upsert local tenant membership: %w", err)
+		}
+	}
+	if !user.DefaultTenantID.Valid {
+		if _, err := qtx.SetUserDefaultTenant(ctx, db.SetUserDefaultTenantParams{
+			ID:              user.ID,
+			DefaultTenantID: pgtype.Int8{Int64: tenant.ID, Valid: true},
+		}); err != nil {
+			return TenantUserCreateResult{}, fmt.Errorf("set user default tenant: %w", err)
+		}
+	}
+
+	auditCtx.TenantID = &tenant.ID
+	metadata := map[string]any{
+		"roleCodes":        roleCodes,
+		"groupCount":       len(groupPublicIDs),
+		"createdUser":      created,
+		"identityStatus":   identityStatus,
+		"passwordReturned": generatedPassword != "",
+	}
+	if err := s.audit.RecordWithQueries(ctx, qtx, AuditEventInput{
+		AuditContext: auditCtx,
+		Action:       "tenant_user.create",
+		TargetType:   "user",
+		TargetID:     user.PublicID.String(),
+		Metadata:     metadata,
+	}); err != nil {
+		return TenantUserCreateResult{}, err
+	}
+
+	membershipRows, err := qtx.ListTenantAdminMembershipRows(ctx, normalizedSlug)
+	if err != nil {
+		return TenantUserCreateResult{}, fmt.Errorf("list membership after user create: %w", err)
+	}
+	membership, ok := findTenantAdminMembership(tenantAdminMembershipsFromRows(membershipRows), user.PublicID.String())
+	if !ok {
+		return TenantUserCreateResult{}, fmt.Errorf("membership missing after user create")
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return TenantUserCreateResult{}, fmt.Errorf("commit tenant user create transaction: %w", err)
+	}
+
+	addedGroups := make([]string, 0, len(groupPublicIDs))
+	for _, groupPublicID := range groupPublicIDs {
+		if s.iamGroups == nil {
+			return TenantUserCreateResult{}, fmt.Errorf("iam group service is not configured")
+		}
+		if err := s.iamGroups.AddMember(ctx, actorUserID, groupPublicID, user.PublicID.String(), nil, auditCtx); err != nil {
+			return TenantUserCreateResult{}, fmt.Errorf("add tenant user to iam group: %w", err)
+		}
+		addedGroups = append(addedGroups, groupPublicID)
+	}
+
+	return TenantUserCreateResult{
+		Membership:        membership,
+		GroupPublicIDs:    addedGroups,
+		IdentityStatus:    identityStatus,
+		GeneratedPassword: generatedPassword,
+	}, nil
+}
+
+func (s *TenantAdminService) resolveOrCreateTenantUser(ctx context.Context, qtx *db.Queries, email, displayName string) (db.GetUserByEmailRow, bool, string, string, error) {
+	user, err := qtx.GetUserByEmail(ctx, email)
+	if err == nil {
+		return user, false, "existing_haohao_user", "", nil
+	}
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return db.GetUserByEmailRow{}, false, "", "", fmt.Errorf("lookup user by email: %w", err)
+	}
+	if s.provisioner == nil {
+		return db.GetUserByEmailRow{}, false, "", "", ErrIdentityProvisioningUnavailable
+	}
+
+	password, err := generateTenantUserPassword()
+	if err != nil {
+		return db.GetUserByEmailRow{}, false, "", "", err
+	}
+	identity, err := s.provisioner.CreateHumanUserWithPassword(ctx, IdentityRegistrationInput{
+		Email:       email,
+		DisplayName: displayName,
+		Password:    password,
+	})
+	if err != nil {
+		return db.GetUserByEmailRow{}, false, "", "", err
+	}
+	if identity.UserID == "" {
+		return db.GetUserByEmailRow{}, false, "", "", fmt.Errorf("%w: identity user id is required", ErrIdentityProvisioningFailed)
+	}
+
+	created, err := qtx.CreateOIDCUser(ctx, db.CreateOIDCUserParams{
+		Email:       email,
+		DisplayName: displayName,
+	})
+	if err != nil {
+		return db.GetUserByEmailRow{}, false, "", "", fmt.Errorf("create tenant user: %w", err)
+	}
+	if err := qtx.CreateUserIdentity(ctx, db.CreateUserIdentityParams{
+		UserID:        created.ID,
+		Provider:      "zitadel",
+		Subject:       identity.UserID,
+		Email:         email,
+		EmailVerified: true,
+	}); err != nil {
+		return db.GetUserByEmailRow{}, false, "", "", fmt.Errorf("link tenant user identity: %w", err)
+	}
+
+	status := "created"
+	if identity.RecoveredExisting {
+		status = "recovered_existing_identity"
+	} else if identity.AlreadyExist {
+		status = "linked_existing_identity"
+		password = ""
+	}
+	return db.GetUserByEmailRow(created), true, status, password, nil
+}
+
+func (s *TenantAdminService) validateTenantUserCreateGroups(ctx context.Context, tenantID int64, groupPublicIDs []string) error {
+	if len(groupPublicIDs) == 0 {
+		return nil
+	}
+	if s.iamGroups == nil {
+		return fmt.Errorf("iam group service is not configured")
+	}
+	for _, groupPublicID := range groupPublicIDs {
+		group, _, _, err := s.iamGroups.GetGroup(ctx, groupPublicID)
+		if err != nil {
+			return err
+		}
+		if group.TenantID == nil || *group.TenantID != tenantID {
+			return ErrIAMGroupTenantPolicy
+		}
+		if group.Status != IAMGroupStatusActive {
+			return ErrIAMGroupInvalidInput
+		}
+	}
+	return nil
+}
+
 func (s *TenantAdminService) RevokeLocalRole(ctx context.Context, tenantSlug, userPublicID, roleCode string, auditCtx AuditContext) error {
 	if s == nil || s.pool == nil || s.queries == nil {
 		return fmt.Errorf("tenant admin service is not configured")
@@ -624,6 +866,54 @@ func normalizeTenantRoleCode(roleCode string) (string, error) {
 		return "", ErrTenantAdminRoleNotFound
 	}
 	return normalized, nil
+}
+
+func normalizeTenantUserCreateRoleCodes(roleCodes []string) ([]string, error) {
+	if len(roleCodes) == 0 {
+		return []string{"tenant_user"}, nil
+	}
+	seen := make(map[string]struct{}, len(roleCodes))
+	normalized := make([]string, 0, len(roleCodes))
+	for _, roleCode := range roleCodes {
+		role, err := normalizeTenantRoleCode(roleCode)
+		if err != nil {
+			return nil, err
+		}
+		if _, ok := seen[role]; ok {
+			continue
+		}
+		seen[role] = struct{}{}
+		normalized = append(normalized, role)
+	}
+	if len(normalized) == 0 {
+		return []string{"tenant_user"}, nil
+	}
+	return normalized, nil
+}
+
+func normalizeTenantUserCreateGroupPublicIDs(groupPublicIDs []string) []string {
+	seen := make(map[string]struct{}, len(groupPublicIDs))
+	normalized := make([]string, 0, len(groupPublicIDs))
+	for _, publicID := range groupPublicIDs {
+		publicID = strings.TrimSpace(publicID)
+		if publicID == "" {
+			continue
+		}
+		if _, ok := seen[publicID]; ok {
+			continue
+		}
+		seen[publicID] = struct{}{}
+		normalized = append(normalized, publicID)
+	}
+	return normalized
+}
+
+func generateTenantUserPassword() (string, error) {
+	raw := make([]byte, 24)
+	if _, err := rand.Read(raw); err != nil {
+		return "", fmt.Errorf("%w: generate tenant user password", ErrIdentityProvisioningFailed)
+	}
+	return "Hh-" + base64.RawURLEncoding.EncodeToString(raw) + "!9", nil
 }
 
 func tenantAdminTenantFromListRow(row db.ListTenantAdminTenantsRow) TenantAdminTenant {

@@ -14471,6 +14471,84 @@ components:
       required:
         - displayName
       type: object
+    TenantAdminUserCreateBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/TenantAdminUserCreateBody.json
+          format: uri
+          readOnly: true
+          type: string
+        generatedPassword:
+          examples:
+            - share-demo-passphrase
+          type: string
+        groupPublicIds:
+          examples:
+            - - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        identityStatus:
+          examples:
+            - created
+          type: string
+        user:
+          $ref: "#/components/schemas/TenantAdminMembershipBody"
+          examples:
+            - example
+      required:
+        - user
+        - groupPublicIds
+        - identityStatus
+      type: object
+    TenantAdminUserCreateRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/TenantAdminUserCreateRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        displayName:
+          description: 画面表示や検索で使う名前です。
+          examples:
+            - Demo User
+          maxLength: 200
+          type: string
+        email:
+          description: user または invitee の email address です。
+          examples:
+            - demo@example.com
+          format: email
+          type: string
+        groupPublicIds:
+          examples:
+            - - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          items:
+            format: uuid
+            type: string
+          type:
+            - array
+            - "null"
+        roleCodes:
+          description: resource に対して付与する role または tenant role code です。
+          examples:
+            - - tenant_user
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - email
+      type: object
     TenantBody:
       additionalProperties: false
       properties:
@@ -28668,6 +28746,106 @@ paths:
       summary: tenant settings を更新する
       tags:
         - Tenant Workspace
+  /api/v1/admin/tenants/{tenantSlug}/users:
+    post:
+      description: |-
+        tenant admin 用 IAM user を作成する。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: createTenantAdminUser
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            maxLength: 64
+            minLength: 3
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  displayName: Demo User
+                  email: demo@example.com
+                  groupPublicIds:
+                    - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                  roleCodes:
+                    - tenant_user
+            schema:
+              $ref: "#/components/schemas/TenantAdminUserCreateRequestBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    generatedPassword: share-demo-passphrase
+                    groupPublicIds:
+                      - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    identityStatus: created
+                    user:
+                      deactivated: false
+                      displayName: Demo User
+                      email: demo@example.com
+                      roles:
+                        - viewer
+                      userPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+              schema:
+                $ref: "#/components/schemas/TenantAdminUserCreateBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: tenant admin 用 IAM user を作成する
+      tags:
+        - Tenant Administration
   /api/v1/admin/tenants/{tenantSlug}/users/{userPublicId}/effective-permissions:
     get:
       description: |-

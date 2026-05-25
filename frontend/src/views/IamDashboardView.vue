@@ -114,7 +114,7 @@ const quickLinks = computed(() => [
     icon: UsersRound,
     label: t('iamDashboard.quickLinks.members'),
     description: t('iamDashboard.quickLinks.membersDescription'),
-    to: activeTenant.value ? `/tenant-admin/${activeTenant.value.slug}/members` : '/tenant-admin',
+    to: '/iam/users',
     visible: canUseActiveTenantIam.value,
   },
   {

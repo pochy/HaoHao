@@ -3,6 +3,7 @@ import {
   approveTenantAdminDriveShareApproval,
   createTenantAdminDriveLocalSearchRebuild,
   createTenantAdminTenant,
+  createTenantAdminUser,
   deactivateTenantAdminTenant,
   getTenantAccessReviewReport,
   getTenantAdminDriveOpenFgaDrift,
@@ -57,6 +58,8 @@ import type {
   TenantAdminTenantDetailBody,
   TenantAdminTenantRequestBody,
   TenantAdminPasswordResetOutputBody,
+  TenantAdminUserCreateBody,
+  TenantAdminUserCreateRequestBodyWritable,
 } from './generated/types.gen'
 
 function csrfHeaders() {
@@ -439,6 +442,19 @@ export async function createTenantFromForm(
     responseStyle: 'data',
     throwOnError: true,
   }) as unknown as Promise<TenantAdminTenantBody>
+}
+
+export async function createTenantUser(
+  tenantSlug: string,
+  body: TenantAdminUserCreateRequestBodyWritable,
+): Promise<TenantAdminUserCreateBody> {
+  return createTenantAdminUser({
+    headers: csrfHeaders(),
+    path: { tenantSlug },
+    body,
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<TenantAdminUserCreateBody>
 }
 
 export async function updateTenantFromForm(

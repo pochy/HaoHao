@@ -1943,6 +1943,133 @@ code {
   margin-bottom: 14px;
 }
 
+.iam-wizard-layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.iam-stepper {
+  display: grid;
+  gap: 8px;
+  position: sticky;
+  top: 18px;
+}
+
+.iam-stepper-item {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  color: var(--muted);
+}
+
+.iam-stepper-item span {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 2px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.iam-stepper-item.active,
+.iam-stepper-item.complete {
+  color: var(--accent-strong);
+}
+
+.iam-stepper-item.active span,
+.iam-stepper-item.complete span {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.iam-wizard-main {
+  min-width: 0;
+}
+
+.iam-role-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.iam-choice-card {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.iam-choice-card.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.iam-choice-card span {
+  display: grid;
+  min-width: 0;
+}
+
+.iam-choice-card strong,
+.iam-choice-card small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iam-choice-card small {
+  color: var(--muted);
+}
+
+.iam-secret-box,
+.info-callout {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--text-strong);
+}
+
+.iam-secret-box div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.iam-secret-box code {
+  overflow-wrap: anywhere;
+  font-size: 0.95rem;
+}
+
+.iam-secret-box small {
+  color: var(--muted);
+}
+
+.compact-section-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.success-message {
+  padding: 10px 12px;
+  border: 1px solid var(--success);
+  border-radius: var(--radius-sm);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
 .admin-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -7745,6 +7872,18 @@ code {
   }
 
   .iam-overview-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .iam-wizard-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .iam-stepper {
+    position: static;
+  }
+
+  .iam-role-grid {
     grid-template-columns: 1fr;
   }
 

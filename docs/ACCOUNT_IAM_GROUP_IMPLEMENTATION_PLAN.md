@@ -1570,19 +1570,51 @@ Phase 12 後に、IAM 管理 UI の初期実装を開始した。
   - tenant role、Drive、Data Access の種別を選び、候補または manual public ID から binding を作成する。
   - tenant role attach は既存 active tenant role binding と選択した role の union を `PUT .../bindings` で保存する。
   - Drive / Data Access attach はそれぞれ `POST .../drive-bindings`、`POST .../data-access-bindings` を使う。
+- IAM user list:
+  - `/iam/users` で active tenant の user / role count / status / public ID を表示する。
+  - tenant detail の memberships を正本として使い、旧 group API は参照しない。
+- IAM user detail:
+  - `/iam/users/:userPublicId` で overview、permissions、groups、tenant roles を表示する。
+  - permissions は `GET /api/v1/admin/tenants/{tenantSlug}/users/{userPublicId}/effective-permissions` を使い、direct tenant role と group 経由 permission を同じ画面で確認する。
+  - groups は tenant IAM group detail の members から解決し、IAM group detail へ deep link できる。
+  - local source の direct tenant role は UI から revoke できる。Zitadel / SCIM managed role は表示のみ。
+  - tenant admin password reset API を detail 画面から実行できる。
+- IAM user create:
+  - `/iam/users/new` で AWS IAM user create を参考にした 3 step wizard を実装した。
+  - Step 1 で email / display name を入力する。
+  - Step 2 で direct tenant role と initial IAM group membership を選択する。
+  - Step 3 で内容を確認し、`POST /api/v1/admin/tenants/{tenantSlug}/users` を実行する。
+  - `AUTH_MODE=zitadel` を正とし、Backend が Zitadel human user、HaoHao user identity、tenant membership、IAM group membership を作成する。
+  - 新規作成または password recovery 時だけ初期 password を response で一度だけ表示する。DB / audit / log には保存しない。
+- Backend:
+  - `POST /api/v1/admin/tenants/{tenantSlug}/users` を追加した。
+  - `tenant_admin` は `requireAdminTenantID` により自身の tenant の user だけ作成できる。
+  - `platform_system_admin` / `platform_system_superadmin` も既存 tenant admin 境界に従う。
+  - request body は `email`、`displayName`、`roleCodes`、`groupPublicIds`。
+  - response は作成された tenant membership、追加された group public ID、identity status、必要な場合だけ generated password を返す。
+  - group public ID は user / identity 作成前に active tenant IAM group であることを検証し、途中失敗で user だけ残る事故を避ける。
+- 2026-05-25 の確認コマンド:
+  - `make gen`
+  - `GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api ./backend/cmd/main`
+  - `npm run build`
+  - `git diff --check`
 
 現時点で意図的に未対応:
 
 - Platform scope IAM group の UI 管理。
-- Effective permission explanation UI。
+- Effective permission explanation UI の詳細 path visualization。
 - Access review / governance UI との統合。
 - Zitadel / SCIM managed group の同期状態、drift、repair の UI。
 - Drive / Dataset / Pipeline 個別画面から IAM group binding を作る導線。
+- User deactivate / tenant から外す操作。削除は destructive なので、別途 API と UX を設計してから追加する。
 - UI E2E test の固定化。現時点では agent-browser による手動 browser verification。
 
 UI 側の完了条件:
 
 - `AUTH_MODE=zitadel` の実ログイン session で、tenant admin が自 tenant の IAM group / member / owner / binding を管理できる。
+- `AUTH_MODE=zitadel` の実ログイン session で、tenant admin が自 tenant の user を作成し、初期 role / group を付与できる。
+- IAM user create で返る generated password は一度だけ表示され、DB / audit / log に残らない。
+- 作成した user が Zitadel login でき、active tenant / role / group permission が期待どおりになる。
 - tenant admin が別 tenant の IAM group / binding を管理できない。
 - superadmin / platform admin の UI 境界が support access / allowed tenant scope と矛盾しない。
 - tenant role / Drive / Data Access の binding 作成、表示、削除が UI から成功する。

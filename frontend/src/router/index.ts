@@ -35,6 +35,9 @@ const DriveView = () => import('../views/DriveView.vue')
 const DriveGroupsView = () => import('../views/DriveGroupsView.vue')
 const PublicDriveShareView = () => import('../views/PublicDriveShareView.vue')
 const IamDashboardView = () => import('../views/IamDashboardView.vue')
+const IamUsersListView = () => import('../views/IamUsersListView.vue')
+const IamUserCreateView = () => import('../views/IamUserCreateView.vue')
+const IamUserDetailView = () => import('../views/IamUserDetailView.vue')
 const IamGroupsListView = () => import('../views/IamGroupsListView.vue')
 const IamGroupCreateView = () => import('../views/IamGroupCreateView.vue')
 const IamGroupDetailView = () => import('../views/IamGroupDetailView.vue')
@@ -425,6 +428,42 @@ const router = createRouter({
         title: 'IAM Groups',
         group: 'Admin',
         titleKey: 'routes.iamGroups',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/users',
+      name: 'iam-users',
+      component: IamUsersListView,
+      meta: {
+        requiresAuth: true,
+        title: 'IAM Users',
+        group: 'Admin',
+        titleKey: 'routes.iamUsers',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/users/new',
+      name: 'iam-user-new',
+      component: IamUserCreateView,
+      meta: {
+        requiresAuth: true,
+        title: 'New IAM User',
+        group: 'Admin',
+        titleKey: 'routes.iamUserNew',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/users/:userPublicId',
+      name: 'iam-user-detail',
+      component: IamUserDetailView,
+      meta: {
+        requiresAuth: true,
+        title: 'IAM User Detail',
+        group: 'Admin',
+        titleKey: 'routes.iamUserDetail',
         groupKey: 'nav.groups.admin',
       },
     },
