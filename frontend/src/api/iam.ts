@@ -2,15 +2,18 @@ import {
   addTenantIamGroupMember,
   addTenantIamGroupOwner,
   archiveTenantIamGroup,
+  archiveTenantIamRole,
   createTenantIamGroup,
   createTenantIamGroupDataAccessBinding,
   createTenantIamGroupDriveBinding,
+  createTenantIamRole,
   deleteTenantIamGroupBinding,
   deleteTenantIamGroupDataAccessBinding,
   deleteTenantIamGroupDriveBinding,
   getPlatformEffectivePermissions,
   getTenantEffectivePermissions,
   getTenantIamGroup,
+  getTenantIamRole,
   listTenantIamGroupBindings,
   listTenantIamGroupDataAccessBindings,
   listTenantIamGroupDriveBindings,
@@ -18,9 +21,11 @@ import {
   listTenantIamGroupMembers,
   listTenantIamGroupOwners,
   listTenantIamGroups,
+  listTenantIamRoles,
   removeTenantIamGroupMember,
   removeTenantIamGroupOwner,
   replaceTenantIamGroupBindings,
+  updateTenantIamRole,
 } from './generated/sdk.gen'
 import { readCookie } from './client'
 import type {
@@ -36,6 +41,10 @@ import type {
   IamGroupJoinRequestBody,
   IamGroupMemberBody,
   IamGroupPrincipalWriteBody,
+  IamRoleBody,
+  IamRoleCreateBody,
+  IamRoleDetailBody,
+  IamRoleUpdateBody,
 } from './generated/types.gen'
 
 function csrfHeaders() {
@@ -60,6 +69,65 @@ export type IamGroupDetail = {
   joinRequests: IamGroupJoinRequestBody[]
   members: IamGroupMemberBody[]
   owners: IamGroupMemberBody[]
+}
+
+export async function fetchTenantIamRoles(tenantSlug: string): Promise<IamRoleBody[]> {
+  const data = await listTenantIamRoles({
+    path: { tenantSlug },
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as { items: IamRoleBody[] | null }
+
+  return data.items ?? []
+}
+
+export async function createTenantIamRoleItem(
+  tenantSlug: string,
+  body: IamRoleCreateBody,
+): Promise<IamRoleDetailBody> {
+  return createTenantIamRole({
+    headers: csrfHeaders(),
+    path: { tenantSlug },
+    body,
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<IamRoleDetailBody>
+}
+
+export async function fetchTenantIamRoleDetail(
+  tenantSlug: string,
+  rolePublicId: string,
+): Promise<IamRoleDetailBody> {
+  return getTenantIamRole({
+    path: { tenantSlug, rolePublicId },
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<IamRoleDetailBody>
+}
+
+export async function updateTenantIamRoleItem(
+  tenantSlug: string,
+  rolePublicId: string,
+  body: IamRoleUpdateBody,
+): Promise<IamRoleDetailBody> {
+  return updateTenantIamRole({
+    headers: csrfHeaders(),
+    path: { tenantSlug, rolePublicId },
+    body,
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<IamRoleDetailBody>
+}
+
+export async function archiveTenantIamRoleItem(
+  tenantSlug: string,
+  rolePublicId: string,
+): Promise<void> {
+  await archiveTenantIamRole({
+    headers: csrfHeaders(),
+    path: { tenantSlug, rolePublicId },
+    throwOnError: true,
+  })
 }
 
 export type IamGroupPermissionKind = 'tenant_role' | 'drive' | 'data_access'

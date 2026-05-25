@@ -8,6 +8,7 @@ import {
   FolderOpen,
   KeyRound,
   ListChecks,
+  Shield,
   RefreshCw,
   ShieldCheck,
   ShieldUser,
@@ -100,6 +101,14 @@ const quickLinks = computed(() => [
     description: t('iamDashboard.quickLinks.tenantsDescription'),
     to: '/tenant-admin',
     visible: canManageAllTenants.value,
+  },
+  {
+    key: 'roles',
+    icon: Shield,
+    label: t('iamDashboard.quickLinks.roles'),
+    description: t('iamDashboard.quickLinks.rolesDescription'),
+    to: '/iam/roles',
+    visible: canUseActiveTenantIam.value,
   },
   {
     key: 'groups',

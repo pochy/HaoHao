@@ -4403,6 +4403,180 @@ export type IamGroupUpdateBody = {
     name: string;
 };
 
+export type IamRoleBody = {
+    archivedAt?: string;
+    archivedByUserId?: number;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    createdByUserId?: number;
+    /**
+     * resource の説明文です。
+     */
+    description: string;
+    groupCount: number;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name: string;
+    policyCount: number;
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: 'active' | 'archived';
+    tenantId: number;
+    trustedEntityType: 'iam_group';
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type IamRoleCreateBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * resource の説明文です。
+     */
+    description?: string;
+    groupPublicIds: Array<string> | null;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name: string;
+    policyItems: Array<IamRolePolicyItemWriteBody> | null;
+};
+
+export type IamRoleDetailBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    archivedAt?: string;
+    archivedByUserId?: number;
+    assignments: Array<IamRoleGroupAssignmentBody> | null;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    createdByUserId?: number;
+    /**
+     * resource の説明文です。
+     */
+    description: string;
+    groupCount: number;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name: string;
+    policies: Array<IamRolePolicyItemBody> | null;
+    policyCount: number;
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: 'active' | 'archived';
+    tenantId: number;
+    trustedEntityType: 'iam_group';
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type IamRoleGroupAssignmentBody = {
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    createdByUserId?: number;
+    groupDisplayName: string;
+    groupName: string;
+    groupPublicId: string;
+    revokedAt?: string;
+    revokedByUserId?: number;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: 'active' | 'revoked';
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type IamRoleListOutputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<IamRoleBody> | null;
+};
+
+export type IamRolePolicyItemBody = {
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
+    kind: 'tenant_role' | 'drive' | 'data_access';
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId?: string;
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCode: string;
+    scopeTenantId: number;
+    scopeType: string;
+};
+
+export type IamRolePolicyItemWriteBody = {
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
+    kind: 'tenant_role' | 'drive' | 'data_access';
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId?: string;
+    /**
+     * resource に対して付与する role または tenant role code です。
+     */
+    roleCode: string;
+    scopeType: string;
+};
+
+export type IamRoleUpdateBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * resource の説明文です。
+     */
+    description?: string;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name: string;
+};
+
 export type ImportZitadelGroupBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -8763,6 +8937,70 @@ export type IamGroupUpdateBodyWritable = {
      */
     displayName?: string;
     groupType: 'org' | 'access' | 'collaboration' | 'enforcement';
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name: string;
+};
+
+export type IamRoleCreateBodyWritable = {
+    /**
+     * resource の説明文です。
+     */
+    description?: string;
+    groupPublicIds: Array<string> | null;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name: string;
+    policyItems: Array<IamRolePolicyItemWriteBody> | null;
+};
+
+export type IamRoleDetailBodyWritable = {
+    archivedAt?: string;
+    archivedByUserId?: number;
+    assignments: Array<IamRoleGroupAssignmentBody> | null;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    createdByUserId?: number;
+    /**
+     * resource の説明文です。
+     */
+    description: string;
+    groupCount: number;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name: string;
+    policies: Array<IamRolePolicyItemBody> | null;
+    policyCount: number;
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: 'active' | 'archived';
+    tenantId: number;
+    trustedEntityType: 'iam_group';
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type IamRoleListOutputBodyWritable = {
+    items: Array<IamRoleBody> | null;
+};
+
+export type IamRoleUpdateBodyWritable = {
+    /**
+     * resource の説明文です。
+     */
+    description?: string;
     /**
      * 画面表示や検索で使う名前です。
      */
@@ -14949,6 +15187,192 @@ export type RemoveTenantIamGroupOwnerResponses = {
 };
 
 export type RemoveTenantIamGroupOwnerResponse = RemoveTenantIamGroupOwnerResponses[keyof RemoveTenantIamGroupOwnerResponses];
+
+export type ListTenantIamRolesData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/roles';
+};
+
+export type ListTenantIamRolesErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamRolesError = ListTenantIamRolesErrors[keyof ListTenantIamRolesErrors];
+
+export type ListTenantIamRolesResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamRoleListOutputBody;
+};
+
+export type ListTenantIamRolesResponse = ListTenantIamRolesResponses[keyof ListTenantIamRolesResponses];
+
+export type CreateTenantIamRoleData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamRoleCreateBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/roles';
+};
+
+export type CreateTenantIamRoleErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type CreateTenantIamRoleError = CreateTenantIamRoleErrors[keyof CreateTenantIamRoleErrors];
+
+export type CreateTenantIamRoleResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamRoleDetailBody;
+};
+
+export type CreateTenantIamRoleResponse = CreateTenantIamRoleResponses[keyof CreateTenantIamRoleResponses];
+
+export type ArchiveTenantIamRoleData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `rolePublicId` を指定します。
+         */
+        rolePublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}';
+};
+
+export type ArchiveTenantIamRoleErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ArchiveTenantIamRoleError = ArchiveTenantIamRoleErrors[keyof ArchiveTenantIamRoleErrors];
+
+export type ArchiveTenantIamRoleResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type ArchiveTenantIamRoleResponse = ArchiveTenantIamRoleResponses[keyof ArchiveTenantIamRoleResponses];
+
+export type GetTenantIamRoleData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `rolePublicId` を指定します。
+         */
+        rolePublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}';
+};
+
+export type GetTenantIamRoleErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantIamRoleError = GetTenantIamRoleErrors[keyof GetTenantIamRoleErrors];
+
+export type GetTenantIamRoleResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamRoleDetailBody;
+};
+
+export type GetTenantIamRoleResponse = GetTenantIamRoleResponses[keyof GetTenantIamRoleResponses];
+
+export type UpdateTenantIamRoleData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamRoleUpdateBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `rolePublicId` を指定します。
+         */
+        rolePublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}';
+};
+
+export type UpdateTenantIamRoleErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type UpdateTenantIamRoleError = UpdateTenantIamRoleErrors[keyof UpdateTenantIamRoleErrors];
+
+export type UpdateTenantIamRoleResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamRoleDetailBody;
+};
+
+export type UpdateTenantIamRoleResponse = UpdateTenantIamRoleResponses[keyof UpdateTenantIamRoleResponses];
 
 export type ListCustomerSignalImportsData = {
     body?: never;

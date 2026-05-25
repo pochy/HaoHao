@@ -1788,6 +1788,56 @@ type IamGroupTenantPolicy struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 }
 
+type IamRole struct {
+	ID                int64              `json:"id"`
+	PublicID          uuid.UUID          `json:"public_id"`
+	TenantID          int64              `json:"tenant_id"`
+	Name              string             `json:"name"`
+	Description       string             `json:"description"`
+	TrustedEntityType string             `json:"trusted_entity_type"`
+	Status            string             `json:"status"`
+	CreatedByUserID   pgtype.Int8        `json:"created_by_user_id"`
+	ArchivedByUserID  pgtype.Int8        `json:"archived_by_user_id"`
+	ArchivedAt        pgtype.Timestamptz `json:"archived_at"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+}
+
+type IamRoleGroupAssignment struct {
+	ID              int64              `json:"id"`
+	RoleID          int64              `json:"role_id"`
+	GroupID         int64              `json:"group_id"`
+	Status          string             `json:"status"`
+	CreatedByUserID pgtype.Int8        `json:"created_by_user_id"`
+	RevokedByUserID pgtype.Int8        `json:"revoked_by_user_id"`
+	RevokedAt       pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+}
+
+type IamRoleMaterializedBinding struct {
+	ID           int64              `json:"id"`
+	RoleID       int64              `json:"role_id"`
+	AssignmentID int64              `json:"assignment_id"`
+	PolicyItemID int64              `json:"policy_item_id"`
+	BindingID    int64              `json:"binding_id"`
+	Status       string             `json:"status"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
+type IamRolePolicyItem struct {
+	ID               int64              `json:"id"`
+	RoleID           int64              `json:"role_id"`
+	Kind             string             `json:"kind"`
+	ScopeType        string             `json:"scope_type"`
+	ScopeTenantID    int64              `json:"scope_tenant_id"`
+	ResourcePublicID pgtype.UUID        `json:"resource_public_id"`
+	RoleCode         string             `json:"role_code"`
+	ExpiresAt        pgtype.Timestamptz `json:"expires_at"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+}
+
 type IdempotencyKey struct {
 	ID                 int64              `json:"id"`
 	PublicID           uuid.UUID          `json:"public_id"`

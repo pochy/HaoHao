@@ -1593,6 +1593,26 @@ Phase 12 後に、IAM 管理 UI の初期実装を開始した。
   - request body は `email`、`displayName`、`roleCodes`、`groupPublicIds`。
   - response は作成された tenant membership、追加された group public ID、identity status、必要な場合だけ generated password を返す。
   - group public ID は user / identity 作成前に active tenant IAM group であることを検証し、途中失敗で user だけ残る事故を避ける。
+- IAM role list:
+  - `/iam/roles` で active tenant の custom IAM role 一覧を表示する。
+  - trusted entity は IAM group に限定し、AWS IAM の role list を参考に role name、trusted entity、group count、permission count、status、updated at を表示する。
+  - platform/system role は v1 では作成対象にせず、tenant-local の reusable permission bundle として扱う。
+- IAM role detail:
+  - `/iam/roles/:rolePublicId` で overview、permissions、trusted groups を tab 表示する。
+  - role-owned materialized binding だけを role archive 時に revoke する。既存の direct IAM group binding は role が同じ権限を参照していても削除しない。
+  - permissions は tenant role / Drive / Data Access policy item を統合して表示し、trusted groups は IAM group detail へ deep link できる。
+- IAM role create:
+  - `/iam/roles/new` で AWS IAM role create を参考にした 3 step wizard を実装した。
+  - Step 1 で role name / display name / description を入力する。
+  - Step 2 で trusted IAM groups と tenant role / Drive / Data Access permission items を選択する。
+  - Step 3 で内容を確認し、`POST /api/v1/admin/tenants/{tenantSlug}/iam/roles` を実行する。
+  - Drive は workspace / folder / file、Data Access は data scope / dataset / work table / data pipeline を対象にできる。
+  - 作成時に選択 group へ IAM group binding を materialize し、以後の authorization は既存 IAM group binding / OpenFGA 経路を使う。
+- Backend:
+  - `iam_roles`、`iam_role_policy_items`、`iam_role_group_assignments`、`iam_role_materialized_bindings` を clean baseline migration として追加した。
+  - `GET/POST /api/v1/admin/tenants/{tenantSlug}/iam/roles` と `GET/PATCH/DELETE /api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}` を追加した。
+  - `IAMRoleService` は role definition と group assignment を保存し、tenant role / Drive / Data Access policy item を既存 IAM group binding API に materialize する。
+  - role archive は `iam_role_materialized_bindings` に記録された active binding だけを revoke し、role とは別に作られた同一権限を巻き込まない。
 - 2026-05-25 の確認コマンド:
   - `make gen`
   - `GOCACHE=/tmp/haohao-go-build go test ./backend/internal/service ./backend/internal/api ./backend/cmd/main`
@@ -1607,6 +1627,8 @@ Phase 12 後に、IAM 管理 UI の初期実装を開始した。
 - Zitadel / SCIM managed group の同期状態、drift、repair の UI。
 - Drive / Dataset / Pipeline 個別画面から IAM group binding を作る導線。
 - User deactivate / tenant から外す操作。削除は destructive なので、別途 API と UX を設計してから追加する。
+- Role edit 画面。v1 は detail 表示、create、archive を先に固定し、policy / trusted group の差分編集 UX は別途設計する。
+- Role assignment の repair / retry UI。OpenFGA 書き込みや外部同期に失敗した場合の復旧は、当面 API / smoke / audit で検出する。
 - UI E2E test の固定化。現時点では agent-browser による手動 browser verification。
 
 UI 側の完了条件:
@@ -1619,6 +1641,8 @@ UI 側の完了条件:
 - superadmin / platform admin の UI 境界が support access / allowed tenant scope と矛盾しない。
 - tenant role / Drive / Data Access の binding 作成、表示、削除が UI から成功する。
 - binding 削除後、revoked row は current permissions として表示されない。
+- IAM role create で group に materialize された tenant role / Drive / Data Access binding が、group permission UI と effective permission API で確認できる。
+- IAM role archive 後、role-owned binding は inactive になり、同じ権限を別経路で付与していた direct IAM group binding は残る。
 - UI で作成した binding が API-only business scenario と同じ authorization 結果になる。
 - UI から同じ scenario を繰り返し実行でき、cleanup 後に test data が残らない。
 

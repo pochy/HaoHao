@@ -11696,6 +11696,76 @@ CREATE TABLE public.external_identity_sync_runs (
 CREATE UNIQUE INDEX external_identity_sync_runs_public_id_key ON public.external_identity_sync_runs USING btree (public_id);
 CREATE INDEX external_identity_sync_runs_provider_started_idx ON public.external_identity_sync_runs USING btree (provider, started_at DESC, id DESC);
 
+CREATE TABLE public.iam_roles (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    public_id uuid DEFAULT public.uuidv7() NOT NULL,
+    tenant_id bigint NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+    name text NOT NULL,
+    description text DEFAULT ''::text NOT NULL,
+    trusted_entity_type text DEFAULT 'iam_group'::text NOT NULL,
+    status text DEFAULT 'active'::text NOT NULL,
+    created_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    archived_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    archived_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT iam_roles_name_check CHECK ((btrim(name) <> ''::text)),
+    CONSTRAINT iam_roles_status_check CHECK ((status = ANY (ARRAY['active'::text, 'archived'::text]))),
+    CONSTRAINT iam_roles_trusted_entity_type_check CHECK ((trusted_entity_type = 'iam_group'::text))
+);
+
+CREATE UNIQUE INDEX iam_roles_public_id_key ON public.iam_roles USING btree (public_id);
+CREATE UNIQUE INDEX iam_roles_active_name_key ON public.iam_roles USING btree (tenant_id, lower(name)) WHERE (status = 'active'::text);
+CREATE INDEX iam_roles_tenant_status_idx ON public.iam_roles USING btree (tenant_id, status, updated_at DESC, id DESC);
+
+CREATE TABLE public.iam_role_policy_items (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    role_id bigint NOT NULL REFERENCES public.iam_roles(id) ON DELETE CASCADE,
+    kind text NOT NULL,
+    scope_type text NOT NULL,
+    scope_tenant_id bigint NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+    resource_public_id uuid,
+    role_code text NOT NULL,
+    expires_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT iam_role_policy_items_kind_check CHECK ((kind = ANY (ARRAY['tenant_role'::text, 'drive'::text, 'data_access'::text]))),
+    CONSTRAINT iam_role_policy_items_role_code_check CHECK ((btrim(role_code) <> ''::text)),
+    CONSTRAINT iam_role_policy_items_scope_check CHECK ((((kind = 'tenant_role'::text) AND (scope_type = 'tenant'::text) AND (resource_public_id IS NULL)) OR ((kind = 'drive'::text) AND (scope_type = ANY (ARRAY['drive_workspace'::text, 'drive_folder'::text, 'drive_file'::text])) AND (resource_public_id IS NOT NULL)) OR ((kind = 'data_access'::text) AND (scope_type = 'data_scope'::text) AND (resource_public_id IS NULL)) OR ((kind = 'data_access'::text) AND (scope_type = ANY (ARRAY['dataset'::text, 'work_table'::text, 'data_pipeline'::text])) AND (resource_public_id IS NOT NULL))))
+);
+
+CREATE INDEX iam_role_policy_items_role_idx ON public.iam_role_policy_items USING btree (role_id, kind, scope_type, role_code, id);
+
+CREATE TABLE public.iam_role_group_assignments (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    role_id bigint NOT NULL REFERENCES public.iam_roles(id) ON DELETE CASCADE,
+    group_id bigint NOT NULL REFERENCES public.iam_groups(id) ON DELETE CASCADE,
+    status text DEFAULT 'active'::text NOT NULL,
+    created_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    revoked_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    revoked_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT iam_role_group_assignments_status_check CHECK ((status = ANY (ARRAY['active'::text, 'revoked'::text])))
+);
+
+CREATE UNIQUE INDEX iam_role_group_assignments_active_key ON public.iam_role_group_assignments USING btree (role_id, group_id) WHERE (status = 'active'::text);
+CREATE INDEX iam_role_group_assignments_group_idx ON public.iam_role_group_assignments USING btree (group_id, status);
+
+CREATE TABLE public.iam_role_materialized_bindings (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    role_id bigint NOT NULL REFERENCES public.iam_roles(id) ON DELETE CASCADE,
+    assignment_id bigint NOT NULL REFERENCES public.iam_role_group_assignments(id) ON DELETE CASCADE,
+    policy_item_id bigint NOT NULL REFERENCES public.iam_role_policy_items(id) ON DELETE CASCADE,
+    binding_id bigint NOT NULL REFERENCES public.iam_group_bindings(id) ON DELETE CASCADE,
+    status text DEFAULT 'active'::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT iam_role_materialized_bindings_status_check CHECK ((status = ANY (ARRAY['active'::text, 'revoked'::text, 'retained'::text])))
+);
+
+CREATE UNIQUE INDEX iam_role_materialized_bindings_active_key ON public.iam_role_materialized_bindings USING btree (role_id, assignment_id, policy_item_id, binding_id) WHERE (status = 'active'::text);
+CREATE INDEX iam_role_materialized_bindings_binding_idx ON public.iam_role_materialized_bindings USING btree (binding_id, status);
+
 CREATE TABLE public.iam_group_bindings (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     public_id uuid DEFAULT uuidv7() NOT NULL,

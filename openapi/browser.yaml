@@ -11114,6 +11114,442 @@ components:
         - groupType
         - name
       type: object
+    IAMRoleBody:
+      additionalProperties: false
+      properties:
+        archivedAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        archivedByUserId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        createdAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        createdByUserId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        description:
+          description: resource の説明文です。
+          examples:
+            - Quarterly planning documents.
+          type: string
+        groupCount:
+          examples:
+            - 3
+          format: int64
+          type: integer
+        name:
+          description: 画面表示や検索で使う名前です。
+          examples:
+            - Acme
+          type: string
+        policyCount:
+          examples:
+            - 3
+          format: int64
+          type: integer
+        publicId:
+          description: client や URL path で参照する public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        status:
+          description: 現在の lifecycle status です。
+          enum:
+            - active
+            - archived
+          examples:
+            - active
+          type: string
+        tenantId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        trustedEntityType:
+          enum:
+            - iam_group
+          examples:
+            - iam_group
+          type: string
+        updatedAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+      required:
+        - publicId
+        - tenantId
+        - name
+        - description
+        - trustedEntityType
+        - status
+        - policyCount
+        - groupCount
+        - createdAt
+        - updatedAt
+      type: object
+    IAMRoleCreateBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/IAMRoleCreateBody.json
+          format: uri
+          readOnly: true
+          type: string
+        description:
+          description: resource の説明文です。
+          examples:
+            - Quarterly planning documents.
+          maxLength: 2000
+          type: string
+        groupPublicIds:
+          examples:
+            - - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          items:
+            type: string
+          minItems: 1
+          type:
+            - array
+            - "null"
+        name:
+          description: 画面表示や検索で使う名前です。
+          examples:
+            - Acme
+          maxLength: 160
+          type: string
+        policyItems:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/IAMRolePolicyItemWriteBody"
+          minItems: 1
+          type:
+            - array
+            - "null"
+      required:
+        - name
+        - groupPublicIds
+        - policyItems
+      type: object
+    IAMRoleDetailBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/IAMRoleDetailBody.json
+          format: uri
+          readOnly: true
+          type: string
+        archivedAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        archivedByUserId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        assignments:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/IAMRoleGroupAssignmentBody"
+          type:
+            - array
+            - "null"
+        createdAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        createdByUserId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        description:
+          description: resource の説明文です。
+          examples:
+            - Quarterly planning documents.
+          type: string
+        groupCount:
+          examples:
+            - 3
+          format: int64
+          type: integer
+        name:
+          description: 画面表示や検索で使う名前です。
+          examples:
+            - Acme
+          type: string
+        policies:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/IAMRolePolicyItemBody"
+          type:
+            - array
+            - "null"
+        policyCount:
+          examples:
+            - 3
+          format: int64
+          type: integer
+        publicId:
+          description: client や URL path で参照する public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        status:
+          description: 現在の lifecycle status です。
+          enum:
+            - active
+            - archived
+          examples:
+            - active
+          type: string
+        tenantId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        trustedEntityType:
+          enum:
+            - iam_group
+          examples:
+            - iam_group
+          type: string
+        updatedAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+      required:
+        - policies
+        - assignments
+        - publicId
+        - tenantId
+        - name
+        - description
+        - trustedEntityType
+        - status
+        - policyCount
+        - groupCount
+        - createdAt
+        - updatedAt
+      type: object
+    IAMRoleGroupAssignmentBody:
+      additionalProperties: false
+      properties:
+        createdAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        createdByUserId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        groupDisplayName:
+          examples:
+            - Acme
+          type: string
+        groupName:
+          examples:
+            - Acme
+          type: string
+        groupPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        revokedAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        revokedByUserId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        status:
+          description: 現在の lifecycle status です。
+          enum:
+            - active
+            - revoked
+          examples:
+            - active
+          type: string
+        updatedAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+      required:
+        - groupPublicId
+        - groupName
+        - groupDisplayName
+        - status
+        - createdAt
+        - updatedAt
+      type: object
+    IAMRoleListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/IAMRoleListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/IAMRoleBody"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
+    IAMRolePolicyItemBody:
+      additionalProperties: false
+      properties:
+        createdAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        expiresAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        kind:
+          enum:
+            - tenant_role
+            - drive
+            - data_access
+          examples:
+            - tenant_role
+          type: string
+        resourcePublicId:
+          description: 対象 resource の public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        roleCode:
+          description: resource に対して付与する role または tenant role code です。
+          examples:
+            - viewer
+          type: string
+        scopeTenantId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        scopeType:
+          examples:
+            - example
+          type: string
+      required:
+        - kind
+        - scopeType
+        - scopeTenantId
+        - roleCode
+        - createdAt
+      type: object
+    IAMRolePolicyItemWriteBody:
+      additionalProperties: false
+      properties:
+        expiresAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        kind:
+          enum:
+            - tenant_role
+            - drive
+            - data_access
+          examples:
+            - tenant_role
+          type: string
+        resourcePublicId:
+          description: 対象 resource の public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        roleCode:
+          description: resource に対して付与する role または tenant role code です。
+          examples:
+            - viewer
+          type: string
+        scopeType:
+          examples:
+            - example
+          type: string
+      required:
+        - kind
+        - scopeType
+        - roleCode
+      type: object
+    IAMRoleUpdateBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/IAMRoleUpdateBody.json
+          format: uri
+          readOnly: true
+          type: string
+        description:
+          description: resource の説明文です。
+          examples:
+            - Quarterly planning documents.
+          maxLength: 2000
+          type: string
+        name:
+          description: 画面表示や検索で使う名前です。
+          examples:
+            - Acme
+          maxLength: 160
+          type: string
+      required:
+        - name
+      type: object
     ImportZitadelGroupBody:
       additionalProperties: false
       properties:
@@ -27703,6 +28139,458 @@ paths:
       responses:
         "204":
           description: 操作に成功しました。response body はありません。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+  /api/v1/admin/tenants/{tenantSlug}/iam/roles:
+    get:
+      description: |-
+        GET /api/v1/admin/tenants/{tenantSlug}/iam/roles。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: listTenantIAMRoles
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    items:
+                      - archivedAt: "2026-01-15T09:30:00Z"
+                        archivedByUserId: 1
+                        createdAt: "2026-01-15T09:30:00Z"
+                        createdByUserId: 1
+                        description: Quarterly planning documents.
+                        groupCount: 3
+                        name: Acme
+                        policyCount: 3
+                        publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        status: active
+                        tenantId: 1
+                        trustedEntityType: iam_group
+                        updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/IAMRoleListOutputBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+    post:
+      description: |-
+        POST /api/v1/admin/tenants/{tenantSlug}/iam/roles。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: createTenantIAMRole
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  description: Quarterly planning documents.
+                  groupPublicIds:
+                    - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                  name: Acme
+                  policyItems:
+                    - expiresAt: "2026-01-15T09:30:00Z"
+                      kind: tenant_role
+                      resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                      roleCode: viewer
+                      scopeType: example
+            schema:
+              $ref: "#/components/schemas/IAMRoleCreateBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    archivedAt: "2026-01-15T09:30:00Z"
+                    archivedByUserId: 1
+                    assignments:
+                      - createdAt: "2026-01-15T09:30:00Z"
+                        createdByUserId: 1
+                        groupDisplayName: Acme
+                        groupName: Acme
+                        groupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        revokedAt: "2026-01-15T09:30:00Z"
+                        revokedByUserId: 1
+                        status: active
+                        updatedAt: "2026-01-15T09:30:00Z"
+                    createdAt: "2026-01-15T09:30:00Z"
+                    createdByUserId: 1
+                    description: Quarterly planning documents.
+                    groupCount: 3
+                    name: Acme
+                    policies:
+                      - createdAt: "2026-01-15T09:30:00Z"
+                        expiresAt: "2026-01-15T09:30:00Z"
+                        kind: tenant_role
+                        resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        roleCode: viewer
+                        scopeTenantId: 1
+                        scopeType: example
+                    policyCount: 3
+                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    status: active
+                    tenantId: 1
+                    trustedEntityType: iam_group
+                    updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/IAMRoleDetailBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+  /api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}:
+    delete:
+      description: |-
+        DELETE /api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: archiveTenantIAMRole
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+        - description: path 内の `rolePublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: rolePublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: 操作に成功しました。response body はありません。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+    get:
+      description: |-
+        GET /api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: getTenantIAMRole
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+        - description: path 内の `rolePublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: rolePublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/IAMRoleDetailBody.json
+                    archivedAt: "2026-01-15T09:30:00Z"
+                    archivedByUserId: 1
+                    assignments:
+                      - example
+                    createdAt: "2026-01-15T09:30:00Z"
+                    createdByUserId: 1
+                    description: Quarterly planning documents.
+                    groupCount: 3
+                    name: Acme
+                    policies:
+                      - example
+                    policyCount: 3
+                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    status: active
+                    tenantId: 1
+                    trustedEntityType: iam_group
+                    updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/IAMRoleDetailBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+    patch:
+      description: |-
+        PATCH /api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: updateTenantIAMRole
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+        - description: path 内の `rolePublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: rolePublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  description: Quarterly planning documents.
+                  name: Acme
+            schema:
+              $ref: "#/components/schemas/IAMRoleUpdateBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/IAMRoleDetailBody.json
+                    archivedAt: "2026-01-15T09:30:00Z"
+                    archivedByUserId: 1
+                    assignments:
+                      - example
+                    createdAt: "2026-01-15T09:30:00Z"
+                    createdByUserId: 1
+                    description: Quarterly planning documents.
+                    groupCount: 3
+                    name: Acme
+                    policies:
+                      - example
+                    policyCount: 3
+                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    status: active
+                    tenantId: 1
+                    trustedEntityType: iam_group
+                    updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/IAMRoleDetailBody"
+          description: 操作に成功し、response body に結果を返します。
         default:
           content:
             application/problem+json:

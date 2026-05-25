@@ -1,0 +1,535 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { ArrowLeft, Plus, Save, Search, Trash2 } from 'lucide-vue-next'
+
+import { toApiErrorMessage } from '../api/client'
+import { fetchDataPipelines } from '../api/data-pipelines'
+import { fetchDatasetWorkTables, fetchDatasets } from '../api/datasets'
+import { fetchDriveItems, fetchDriveWorkspaces, searchDriveItemsByKeyword } from '../api/drive'
+import { createTenantIamRoleItem, fetchTenantIamGroups } from '../api/iam'
+import type {
+  DriveItemBody,
+  DriveWorkspaceBody,
+  IamGroupBody,
+  IamRolePolicyItemWriteBody,
+} from '../api/generated/types.gen'
+import AdminAccessDenied from '../components/AdminAccessDenied.vue'
+import DataCard from '../components/DataCard.vue'
+import EmptyState from '../components/EmptyState.vue'
+import PageHeader from '../components/PageHeader.vue'
+import StatusBadge from '../components/StatusBadge.vue'
+import { useIamAccess } from '../composables/useIamAccess'
+
+type CreateStep = 1 | 2 | 3
+type PolicyKind = IamRolePolicyItemWriteBody['kind']
+
+type PolicyDraft = IamRolePolicyItemWriteBody & {
+  key: string
+  label: string
+  target: string
+}
+
+const tenantRoleOptions = [
+  'tenant_admin',
+  'tenant_user',
+  'tenant_viewer',
+  'tenant_contractor',
+  'docs_reader',
+  'todo_user',
+  'data_pipeline_user',
+  'customer_signal_user',
+]
+const driveRoleOptions = ['viewer', 'editor', 'owner']
+const dataAccessRoleOptions = [
+  'can_view',
+  'can_query',
+  'can_export',
+  'can_run',
+  'can_manage_permissions',
+  'can_create_dataset',
+  'can_create_work_table',
+  'can_create_pipeline',
+]
+
+const router = useRouter()
+const { d, n, t } = useI18n()
+const { activeTenant, canUseActiveTenantIam, hasAccess, loadIamAccess } = useIamAccess()
+
+const step = ref<CreateStep>(1)
+const name = ref('')
+const description = ref('')
+const groups = ref<IamGroupBody[]>([])
+const selectedGroupIds = ref<string[]>([])
+const policies = ref<PolicyDraft[]>([])
+const policyKind = ref<PolicyKind>('tenant_role')
+const tenantRoleCode = ref('tenant_viewer')
+const driveScopeType = ref('drive_workspace')
+const driveRoleCode = ref('viewer')
+const driveResourcePublicId = ref('')
+const driveResourceSearch = ref('')
+const driveWorkspaces = ref<DriveWorkspaceBody[]>([])
+const driveItems = ref<DriveItemBody[]>([])
+const dataScopeType = ref('data_scope')
+const dataRoleCode = ref('can_view')
+const dataResourcePublicId = ref('')
+const datasets = ref<Array<{ publicId: string, name: string, status: string }>>([])
+const workTables = ref<Array<{ publicId?: string, displayName: string, table: string, status: string }>>([])
+const pipelines = ref<Array<{ publicId: string, name: string, status: string }>>([])
+const loading = ref(false)
+const saving = ref(false)
+const errorMessage = ref('')
+
+const activeTenantSlug = computed(() => activeTenant.value?.slug ?? '')
+const canContinueDetails = computed(() => name.value.trim().length > 0)
+const canCreate = computed(() => (
+  canUseActiveTenantIam.value
+  && canContinueDetails.value
+  && selectedGroupIds.value.length > 0
+  && policies.value.length > 0
+  && !saving.value
+))
+const selectedGroups = computed(() => groups.value.filter((group) => selectedGroupIds.value.includes(group.publicId)))
+const dataResourceOptions = computed(() => {
+  if (dataScopeType.value === 'dataset') {
+    return datasets.value.map((item) => ({ publicId: item.publicId, label: item.name || item.publicId, status: item.status }))
+  }
+  if (dataScopeType.value === 'work_table') {
+    return workTables.value
+      .filter((item) => item.publicId)
+      .map((item) => ({ publicId: item.publicId || '', label: item.displayName || item.table, status: item.status }))
+  }
+  if (dataScopeType.value === 'data_pipeline') {
+    return pipelines.value.map((item) => ({ publicId: item.publicId, label: item.name || item.publicId, status: item.status }))
+  }
+  return []
+})
+const driveResourceOptions = computed(() => {
+  if (driveScopeType.value === 'drive_workspace') {
+    return driveWorkspaces.value.map((item) => ({ publicId: item.publicId, label: item.name || item.publicId }))
+  }
+  return driveItems.value.map((item) => ({
+    publicId: item.file?.publicId ?? item.folder?.publicId ?? '',
+    label: item.file?.originalFilename || item.folder?.name || item.file?.publicId || item.folder?.publicId || '',
+  }))
+    .filter((item) => item.publicId)
+})
+
+watch([driveScopeType, driveResourceSearch], () => {
+  if (policyKind.value === 'drive') {
+    void loadDriveResources()
+  }
+})
+
+watch(dataScopeType, () => {
+  dataResourcePublicId.value = ''
+})
+
+onMounted(() => {
+  void load()
+})
+
+async function load() {
+  loading.value = true
+  errorMessage.value = ''
+
+  try {
+    await loadIamAccess()
+    if (!activeTenantSlug.value || !hasAccess.value) {
+      groups.value = []
+      return
+    }
+    const [groupItems, workspaceItems, datasetItems, workTableItems, pipelineResult] = await Promise.all([
+      fetchTenantIamGroups(activeTenantSlug.value),
+      fetchDriveWorkspaces().catch(() => []),
+      fetchDatasets().catch(() => []),
+      fetchDatasetWorkTables().catch(() => []),
+      fetchDataPipelines({ limit: 100 }).catch(() => ({ items: [], nextCursor: '' })),
+    ])
+    groups.value = groupItems
+    driveWorkspaces.value = workspaceItems
+    datasets.value = datasetItems
+    workTables.value = workTableItems
+    pipelines.value = pipelineResult.items
+    await loadDriveResources()
+  } catch (error) {
+    errorMessage.value = toApiErrorMessage(error)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadDriveResources() {
+  if (driveScopeType.value === 'drive_workspace') {
+    driveItems.value = []
+    return
+  }
+  try {
+    const type = driveScopeType.value === 'drive_file' ? 'file' : 'folder'
+    driveItems.value = driveResourceSearch.value.trim()
+      ? await searchDriveItemsByKeyword(driveResourceSearch.value.trim(), '', { type })
+      : await fetchDriveItems('', '', { type, sort: 'updated_at', direction: 'desc' })
+  } catch {
+    driveItems.value = []
+  }
+}
+
+function nextStep() {
+  if (step.value === 1 && canContinueDetails.value) {
+    step.value = 2
+  } else if (step.value === 2 && policies.value.length > 0) {
+    step.value = 3
+  }
+}
+
+function previousStep() {
+  if (step.value > 1) {
+    step.value = (step.value - 1) as CreateStep
+  }
+}
+
+function addPolicy() {
+  const policy = buildPolicyDraft()
+  if (!policy) {
+    return
+  }
+  if (!policies.value.some((item) => item.key === policy.key)) {
+    policies.value.push(policy)
+  }
+}
+
+function buildPolicyDraft(): PolicyDraft | null {
+  if (policyKind.value === 'tenant_role') {
+    return {
+      key: `tenant_role:${tenantRoleCode.value}`,
+      kind: 'tenant_role',
+      scopeType: 'tenant',
+      roleCode: tenantRoleCode.value,
+      label: tenantRoleCode.value,
+      target: activeTenant.value ? `${activeTenant.value.displayName} / ${activeTenant.value.slug}` : 'tenant',
+    }
+  }
+  if (policyKind.value === 'drive') {
+    const resource = driveResourcePublicId.value
+    if (!resource) {
+      return null
+    }
+    return {
+      key: `drive:${driveScopeType.value}:${driveRoleCode.value}:${resource}`,
+      kind: 'drive',
+      scopeType: driveScopeType.value,
+      resourcePublicId: resource,
+      roleCode: driveRoleCode.value,
+      label: `Drive ${driveRoleCode.value}`,
+      target: resourceLabel(resource),
+    }
+  }
+  if (dataScopeType.value !== 'data_scope' && !dataResourcePublicId.value) {
+    return null
+  }
+  return {
+    key: `data_access:${dataScopeType.value}:${dataRoleCode.value}:${dataResourcePublicId.value || 'tenant'}`,
+    kind: 'data_access',
+    scopeType: dataScopeType.value,
+    resourcePublicId: dataResourcePublicId.value || undefined,
+    roleCode: dataRoleCode.value,
+    label: `Data ${dataRoleCode.value}`,
+    target: dataResourcePublicId.value ? resourceLabel(dataResourcePublicId.value) : 'Tenant data scope',
+  }
+}
+
+function resourceLabel(publicId: string) {
+  return (
+    driveResourceOptions.value.find((item) => item.publicId === publicId)?.label
+    ?? dataResourceOptions.value.find((item) => item.publicId === publicId)?.label
+    ?? publicId
+  )
+}
+
+function removePolicy(key: string) {
+  policies.value = policies.value.filter((item) => item.key !== key)
+}
+
+async function submit() {
+  if (!activeTenantSlug.value || !canCreate.value) {
+    return
+  }
+
+  saving.value = true
+  errorMessage.value = ''
+  try {
+    const role = await createTenantIamRoleItem(activeTenantSlug.value, {
+      name: name.value.trim(),
+      description: description.value.trim() || undefined,
+      groupPublicIds: selectedGroupIds.value,
+      policyItems: policies.value.map(({ key: _key, label: _label, target: _target, ...item }) => item),
+    })
+    await router.push(`/iam/roles/${role.publicId}`)
+  } catch (error) {
+    errorMessage.value = toApiErrorMessage(error)
+  } finally {
+    saving.value = false
+  }
+}
+
+function formatDate(value: string) {
+  return d(new Date(value), 'short')
+}
+</script>
+
+<template>
+  <AdminAccessDenied
+    v-if="!loading && !hasAccess"
+    title="IAM role にアクセスできません"
+    message="IAM role を作成するには platform_system_superadmin / platform_system_admin / tenant_admin が必要です。"
+    role-label="platform_system_superadmin / platform_system_admin / tenant_admin"
+  />
+
+  <section v-else class="stack iam-page iam-create-wizard">
+    <PageHeader
+      eyebrow="IAM role"
+      title="ロールを作成"
+      :description="activeTenant ? `有効なテナント: ${activeTenant.displayName} / ${activeTenant.slug}` : '有効なテナントがありません。'"
+    >
+      <template #actions>
+        <RouterLink class="secondary-button link-button" to="/iam/roles">
+          <ArrowLeft :size="16" aria-hidden="true" />
+          ロール一覧
+        </RouterLink>
+      </template>
+    </PageHeader>
+
+    <div class="iam-wizard-layout">
+      <aside class="iam-stepper" aria-label="Create IAM role steps">
+        <div class="iam-stepper-item" :class="{ active: step === 1, complete: step > 1 }">
+          <span>1</span><strong>ロール詳細</strong>
+        </div>
+        <div class="iam-stepper-item" :class="{ active: step === 2, complete: step > 2 }">
+          <span>2</span><strong>許可を追加</strong>
+        </div>
+        <div class="iam-stepper-item" :class="{ active: step === 3 }">
+          <span>3</span><strong>確認して作成</strong>
+        </div>
+      </aside>
+
+      <form class="stack iam-wizard-main" @submit.prevent="submit">
+        <DataCard v-if="step === 1" title="ロールの詳細">
+          <div class="admin-form">
+            <label class="field form-span">
+              <span class="field-label">ロール名</span>
+              <input v-model="name" class="field-input" autocomplete="off" maxlength="160" required>
+            </label>
+            <label class="field form-span">
+              <span class="field-label">説明</span>
+              <textarea v-model="description" class="field-input textarea-input" rows="4" maxlength="2000" />
+            </label>
+          </div>
+        </DataCard>
+
+        <template v-if="step === 2">
+          <DataCard title="信頼されたエンティティ">
+            <p class="form-hint">
+              このロールは IAM group にのみ割り当てられます。ユーザーへ直接割り当てる場合は group を経由してください。
+            </p>
+            <div v-if="groups.length > 0" class="admin-table iam-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">選択</th>
+                    <th scope="col">グループ名</th>
+                    <th scope="col">タイプ</th>
+                    <th scope="col">状態</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="group in groups" :key="group.publicId">
+                    <td><input v-model="selectedGroupIds" type="checkbox" :value="group.publicId"></td>
+                    <td>
+                      <strong>{{ group.displayName || group.name }}</strong>
+                      <span class="cell-subtle">{{ group.name }}</span>
+                    </td>
+                    <td class="monospace-cell">{{ group.groupType }}</td>
+                    <td><StatusBadge :tone="group.status === 'active' ? 'success' : 'warning'">{{ group.status }}</StatusBadge></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <EmptyState v-else :title="loading ? t('common.loading') : 'グループがありません'" message="先に IAM group を作成してください。" />
+          </DataCard>
+
+          <DataCard title="許可を追加">
+            <div class="admin-form">
+              <label class="field">
+                <span class="field-label">許可タイプ</span>
+                <select v-model="policyKind" class="field-input">
+                  <option value="tenant_role">Tenant role</option>
+                  <option value="drive">Drive</option>
+                  <option value="data_access">Data Access</option>
+                </select>
+              </label>
+
+              <template v-if="policyKind === 'tenant_role'">
+                <label class="field">
+                  <span class="field-label">Role</span>
+                  <select v-model="tenantRoleCode" class="field-input">
+                    <option v-for="role in tenantRoleOptions" :key="role" :value="role">{{ role }}</option>
+                  </select>
+                </label>
+              </template>
+
+              <template v-else-if="policyKind === 'drive'">
+                <label class="field">
+                  <span class="field-label">Scope</span>
+                  <select v-model="driveScopeType" class="field-input">
+                    <option value="drive_workspace">Workspace</option>
+                    <option value="drive_folder">Folder</option>
+                    <option value="drive_file">File</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Role</span>
+                  <select v-model="driveRoleCode" class="field-input">
+                    <option v-for="role in driveRoleOptions" :key="role" :value="role">{{ role }}</option>
+                  </select>
+                </label>
+                <label v-if="driveScopeType !== 'drive_workspace'" class="field form-span">
+                  <span class="field-label">検索</span>
+                  <span class="iam-search-field">
+                    <Search :size="17" aria-hidden="true" />
+                    <input v-model="driveResourceSearch" placeholder="Drive folder/file を検索" autocomplete="off">
+                  </span>
+                </label>
+                <label class="field form-span">
+                  <span class="field-label">Resource</span>
+                  <select v-model="driveResourcePublicId" class="field-input">
+                    <option value="">選択してください</option>
+                    <option v-for="item in driveResourceOptions" :key="item.publicId" :value="item.publicId">
+                      {{ item.label }}
+                    </option>
+                  </select>
+                </label>
+              </template>
+
+              <template v-else>
+                <label class="field">
+                  <span class="field-label">Scope</span>
+                  <select v-model="dataScopeType" class="field-input">
+                    <option value="data_scope">Tenant data scope</option>
+                    <option value="dataset">Dataset</option>
+                    <option value="work_table">Work table</option>
+                    <option value="data_pipeline">Data pipeline</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Role</span>
+                  <select v-model="dataRoleCode" class="field-input">
+                    <option v-for="role in dataAccessRoleOptions" :key="role" :value="role">{{ role }}</option>
+                  </select>
+                </label>
+                <label v-if="dataScopeType !== 'data_scope'" class="field form-span">
+                  <span class="field-label">Resource</span>
+                  <select v-model="dataResourcePublicId" class="field-input">
+                    <option value="">選択してください</option>
+                    <option v-for="item in dataResourceOptions" :key="item.publicId" :value="item.publicId">
+                      {{ item.label }} / {{ item.status }}
+                    </option>
+                  </select>
+                </label>
+              </template>
+            </div>
+
+            <div class="iam-form-actions">
+              <button class="secondary-button" type="button" @click="addPolicy">
+                <Plus :size="16" aria-hidden="true" />
+                許可を追加
+              </button>
+            </div>
+
+            <div v-if="policies.length > 0" class="admin-table iam-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">名前</th>
+                    <th scope="col">タイプ</th>
+                    <th scope="col">対象</th>
+                    <th scope="col">削除</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="policy in policies" :key="policy.key">
+                    <td><strong>{{ policy.label }}</strong></td>
+                    <td class="monospace-cell">{{ policy.kind }} / {{ policy.scopeType }}</td>
+                    <td>{{ policy.target }}</td>
+                    <td>
+                      <button class="icon-button danger" type="button" @click="removePolicy(policy.key)">
+                        <Trash2 :size="16" aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </DataCard>
+        </template>
+
+        <template v-if="step === 3">
+          <DataCard title="ロールの詳細">
+            <dl class="iam-summary-grid">
+              <div><dt>ロール名</dt><dd>{{ name }}</dd></div>
+              <div><dt>信頼されたエンティティ</dt><dd>IAM group</dd></div>
+              <div><dt>説明</dt><dd>{{ description || t('common.none') }}</dd></div>
+            </dl>
+          </DataCard>
+
+          <DataCard :title="`グループ (${n(selectedGroups.length, 'integer')})`">
+            <div class="admin-table iam-table">
+              <table>
+                <thead><tr><th scope="col">名前</th><th scope="col">作成日時</th></tr></thead>
+                <tbody>
+                  <tr v-for="group in selectedGroups" :key="group.publicId">
+                    <td>{{ group.displayName || group.name }}</td>
+                    <td>{{ formatDate(group.createdAt) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </DataCard>
+
+          <DataCard :title="`許可の概要 (${n(policies.length, 'integer')})`">
+            <div class="admin-table iam-table">
+              <table>
+                <thead><tr><th scope="col">名前</th><th scope="col">タイプ</th><th scope="col">対象</th></tr></thead>
+                <tbody>
+                  <tr v-for="policy in policies" :key="policy.key">
+                    <td>{{ policy.label }}</td>
+                    <td class="monospace-cell">{{ policy.kind }} / {{ policy.scopeType }}</td>
+                    <td>{{ policy.target }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </DataCard>
+        </template>
+
+        <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
+
+        <div class="iam-form-actions">
+          <RouterLink class="secondary-button link-button" to="/iam/roles">
+            {{ t('common.cancel') }}
+          </RouterLink>
+          <button v-if="step > 1" class="secondary-button" type="button" @click="previousStep">
+            前へ
+          </button>
+          <button v-if="step < 3" class="primary-button" :disabled="step === 1 ? !canContinueDetails : policies.length === 0" type="button" @click="nextStep">
+            次へ
+          </button>
+          <button v-else class="primary-button" :disabled="!canCreate" type="submit">
+            <Save :size="16" aria-hidden="true" />
+            {{ saving ? t('common.saving') : 'ロールを作成' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </section>
+</template>

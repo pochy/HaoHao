@@ -75,6 +75,7 @@ func openAPIExportDependencies(cfg config.Config) backendapi.Dependencies {
 	driveOCRService := service.NewDriveOCRService(nil, nil, driveService, nil, tenantSettingsService, auditService, nil, nil)
 	tenantInvitationService := service.NewTenantInvitationService(nil, nil, outboxService, auditService, cfg.InvitationTTL, cfg.FrontendBaseURL)
 	iamGroupService := service.NewIAMGroupService(nil, nil, auditService)
+	iamRoleService := service.NewIAMRoleService(nil, nil, auditService, iamGroupService)
 	externalIdentityService := service.NewExternalIdentityService(nil, nil, auditService)
 	effectivePermissionService := service.NewEffectivePermissionService(nil, nil)
 	effectivePermissionService.SetAuditRecorder(auditService)
@@ -94,6 +95,7 @@ func openAPIExportDependencies(cfg config.Config) backendapi.Dependencies {
 		AuditService:                     auditService,
 		TenantAdminService:               service.NewTenantAdminService(nil, nil, auditService),
 		IAMGroupService:                  iamGroupService,
+		IAMRoleService:                   iamRoleService,
 		ExternalIdentityService:          externalIdentityService,
 		EffectivePermissionService:       effectivePermissionService,
 		CustomerSignalService:            service.NewCustomerSignalService(nil, nil, auditService, webhookService),
