@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Plus, RefreshCw, Search, Shield } from 'lucide-vue-next'
+import { Plus, RefreshCw, Search, Shield, Users } from 'lucide-vue-next'
 
 import { toApiErrorMessage } from '../api/client'
 import { fetchTenantIamRoles } from '../api/iam'
@@ -23,6 +23,9 @@ const errorMessage = ref('')
 const search = ref('')
 
 const activeTenantSlug = computed(() => activeTenant.value?.slug ?? '')
+const totalGroups = computed(() => roles.value.reduce((sum, role) => sum + role.groupCount, 0))
+const totalPolicies = computed(() => roles.value.reduce((sum, role) => sum + role.policyCount, 0))
+const activeRoleCount = computed(() => roles.value.filter((role) => role.status === 'active').length)
 const filteredRoles = computed(() => {
   const needle = search.value.trim().toLowerCase()
   if (!needle) {
@@ -93,12 +96,34 @@ function formatDate(value: string) {
       {{ errorMessage }}
     </p>
 
+    <dl class="iam-overview-grid iam-role-overview">
+      <div>
+        <dt>ロール</dt>
+        <dd><strong>{{ n(roles.length, 'integer') }}</strong><span>このテナントの permission bundle</span></dd>
+      </div>
+      <div>
+        <dt>Active</dt>
+        <dd><strong>{{ n(activeRoleCount, 'integer') }}</strong><span>現在有効なロール</span></dd>
+      </div>
+      <div>
+        <dt>割当グループ</dt>
+        <dd><strong>{{ n(totalGroups, 'integer') }}</strong><span>ロールに紐づく IAM group</span></dd>
+      </div>
+      <div>
+        <dt>許可</dt>
+        <dd><strong>{{ n(totalPolicies, 'integer') }}</strong><span>付与される permission item</span></dd>
+      </div>
+    </dl>
+
     <DataCard>
       <div class="iam-toolbar">
         <label class="iam-search-field">
           <Search :size="17" aria-hidden="true" />
-          <input v-model="search" placeholder="ロールを検索" autocomplete="off">
+          <input v-model="search" placeholder="名前・説明・entity・status で検索" autocomplete="off">
         </label>
+        <span class="iam-toolbar-meta">
+          {{ n(filteredRoles.length, 'integer') }} / {{ n(roles.length, 'integer') }} 件を表示
+        </span>
       </div>
 
       <div v-if="filteredRoles.length > 0" class="admin-table iam-table">
@@ -114,7 +139,7 @@ function formatDate(value: string) {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="role in filteredRoles" :key="role.publicId">
+            <tr v-for="role in filteredRoles" :key="role.publicId" class="iam-table-row-strong">
               <td>
                 <RouterLink class="text-link iam-group-name-link" :to="`/iam/roles/${role.publicId}`">
                   <Shield :size="16" aria-hidden="true" />
@@ -123,8 +148,17 @@ function formatDate(value: string) {
                 <span class="cell-subtle">{{ role.description || role.publicId }}</span>
               </td>
               <td class="monospace-cell">{{ role.trustedEntityType }}</td>
-              <td>{{ n(role.groupCount, 'integer') }}</td>
-              <td>{{ n(role.policyCount, 'integer') }}</td>
+              <td>
+                <RouterLink class="iam-count-link" :to="`/iam/roles/${role.publicId}?tab=groups`">
+                  <Users :size="15" aria-hidden="true" />
+                  {{ n(role.groupCount, 'integer') }}
+                </RouterLink>
+              </td>
+              <td>
+                <RouterLink class="iam-count-link" :to="`/iam/roles/${role.publicId}`">
+                  {{ n(role.policyCount, 'integer') }}
+                </RouterLink>
+              </td>
               <td>
                 <StatusBadge :tone="role.status === 'active' ? 'success' : 'warning'">
                   {{ role.status }}
@@ -139,7 +173,7 @@ function formatDate(value: string) {
       <EmptyState
         v-else
         :title="loading ? t('common.loading') : 'ロールがありません'"
-        :message="search ? '検索条件に一致するロールはありません。' : 'IAM group に割り当てる permission bundle を作成できます。'"
+        :message="search ? '検索条件に一致するロールはありません。名前、説明、entity、status を変えて検索してください。' : 'IAM group に割り当てる permission bundle を作成できます。先に割当先の IAM group が必要です。'"
       >
         <template v-if="canUseActiveTenantIam && !search" #actions>
           <RouterLink class="primary-button link-button" to="/iam/roles/new">

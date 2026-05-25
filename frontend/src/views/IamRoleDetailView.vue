@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Archive, ArrowLeft, RefreshCw, Shield } from 'lucide-vue-next'
+import { Archive, ArrowLeft, RefreshCw, Shield, X } from 'lucide-vue-next'
 
 import { toApiErrorMessage } from '../api/client'
 import { archiveTenantIamRoleItem, fetchTenantIamRoleDetail } from '../api/iam'
@@ -25,18 +25,20 @@ const detail = ref<IamRoleDetailBody | null>(null)
 const loading = ref(false)
 const saving = ref(false)
 const errorMessage = ref('')
+const showArchiveConfirm = ref(false)
 
 const rolePublicId = computed(() => String(route.params.rolePublicId ?? ''))
 const activeTenantSlug = computed(() => activeTenant.value?.slug ?? '')
 const policies = computed(() => detail.value?.policies ?? [])
 const assignments = computed(() => detail.value?.assignments ?? [])
+const activeAssignments = computed(() => assignments.value.filter((item) => item.status === 'active'))
 const activeTab = computed<DetailTab>(() => {
   const requested = String(route.query.tab ?? 'permissions')
   return requested === 'groups' ? 'groups' : 'permissions'
 })
 const tabs = computed(() => [
   { key: 'permissions' as const, label: '許可', count: policies.value.length },
-  { key: 'groups' as const, label: 'グループ', count: assignments.value.filter((item) => item.status === 'active').length },
+  { key: 'groups' as const, label: 'グループ', count: activeAssignments.value.length },
 ])
 
 onMounted(() => {
@@ -63,9 +65,6 @@ async function load() {
 
 async function archiveRole() {
   if (!activeTenantSlug.value || !rolePublicId.value || saving.value) {
-    return
-  }
-  if (!window.confirm('このロールを削除しますか？ロールが作成した group permission も削除されます。')) {
     return
   }
 
@@ -99,6 +98,16 @@ function policyTarget(policy: NonNullable<IamRoleDetailBody['policies']>[number]
   return policy.resourcePublicId || policy.scopeType
 }
 
+function openArchiveConfirm() {
+  showArchiveConfirm.value = true
+}
+
+function closeArchiveConfirm() {
+  if (!saving.value) {
+    showArchiveConfirm.value = false
+  }
+}
+
 function formatDate(value?: string) {
   return value ? d(new Date(value), 'short') : t('common.none')
 }
@@ -127,7 +136,7 @@ function formatDate(value?: string) {
           <RefreshCw :size="16" aria-hidden="true" />
           {{ loading ? t('common.refreshing') : t('common.refresh') }}
         </button>
-        <button class="danger-button" :disabled="saving || !detail" type="button" @click="archiveRole">
+        <button class="danger-button" :disabled="saving || !detail" type="button" @click="openArchiveConfirm">
           <Archive :size="16" aria-hidden="true" />
           削除
         </button>
@@ -137,7 +146,26 @@ function formatDate(value?: string) {
     <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
 
     <template v-if="detail">
-      <DataCard title="概要">
+      <dl class="iam-overview-grid iam-role-overview">
+        <div>
+          <dt>割当グループ</dt>
+          <dd><strong>{{ n(activeAssignments.length, 'integer') }}</strong><span>active な IAM group</span></dd>
+        </div>
+        <div>
+          <dt>許可</dt>
+          <dd><strong>{{ n(policies.length, 'integer') }}</strong><span>このロールが付与する permission</span></dd>
+        </div>
+        <div>
+          <dt>状態</dt>
+          <dd><StatusBadge :tone="detail.status === 'active' ? 'success' : 'warning'">{{ detail.status }}</StatusBadge></dd>
+        </div>
+        <div>
+          <dt>Trusted entity</dt>
+          <dd><strong>{{ detail.trustedEntityType }}</strong><span>割当先の種類</span></dd>
+        </div>
+      </dl>
+
+      <DataCard title="識別情報">
         <dl class="iam-summary-grid">
           <div><dt>ARN</dt><dd class="monospace-cell">haohao:iam:role/{{ detail.publicId }}</dd></div>
           <div><dt>信頼されたエンティティ</dt><dd>{{ detail.trustedEntityType }}</dd></div>
@@ -164,8 +192,9 @@ function formatDate(value?: string) {
           <table>
             <thead>
               <tr>
-                <th scope="col">名前</th>
-                <th scope="col">タイプ</th>
+                <th scope="col">権限</th>
+                <th scope="col">種類</th>
+                <th scope="col">スコープ</th>
                 <th scope="col">対象</th>
                 <th scope="col">作成日時</th>
               </tr>
@@ -176,6 +205,7 @@ function formatDate(value?: string) {
                   <strong>{{ policy.roleCode }}</strong>
                   <span class="cell-subtle">{{ policy.kind }}</span>
                 </td>
+                <td class="monospace-cell">{{ policy.kind }}</td>
                 <td class="monospace-cell">{{ policy.scopeType }}</td>
                 <td>{{ policyTarget(policy) }}</td>
                 <td>{{ formatDate(policy.createdAt) }}</td>
@@ -216,5 +246,35 @@ function formatDate(value?: string) {
     </template>
 
     <EmptyState v-else :title="loading ? t('common.loading') : 'ロールが見つかりません'" message="指定された IAM role は存在しないか、現在のテナントから参照できません。" />
+
+    <div v-if="showArchiveConfirm && detail" class="iam-confirm-overlay" role="presentation">
+      <section class="iam-confirm-panel" role="dialog" aria-modal="true" aria-labelledby="archive-role-title">
+        <div class="iam-confirm-header">
+          <div>
+            <p class="eyebrow">Danger zone</p>
+            <h2 id="archive-role-title">ロールを削除</h2>
+          </div>
+          <button class="icon-button" :disabled="saving" type="button" aria-label="閉じる" @click="closeArchiveConfirm">
+            <X :size="16" aria-hidden="true" />
+          </button>
+        </div>
+        <p>
+          <strong>{{ detail.name }}</strong> を削除します。ロールが作成した group permission も削除されます。
+        </p>
+        <dl class="iam-confirm-impact">
+          <div><dt>影響するグループ</dt><dd>{{ n(activeAssignments.length, 'integer') }}</dd></div>
+          <div><dt>削除される許可</dt><dd>{{ n(policies.length, 'integer') }}</dd></div>
+        </dl>
+        <div class="iam-form-actions">
+          <button class="secondary-button" :disabled="saving" type="button" @click="closeArchiveConfirm">
+            {{ t('common.cancel') }}
+          </button>
+          <button class="danger-button" :disabled="saving" type="button" @click="archiveRole">
+            <Archive :size="16" aria-hidden="true" />
+            {{ saving ? t('common.saving') : '削除する' }}
+          </button>
+        </div>
+      </section>
+    </div>
   </section>
 </template>

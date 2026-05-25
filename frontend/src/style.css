@@ -1785,8 +1785,18 @@ code {
   font: inherit;
 }
 
+.iam-toolbar-meta,
+.iam-inline-hint {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .iam-table td {
   vertical-align: middle;
+}
+
+.iam-table-row-strong td:first-child {
+  min-width: 260px;
 }
 
 .iam-group-name-link {
@@ -1794,6 +1804,19 @@ code {
   align-items: center;
   gap: 7px;
   font-weight: 700;
+}
+
+.iam-count-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-strong);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.iam-count-link:hover {
+  text-decoration: underline;
 }
 
 .iam-member-picker {
@@ -1831,6 +1854,7 @@ code {
 
 .iam-form-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 10px;
 }
@@ -1872,6 +1896,63 @@ code {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.iam-role-overview {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.iam-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin: 0;
+}
+
+.iam-summary-grid div {
+  min-width: 0;
+}
+
+.iam-summary-grid dt {
+  color: var(--muted);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+}
+
+.iam-summary-grid dd {
+  min-width: 0;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  color: var(--text-strong);
+  font-weight: 700;
+}
+
+.iam-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+
+.iam-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 10px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.iam-tab.active {
+  border-bottom-color: var(--accent);
+  color: var(--accent-strong);
 }
 
 .iam-tab-buttons {
@@ -1992,6 +2073,37 @@ code {
   min-width: 0;
 }
 
+.iam-next-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.8fr);
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.iam-next-preview div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.iam-next-preview span,
+.iam-next-preview li {
+  color: var(--muted);
+}
+
+.iam-next-preview ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.iam-step-blocker {
+  display: block;
+  margin: 0;
+}
+
 .iam-role-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -2014,6 +2126,10 @@ code {
   background: var(--accent-soft);
 }
 
+.iam-policy-kind-grid {
+  margin-bottom: 14px;
+}
+
 .iam-choice-card span {
   display: grid;
   min-width: 0;
@@ -2028,6 +2144,83 @@ code {
 
 .iam-choice-card small {
   color: var(--muted);
+}
+
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  color: var(--accent-strong);
+  background: transparent;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.text-button:hover {
+  text-decoration: underline;
+}
+
+.iam-confirm-overlay {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.iam-confirm-panel {
+  display: grid;
+  gap: 14px;
+  width: min(520px, 100%);
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.iam-confirm-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.iam-confirm-header h2,
+.iam-confirm-header p,
+.iam-confirm-panel p {
+  margin: 0;
+}
+
+.iam-confirm-impact {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.iam-confirm-impact div {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.iam-confirm-impact dt {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.iam-confirm-impact dd {
+  margin: 4px 0 0;
+  color: var(--text-strong);
+  font-size: 1.4rem;
+  font-weight: 800;
 }
 
 .iam-secret-box,
@@ -7872,6 +8065,12 @@ code {
   }
 
   .iam-overview-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .iam-summary-grid,
+  .iam-next-preview,
+  .iam-confirm-impact {
     grid-template-columns: 1fr;
   }
 

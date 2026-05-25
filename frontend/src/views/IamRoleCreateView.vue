@@ -52,6 +52,11 @@ const dataAccessRoleOptions = [
   'can_create_work_table',
   'can_create_pipeline',
 ]
+const policyKindOptions: Array<{ value: PolicyKind, label: string, description: string }> = [
+  { value: 'tenant_role', label: 'Tenant role', description: 'テナント管理、TODO、Docs などのアプリロールを付与します。' },
+  { value: 'drive', label: 'Drive', description: 'Drive workspace、folder、file への access role を付与します。' },
+  { value: 'data_access', label: 'Data Access', description: 'Dataset、work table、pipeline、tenant data scope の権限を付与します。' },
+]
 
 const router = useRouter()
 const { d, n, t } = useI18n()
@@ -83,14 +88,44 @@ const errorMessage = ref('')
 
 const activeTenantSlug = computed(() => activeTenant.value?.slug ?? '')
 const canContinueDetails = computed(() => name.value.trim().length > 0)
+const canContinuePermissions = computed(() => selectedGroupIds.value.length > 0 && policies.value.length > 0)
 const canCreate = computed(() => (
   canUseActiveTenantIam.value
   && canContinueDetails.value
-  && selectedGroupIds.value.length > 0
-  && policies.value.length > 0
+  && canContinuePermissions.value
   && !saving.value
 ))
 const selectedGroups = computed(() => groups.value.filter((group) => selectedGroupIds.value.includes(group.publicId)))
+const canAddPolicy = computed(() => {
+  if (policyKind.value === 'tenant_role') {
+    return true
+  }
+  if (policyKind.value === 'drive') {
+    return driveResourcePublicId.value.trim().length > 0
+  }
+  return dataScopeType.value === 'data_scope' || dataResourcePublicId.value.trim().length > 0
+})
+const policyAddHint = computed(() => {
+  if (canAddPolicy.value) {
+    return ''
+  }
+  if (policyKind.value === 'drive') {
+    return 'Drive の対象 resource を選択してください。'
+  }
+  return 'Data Access の対象 resource を選択してください。'
+})
+const stepTwoBlocker = computed(() => {
+  if (selectedGroupIds.value.length === 0 && policies.value.length === 0) {
+    return '割当先グループを選択し、許可を1件以上追加してください。'
+  }
+  if (selectedGroupIds.value.length === 0) {
+    return '割当先グループを1件以上選択してください。'
+  }
+  if (policies.value.length === 0) {
+    return '許可を1件以上追加してください。'
+  }
+  return ''
+})
 const dataResourceOptions = computed(() => {
   if (dataScopeType.value === 'dataset') {
     return datasets.value.map((item) => ({ publicId: item.publicId, label: item.name || item.publicId, status: item.status }))
@@ -120,6 +155,10 @@ watch([driveScopeType, driveResourceSearch], () => {
   if (policyKind.value === 'drive') {
     void loadDriveResources()
   }
+})
+
+watch([policyKind, driveScopeType], () => {
+  driveResourcePublicId.value = ''
 })
 
 watch(dataScopeType, () => {
@@ -178,7 +217,7 @@ async function loadDriveResources() {
 function nextStep() {
   if (step.value === 1 && canContinueDetails.value) {
     step.value = 2
-  } else if (step.value === 2 && policies.value.length > 0) {
+  } else if (step.value === 2 && canContinuePermissions.value) {
     step.value = 3
   }
 }
@@ -187,6 +226,10 @@ function previousStep() {
   if (step.value > 1) {
     step.value = (step.value - 1) as CreateStep
   }
+}
+
+function goToStep(next: CreateStep) {
+  step.value = next
 }
 
 function addPolicy() {
@@ -306,7 +349,7 @@ function formatDate(value: string) {
           <span>1</span><strong>ロール詳細</strong>
         </div>
         <div class="iam-stepper-item" :class="{ active: step === 2, complete: step > 2 }">
-          <span>2</span><strong>許可を追加</strong>
+          <span>2</span><strong>グループと許可</strong>
         </div>
         <div class="iam-stepper-item" :class="{ active: step === 3 }">
           <span>3</span><strong>確認して作成</strong>
@@ -325,10 +368,43 @@ function formatDate(value: string) {
               <textarea v-model="description" class="field-input textarea-input" rows="4" maxlength="2000" />
             </label>
           </div>
+          <div class="iam-next-preview">
+            <div>
+              <strong>次に設定すること</strong>
+              <span>このロールを割り当てる IAM group と、付与する permission item を選びます。</span>
+            </div>
+            <ul>
+              <li>割当先グループ: 1件以上</li>
+              <li>許可: Tenant role / Drive / Data Access から1件以上</li>
+            </ul>
+          </div>
         </DataCard>
 
         <template v-if="step === 2">
-          <DataCard title="信頼されたエンティティ">
+          <dl class="iam-overview-grid iam-role-overview">
+            <div>
+              <dt>割当先グループ</dt>
+              <dd><strong>{{ n(selectedGroupIds.length, 'integer') }}</strong><span>1件以上必要</span></dd>
+            </div>
+            <div>
+              <dt>許可</dt>
+              <dd><strong>{{ n(policies.length, 'integer') }}</strong><span>1件以上必要</span></dd>
+            </div>
+            <div>
+              <dt>Trusted entity</dt>
+              <dd><strong>IAM group</strong><span>ユーザー直接付与はしません</span></dd>
+            </div>
+            <div>
+              <dt>作成可否</dt>
+              <dd><StatusBadge :tone="canContinuePermissions ? 'success' : 'warning'">{{ canContinuePermissions ? 'ready' : 'incomplete' }}</StatusBadge></dd>
+            </div>
+          </dl>
+
+          <p v-if="stepTwoBlocker" class="info-callout iam-step-blocker">
+            {{ stepTwoBlocker }}
+          </p>
+
+          <DataCard title="割当先グループ">
             <p class="form-hint">
               このロールは IAM group にのみ割り当てられます。ユーザーへ直接割り当てる場合は group を経由してください。
             </p>
@@ -359,16 +435,22 @@ function formatDate(value: string) {
           </DataCard>
 
           <DataCard title="許可を追加">
-            <div class="admin-form">
-              <label class="field">
-                <span class="field-label">許可タイプ</span>
-                <select v-model="policyKind" class="field-input">
-                  <option value="tenant_role">Tenant role</option>
-                  <option value="drive">Drive</option>
-                  <option value="data_access">Data Access</option>
-                </select>
+            <div class="iam-role-grid iam-policy-kind-grid" role="group" aria-label="許可タイプ">
+              <label
+                v-for="option in policyKindOptions"
+                :key="option.value"
+                class="iam-choice-card"
+                :class="{ active: policyKind === option.value }"
+              >
+                <input v-model="policyKind" type="radio" :value="option.value">
+                <span>
+                  <strong>{{ option.label }}</strong>
+                  <small>{{ option.description }}</small>
+                </span>
               </label>
+            </div>
 
+            <div class="admin-form">
               <template v-if="policyKind === 'tenant_role'">
                 <label class="field">
                   <span class="field-label">Role</span>
@@ -440,7 +522,8 @@ function formatDate(value: string) {
             </div>
 
             <div class="iam-form-actions">
-              <button class="secondary-button" type="button" @click="addPolicy">
+              <span v-if="policyAddHint" class="iam-inline-hint">{{ policyAddHint }}</span>
+              <button class="secondary-button" :disabled="!canAddPolicy" type="button" @click="addPolicy">
                 <Plus :size="16" aria-hidden="true" />
                 許可を追加
               </button>
@@ -474,7 +557,29 @@ function formatDate(value: string) {
         </template>
 
         <template v-if="step === 3">
+          <dl class="iam-overview-grid iam-role-overview">
+            <div>
+              <dt>作成するロール</dt>
+              <dd><strong>{{ name }}</strong><span>{{ description || '説明なし' }}</span></dd>
+            </div>
+            <div>
+              <dt>割当先</dt>
+              <dd><strong>{{ n(selectedGroups.length, 'integer') }}</strong><span>IAM group</span></dd>
+            </div>
+            <div>
+              <dt>付与する許可</dt>
+              <dd><strong>{{ n(policies.length, 'integer') }}</strong><span>permission item</span></dd>
+            </div>
+            <div>
+              <dt>対象テナント</dt>
+              <dd><strong>{{ activeTenant?.displayName || '-' }}</strong><span>{{ activeTenant?.slug || '-' }}</span></dd>
+            </div>
+          </dl>
+
           <DataCard title="ロールの詳細">
+            <template #actions>
+              <button class="text-button" type="button" @click="goToStep(1)">編集</button>
+            </template>
             <dl class="iam-summary-grid">
               <div><dt>ロール名</dt><dd>{{ name }}</dd></div>
               <div><dt>信頼されたエンティティ</dt><dd>IAM group</dd></div>
@@ -483,6 +588,9 @@ function formatDate(value: string) {
           </DataCard>
 
           <DataCard :title="`グループ (${n(selectedGroups.length, 'integer')})`">
+            <template #actions>
+              <button class="text-button" type="button" @click="goToStep(2)">編集</button>
+            </template>
             <div class="admin-table iam-table">
               <table>
                 <thead><tr><th scope="col">名前</th><th scope="col">作成日時</th></tr></thead>
@@ -497,6 +605,9 @@ function formatDate(value: string) {
           </DataCard>
 
           <DataCard :title="`許可の概要 (${n(policies.length, 'integer')})`">
+            <template #actions>
+              <button class="text-button" type="button" @click="goToStep(2)">編集</button>
+            </template>
             <div class="admin-table iam-table">
               <table>
                 <thead><tr><th scope="col">名前</th><th scope="col">タイプ</th><th scope="col">対象</th></tr></thead>
@@ -521,7 +632,7 @@ function formatDate(value: string) {
           <button v-if="step > 1" class="secondary-button" type="button" @click="previousStep">
             前へ
           </button>
-          <button v-if="step < 3" class="primary-button" :disabled="step === 1 ? !canContinueDetails : policies.length === 0" type="button" @click="nextStep">
+          <button v-if="step < 3" class="primary-button" :disabled="step === 1 ? !canContinueDetails : !canContinuePermissions" type="button" @click="nextStep">
             次へ
           </button>
           <button v-else class="primary-button" :disabled="!canCreate" type="submit">
