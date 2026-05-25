@@ -11768,6 +11768,40 @@ CREATE TABLE public.iam_role_materialized_bindings (
 CREATE UNIQUE INDEX iam_role_materialized_bindings_active_key ON public.iam_role_materialized_bindings USING btree (role_id, assignment_id, policy_item_id, binding_id) WHERE (status = 'active'::text);
 CREATE INDEX iam_role_materialized_bindings_binding_idx ON public.iam_role_materialized_bindings USING btree (binding_id, status);
 
+CREATE TABLE public.iam_access_boundaries (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    public_id uuid DEFAULT public.uuidv7() NOT NULL,
+    tenant_id bigint NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+    name text NOT NULL,
+    principal_type text NOT NULL,
+    principal_user_id bigint REFERENCES public.users(id) ON DELETE CASCADE,
+    principal_group_id bigint REFERENCES public.iam_groups(id) ON DELETE CASCADE,
+    scope_type text NOT NULL,
+    resource_public_id uuid,
+    allowed_actions jsonb DEFAULT '[]'::jsonb NOT NULL,
+    conditions_json jsonb DEFAULT '{}'::jsonb NOT NULL,
+    status text DEFAULT 'active'::text NOT NULL,
+    created_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    revoked_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+    revoked_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT iam_access_boundaries_name_check CHECK ((btrim(name) <> ''::text)),
+    CONSTRAINT iam_access_boundaries_principal_type_check CHECK ((principal_type = ANY (ARRAY['user'::text, 'iam_group'::text]))),
+    CONSTRAINT iam_access_boundaries_principal_shape_check CHECK ((((principal_type = 'user'::text) AND (principal_user_id IS NOT NULL) AND (principal_group_id IS NULL)) OR ((principal_type = 'iam_group'::text) AND (principal_group_id IS NOT NULL) AND (principal_user_id IS NULL)))),
+    CONSTRAINT iam_access_boundaries_scope_type_check CHECK ((scope_type = ANY (ARRAY['drive_workspace'::text, 'drive_folder'::text, 'drive_file'::text, 'data_scope'::text, 'dataset'::text, 'work_table'::text, 'data_pipeline'::text]))),
+    CONSTRAINT iam_access_boundaries_scope_shape_check CHECK ((((scope_type = 'data_scope'::text) AND (resource_public_id IS NULL)) OR ((scope_type <> 'data_scope'::text) AND (resource_public_id IS NOT NULL)))),
+    CONSTRAINT iam_access_boundaries_allowed_actions_array_check CHECK ((jsonb_typeof(allowed_actions) = 'array'::text)),
+    CONSTRAINT iam_access_boundaries_conditions_object_check CHECK ((jsonb_typeof(conditions_json) = 'object'::text)),
+    CONSTRAINT iam_access_boundaries_status_check CHECK ((status = ANY (ARRAY['active'::text, 'revoked'::text]))),
+    CONSTRAINT iam_access_boundaries_revoked_shape_check CHECK ((((status = 'active'::text) AND (revoked_at IS NULL)) OR ((status = 'revoked'::text) AND (revoked_at IS NOT NULL))))
+);
+
+CREATE UNIQUE INDEX iam_access_boundaries_public_id_key ON public.iam_access_boundaries USING btree (public_id);
+CREATE INDEX iam_access_boundaries_tenant_status_idx ON public.iam_access_boundaries USING btree (tenant_id, status, updated_at DESC, id DESC);
+CREATE INDEX iam_access_boundaries_user_active_idx ON public.iam_access_boundaries USING btree (tenant_id, principal_user_id, scope_type, status) WHERE ((principal_type = 'user'::text) AND (status = 'active'::text));
+CREATE INDEX iam_access_boundaries_group_active_idx ON public.iam_access_boundaries USING btree (tenant_id, principal_group_id, scope_type, status) WHERE ((principal_type = 'iam_group'::text) AND (status = 'active'::text));
+
 CREATE TABLE public.iam_group_bindings (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     public_id uuid DEFAULT uuidv7() NOT NULL,

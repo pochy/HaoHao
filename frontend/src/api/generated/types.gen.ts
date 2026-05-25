@@ -3648,9 +3648,12 @@ export type EffectiveOpenFgaTupleBody = {
 export type EffectivePermissionCheckBody = {
     action: string;
     allowed: boolean;
+    boundaryDecision?: 'allowed' | 'denied' | 'not_applicable';
+    boundaryPublicId?: string;
     catalogAction?: string;
     catalogLabelKey?: string;
     decision: string;
+    deniedBy?: string;
     explanationPaths?: Array<EffectivePermissionPathBody> | null;
     matchedSources: Array<EffectiveResourcePermissionBody> | null;
     openfgaError?: string;
@@ -3970,6 +3973,76 @@ export type FileObjectBody = {
      * RFC3339 UTC の timestamp です。
      */
     updatedAt: string;
+};
+
+export type IamAccessBoundaryBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    allowedActions: Array<string> | null;
+    conditions?: IamPolicyConditions;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    createdByUserId?: number;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name: string;
+    principalDisplayName: string;
+    principalPublicId: string;
+    principalType: 'user' | 'iam_group';
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    resourceName: string;
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId?: string;
+    revokedAt?: string;
+    revokedByUserId?: number;
+    scopeType: 'drive_workspace' | 'drive_folder' | 'drive_file' | 'data_scope' | 'dataset' | 'work_table' | 'data_pipeline';
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: 'active' | 'revoked';
+    tenantId: number;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type IamAccessBoundaryListOutputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: Array<IamAccessBoundaryBody> | null;
+};
+
+export type IamAccessBoundaryWriteBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    allowedActions: Array<string> | null;
+    conditions?: IamPolicyConditions;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name: string;
+    principalPublicId: string;
+    principalType: 'user' | 'iam_group';
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId?: string;
+    scopeType: 'drive_workspace' | 'drive_folder' | 'drive_file' | 'data_scope' | 'dataset' | 'work_table' | 'data_pipeline';
 };
 
 export type IamActionCatalogBody = {
@@ -8716,6 +8789,64 @@ export type ExternalRoleMappingListOutputBodyWritable = {
 
 export type FileListOutputBodyWritable = {
     items: Array<FileObjectBody> | null;
+};
+
+export type IamAccessBoundaryBodyWritable = {
+    allowedActions: Array<string> | null;
+    conditions?: IamPolicyConditions;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    createdAt: string;
+    createdByUserId?: number;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name: string;
+    principalDisplayName: string;
+    principalPublicId: string;
+    principalType: 'user' | 'iam_group';
+    /**
+     * client や URL path で参照する public UUID です。
+     */
+    publicId: string;
+    resourceName: string;
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId?: string;
+    revokedAt?: string;
+    revokedByUserId?: number;
+    scopeType: 'drive_workspace' | 'drive_folder' | 'drive_file' | 'data_scope' | 'dataset' | 'work_table' | 'data_pipeline';
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: 'active' | 'revoked';
+    tenantId: number;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    updatedAt: string;
+};
+
+export type IamAccessBoundaryListOutputBodyWritable = {
+    items: Array<IamAccessBoundaryBodyWritable> | null;
+};
+
+export type IamAccessBoundaryWriteBodyWritable = {
+    allowedActions: Array<string> | null;
+    conditions?: IamPolicyConditions;
+    /**
+     * 画面表示や検索で使う名前です。
+     */
+    name: string;
+    principalPublicId: string;
+    principalType: 'user' | 'iam_group';
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId?: string;
+    scopeType: 'drive_workspace' | 'drive_folder' | 'drive_file' | 'data_scope' | 'dataset' | 'work_table' | 'data_pipeline';
 };
 
 export type IamActionCatalogBodyWritable = {
@@ -13963,6 +14094,192 @@ export type DownloadTenantDataExportResponses = {
 };
 
 export type DownloadTenantDataExportResponse = DownloadTenantDataExportResponses[keyof DownloadTenantDataExportResponses];
+
+export type ListTenantIamAccessBoundariesData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries';
+};
+
+export type ListTenantIamAccessBoundariesErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamAccessBoundariesError = ListTenantIamAccessBoundariesErrors[keyof ListTenantIamAccessBoundariesErrors];
+
+export type ListTenantIamAccessBoundariesResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamAccessBoundaryListOutputBody;
+};
+
+export type ListTenantIamAccessBoundariesResponse = ListTenantIamAccessBoundariesResponses[keyof ListTenantIamAccessBoundariesResponses];
+
+export type CreateTenantIamAccessBoundaryData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamAccessBoundaryWriteBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries';
+};
+
+export type CreateTenantIamAccessBoundaryErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type CreateTenantIamAccessBoundaryError = CreateTenantIamAccessBoundaryErrors[keyof CreateTenantIamAccessBoundaryErrors];
+
+export type CreateTenantIamAccessBoundaryResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamAccessBoundaryBody;
+};
+
+export type CreateTenantIamAccessBoundaryResponse = CreateTenantIamAccessBoundaryResponses[keyof CreateTenantIamAccessBoundaryResponses];
+
+export type DeleteTenantIamAccessBoundaryData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `boundaryPublicId` を指定します。
+         */
+        boundaryPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}';
+};
+
+export type DeleteTenantIamAccessBoundaryErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type DeleteTenantIamAccessBoundaryError = DeleteTenantIamAccessBoundaryErrors[keyof DeleteTenantIamAccessBoundaryErrors];
+
+export type DeleteTenantIamAccessBoundaryResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type DeleteTenantIamAccessBoundaryResponse = DeleteTenantIamAccessBoundaryResponses[keyof DeleteTenantIamAccessBoundaryResponses];
+
+export type GetTenantIamAccessBoundaryData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `boundaryPublicId` を指定します。
+         */
+        boundaryPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}';
+};
+
+export type GetTenantIamAccessBoundaryErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantIamAccessBoundaryError = GetTenantIamAccessBoundaryErrors[keyof GetTenantIamAccessBoundaryErrors];
+
+export type GetTenantIamAccessBoundaryResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamAccessBoundaryBody;
+};
+
+export type GetTenantIamAccessBoundaryResponse = GetTenantIamAccessBoundaryResponses[keyof GetTenantIamAccessBoundaryResponses];
+
+export type UpdateTenantIamAccessBoundaryData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamAccessBoundaryWriteBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `boundaryPublicId` を指定します。
+         */
+        boundaryPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}';
+};
+
+export type UpdateTenantIamAccessBoundaryErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type UpdateTenantIamAccessBoundaryError = UpdateTenantIamAccessBoundaryErrors[keyof UpdateTenantIamAccessBoundaryErrors];
+
+export type UpdateTenantIamAccessBoundaryResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamAccessBoundaryBody;
+};
+
+export type UpdateTenantIamAccessBoundaryResponse = UpdateTenantIamAccessBoundaryResponses[keyof UpdateTenantIamAccessBoundaryResponses];
 
 export type ListTenantIamActionCatalogData = {
     body?: never;

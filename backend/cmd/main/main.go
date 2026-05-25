@@ -115,6 +115,7 @@ func main() {
 	tenantAdminService := service.NewTenantAdminService(pool, queries, auditService)
 	iamGroupService := service.NewIAMGroupService(pool, queries, auditService)
 	iamRoleService := service.NewIAMRoleService(pool, queries, auditService, iamGroupService)
+	iamAccessBoundaryService := service.NewIAMAccessBoundaryService(pool, queries, auditService)
 	externalIdentityService := service.NewExternalIdentityService(pool, queries, auditService)
 	var zitadelIdentitySyncService *service.ZitadelIdentitySyncService
 	if cfg.ZitadelIssuer != "" && cfg.ZitadelManagementAPIToken != "" {
@@ -169,10 +170,12 @@ func main() {
 		Enabled:    cfg.OpenFGA.Enabled,
 		FailClosed: cfg.OpenFGA.FailClosed,
 		Metrics:    metrics,
+		Boundary:   iamAccessBoundaryService,
 	})
 	iamGroupService.SetOpenFGAClient(openFGAClient)
 	effectivePermissionService := service.NewEffectivePermissionService(queries, openFGAClient)
 	effectivePermissionService.SetAuditRecorder(auditService)
+	effectivePermissionService.SetAccessBoundaryService(iamAccessBoundaryService)
 	accessReviewReminderService := service.NewAccessReviewReminderService(pool, queries, effectivePermissionService, notificationService)
 	driveService := service.NewDriveService(pool, queries, fileService, fileStorage, driveAuthorizationService, tenantSettingsService, auditService)
 	driveService.SetOutboxService(outboxService)
@@ -218,6 +221,7 @@ func main() {
 		ImportDiskFactor:    cfg.ClickHouseImportDiskFactor,
 	})
 	datasetAuthorizationService := service.NewDatasetAuthorizationService(pool, queries, openFGAClient, cfg.OpenFGA.Enabled, cfg.OpenFGA.FailClosed)
+	datasetAuthorizationService.SetAccessBoundaryService(iamAccessBoundaryService)
 	iamGroupService.SetDatasetAuthorizationService(datasetAuthorizationService)
 	medallionCatalogService := service.NewMedallionCatalogService(queries, driveService, datasetService)
 	dataPipelineService := service.NewDataPipelineService(pool, queries, outboxService, datasetService, medallionCatalogService, auditService)
@@ -381,7 +385,7 @@ func main() {
 	shutdownCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	appExtras := []any{accountService, entitlementService, webhookService, customerSignalImportService, customerSignalSavedFilterService, supportAccessService, iamGroupService, iamRoleService, externalIdentityService, zitadelIdentitySyncService, effectivePermissionService, driveService, driveOCRService, datasetService, datasetAuthorizationService, medallionCatalogService, dataPipelineService, localSearchService, systemJobService, realtimeService}
+	appExtras := []any{accountService, entitlementService, webhookService, customerSignalImportService, customerSignalSavedFilterService, supportAccessService, iamGroupService, iamRoleService, iamAccessBoundaryService, externalIdentityService, zitadelIdentitySyncService, effectivePermissionService, driveService, driveOCRService, datasetService, datasetAuthorizationService, medallionCatalogService, dataPipelineService, localSearchService, systemJobService, realtimeService}
 	markdownDocsFS, err := backendweb.MarkdownDocsFS()
 	if err != nil {
 		logger.Warn("markdown docs unavailable", "error", err)

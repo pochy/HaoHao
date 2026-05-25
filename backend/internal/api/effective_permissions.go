@@ -104,6 +104,9 @@ type EffectivePermissionCheckBody struct {
 	MatchedSources     []EffectiveResourcePermissionBody `json:"matchedSources"`
 	ExplanationPaths   []EffectivePermissionPathBody     `json:"explanationPaths,omitempty"`
 	OpenFGAError       string                            `json:"openfgaError,omitempty"`
+	BoundaryDecision   string                            `json:"boundaryDecision,omitempty" enum:"allowed,denied,not_applicable"`
+	BoundaryPublicID   string                            `json:"boundaryPublicId,omitempty" format:"uuid"`
+	DeniedBy           string                            `json:"deniedBy,omitempty"`
 }
 
 type EffectivePermissionReportBody struct {
@@ -319,6 +322,9 @@ func toEffectivePermissionCheckBody(item service.EffectivePermissionCheck) Effec
 		RequiredConditions: metadata.RequiredConditions,
 		MatchedSources:     make([]EffectiveResourcePermissionBody, 0, len(item.MatchedSources)),
 		OpenFGAError:       item.OpenFGAError,
+		BoundaryDecision:   item.BoundaryDecision,
+		BoundaryPublicID:   item.BoundaryPublicID,
+		DeniedBy:           item.DeniedBy,
 	}
 	if item.Tuple != nil {
 		body.Tuple = &EffectiveOpenFGATupleBody{User: item.Tuple.User, Relation: item.Tuple.Relation, Object: item.Tuple.Object}

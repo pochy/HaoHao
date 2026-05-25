@@ -13,6 +13,7 @@ type DriveAuthorizationConfig struct {
 	FailClosed bool
 	Now        func() time.Time
 	Metrics    DriveAuthzMetrics
+	Boundary   *IAMAccessBoundaryService
 }
 
 type DriveAuthorizationService struct {
@@ -21,6 +22,7 @@ type DriveAuthorizationService struct {
 	failClosed bool
 	now        func() time.Time
 	metrics    DriveAuthzMetrics
+	boundary   *IAMAccessBoundaryService
 }
 
 type DriveAuthzMetrics interface {
@@ -42,6 +44,7 @@ func NewDriveAuthorizationService(client OpenFGAClient, cfg DriveAuthorizationCo
 		failClosed: cfg.FailClosed,
 		now:        now,
 		metrics:    cfg.Metrics,
+		boundary:   cfg.Boundary,
 	}
 }
 
@@ -52,7 +55,10 @@ func (s *DriveAuthorizationService) CanViewFile(ctx context.Context, actor Drive
 	if driveActorHasTenantAdminAccess(actor) {
 		return nil
 	}
-	return s.checkResource(ctx, openFGAUser(actor.PublicID), "can_view", openFGAFile(file.PublicID), "file", s.currentTimeContext())
+	if err := s.checkResource(ctx, openFGAUser(actor.PublicID), "can_view", openFGAFile(file.PublicID), "file", s.currentTimeContext()); err != nil {
+		return err
+	}
+	return s.checkBoundary(ctx, actor, IAMGroupScopeDriveFile, file.PublicID, "can_view", "file")
 }
 
 func (s *DriveAuthorizationService) CanDownloadFile(ctx context.Context, actor DriveActor, file DriveFile) error {
@@ -62,7 +68,10 @@ func (s *DriveAuthorizationService) CanDownloadFile(ctx context.Context, actor D
 	if driveActorHasTenantAdminAccess(actor) {
 		return nil
 	}
-	return s.checkResource(ctx, openFGAUser(actor.PublicID), "can_download", openFGAFile(file.PublicID), "file", s.currentTimeContext())
+	if err := s.checkResource(ctx, openFGAUser(actor.PublicID), "can_download", openFGAFile(file.PublicID), "file", s.currentTimeContext()); err != nil {
+		return err
+	}
+	return s.checkBoundary(ctx, actor, IAMGroupScopeDriveFile, file.PublicID, "can_download", "file")
 }
 
 func (s *DriveAuthorizationService) CanEditFile(ctx context.Context, actor DriveActor, file DriveFile) error {
@@ -75,7 +84,10 @@ func (s *DriveAuthorizationService) CanEditFile(ctx context.Context, actor Drive
 	if driveActorHasTenantAdminAccess(actor) {
 		return nil
 	}
-	return s.checkResource(ctx, openFGAUser(actor.PublicID), "can_edit", openFGAFile(file.PublicID), "file", s.currentTimeContext())
+	if err := s.checkResource(ctx, openFGAUser(actor.PublicID), "can_edit", openFGAFile(file.PublicID), "file", s.currentTimeContext()); err != nil {
+		return err
+	}
+	return s.checkBoundary(ctx, actor, IAMGroupScopeDriveFile, file.PublicID, "can_edit", "file")
 }
 
 func (s *DriveAuthorizationService) CanDeleteFile(ctx context.Context, actor DriveActor, file DriveFile) error {
@@ -88,7 +100,10 @@ func (s *DriveAuthorizationService) CanDeleteFile(ctx context.Context, actor Dri
 	if driveActorHasTenantAdminAccess(actor) {
 		return nil
 	}
-	return s.checkResource(ctx, openFGAUser(actor.PublicID), "can_delete", openFGAFile(file.PublicID), "file", s.currentTimeContext())
+	if err := s.checkResource(ctx, openFGAUser(actor.PublicID), "can_delete", openFGAFile(file.PublicID), "file", s.currentTimeContext()); err != nil {
+		return err
+	}
+	return s.checkBoundary(ctx, actor, IAMGroupScopeDriveFile, file.PublicID, "can_delete", "file")
 }
 
 func (s *DriveAuthorizationService) CanRestoreFile(ctx context.Context, actor DriveActor, file DriveFile) error {
@@ -98,7 +113,10 @@ func (s *DriveAuthorizationService) CanRestoreFile(ctx context.Context, actor Dr
 	if driveActorHasTenantAdminAccess(actor) {
 		return nil
 	}
-	return s.checkResource(ctx, openFGAUser(actor.PublicID), "can_delete", openFGAFile(file.PublicID), "file", s.currentTimeContext())
+	if err := s.checkResource(ctx, openFGAUser(actor.PublicID), "can_delete", openFGAFile(file.PublicID), "file", s.currentTimeContext()); err != nil {
+		return err
+	}
+	return s.checkBoundary(ctx, actor, IAMGroupScopeDriveFile, file.PublicID, "can_delete", "file")
 }
 
 func (s *DriveAuthorizationService) CanShareFile(ctx context.Context, actor DriveActor, file DriveFile) error {
@@ -111,7 +129,10 @@ func (s *DriveAuthorizationService) CanShareFile(ctx context.Context, actor Driv
 	if driveActorHasTenantAdminAccess(actor) {
 		return nil
 	}
-	return s.checkResource(ctx, openFGAUser(actor.PublicID), "can_share", openFGAFile(file.PublicID), "file", s.currentTimeContext())
+	if err := s.checkResource(ctx, openFGAUser(actor.PublicID), "can_share", openFGAFile(file.PublicID), "file", s.currentTimeContext()); err != nil {
+		return err
+	}
+	return s.checkBoundary(ctx, actor, IAMGroupScopeDriveFile, file.PublicID, "can_share", "file")
 }
 
 func (s *DriveAuthorizationService) CanViewFolder(ctx context.Context, actor DriveActor, folder DriveFolder) error {
@@ -121,7 +142,10 @@ func (s *DriveAuthorizationService) CanViewFolder(ctx context.Context, actor Dri
 	if driveActorHasTenantAdminAccess(actor) {
 		return nil
 	}
-	return s.checkResource(ctx, openFGAUser(actor.PublicID), "can_view", openFGAFolder(folder.PublicID), "folder", s.currentTimeContext())
+	if err := s.checkResource(ctx, openFGAUser(actor.PublicID), "can_view", openFGAFolder(folder.PublicID), "folder", s.currentTimeContext()); err != nil {
+		return err
+	}
+	return s.checkBoundary(ctx, actor, IAMGroupScopeDriveFolder, folder.PublicID, "can_view", "folder")
 }
 
 func (s *DriveAuthorizationService) CanEditFolder(ctx context.Context, actor DriveActor, folder DriveFolder) error {
@@ -131,7 +155,10 @@ func (s *DriveAuthorizationService) CanEditFolder(ctx context.Context, actor Dri
 	if driveActorHasTenantAdminAccess(actor) {
 		return nil
 	}
-	return s.checkResource(ctx, openFGAUser(actor.PublicID), "can_edit", openFGAFolder(folder.PublicID), "folder", s.currentTimeContext())
+	if err := s.checkResource(ctx, openFGAUser(actor.PublicID), "can_edit", openFGAFolder(folder.PublicID), "folder", s.currentTimeContext()); err != nil {
+		return err
+	}
+	return s.checkBoundary(ctx, actor, IAMGroupScopeDriveFolder, folder.PublicID, "can_edit", "folder")
 }
 
 func (s *DriveAuthorizationService) CanDeleteFolder(ctx context.Context, actor DriveActor, folder DriveFolder) error {
@@ -141,7 +168,10 @@ func (s *DriveAuthorizationService) CanDeleteFolder(ctx context.Context, actor D
 	if driveActorHasTenantAdminAccess(actor) {
 		return nil
 	}
-	return s.checkResource(ctx, openFGAUser(actor.PublicID), "can_delete", openFGAFolder(folder.PublicID), "folder", s.currentTimeContext())
+	if err := s.checkResource(ctx, openFGAUser(actor.PublicID), "can_delete", openFGAFolder(folder.PublicID), "folder", s.currentTimeContext()); err != nil {
+		return err
+	}
+	return s.checkBoundary(ctx, actor, IAMGroupScopeDriveFolder, folder.PublicID, "can_delete", "folder")
 }
 
 func (s *DriveAuthorizationService) CanRestoreFolder(ctx context.Context, actor DriveActor, folder DriveFolder) error {
@@ -151,7 +181,10 @@ func (s *DriveAuthorizationService) CanRestoreFolder(ctx context.Context, actor 
 	if driveActorHasTenantAdminAccess(actor) {
 		return nil
 	}
-	return s.checkResource(ctx, openFGAUser(actor.PublicID), "can_delete", openFGAFolder(folder.PublicID), "folder", s.currentTimeContext())
+	if err := s.checkResource(ctx, openFGAUser(actor.PublicID), "can_delete", openFGAFolder(folder.PublicID), "folder", s.currentTimeContext()); err != nil {
+		return err
+	}
+	return s.checkBoundary(ctx, actor, IAMGroupScopeDriveFolder, folder.PublicID, "can_delete", "folder")
 }
 
 func (s *DriveAuthorizationService) CanShareFolder(ctx context.Context, actor DriveActor, folder DriveFolder) error {
@@ -161,7 +194,10 @@ func (s *DriveAuthorizationService) CanShareFolder(ctx context.Context, actor Dr
 	if driveActorHasTenantAdminAccess(actor) {
 		return nil
 	}
-	return s.checkResource(ctx, openFGAUser(actor.PublicID), "can_share", openFGAFolder(folder.PublicID), "folder", s.currentTimeContext())
+	if err := s.checkResource(ctx, openFGAUser(actor.PublicID), "can_share", openFGAFolder(folder.PublicID), "folder", s.currentTimeContext()); err != nil {
+		return err
+	}
+	return s.checkBoundary(ctx, actor, IAMGroupScopeDriveFolder, folder.PublicID, "can_share", "folder")
 }
 
 func (s *DriveAuthorizationService) CanViewWithShareLink(ctx context.Context, link DriveShareLink) error {
@@ -253,7 +289,10 @@ func (s *DriveAuthorizationService) FilterViewableFiles(ctx context.Context, act
 	items := make([]DriveFile, 0, len(files))
 	for i, ok := range allowed {
 		if ok {
-			items = append(items, files[indexes[i]])
+			file := files[indexes[i]]
+			if s.boundaryAllows(ctx, actor, IAMGroupScopeDriveFile, file.PublicID, "can_view", "file") {
+				items = append(items, file)
+			}
 		}
 	}
 	return items, nil
@@ -297,7 +336,10 @@ func (s *DriveAuthorizationService) FilterViewableFolders(ctx context.Context, a
 	items := make([]DriveFolder, 0, len(folders))
 	for i, ok := range allowed {
 		if ok {
-			items = append(items, folders[indexes[i]])
+			folder := folders[indexes[i]]
+			if s.boundaryAllows(ctx, actor, IAMGroupScopeDriveFolder, folder.PublicID, "can_view", "folder") {
+				items = append(items, folder)
+			}
 		}
 	}
 	return items, nil
@@ -314,7 +356,7 @@ func (s *DriveAuthorizationService) ListViewableFiles(ctx context.Context, actor
 	if err != nil {
 		return nil, err
 	}
-	return stripOpenFGAObjectPrefixes(objects), nil
+	return s.filterBoundaryPublicIDs(ctx, actor, IAMGroupScopeDriveFile, stripOpenFGAObjectPrefixes(objects), "can_view", "file"), nil
 }
 
 func (s *DriveAuthorizationService) ListViewableFolders(ctx context.Context, actor DriveActor) ([]string, error) {
@@ -328,7 +370,7 @@ func (s *DriveAuthorizationService) ListViewableFolders(ctx context.Context, act
 	if err != nil {
 		return nil, err
 	}
-	return stripOpenFGAObjectPrefixes(objects), nil
+	return s.filterBoundaryPublicIDs(ctx, actor, IAMGroupScopeDriveFolder, stripOpenFGAObjectPrefixes(objects), "can_view", "folder"), nil
 }
 
 func (s *DriveAuthorizationService) WriteResourceOwner(ctx context.Context, actor DriveActor, resource DriveResourceRef) error {
@@ -461,6 +503,38 @@ func (s *DriveAuthorizationService) checkResource(ctx context.Context, user, rel
 		return err
 	}
 	return nil
+}
+
+func (s *DriveAuthorizationService) checkBoundary(ctx context.Context, actor DriveActor, resourceType, resourcePublicID, action, metricResourceType string) error {
+	if s == nil || s.boundary == nil {
+		return nil
+	}
+	decision, err := s.boundary.Evaluate(ctx, actor.TenantID, actor.UserID, resourceType, resourcePublicID, action)
+	if err != nil {
+		return err
+	}
+	if !decision.Allowed {
+		s.recordDenied(action, metricResourceType)
+		return ErrDrivePermissionDenied
+	}
+	return nil
+}
+
+func (s *DriveAuthorizationService) boundaryAllows(ctx context.Context, actor DriveActor, resourceType, resourcePublicID, action, metricResourceType string) bool {
+	return s.checkBoundary(ctx, actor, resourceType, resourcePublicID, action, metricResourceType) == nil
+}
+
+func (s *DriveAuthorizationService) filterBoundaryPublicIDs(ctx context.Context, actor DriveActor, resourceType string, publicIDs []string, action, metricResourceType string) []string {
+	if s == nil || s.boundary == nil || len(publicIDs) == 0 {
+		return publicIDs
+	}
+	out := make([]string, 0, len(publicIDs))
+	for _, publicID := range publicIDs {
+		if s.boundaryAllows(ctx, actor, resourceType, publicID, action, metricResourceType) {
+			out = append(out, publicID)
+		}
+	}
+	return out
 }
 
 func (s *DriveAuthorizationService) batchCheck(ctx context.Context, tuples []OpenFGATuple, contextMap map[string]any) ([]bool, error) {

@@ -1635,6 +1635,26 @@ type FileObject struct {
 	Metadata                 []byte             `json:"metadata"`
 }
 
+type IamAccessBoundary struct {
+	ID               int64              `json:"id"`
+	PublicID         uuid.UUID          `json:"public_id"`
+	TenantID         int64              `json:"tenant_id"`
+	Name             string             `json:"name"`
+	PrincipalType    string             `json:"principal_type"`
+	PrincipalUserID  pgtype.Int8        `json:"principal_user_id"`
+	PrincipalGroupID pgtype.Int8        `json:"principal_group_id"`
+	ScopeType        string             `json:"scope_type"`
+	ResourcePublicID pgtype.UUID        `json:"resource_public_id"`
+	AllowedActions   []byte             `json:"allowed_actions"`
+	ConditionsJson   []byte             `json:"conditions_json"`
+	Status           string             `json:"status"`
+	CreatedByUserID  pgtype.Int8        `json:"created_by_user_id"`
+	RevokedByUserID  pgtype.Int8        `json:"revoked_by_user_id"`
+	RevokedAt        pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+}
+
 type IamAccessReviewAttestation struct {
 	ID                  int64              `json:"id"`
 	PublicID            uuid.UUID          `json:"public_id"`

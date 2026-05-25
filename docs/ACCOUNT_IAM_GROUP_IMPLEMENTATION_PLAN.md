@@ -1802,9 +1802,16 @@ Implemented validation:
 
 Phase 14C: Principal / resource boundary
 
-- Access boundary は「許可」ではなく「上限制約」として扱う。
-- user / IAM group / tenant contractor / external managed group に boundary を付けられるようにする。
-- allow grant があっても、boundary 外の resource / action / condition は deny する。
+Status: Implemented v1。Access boundary を「許可」ではなく OpenFGA allow 後の上限制約として扱い、active boundary が付いた principal は boundary 内の resource / action / condition に一致する場合だけ許可する。
+
+Implemented:
+
+- `iam_access_boundaries` を追加し、`user` / `iam_group` principal、scope/resource、action catalog の `allowedActions`、Phase 14B の `conditions`、active/revoked 状態を保存する。
+- tenant-scoped IAM group は external managed group の v1 表現として扱う。tenant contractor は user principal boundary または所属 IAM group boundary で制限する。
+- Drive / Dataset authorization と effective permission check に boundary evaluator を組み込み、direct / group allow があっても boundary 外の action は deny する。
+- `expiresAt` と `allowedClientIpCidrs` は runtime で評価する。`requiresStepUp` / `resourceClassifications` / `resourceTags` / `allowedTriggerKinds` は v1 では保存・返却・validation までとし、session/resource/trigger context を伴う runtime enforcement は後続フェーズに残す。
+- tenant admin / platform admin bypass は Phase 14C では変更しない。`tenant_admin_break_glass_boundary` は Phase 14D の対象にする。
+- `scripts/smoke-iam-business-scenarios-zitadel.mjs` に IAM Role + access boundary の業務シナリオを追加した。group role で `data.pipeline.run` が許可されていても boundary が `data.pipeline.view` のみなら run が 403 になり、effective permission check が `deniedBy: "boundary"` を返すことを検証する。
 
 初期 boundary type:
 
@@ -1814,6 +1821,8 @@ principal_action_boundary
 external_user_boundary
 tenant_admin_break_glass_boundary
 ```
+
+v1 runtime 対象は `principal_resource_boundary` / `principal_action_boundary` 相当の user / IAM group boundary。`external_user_boundary` の専用意味付けと `tenant_admin_break_glass_boundary` は後続フェーズで扱う。
 
 初期 API:
 

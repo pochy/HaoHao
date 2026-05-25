@@ -35,7 +35,6 @@ const (
 	DataActionPublishVersion    = "can_publish_version"
 	DataActionRun               = "can_run"
 	DataActionManageSchedule    = "can_manage_schedule"
-
 )
 
 var (
@@ -51,30 +50,30 @@ type DatasetScopeManager struct {
 }
 
 type DatasetPermissionGrant struct {
-	ID                   int64
-	ResourceType         string
-	ResourcePublicID     string
-	SubjectType          string
-	SubjectUserID        *int64
-	SubjectUserPublicID  string
-	SubjectUserEmail     string
-	SubjectUserName      string
-	Action               string
-	CreatedByUserID      *int64
-	CreatedAt            pgtype.Timestamptz
+	ID                  int64
+	ResourceType        string
+	ResourcePublicID    string
+	SubjectType         string
+	SubjectUserID       *int64
+	SubjectUserPublicID string
+	SubjectUserEmail    string
+	SubjectUserName     string
+	Action              string
+	CreatedByUserID     *int64
+	CreatedAt           pgtype.Timestamptz
 }
 
 type dataAccessExpectedTuple struct {
-	Kind                       string
-	PublicID                   string
-	Status                     string
-	Tuple                      OpenFGATuple
-	BindingID                  int64
-	GroupPublicID              string
-	ResourceType               string
-	ResourcePublicID           string
-	Action                     string
-	ExpiresAt                  *time.Time
+	Kind             string
+	PublicID         string
+	Status           string
+	Tuple            OpenFGATuple
+	BindingID        int64
+	GroupPublicID    string
+	ResourceType     string
+	ResourcePublicID string
+	Action           string
+	ExpiresAt        *time.Time
 }
 
 type DatasetAuthorizationService struct {
@@ -83,10 +82,17 @@ type DatasetAuthorizationService struct {
 	client     OpenFGAClient
 	enabled    bool
 	failClosed bool
+	boundary   *IAMAccessBoundaryService
 }
 
 func NewDatasetAuthorizationService(pool *pgxpool.Pool, queries *db.Queries, client OpenFGAClient, enabled, failClosed bool) *DatasetAuthorizationService {
 	return &DatasetAuthorizationService{pool: pool, queries: queries, client: client, enabled: enabled, failClosed: failClosed}
+}
+
+func (s *DatasetAuthorizationService) SetAccessBoundaryService(boundary *IAMAccessBoundaryService) {
+	if s != nil {
+		s.boundary = boundary
+	}
 }
 
 func (s *DatasetAuthorizationService) CheckResourceAction(ctx context.Context, tenantID, actorUserID int64, resourceType, resourcePublicID, action string) error {
@@ -97,7 +103,10 @@ func (s *DatasetAuthorizationService) CheckResourceAction(ctx context.Context, t
 	if err != nil {
 		return err
 	}
-	return s.check(ctx, user, action, openFGADataResource(resourceType, resourcePublicID))
+	if err := s.check(ctx, user, action, openFGADataResource(resourceType, resourcePublicID)); err != nil {
+		return err
+	}
+	return s.checkBoundary(ctx, tenantID, actorUserID, resourceType, resourcePublicID, action)
 }
 
 func (s *DatasetAuthorizationService) CheckScopeAction(ctx context.Context, tenantID, actorUserID int64, action string) error {
@@ -112,7 +121,10 @@ func (s *DatasetAuthorizationService) CheckScopeAction(ctx context.Context, tena
 	if err != nil {
 		return err
 	}
-	return s.check(ctx, user, action, openFGADataScope(scope.PublicID.String()))
+	if err := s.check(ctx, user, action, openFGADataScope(scope.PublicID.String())); err != nil {
+		return err
+	}
+	return s.checkBoundary(ctx, tenantID, actorUserID, DataResourceScope, "", action)
 }
 
 func (s *DatasetAuthorizationService) FilterResourcePublicIDs(ctx context.Context, actorUserID int64, resourceType, action string, publicIDs []string) (map[string]bool, error) {
@@ -139,7 +151,14 @@ func (s *DatasetAuthorizationService) FilterResourcePublicIDs(ctx context.Contex
 	}
 	for i, ok := range checks {
 		if ok {
-			allowed[index[i]] = true
+			publicID := index[i]
+			tenantID, err := s.dataResourceTenantID(ctx, resourceType, publicID)
+			if err != nil {
+				return nil, err
+			}
+			if s.boundaryAllows(ctx, tenantID, actorUserID, resourceType, publicID, action) {
+				allowed[publicID] = true
+			}
 		}
 	}
 	return allowed, nil
@@ -619,6 +638,53 @@ func (s *DatasetAuthorizationService) check(ctx context.Context, user, relation,
 	return nil
 }
 
+func (s *DatasetAuthorizationService) checkBoundary(ctx context.Context, tenantID, actorUserID int64, resourceType, resourcePublicID, action string) error {
+	if s == nil || s.boundary == nil {
+		return nil
+	}
+	decision, err := s.boundary.Evaluate(ctx, tenantID, actorUserID, resourceType, resourcePublicID, action)
+	if err != nil {
+		return err
+	}
+	if !decision.Allowed {
+		return ErrDataPermissionDenied
+	}
+	return nil
+}
+
+func (s *DatasetAuthorizationService) boundaryAllows(ctx context.Context, tenantID, actorUserID int64, resourceType, resourcePublicID, action string) bool {
+	return s.checkBoundary(ctx, tenantID, actorUserID, resourceType, resourcePublicID, action) == nil
+}
+
+func (s *DatasetAuthorizationService) dataResourceTenantID(ctx context.Context, resourceType, resourcePublicID string) (int64, error) {
+	if s == nil || s.pool == nil {
+		return 0, ErrDataAuthzUnavailable
+	}
+	parsed, err := uuid.Parse(strings.TrimSpace(resourcePublicID))
+	if err != nil {
+		return 0, ErrDataPermissionDenied
+	}
+	query := ""
+	switch resourceType {
+	case DataResourceDataset:
+		query = `SELECT tenant_id FROM datasets WHERE public_id = $1 AND deleted_at IS NULL`
+	case DataResourceWorkTable:
+		query = `SELECT tenant_id FROM dataset_work_tables WHERE public_id = $1 AND dropped_at IS NULL`
+	case DataResourceDataPipeline:
+		query = `SELECT tenant_id FROM data_pipelines WHERE public_id = $1 AND archived_at IS NULL`
+	default:
+		return 0, ErrDataPermissionDenied
+	}
+	var tenantID int64
+	if err := s.pool.QueryRow(ctx, query, parsed).Scan(&tenantID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, ErrDataPermissionDenied
+		}
+		return 0, fmt.Errorf("load data resource tenant: %w", err)
+	}
+	return tenantID, nil
+}
+
 func (s *DatasetAuthorizationService) batchCheck(ctx context.Context, tuples []OpenFGATuple) ([]bool, error) {
 	if len(tuples) == 0 {
 		return nil, nil
@@ -797,17 +863,17 @@ func pgTextString(value pgtype.Text) string {
 
 func datasetPermissionGrantFromDB(row db.ListDatasetPermissionGrantsRow) DatasetPermissionGrant {
 	item := DatasetPermissionGrant{
-		ID:                   row.ID,
-		ResourceType:         row.ResourceType,
-		ResourcePublicID:     dataPermissionUUIDString(row.ResourcePublicID),
-		SubjectType:          row.SubjectType,
-		SubjectUserID:        optionalPgInt8(row.SubjectUserID),
-		SubjectUserPublicID:  dataPermissionUUIDString(row.SubjectUserPublicID),
-		SubjectUserEmail:     pgTextString(row.SubjectUserEmail),
-		SubjectUserName:      pgTextString(row.SubjectUserDisplayName),
-		Action:               row.Action,
-		CreatedByUserID:      optionalPgInt8(row.CreatedByUserID),
-		CreatedAt:            row.CreatedAt,
+		ID:                  row.ID,
+		ResourceType:        row.ResourceType,
+		ResourcePublicID:    dataPermissionUUIDString(row.ResourcePublicID),
+		SubjectType:         row.SubjectType,
+		SubjectUserID:       optionalPgInt8(row.SubjectUserID),
+		SubjectUserPublicID: dataPermissionUUIDString(row.SubjectUserPublicID),
+		SubjectUserEmail:    pgTextString(row.SubjectUserEmail),
+		SubjectUserName:     pgTextString(row.SubjectUserDisplayName),
+		Action:              row.Action,
+		CreatedByUserID:     optionalPgInt8(row.CreatedByUserID),
+		CreatedAt:           row.CreatedAt,
 	}
 	return item
 }

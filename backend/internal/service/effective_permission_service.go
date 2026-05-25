@@ -34,10 +34,11 @@ const (
 )
 
 type EffectivePermissionService struct {
-	queries *db.Queries
-	openFGA OpenFGAClient
-	audit   AuditRecorder
-	now     func() time.Time
+	queries  *db.Queries
+	openFGA  OpenFGAClient
+	audit    AuditRecorder
+	now      func() time.Time
+	boundary *IAMAccessBoundaryService
 }
 
 type EffectivePermissionReport struct {
@@ -394,6 +395,9 @@ type EffectivePermissionCheck struct {
 	MatchedSources   []EffectiveResourcePermissionSource
 	ExplanationPaths []EffectivePermissionPathStep
 	OpenFGAError     string
+	BoundaryDecision string
+	BoundaryPublicID string
+	DeniedBy         string
 }
 
 func NewEffectivePermissionService(queries *db.Queries, openFGA OpenFGAClient) *EffectivePermissionService {
@@ -405,6 +409,13 @@ func (s *EffectivePermissionService) SetAuditRecorder(audit AuditRecorder) {
 		return
 	}
 	s.audit = audit
+}
+
+func (s *EffectivePermissionService) SetAccessBoundaryService(boundary *IAMAccessBoundaryService) {
+	if s == nil {
+		return
+	}
+	s.boundary = boundary
 }
 
 func (s *EffectivePermissionService) DirectGrantReport(ctx context.Context, tenantSlug string, filter DirectGrantReportFilter) (DirectGrantReport, error) {
@@ -1300,6 +1311,23 @@ func (s *EffectivePermissionService) check(ctx context.Context, user EffectivePe
 	if allowed {
 		check.Decision = "allowed"
 		check.Reason = "openfga_allowed"
+		if s.boundary != nil {
+			decision, err := s.boundary.Evaluate(ctx, tenant.ID, user.ID, normalized.ResourceType, normalized.ResourcePublicID, normalized.Action)
+			if err != nil {
+				check.Decision = "unavailable"
+				check.Reason = "boundary_error"
+				check.OpenFGAError = err.Error()
+				return check, nil
+			}
+			check.BoundaryDecision = decision.Decision
+			check.BoundaryPublicID = decision.BoundaryPublicID
+			if !decision.Allowed {
+				check.Allowed = false
+				check.Decision = "denied"
+				check.Reason = "boundary_denied"
+				check.DeniedBy = "boundary"
+			}
+		}
 	}
 	return check, nil
 }

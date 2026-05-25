@@ -9308,6 +9308,19 @@ components:
           examples:
             - true
           type: boolean
+        boundaryDecision:
+          enum:
+            - allowed
+            - denied
+            - not_applicable
+          examples:
+            - allowed
+          type: string
+        boundaryPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
         catalogAction:
           examples:
             - example
@@ -9317,6 +9330,10 @@ components:
             - example
           type: string
         decision:
+          examples:
+            - example
+          type: string
+        deniedBy:
           examples:
             - example
           type: string
@@ -10123,6 +10140,218 @@ components:
         - status
         - createdAt
         - updatedAt
+      type: object
+    IAMAccessBoundaryBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/IAMAccessBoundaryBody.json
+          format: uri
+          readOnly: true
+          type: string
+        allowedActions:
+          examples:
+            - - example
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        conditions:
+          $ref: "#/components/schemas/IAMPolicyConditions"
+          examples:
+            - example
+        createdAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        createdByUserId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        name:
+          description: 画面表示や検索で使う名前です。
+          examples:
+            - Acme
+          type: string
+        principalDisplayName:
+          examples:
+            - Acme
+          type: string
+        principalPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        principalType:
+          enum:
+            - user
+            - iam_group
+          examples:
+            - user
+          type: string
+        publicId:
+          description: client や URL path で参照する public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        resourceName:
+          examples:
+            - support
+          type: string
+        resourcePublicId:
+          description: 対象 resource の public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        revokedAt:
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        revokedByUserId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        scopeType:
+          enum:
+            - drive_workspace
+            - drive_folder
+            - drive_file
+            - data_scope
+            - dataset
+            - work_table
+            - data_pipeline
+          examples:
+            - drive_workspace
+          type: string
+        status:
+          description: 現在の lifecycle status です。
+          enum:
+            - active
+            - revoked
+          examples:
+            - active
+          type: string
+        tenantId:
+          examples:
+            - 1
+          format: int64
+          type: integer
+        updatedAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+      required:
+        - publicId
+        - tenantId
+        - name
+        - principalType
+        - principalPublicId
+        - principalDisplayName
+        - scopeType
+        - resourceName
+        - allowedActions
+        - status
+        - createdAt
+        - updatedAt
+      type: object
+    IAMAccessBoundaryListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/IAMAccessBoundaryListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/IAMAccessBoundaryBody"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
+    IAMAccessBoundaryWriteBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/IAMAccessBoundaryWriteBody.json
+          format: uri
+          readOnly: true
+          type: string
+        allowedActions:
+          examples:
+            - - example
+          items:
+            type: string
+          minItems: 1
+          type:
+            - array
+            - "null"
+        conditions:
+          $ref: "#/components/schemas/IAMPolicyConditions"
+          examples:
+            - example
+        name:
+          description: 画面表示や検索で使う名前です。
+          examples:
+            - Acme
+          maxLength: 160
+          type: string
+        principalPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        principalType:
+          enum:
+            - user
+            - iam_group
+          examples:
+            - user
+          type: string
+        resourcePublicId:
+          description: 対象 resource の public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        scopeType:
+          enum:
+            - drive_workspace
+            - drive_folder
+            - drive_file
+            - data_scope
+            - dataset
+            - work_table
+            - data_pipeline
+          examples:
+            - drive_workspace
+          type: string
+      required:
+        - name
+        - principalType
+        - principalPublicId
+        - scopeType
+        - allowedActions
       type: object
     IAMActionCatalogBody:
       additionalProperties: false
@@ -25529,6 +25758,506 @@ paths:
       summary: ready tenant data export を download する
       tags:
         - Data & Datasets
+  /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries:
+    get:
+      description: |-
+        GET /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: listTenantIAMAccessBoundaries
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    items:
+                      - allowedActions:
+                          - example
+                        conditions: {}
+                        createdAt: "2026-01-15T09:30:00Z"
+                        createdByUserId: 1
+                        name: Acme
+                        principalDisplayName: Acme
+                        principalPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        principalType: user
+                        publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        resourceName: support
+                        resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        revokedAt: "2026-01-15T09:30:00Z"
+                        revokedByUserId: 1
+                        scopeType: drive_workspace
+                        status: active
+                        tenantId: 1
+                        updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/IAMAccessBoundaryListOutputBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+    post:
+      description: |-
+        POST /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: createTenantIAMAccessBoundary
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  allowedActions:
+                    - example
+                  conditions:
+                    allowedClientIpCidrs:
+                      - example
+                    allowedTriggerKinds:
+                      - example
+                    expiresAt: "2026-01-15T09:30:00Z"
+                    requiresStepUp: true
+                    resourceClassifications:
+                      - support
+                    resourceTags:
+                      - support
+                  name: Acme
+                  principalPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                  principalType: user
+                  resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                  scopeType: drive_workspace
+            schema:
+              $ref: "#/components/schemas/IAMAccessBoundaryWriteBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    allowedActions:
+                      - example
+                    conditions:
+                      allowedClientIpCidrs:
+                        - example
+                      allowedTriggerKinds:
+                        - example
+                      expiresAt: "2026-01-15T09:30:00Z"
+                      requiresStepUp: true
+                      resourceClassifications:
+                        - support
+                      resourceTags:
+                        - support
+                    createdAt: "2026-01-15T09:30:00Z"
+                    createdByUserId: 1
+                    name: Acme
+                    principalDisplayName: Acme
+                    principalPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    principalType: user
+                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    resourceName: support
+                    resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    revokedAt: "2026-01-15T09:30:00Z"
+                    revokedByUserId: 1
+                    scopeType: drive_workspace
+                    status: active
+                    tenantId: 1
+                    updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/IAMAccessBoundaryBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+  /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}:
+    delete:
+      description: |-
+        DELETE /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: deleteTenantIAMAccessBoundary
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+        - description: path 内の `boundaryPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: boundaryPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: 操作に成功しました。response body はありません。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+    get:
+      description: |-
+        GET /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: getTenantIAMAccessBoundary
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+        - description: path 内の `boundaryPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: boundaryPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/IAMAccessBoundaryBody.json
+                    allowedActions:
+                      - example
+                    conditions:
+                      allowedClientIpCidrs:
+                        - example
+                      allowedTriggerKinds:
+                        - example
+                      expiresAt: "2026-01-15T09:30:00Z"
+                      requiresStepUp: true
+                      resourceClassifications:
+                        - support
+                      resourceTags:
+                        - support
+                    createdAt: "2026-01-15T09:30:00Z"
+                    createdByUserId: 1
+                    name: Acme
+                    principalDisplayName: Acme
+                    principalPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    principalType: user
+                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    resourceName: support
+                    resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    revokedAt: "2026-01-15T09:30:00Z"
+                    revokedByUserId: 1
+                    scopeType: drive_workspace
+                    status: active
+                    tenantId: 1
+                    updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/IAMAccessBoundaryBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
+    patch:
+      description: |-
+        PATCH /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: updateTenantIAMAccessBoundary
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            type: string
+        - description: path 内の `boundaryPublicId` を指定します。
+          example: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          in: path
+          name: boundaryPublicId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  allowedActions:
+                    - example
+                  conditions:
+                    allowedClientIpCidrs:
+                      - example
+                    allowedTriggerKinds:
+                      - example
+                    expiresAt: "2026-01-15T09:30:00Z"
+                    requiresStepUp: true
+                    resourceClassifications:
+                      - support
+                    resourceTags:
+                      - support
+                  name: Acme
+                  principalPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                  principalType: user
+                  resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                  scopeType: drive_workspace
+            schema:
+              $ref: "#/components/schemas/IAMAccessBoundaryWriteBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/IAMAccessBoundaryBody.json
+                    allowedActions:
+                      - example
+                    conditions:
+                      allowedClientIpCidrs:
+                        - example
+                      allowedTriggerKinds:
+                        - example
+                      expiresAt: "2026-01-15T09:30:00Z"
+                      requiresStepUp: true
+                      resourceClassifications:
+                        - support
+                      resourceTags:
+                        - support
+                    createdAt: "2026-01-15T09:30:00Z"
+                    createdByUserId: 1
+                    name: Acme
+                    principalDisplayName: Acme
+                    principalPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    principalType: user
+                    publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    resourceName: support
+                    resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    revokedAt: "2026-01-15T09:30:00Z"
+                    revokedByUserId: 1
+                    scopeType: drive_workspace
+                    status: active
+                    tenantId: 1
+                    updatedAt: "2026-01-15T09:30:00Z"
+              schema:
+                $ref: "#/components/schemas/IAMAccessBoundaryBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      tags:
+        - Tenant Administration
   /api/v1/admin/tenants/{tenantSlug}/iam/action-catalog:
     get:
       description: |-
@@ -30286,9 +31015,12 @@ paths:
                     check:
                       action: example
                       allowed: true
+                      boundaryDecision: allowed
+                      boundaryPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       catalogAction: example
                       catalogLabelKey: example
                       decision: example
+                      deniedBy: example
                       explanationPaths:
                         - example
                       matchedSources:
@@ -31112,9 +31844,12 @@ paths:
                     check:
                       action: example
                       allowed: true
+                      boundaryDecision: allowed
+                      boundaryPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       catalogAction: example
                       catalogLabelKey: example
                       decision: example
+                      deniedBy: example
                       explanationPaths:
                         - {}
                       matchedSources:

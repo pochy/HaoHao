@@ -21,6 +21,7 @@ type Dependencies struct {
 	TenantAdminService               *service.TenantAdminService
 	IAMGroupService                  *service.IAMGroupService
 	IAMRoleService                   *service.IAMRoleService
+	IAMAccessBoundaryService         *service.IAMAccessBoundaryService
 	ExternalIdentityService          *service.ExternalIdentityService
 	ZitadelIdentitySyncService       *service.ZitadelIdentitySyncService
 	EffectivePermissionService       *service.EffectivePermissionService
@@ -91,6 +92,7 @@ func RegisterSurface(api huma.API, deps Dependencies, surface Surface) {
 		registerIAMActionCatalogRoutes(api, deps)
 		registerIAMGroupRoutes(api, deps)
 		registerIAMRoleRoutes(api, deps)
+		registerIAMAccessBoundaryRoutes(api, deps)
 		registerExternalIdentityRoutes(api, deps)
 		registerIAMGovernanceRoutes(api, deps)
 		registerEffectivePermissionRoutes(api, deps)

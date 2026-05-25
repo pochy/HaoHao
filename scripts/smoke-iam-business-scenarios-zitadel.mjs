@@ -57,6 +57,7 @@ const usersByTenant = Object.fromEntries(tenants.map((tenant) => [tenant.slug, b
 // Existing scenario groups are also discovered during cleanup for interrupted runs.
 const created = {
   roles: [],
+  boundaries: [],
   groups: [],
   groupMembers: [],
   driveBindings: [],
@@ -626,6 +627,29 @@ async function createIamRole(adminSession, tenantSlug, body) {
   return role
 }
 
+async function createAccessBoundary(adminSession, tenantSlug, body) {
+  const boundary = await adminSession.json(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/access-boundaries`, 'POST', body)
+  created.boundaries.push({ tenantSlug, boundaryPublicId: boundary.publicId })
+  return boundary
+}
+
+async function deleteAccessBoundary(adminSession, tenantSlug, boundaryPublicId, { ignoreErrors = false } = {}) {
+  try {
+    await adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/access-boundaries/${encodeURIComponent(boundaryPublicId)}`, {
+      method: 'DELETE',
+      headers: { 'X-CSRF-Token': adminSession.csrfToken() },
+    })
+    created.boundaries = created.boundaries.filter((item) => !(item.tenantSlug === tenantSlug && item.boundaryPublicId === boundaryPublicId))
+  } catch (error) {
+    if (ignoreErrors) {
+      ignoreMissing(error)
+      created.boundaries = created.boundaries.filter((item) => !(item.tenantSlug === tenantSlug && item.boundaryPublicId === boundaryPublicId))
+      return
+    }
+    throw error
+  }
+}
+
 async function getIamRole(adminSession, tenantSlug, rolePublicId) {
   return adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/roles/${encodeURIComponent(rolePublicId)}`)
 }
@@ -795,6 +819,20 @@ async function cleanup(superadmin) {
     }
     for (const item of [...created.roles].reverse().filter((entry) => entry.tenantSlug === tenantSlug)) {
       await archiveIamRole(session, tenantSlug, item.rolePublicId, { ignoreErrors: true })
+    }
+
+    const scenarioBoundaries = await session.request(`/api/v1/admin/tenants/${tenantSlug}/iam/access-boundaries`)
+      .then((list) => (list.items ?? [])
+        .filter((item) => String(item.name ?? '').startsWith(roleNamePrefix))
+        .map((item) => ({ tenantSlug, boundaryPublicId: item.publicId })))
+      .catch(() => [])
+    for (const item of scenarioBoundaries) {
+      if (!created.boundaries.some((existing) => existing.tenantSlug === item.tenantSlug && existing.boundaryPublicId === item.boundaryPublicId)) {
+        created.boundaries.push(item)
+      }
+    }
+    for (const item of [...created.boundaries].reverse().filter((entry) => entry.tenantSlug === tenantSlug)) {
+      await deleteAccessBoundary(session, tenantSlug, item.boundaryPublicId, { ignoreErrors: true })
     }
 
     // Discover scenario groups by stable names so cleanup works after a failed
@@ -1250,6 +1288,55 @@ async function runIamRoleScenario({ admin, tenantSlug, groups, contractor, admin
   await contractor.request(`/api/v1/data-pipelines/${pipeline.publicId}`)
   await requestPipelineRun(contractor, version.publicId, 200)
 
+  const boundaries = [
+    await createAccessBoundary(admin, tenantSlug, {
+      name: `${roleNamePrefix} Drive Boundary ${runId}`,
+      principalType: 'iam_group',
+      principalPublicId: groups.contractorReviewers.publicId,
+      scopeType: 'drive_file',
+      resourcePublicId: salesFile.publicId,
+      allowedActions: ['drive.file.view', 'drive.file.download'],
+    }),
+    await createAccessBoundary(admin, tenantSlug, {
+      name: `${roleNamePrefix} Dataset Boundary ${runId}`,
+      principalType: 'iam_group',
+      principalPublicId: groups.contractorReviewers.publicId,
+      scopeType: 'dataset',
+      resourcePublicId: dataset.publicId,
+      allowedActions: ['data.dataset.view'],
+    }),
+    await createAccessBoundary(admin, tenantSlug, {
+      name: `${roleNamePrefix} Pipeline Boundary ${runId}`,
+      principalType: 'iam_group',
+      principalPublicId: groups.contractorReviewers.publicId,
+      scopeType: 'data_pipeline',
+      resourcePublicId: pipeline.publicId,
+      allowedActions: ['data.pipeline.view'],
+    }),
+  ]
+  const listedBoundaries = await admin.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/access-boundaries`)
+  for (const boundary of boundaries) {
+    if (!(listedBoundaries.items ?? []).some((item) => item.publicId === boundary.publicId && item.status === 'active')) {
+      throw new Error(`access boundary list is missing active boundary ${boundary.publicId}: ${JSON.stringify(listedBoundaries)}`)
+    }
+  }
+  await contractor.request(`/api/v1/drive/files/${salesFile.publicId}/content`)
+  await contractor.request(`/api/v1/datasets/${dataset.publicId}`)
+  await contractor.request(`/api/v1/data-pipelines/${pipeline.publicId}`)
+  await requestPipelineRun(contractor, version.publicId, 403)
+  const boundaryDenied = await effectivePermissionCheck(admin, tenantSlug, contractorUserPublicId, {
+    resourceType: 'data_pipeline',
+    resourcePublicId: pipeline.publicId,
+    action: 'can_run',
+  })
+  if (boundaryDenied.check?.allowed || boundaryDenied.check?.decision !== 'denied' || boundaryDenied.check?.deniedBy !== 'boundary') {
+    throw new Error(`effective permission check did not report boundary denial: ${JSON.stringify(boundaryDenied.check)}`)
+  }
+  for (const boundary of boundaries) {
+    await deleteAccessBoundary(admin, tenantSlug, boundary.publicId)
+  }
+  await requestPipelineRun(contractor, version.publicId, 200)
+
   const contractorReport = await effectivePermissions(admin, tenantSlug, contractorUserPublicId)
   assertHasGroupTenantRole(contractorReport, groups.contractorReviewers, 'data_pipeline_user', 'iam role create')
   assertHasGroupResourcePermission(contractorReport, groups.contractorReviewers, salesFile.publicId, 'iam role create')
@@ -1309,6 +1396,15 @@ async function assertActionCatalog(admin, tenantSlug) {
 
 async function effectivePermissions(adminSession, tenantSlug, userPublicId) {
   return adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/users/${encodeURIComponent(userPublicId)}/effective-permissions`)
+}
+
+async function effectivePermissionCheck(adminSession, tenantSlug, userPublicId, { resourceType, resourcePublicId, action }) {
+  const params = new URLSearchParams({
+    checkResourceType: resourceType,
+    checkResourcePublicId: resourcePublicId,
+    checkAction: action,
+  })
+  return adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/users/${encodeURIComponent(userPublicId)}/effective-permissions?${params}`)
 }
 
 function assertIamRoleDetail(role, { name, groupPublicIds, policies, label }) {
