@@ -1125,6 +1125,7 @@ async function assertGroupMembershipEffectivePermissionsCleanup({ admin, tenantS
     const addedReport = await effectivePermissions(admin, tenantSlug, userPublicId)
     assertHasGroupTenantRole(addedReport, group, 'tenant_viewer', `iteration ${iteration} add`)
     assertHasGroupResourcePermission(addedReport, group, driveFilePublicId, `iteration ${iteration} add`)
+    assertNoInactiveGroupPermission(addedReport, group, `iteration ${iteration} add`)
     await userSession.request(`/api/v1/drive/files/${driveFilePublicId}/content`)
 
     await removeGroupMember(admin, tenantSlug, group, userPublicId)
@@ -1172,6 +1173,14 @@ function assertNoStaleGroupPermission(report, group, label) {
   const reportText = JSON.stringify({ tenantRoles, resourcePermissions })
   if (tenantRoles.length > 0 || resourcePermissions.length > 0 || reportText.includes('member_removed')) {
     throw new Error(`${label}: stale permissions remain for removed group ${group.displayName}: ${reportText}`)
+  }
+}
+
+function assertNoInactiveGroupPermission(report, group, label) {
+  const tenantRoles = (report.tenantRoles ?? []).filter((role) => role.groupPublicId === group.publicId && !role.effective)
+  const resourcePermissions = (report.resourcePermissions ?? []).filter((permission) => permission.groupPublicId === group.publicId && !permission.effective)
+  if (tenantRoles.length > 0 || resourcePermissions.length > 0) {
+    throw new Error(`${label}: inactive permissions were reported for active group ${group.displayName}: ${JSON.stringify({ tenantRoles, resourcePermissions })}`)
   }
 }
 

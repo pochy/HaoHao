@@ -77,6 +77,7 @@ LEFT JOIN data_pipelines dp ON b.scope_type = 'data_pipeline' AND dp.id = b.scop
 LEFT JOIN tenant_data_access_scopes tas ON b.scope_type = 'data_scope' AND tas.tenant_id = b.scope_tenant_id
 WHERE gm.user_id = sqlc.arg(user_id)
   AND gm.deleted_at IS NULL
+  AND b.status <> 'revoked'
 ORDER BY t.slug ASC, b.scope_type ASC, scope_resource_name ASC, b.role_code ASC, b.id ASC;
 
 -- name: ListEffectiveDirectDriveShareRows :many
