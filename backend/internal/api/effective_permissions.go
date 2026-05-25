@@ -38,6 +38,7 @@ type EffectiveRoleSourceBody struct {
 	CreatedAt       *time.Time                     `json:"createdAt,omitempty" format:"date-time"`
 	UpdatedAt       *time.Time                     `json:"updatedAt,omitempty" format:"date-time"`
 	ExpiresAt       *time.Time                     `json:"expiresAt,omitempty" format:"date-time"`
+	Conditions      service.IAMPolicyConditions    `json:"conditions,omitempty"`
 }
 
 type EffectiveResourcePermissionBody struct {
@@ -64,6 +65,7 @@ type EffectiveResourcePermissionBody struct {
 	UpdatedAt          *time.Time                    `json:"updatedAt,omitempty" format:"date-time"`
 	RevokedAt          *time.Time                    `json:"revokedAt,omitempty" format:"date-time"`
 	ExpiresAt          *time.Time                    `json:"expiresAt,omitempty" format:"date-time"`
+	Conditions         service.IAMPolicyConditions   `json:"conditions,omitempty"`
 	SyncedAt           *time.Time                    `json:"syncedAt,omitempty" format:"date-time"`
 	OpenFGAUser        string                        `json:"openfgaUser,omitempty"`
 	OpenFGARelation    string                        `json:"openfgaRelation,omitempty"`
@@ -258,6 +260,7 @@ func toEffectiveRoleSourceBody(item service.EffectiveRoleSource) EffectiveRoleSo
 		CreatedAt:       item.CreatedAt,
 		UpdatedAt:       item.UpdatedAt,
 		ExpiresAt:       item.ExpiresAt,
+		Conditions:      item.Conditions,
 	}
 }
 
@@ -287,6 +290,7 @@ func toEffectiveResourcePermissionBody(item service.EffectiveResourcePermissionS
 		UpdatedAt:          item.UpdatedAt,
 		RevokedAt:          item.RevokedAt,
 		ExpiresAt:          item.ExpiresAt,
+		Conditions:         item.Conditions,
 		SyncedAt:           item.SyncedAt,
 		OpenFGAUser:        item.OpenFGAUser,
 		OpenFGARelation:    item.OpenFGARelation,

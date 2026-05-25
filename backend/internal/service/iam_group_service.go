@@ -119,6 +119,7 @@ type IAMGroupBinding struct {
 	RoleCode               string
 	Status                 string
 	ExpiresAt              *time.Time
+	Conditions             IAMPolicyConditions
 	CreatedByUserID        *int64
 	RevokedByUserID        *int64
 	RevokedAt              *time.Time
@@ -127,8 +128,9 @@ type IAMGroupBinding struct {
 }
 
 type IAMGroupBindingInput struct {
-	RoleCode  string
-	ExpiresAt *time.Time
+	RoleCode   string
+	ExpiresAt  *time.Time
+	Conditions *IAMPolicyConditions
 }
 
 type IAMGroupTenantPolicy struct {
@@ -160,6 +162,7 @@ type IAMGroupDriveBinding struct {
 	RoleCode               string
 	Status                 string
 	ExpiresAt              *time.Time
+	Conditions             IAMPolicyConditions
 	SyncError              string
 	SyncedAt               *time.Time
 	CreatedByUserID        *int64
@@ -174,6 +177,7 @@ type IAMGroupDriveBindingInput struct {
 	ResourcePublicID string
 	RoleCode         string
 	ExpiresAt        *time.Time
+	Conditions       *IAMPolicyConditions
 }
 
 type IAMGroupDataAccessBinding struct {
@@ -190,6 +194,7 @@ type IAMGroupDataAccessBinding struct {
 	RoleCode               string
 	Status                 string
 	ExpiresAt              *time.Time
+	Conditions             IAMPolicyConditions
 	SyncError              string
 	SyncedAt               *time.Time
 	CreatedByUserID        *int64
@@ -204,6 +209,7 @@ type IAMGroupDataAccessBindingInput struct {
 	ResourcePublicID string
 	RoleCode         string
 	ExpiresAt        *time.Time
+	Conditions       *IAMPolicyConditions
 }
 
 type IAMGroupJoinRequest struct {
@@ -711,6 +717,7 @@ func (s *IAMGroupService) ReplaceTenantRoleBindings(ctx context.Context, actorUs
 			ScopeTenantID:   scopeTenantID,
 			RoleCode:        input.RoleCode,
 			ExpiresAt:       timestamptzFromPtr(input.ExpiresAt),
+			ConditionsJson:  iamPolicyConditionsJSON(*input.Conditions),
 			CreatedByUserID: pgtype.Int8{Int64: actorUserID, Valid: true},
 		}); err != nil {
 			return nil, fmt.Errorf("upsert iam group binding: %w", err)
@@ -843,6 +850,7 @@ func (s *IAMGroupService) CreateDriveBinding(ctx context.Context, actorUserID in
 		ScopeResourceID: pgtype.Int8{Int64: resource.ID, Valid: true},
 		RoleCode:        normalized.RoleCode,
 		ExpiresAt:       timestamptzFromPtr(normalized.ExpiresAt),
+		ConditionsJson:  iamPolicyConditionsJSON(*normalized.Conditions),
 		CreatedByUserID: pgtype.Int8{Int64: actorUserID, Valid: true},
 	})
 	if err != nil {
@@ -1010,6 +1018,7 @@ func (s *IAMGroupService) CreateDataAccessBinding(ctx context.Context, actorUser
 			ScopeTenantID:   scopeTenantID,
 			RoleCode:        normalized.RoleCode,
 			ExpiresAt:       timestamptzFromPtr(normalized.ExpiresAt),
+			ConditionsJson:  iamPolicyConditionsJSON(*normalized.Conditions),
 			CreatedByUserID: pgtype.Int8{Int64: actorUserID, Valid: true},
 		})
 	} else {
@@ -1020,6 +1029,7 @@ func (s *IAMGroupService) CreateDataAccessBinding(ctx context.Context, actorUser
 			ScopeResourceID: pgtype.Int8{Int64: resource.ID, Valid: true},
 			RoleCode:        normalized.RoleCode,
 			ExpiresAt:       timestamptzFromPtr(normalized.ExpiresAt),
+			ConditionsJson:  iamPolicyConditionsJSON(*normalized.Conditions),
 			CreatedByUserID: pgtype.Int8{Int64: actorUserID, Valid: true},
 		})
 	}
@@ -2191,7 +2201,13 @@ func normalizeIAMGroupBindingInputs(inputs []IAMGroupBindingInput) ([]IAMGroupBi
 		if !IsSupportedTenantRole(role) {
 			return nil, ErrIAMGroupBindingRole
 		}
+		conditions, err := normalizeIAMPolicyConditions(input.ExpiresAt, input.Conditions)
+		if err != nil {
+			return nil, err
+		}
 		input.RoleCode = role
+		input.Conditions = &conditions
+		input.ExpiresAt = iamPolicyConditionsExpiresAt(input.ExpiresAt, conditions)
 		byRole[role] = input
 	}
 	out := make([]IAMGroupBindingInput, 0, len(byRole))
@@ -2238,6 +2254,12 @@ func normalizeIAMGroupDriveBindingInput(input IAMGroupDriveBindingInput) (IAMGro
 	if input.ResourcePublicID == "" {
 		return IAMGroupDriveBindingInput{}, ErrIAMGroupDriveResource
 	}
+	conditions, err := normalizeIAMPolicyConditions(input.ExpiresAt, input.Conditions)
+	if err != nil {
+		return IAMGroupDriveBindingInput{}, err
+	}
+	input.Conditions = &conditions
+	input.ExpiresAt = iamPolicyConditionsExpiresAt(input.ExpiresAt, conditions)
 	return input, nil
 }
 
@@ -2279,6 +2301,12 @@ func normalizeIAMGroupDataAccessBindingInput(input IAMGroupDataAccessBindingInpu
 	default:
 		return IAMGroupDataAccessBindingInput{}, ErrIAMGroupBindingScope
 	}
+	conditions, err := normalizeIAMPolicyConditions(input.ExpiresAt, input.Conditions)
+	if err != nil {
+		return IAMGroupDataAccessBindingInput{}, err
+	}
+	input.Conditions = &conditions
+	input.ExpiresAt = iamPolicyConditionsExpiresAt(input.ExpiresAt, conditions)
 	return input, nil
 }
 
@@ -2465,6 +2493,7 @@ func iamGroupBindingFromDB(row db.IamGroupBinding) IAMGroupBinding {
 		RoleCode:        row.RoleCode,
 		Status:          row.Status,
 		ExpiresAt:       timePtrFromTimestamptz(row.ExpiresAt),
+		Conditions:      iamPolicyConditionsFromDB(row.ConditionsJson, timePtrFromTimestamptz(row.ExpiresAt)),
 		CreatedByUserID: int64PtrFromInt8(row.CreatedByUserID),
 		RevokedByUserID: int64PtrFromInt8(row.RevokedByUserID),
 		RevokedAt:       timePtrFromTimestamptz(row.RevokedAt),
@@ -2485,6 +2514,7 @@ func iamGroupBindingFromListRow(row db.ListIAMGroupBindingsForGroupRow) IAMGroup
 		RoleCode:               row.RoleCode,
 		Status:                 row.Status,
 		ExpiresAt:              timePtrFromTimestamptz(row.ExpiresAt),
+		Conditions:             iamPolicyConditionsFromDB(row.ConditionsJson, timePtrFromTimestamptz(row.ExpiresAt)),
 		CreatedByUserID:        int64PtrFromInt8(row.CreatedByUserID),
 		RevokedByUserID:        int64PtrFromInt8(row.RevokedByUserID),
 		RevokedAt:              timePtrFromTimestamptz(row.RevokedAt),
@@ -2527,6 +2557,7 @@ func iamGroupDriveBindingFromDB(row db.IamGroupBinding, resourcePublicID, resour
 		RoleCode:              row.RoleCode,
 		Status:                row.Status,
 		ExpiresAt:             timePtrFromTimestamptz(row.ExpiresAt),
+		Conditions:            iamPolicyConditionsFromDB(row.ConditionsJson, timePtrFromTimestamptz(row.ExpiresAt)),
 		SyncError:             row.SyncError,
 		SyncedAt:              timePtrFromTimestamptz(row.SyncedAt),
 		CreatedByUserID:       int64PtrFromInt8(row.CreatedByUserID),
@@ -2552,6 +2583,7 @@ func iamGroupDriveBindingFromListRow(row db.ListIAMGroupDriveBindingsForGroupRow
 		RoleCode:               row.RoleCode,
 		Status:                 row.Status,
 		ExpiresAt:              timePtrFromTimestamptz(row.ExpiresAt),
+		Conditions:             iamPolicyConditionsFromDB(row.ConditionsJson, timePtrFromTimestamptz(row.ExpiresAt)),
 		SyncError:              row.SyncError,
 		SyncedAt:               timePtrFromTimestamptz(row.SyncedAt),
 		CreatedByUserID:        int64PtrFromInt8(row.CreatedByUserID),
@@ -2577,6 +2609,7 @@ func iamGroupDriveBindingFromGetRow(row db.GetIAMGroupDriveBindingByPublicIDForG
 		RoleCode:               row.RoleCode,
 		Status:                 row.Status,
 		ExpiresAt:              timePtrFromTimestamptz(row.ExpiresAt),
+		Conditions:             iamPolicyConditionsFromDB(row.ConditionsJson, timePtrFromTimestamptz(row.ExpiresAt)),
 		SyncError:              row.SyncError,
 		SyncedAt:               timePtrFromTimestamptz(row.SyncedAt),
 		CreatedByUserID:        int64PtrFromInt8(row.CreatedByUserID),
@@ -2604,6 +2637,7 @@ func iamGroupDataAccessBindingFromDB(row db.IamGroupBinding, resourcePublicID, r
 		RoleCode:              row.RoleCode,
 		Status:                row.Status,
 		ExpiresAt:             timePtrFromTimestamptz(row.ExpiresAt),
+		Conditions:            iamPolicyConditionsFromDB(row.ConditionsJson, timePtrFromTimestamptz(row.ExpiresAt)),
 		SyncError:             row.SyncError,
 		SyncedAt:              timePtrFromTimestamptz(row.SyncedAt),
 		CreatedByUserID:       int64PtrFromInt8(row.CreatedByUserID),
@@ -2629,6 +2663,7 @@ func iamGroupDataAccessBindingFromListRow(row db.ListIAMGroupDataAccessBindingsF
 		RoleCode:               row.RoleCode,
 		Status:                 row.Status,
 		ExpiresAt:              timePtrFromTimestamptz(row.ExpiresAt),
+		Conditions:             iamPolicyConditionsFromDB(row.ConditionsJson, timePtrFromTimestamptz(row.ExpiresAt)),
 		SyncError:              row.SyncError,
 		SyncedAt:               timePtrFromTimestamptz(row.SyncedAt),
 		CreatedByUserID:        int64PtrFromInt8(row.CreatedByUserID),
@@ -2654,6 +2689,7 @@ func iamGroupDataAccessBindingFromGetRow(row db.GetIAMGroupDataAccessBindingByPu
 		RoleCode:               row.RoleCode,
 		Status:                 row.Status,
 		ExpiresAt:              timePtrFromTimestamptz(row.ExpiresAt),
+		Conditions:             iamPolicyConditionsFromDB(row.ConditionsJson, timePtrFromTimestamptz(row.ExpiresAt)),
 		SyncError:              row.SyncError,
 		SyncedAt:               timePtrFromTimestamptz(row.SyncedAt),
 		CreatedByUserID:        int64PtrFromInt8(row.CreatedByUserID),

@@ -193,7 +193,8 @@ INSERT INTO iam_role_policy_items (
     scope_tenant_id,
     resource_public_id,
     role_code,
-    expires_at
+    expires_at,
+    conditions_json
 ) VALUES (
     $1,
     $2,
@@ -201,9 +202,10 @@ INSERT INTO iam_role_policy_items (
     $4,
     $5,
     $6,
-    $7
+    $7,
+    COALESCE($8::jsonb, '{}'::jsonb)
 )
-RETURNING id, role_id, kind, scope_type, scope_tenant_id, resource_public_id, role_code, expires_at, created_at
+RETURNING id, role_id, kind, scope_type, scope_tenant_id, resource_public_id, role_code, expires_at, conditions_json, created_at
 `
 
 type CreateIAMRolePolicyItemParams struct {
@@ -214,6 +216,7 @@ type CreateIAMRolePolicyItemParams struct {
 	ResourcePublicID pgtype.UUID        `json:"resource_public_id"`
 	RoleCode         string             `json:"role_code"`
 	ExpiresAt        pgtype.Timestamptz `json:"expires_at"`
+	ConditionsJson   []byte             `json:"conditions_json"`
 }
 
 func (q *Queries) CreateIAMRolePolicyItem(ctx context.Context, arg CreateIAMRolePolicyItemParams) (IamRolePolicyItem, error) {
@@ -225,6 +228,7 @@ func (q *Queries) CreateIAMRolePolicyItem(ctx context.Context, arg CreateIAMRole
 		arg.ResourcePublicID,
 		arg.RoleCode,
 		arg.ExpiresAt,
+		arg.ConditionsJson,
 	)
 	var i IamRolePolicyItem
 	err := row.Scan(
@@ -236,6 +240,7 @@ func (q *Queries) CreateIAMRolePolicyItem(ctx context.Context, arg CreateIAMRole
 		&i.ResourcePublicID,
 		&i.RoleCode,
 		&i.ExpiresAt,
+		&i.ConditionsJson,
 		&i.CreatedAt,
 	)
 	return i, err
@@ -424,7 +429,7 @@ func (q *Queries) ListIAMRoleGroupAssignments(ctx context.Context, roleID int64)
 }
 
 const listIAMRolePolicyItems = `-- name: ListIAMRolePolicyItems :many
-SELECT id, role_id, kind, scope_type, scope_tenant_id, resource_public_id, role_code, expires_at, created_at
+SELECT id, role_id, kind, scope_type, scope_tenant_id, resource_public_id, role_code, expires_at, conditions_json, created_at
 FROM iam_role_policy_items
 WHERE role_id = $1
 ORDER BY kind ASC, scope_type ASC, role_code ASC, id ASC
@@ -448,6 +453,7 @@ func (q *Queries) ListIAMRolePolicyItems(ctx context.Context, roleID int64) ([]I
 			&i.ResourcePublicID,
 			&i.RoleCode,
 			&i.ExpiresAt,
+			&i.ConditionsJson,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -541,7 +547,7 @@ SET
     updated_at = now()
 WHERE id = $2
   AND status IN ('pending_sync', 'active')
-RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, conditions_json, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 `
 
 type RevokeIAMGroupBindingByIDParams struct {
@@ -562,6 +568,7 @@ func (q *Queries) RevokeIAMGroupBindingByID(ctx context.Context, arg RevokeIAMGr
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
+		&i.ConditionsJson,
 		&i.SyncError,
 		&i.SyncedAt,
 		&i.CreatedByUserID,

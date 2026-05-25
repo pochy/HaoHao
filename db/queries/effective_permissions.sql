@@ -59,6 +59,7 @@ SELECT
     b.role_code,
     b.status,
     b.expires_at,
+    b.conditions_json,
     b.sync_error,
     b.synced_at,
     b.created_at,

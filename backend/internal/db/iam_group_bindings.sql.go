@@ -42,6 +42,7 @@ INSERT INTO iam_group_bindings (
     scope_tenant_id,
     role_code,
     expires_at,
+    conditions_json,
     created_by_user_id
 ) VALUES (
     $1,
@@ -49,15 +50,17 @@ INSERT INTO iam_group_bindings (
     $2,
     $3,
     $4,
-    $5
+    COALESCE($5::jsonb, '{}'::jsonb),
+    $6
 )
 ON CONFLICT (group_id, scope_tenant_id, role_code)
     WHERE status = 'active' AND scope_type = 'tenant'
 DO UPDATE
 SET
     expires_at = EXCLUDED.expires_at,
+    conditions_json = EXCLUDED.conditions_json,
     updated_at = now()
-RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, conditions_json, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 `
 
 type CreateIAMGroupBindingParams struct {
@@ -65,6 +68,7 @@ type CreateIAMGroupBindingParams struct {
 	ScopeTenantID   int64              `json:"scope_tenant_id"`
 	RoleCode        string             `json:"role_code"`
 	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	ConditionsJson  []byte             `json:"conditions_json"`
 	CreatedByUserID pgtype.Int8        `json:"created_by_user_id"`
 }
 
@@ -74,6 +78,7 @@ func (q *Queries) CreateIAMGroupBinding(ctx context.Context, arg CreateIAMGroupB
 		arg.ScopeTenantID,
 		arg.RoleCode,
 		arg.ExpiresAt,
+		arg.ConditionsJson,
 		arg.CreatedByUserID,
 	)
 	var i IamGroupBinding
@@ -87,6 +92,7 @@ func (q *Queries) CreateIAMGroupBinding(ctx context.Context, arg CreateIAMGroupB
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
+		&i.ConditionsJson,
 		&i.SyncError,
 		&i.SyncedAt,
 		&i.CreatedByUserID,
@@ -106,6 +112,7 @@ INSERT INTO iam_group_bindings (
     scope_resource_id,
     role_code,
     expires_at,
+    conditions_json,
     status,
     created_by_user_id
 ) VALUES (
@@ -115,21 +122,23 @@ INSERT INTO iam_group_bindings (
     $4,
     $5,
     $6,
+    COALESCE($7::jsonb, '{}'::jsonb),
     'pending_sync',
-    $7
+    $8
 )
 ON CONFLICT (group_id, scope_type, scope_tenant_id, scope_resource_id, role_code)
     WHERE status IN ('pending_sync', 'active') AND scope_type IN ('dataset', 'work_table', 'data_pipeline')
 DO UPDATE
 SET
     expires_at = EXCLUDED.expires_at,
+    conditions_json = EXCLUDED.conditions_json,
     status = 'pending_sync',
     sync_error = '',
     synced_at = NULL,
     revoked_by_user_id = NULL,
     revoked_at = NULL,
     updated_at = now()
-RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, conditions_json, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 `
 
 type CreateIAMGroupDataResourceBindingParams struct {
@@ -139,6 +148,7 @@ type CreateIAMGroupDataResourceBindingParams struct {
 	ScopeResourceID pgtype.Int8        `json:"scope_resource_id"`
 	RoleCode        string             `json:"role_code"`
 	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	ConditionsJson  []byte             `json:"conditions_json"`
 	CreatedByUserID pgtype.Int8        `json:"created_by_user_id"`
 }
 
@@ -150,6 +160,7 @@ func (q *Queries) CreateIAMGroupDataResourceBinding(ctx context.Context, arg Cre
 		arg.ScopeResourceID,
 		arg.RoleCode,
 		arg.ExpiresAt,
+		arg.ConditionsJson,
 		arg.CreatedByUserID,
 	)
 	var i IamGroupBinding
@@ -163,6 +174,7 @@ func (q *Queries) CreateIAMGroupDataResourceBinding(ctx context.Context, arg Cre
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
+		&i.ConditionsJson,
 		&i.SyncError,
 		&i.SyncedAt,
 		&i.CreatedByUserID,
@@ -181,6 +193,7 @@ INSERT INTO iam_group_bindings (
     scope_tenant_id,
     role_code,
     expires_at,
+    conditions_json,
     status,
     created_by_user_id
 ) VALUES (
@@ -189,21 +202,23 @@ INSERT INTO iam_group_bindings (
     $2,
     $3,
     $4,
+    COALESCE($5::jsonb, '{}'::jsonb),
     'pending_sync',
-    $5
+    $6
 )
 ON CONFLICT (group_id, scope_type, scope_tenant_id, role_code)
     WHERE status IN ('pending_sync', 'active') AND scope_type = 'data_scope'
 DO UPDATE
 SET
     expires_at = EXCLUDED.expires_at,
+    conditions_json = EXCLUDED.conditions_json,
     status = 'pending_sync',
     sync_error = '',
     synced_at = NULL,
     revoked_by_user_id = NULL,
     revoked_at = NULL,
     updated_at = now()
-RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, conditions_json, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 `
 
 type CreateIAMGroupDataScopeBindingParams struct {
@@ -211,6 +226,7 @@ type CreateIAMGroupDataScopeBindingParams struct {
 	ScopeTenantID   int64              `json:"scope_tenant_id"`
 	RoleCode        string             `json:"role_code"`
 	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	ConditionsJson  []byte             `json:"conditions_json"`
 	CreatedByUserID pgtype.Int8        `json:"created_by_user_id"`
 }
 
@@ -220,6 +236,7 @@ func (q *Queries) CreateIAMGroupDataScopeBinding(ctx context.Context, arg Create
 		arg.ScopeTenantID,
 		arg.RoleCode,
 		arg.ExpiresAt,
+		arg.ConditionsJson,
 		arg.CreatedByUserID,
 	)
 	var i IamGroupBinding
@@ -233,6 +250,7 @@ func (q *Queries) CreateIAMGroupDataScopeBinding(ctx context.Context, arg Create
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
+		&i.ConditionsJson,
 		&i.SyncError,
 		&i.SyncedAt,
 		&i.CreatedByUserID,
@@ -252,6 +270,7 @@ INSERT INTO iam_group_bindings (
     scope_resource_id,
     role_code,
     expires_at,
+    conditions_json,
     status,
     created_by_user_id
 ) VALUES (
@@ -261,21 +280,23 @@ INSERT INTO iam_group_bindings (
     $4,
     $5,
     $6,
+    COALESCE($7::jsonb, '{}'::jsonb),
     'pending_sync',
-    $7
+    $8
 )
 ON CONFLICT (group_id, scope_type, scope_tenant_id, scope_resource_id, role_code)
     WHERE status IN ('pending_sync', 'active') AND scope_type IN ('drive_workspace', 'drive_folder', 'drive_file')
 DO UPDATE
 SET
     expires_at = EXCLUDED.expires_at,
+    conditions_json = EXCLUDED.conditions_json,
     status = 'pending_sync',
     sync_error = '',
     synced_at = NULL,
     revoked_by_user_id = NULL,
     revoked_at = NULL,
     updated_at = now()
-RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, conditions_json, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 `
 
 type CreateIAMGroupDriveBindingParams struct {
@@ -285,6 +306,7 @@ type CreateIAMGroupDriveBindingParams struct {
 	ScopeResourceID pgtype.Int8        `json:"scope_resource_id"`
 	RoleCode        string             `json:"role_code"`
 	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	ConditionsJson  []byte             `json:"conditions_json"`
 	CreatedByUserID pgtype.Int8        `json:"created_by_user_id"`
 }
 
@@ -296,6 +318,7 @@ func (q *Queries) CreateIAMGroupDriveBinding(ctx context.Context, arg CreateIAMG
 		arg.ScopeResourceID,
 		arg.RoleCode,
 		arg.ExpiresAt,
+		arg.ConditionsJson,
 		arg.CreatedByUserID,
 	)
 	var i IamGroupBinding
@@ -309,6 +332,7 @@ func (q *Queries) CreateIAMGroupDriveBinding(ctx context.Context, arg CreateIAMG
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
+		&i.ConditionsJson,
 		&i.SyncError,
 		&i.SyncedAt,
 		&i.CreatedByUserID,
@@ -321,7 +345,7 @@ func (q *Queries) CreateIAMGroupDriveBinding(ctx context.Context, arg CreateIAMG
 }
 
 const getIAMGroupBindingByPublicID = `-- name: GetIAMGroupBindingByPublicID :one
-SELECT id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+SELECT id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, conditions_json, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 FROM iam_group_bindings
 WHERE public_id = $1
 `
@@ -339,6 +363,7 @@ func (q *Queries) GetIAMGroupBindingByPublicID(ctx context.Context, publicID uui
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
+		&i.ConditionsJson,
 		&i.SyncError,
 		&i.SyncedAt,
 		&i.CreatedByUserID,
@@ -370,6 +395,7 @@ SELECT
     END AS scope_resource_name,
     b.role_code,
     b.expires_at,
+    b.conditions_json,
     b.status,
     b.sync_error,
     b.synced_at,
@@ -406,6 +432,7 @@ type GetIAMGroupDataAccessBindingByPublicIDForGroupRow struct {
 	ScopeResourceName      interface{}        `json:"scope_resource_name"`
 	RoleCode               string             `json:"role_code"`
 	ExpiresAt              pgtype.Timestamptz `json:"expires_at"`
+	ConditionsJson         []byte             `json:"conditions_json"`
 	Status                 string             `json:"status"`
 	SyncError              string             `json:"sync_error"`
 	SyncedAt               pgtype.Timestamptz `json:"synced_at"`
@@ -432,6 +459,7 @@ func (q *Queries) GetIAMGroupDataAccessBindingByPublicIDForGroup(ctx context.Con
 		&i.ScopeResourceName,
 		&i.RoleCode,
 		&i.ExpiresAt,
+		&i.ConditionsJson,
 		&i.Status,
 		&i.SyncError,
 		&i.SyncedAt,
@@ -458,6 +486,7 @@ SELECT
     COALESCE(w.name, f.name, fo.original_filename, '') AS scope_resource_name,
     b.role_code,
     b.expires_at,
+    b.conditions_json,
     b.status,
     b.sync_error,
     b.synced_at,
@@ -494,6 +523,7 @@ type GetIAMGroupDriveBindingByPublicIDForGroupRow struct {
 	ScopeResourceName      string             `json:"scope_resource_name"`
 	RoleCode               string             `json:"role_code"`
 	ExpiresAt              pgtype.Timestamptz `json:"expires_at"`
+	ConditionsJson         []byte             `json:"conditions_json"`
 	Status                 string             `json:"status"`
 	SyncError              string             `json:"sync_error"`
 	SyncedAt               pgtype.Timestamptz `json:"synced_at"`
@@ -520,6 +550,7 @@ func (q *Queries) GetIAMGroupDriveBindingByPublicIDForGroup(ctx context.Context,
 		&i.ScopeResourceName,
 		&i.RoleCode,
 		&i.ExpiresAt,
+		&i.ConditionsJson,
 		&i.Status,
 		&i.SyncError,
 		&i.SyncedAt,
@@ -533,7 +564,7 @@ func (q *Queries) GetIAMGroupDriveBindingByPublicIDForGroup(ctx context.Context,
 }
 
 const listActiveIAMGroupBindingsForGroupTenant = `-- name: ListActiveIAMGroupBindingsForGroupTenant :many
-SELECT id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+SELECT id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, conditions_json, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 FROM iam_group_bindings
 WHERE group_id = $1
   AND scope_type = 'tenant'
@@ -566,6 +597,7 @@ func (q *Queries) ListActiveIAMGroupBindingsForGroupTenant(ctx context.Context, 
 			&i.RoleCode,
 			&i.Status,
 			&i.ExpiresAt,
+			&i.ConditionsJson,
 			&i.SyncError,
 			&i.SyncedAt,
 			&i.CreatedByUserID,
@@ -585,7 +617,7 @@ func (q *Queries) ListActiveIAMGroupBindingsForGroupTenant(ctx context.Context, 
 }
 
 const listActiveIAMGroupDataAccessBindingsForGroup = `-- name: ListActiveIAMGroupDataAccessBindingsForGroup :many
-SELECT id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+SELECT id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, conditions_json, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 FROM iam_group_bindings
 WHERE group_id = $1
   AND scope_type IN ('data_scope', 'dataset', 'work_table', 'data_pipeline')
@@ -612,6 +644,7 @@ func (q *Queries) ListActiveIAMGroupDataAccessBindingsForGroup(ctx context.Conte
 			&i.RoleCode,
 			&i.Status,
 			&i.ExpiresAt,
+			&i.ConditionsJson,
 			&i.SyncError,
 			&i.SyncedAt,
 			&i.CreatedByUserID,
@@ -631,7 +664,7 @@ func (q *Queries) ListActiveIAMGroupDataAccessBindingsForGroup(ctx context.Conte
 }
 
 const listActiveIAMGroupDriveBindingsForGroup = `-- name: ListActiveIAMGroupDriveBindingsForGroup :many
-SELECT id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+SELECT id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, conditions_json, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 FROM iam_group_bindings
 WHERE group_id = $1
   AND scope_type IN ('drive_workspace', 'drive_folder', 'drive_file')
@@ -658,6 +691,7 @@ func (q *Queries) ListActiveIAMGroupDriveBindingsForGroup(ctx context.Context, g
 			&i.RoleCode,
 			&i.Status,
 			&i.ExpiresAt,
+			&i.ConditionsJson,
 			&i.SyncError,
 			&i.SyncedAt,
 			&i.CreatedByUserID,
@@ -738,6 +772,7 @@ SELECT
     b.role_code,
     b.status,
     b.expires_at,
+    b.conditions_json,
     b.created_by_user_id,
     b.revoked_by_user_id,
     b.revoked_at,
@@ -760,6 +795,7 @@ type ListIAMGroupBindingsForGroupRow struct {
 	RoleCode               string             `json:"role_code"`
 	Status                 string             `json:"status"`
 	ExpiresAt              pgtype.Timestamptz `json:"expires_at"`
+	ConditionsJson         []byte             `json:"conditions_json"`
 	CreatedByUserID        pgtype.Int8        `json:"created_by_user_id"`
 	RevokedByUserID        pgtype.Int8        `json:"revoked_by_user_id"`
 	RevokedAt              pgtype.Timestamptz `json:"revoked_at"`
@@ -787,6 +823,7 @@ func (q *Queries) ListIAMGroupBindingsForGroup(ctx context.Context, groupID int6
 			&i.RoleCode,
 			&i.Status,
 			&i.ExpiresAt,
+			&i.ConditionsJson,
 			&i.CreatedByUserID,
 			&i.RevokedByUserID,
 			&i.RevokedAt,
@@ -823,6 +860,7 @@ SELECT
     END AS scope_resource_name,
     b.role_code,
     b.expires_at,
+    b.conditions_json,
     b.status,
     b.sync_error,
     b.synced_at,
@@ -854,6 +892,7 @@ type ListIAMGroupDataAccessBindingsForGroupRow struct {
 	ScopeResourceName      interface{}        `json:"scope_resource_name"`
 	RoleCode               string             `json:"role_code"`
 	ExpiresAt              pgtype.Timestamptz `json:"expires_at"`
+	ConditionsJson         []byte             `json:"conditions_json"`
 	Status                 string             `json:"status"`
 	SyncError              string             `json:"sync_error"`
 	SyncedAt               pgtype.Timestamptz `json:"synced_at"`
@@ -886,6 +925,7 @@ func (q *Queries) ListIAMGroupDataAccessBindingsForGroup(ctx context.Context, gr
 			&i.ScopeResourceName,
 			&i.RoleCode,
 			&i.ExpiresAt,
+			&i.ConditionsJson,
 			&i.Status,
 			&i.SyncError,
 			&i.SyncedAt,
@@ -919,6 +959,7 @@ SELECT
     COALESCE(w.name, f.name, fo.original_filename, '') AS scope_resource_name,
     b.role_code,
     b.expires_at,
+    b.conditions_json,
     b.status,
     b.sync_error,
     b.synced_at,
@@ -950,6 +991,7 @@ type ListIAMGroupDriveBindingsForGroupRow struct {
 	ScopeResourceName      string             `json:"scope_resource_name"`
 	RoleCode               string             `json:"role_code"`
 	ExpiresAt              pgtype.Timestamptz `json:"expires_at"`
+	ConditionsJson         []byte             `json:"conditions_json"`
 	Status                 string             `json:"status"`
 	SyncError              string             `json:"sync_error"`
 	SyncedAt               pgtype.Timestamptz `json:"synced_at"`
@@ -982,6 +1024,7 @@ func (q *Queries) ListIAMGroupDriveBindingsForGroup(ctx context.Context, groupID
 			&i.ScopeResourceName,
 			&i.RoleCode,
 			&i.ExpiresAt,
+			&i.ConditionsJson,
 			&i.Status,
 			&i.SyncError,
 			&i.SyncedAt,
@@ -1084,7 +1127,7 @@ SET
     updated_at = now()
 WHERE id = $1
   AND status = 'pending_sync'
-RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, conditions_json, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 `
 
 func (q *Queries) MarkIAMGroupBindingActive(ctx context.Context, id int64) (IamGroupBinding, error) {
@@ -1100,6 +1143,7 @@ func (q *Queries) MarkIAMGroupBindingActive(ctx context.Context, id int64) (IamG
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
+		&i.ConditionsJson,
 		&i.SyncError,
 		&i.SyncedAt,
 		&i.CreatedByUserID,
@@ -1118,7 +1162,7 @@ SET
     updated_at = now()
 WHERE id = $2
   AND status = 'pending_sync'
-RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, conditions_json, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 `
 
 type MarkIAMGroupBindingSyncErrorParams struct {
@@ -1139,6 +1183,7 @@ func (q *Queries) MarkIAMGroupBindingSyncError(ctx context.Context, arg MarkIAMG
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
+		&i.ConditionsJson,
 		&i.SyncError,
 		&i.SyncedAt,
 		&i.CreatedByUserID,
@@ -1247,7 +1292,7 @@ SET
 WHERE public_id = $2
   AND group_id = $3
   AND status = 'active'
-RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, conditions_json, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 `
 
 type RevokeIAMGroupBindingParams struct {
@@ -1269,6 +1314,7 @@ func (q *Queries) RevokeIAMGroupBinding(ctx context.Context, arg RevokeIAMGroupB
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
+		&i.ConditionsJson,
 		&i.SyncError,
 		&i.SyncedAt,
 		&i.CreatedByUserID,
@@ -1323,7 +1369,7 @@ SET
     updated_at = now()
 WHERE id = $2
   AND status IN ('pending_sync', 'active')
-RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, conditions_json, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 `
 
 type RevokeIAMGroupDataAccessBindingByIDParams struct {
@@ -1344,6 +1390,7 @@ func (q *Queries) RevokeIAMGroupDataAccessBindingByID(ctx context.Context, arg R
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
+		&i.ConditionsJson,
 		&i.SyncError,
 		&i.SyncedAt,
 		&i.CreatedByUserID,
@@ -1364,7 +1411,7 @@ SET
     updated_at = now()
 WHERE id = $2
   AND status IN ('pending_sync', 'active')
-RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, conditions_json, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
 `
 
 type RevokeIAMGroupDriveBindingByIDParams struct {
@@ -1385,6 +1432,7 @@ func (q *Queries) RevokeIAMGroupDriveBindingByID(ctx context.Context, arg Revoke
 		&i.RoleCode,
 		&i.Status,
 		&i.ExpiresAt,
+		&i.ConditionsJson,
 		&i.SyncError,
 		&i.SyncedAt,
 		&i.CreatedByUserID,

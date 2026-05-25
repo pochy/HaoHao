@@ -1755,9 +1755,27 @@ requiredConditions[]
 
 Phase 14B: Conditional policy item
 
-- IAM group binding と IAM role policy item に structured `conditions` を追加する。
-- 既存 `expiresAt` は互換維持し、内部では `conditions.expiresAt` と同等に扱う。
-- 初期 condition は実装負荷と効果のバランスで次に限定する。
+Status: Implemented。IAM group binding と IAM role policy item に structured `conditions` を追加し、既存 `expiresAt` と `conditions.expiresAt` の互換を維持した。Phase 14B では `expiresAt` 以外の condition は保存・返却・validation までを実装し、runtime enforcement は Phase 14C / Phase 14E に分ける。
+
+Implemented storage:
+
+- `iam_group_bindings.conditions_json`
+- `iam_role_policy_items.conditions_json`
+
+Implemented API:
+
+- IAM group tenant / Drive / Data Access binding の write / response body に `conditions` を追加。
+- IAM role policy item の write / response body に `conditions` を追加。
+- Effective permissions の IAM group source に `conditions` を追加。
+
+互換ルール:
+
+- 既存 top-level `expiresAt` は引き続き受け付ける。
+- `conditions.expiresAt` だけを指定した場合も、既存 `expires_at` に同期する。
+- top-level `expiresAt` と `conditions.expiresAt` を両方指定した場合、同値なら許可し、矛盾する場合は invalid input とする。
+- response では `expiresAt` と `conditions.expiresAt` を両方返し、既存 client と condition-aware client の両方を維持する。
+
+初期 condition は実装負荷と効果のバランスで次に限定する。
 
 ```text
 expiresAt
@@ -1770,11 +1788,17 @@ allowedTriggerKinds
 
 評価責務:
 
-- `expiresAt` は OpenFGA `not_expired` condition に同期する。
-- `requiresStepUp` は HaoHao service layer で Zitadel step-up state を評価する。
-- `allowedClientIpCidrs` は request metadata / audit request の client IP を使って HaoHao service layer で評価する。
-- `resourceClassifications` / `resourceTags` は HaoHao DB の Drive metadata、AI classification、dataset metadata を service layer で評価する。
+- Implemented: `expiresAt` は OpenFGA `not_expired` condition に同期する。
+- Planned: `requiresStepUp` は HaoHao service layer で Zitadel step-up state を評価する。
+- Planned: `allowedClientIpCidrs` は request metadata / audit request の client IP を使って HaoHao service layer で評価する。
+- Planned: `resourceClassifications` / `resourceTags` は HaoHao DB の Drive metadata、AI classification、dataset metadata を service layer で評価する。
 - OpenFGA に載せるのは relation と expiry までに限定し、resource metadata dependent condition は DB と同じ transaction boundary で評価する。
+
+Implemented validation:
+
+- `allowedClientIpCidrs` は CIDR として検証し、canonical string に正規化する。
+- `resourceClassifications` / `resourceTags` / `allowedTriggerKinds` は trim、空文字除外、case-insensitive dedupe を行う。
+- `allowedTriggerKinds` は既存 data pipeline run に合わせて `manual` / `scheduled` に限定する。
 
 Phase 14C: Principal / resource boundary
 

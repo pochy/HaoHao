@@ -1208,12 +1208,13 @@ async function runIamRoleScenario({ admin, tenantSlug, groups, contractor, admin
   await requestPipelineRun(contractor, version.publicId, 403)
 
   const roleName = `${roleNamePrefix} ${runId}`
+  const roleConditionExpiresAt = new Date(Date.now() + 10 * 60_000).toISOString()
   const policies = [
     { kind: 'tenant_role', scopeType: 'tenant', roleCode: 'data_pipeline_user' },
     { kind: 'drive', scopeType: 'drive_file', resourcePublicId: salesFile.publicId, roleCode: 'viewer' },
     { kind: 'data_access', scopeType: 'dataset', resourcePublicId: dataset.publicId, roleCode: 'can_view' },
     { kind: 'data_access', scopeType: 'data_pipeline', resourcePublicId: pipeline.publicId, roleCode: 'can_view' },
-    { kind: 'data_access', scopeType: 'data_pipeline', resourcePublicId: pipeline.publicId, roleCode: 'can_run' },
+    { kind: 'data_access', scopeType: 'data_pipeline', resourcePublicId: pipeline.publicId, roleCode: 'can_run', conditions: { expiresAt: roleConditionExpiresAt, allowedTriggerKinds: ['manual', 'scheduled'] } },
     { kind: 'data_access', scopeType: 'data_scope', roleCode: 'can_create_work_table' },
   ]
   const role = await createIamRole(admin, tenantSlug, {
@@ -1255,6 +1256,7 @@ async function runIamRoleScenario({ admin, tenantSlug, groups, contractor, admin
   assertHasGroupResourcePermission(contractorReport, groups.contractorReviewers, dataset.publicId, 'iam role create')
   assertHasGroupResourcePermission(contractorReport, groups.contractorReviewers, pipeline.publicId, 'iam role create', 'can_view')
   assertHasGroupResourcePermission(contractorReport, groups.contractorReviewers, pipeline.publicId, 'iam role create', 'can_run')
+  assertHasGroupResourcePermissionConditions(contractorReport, groups.contractorReviewers, pipeline.publicId, 'can_run', roleConditionExpiresAt, 'iam role create')
 
   await archiveIamRole(admin, tenantSlug, role.publicId)
 
@@ -1329,6 +1331,15 @@ function assertIamRoleDetail(role, { name, groupPublicIds, policies, label }) {
     ))) {
       throw new Error(`${label}: missing role policy ${JSON.stringify(policy)} from ${JSON.stringify(actualPolicies)}`)
     }
+    if (policy.conditions) {
+      const actual = actualPolicies.find((item) => (
+        item.kind === policy.kind &&
+        item.scopeType === normalizedPolicyScopeType(policy) &&
+        item.roleCode === policy.roleCode &&
+        (item.resourcePublicId ?? '') === (policy.resourcePublicId ?? '')
+      ))
+      assertPolicyConditions(actual, policy.conditions, `${label}: role policy ${policy.roleCode}`)
+    }
   }
 }
 
@@ -1365,6 +1376,37 @@ function assertHasGroupResourcePermission(report, group, resourcePublicId, label
   if (matches.length !== 1) {
     const roleText = roleCode ? ` ${roleCode}` : ''
     throw new Error(`${label}: expected exactly one effective${roleText} resource permission from ${group.displayName}; got ${JSON.stringify(report.resourcePermissions ?? [])}`)
+  }
+}
+
+function assertHasGroupResourcePermissionConditions(report, group, resourcePublicId, roleCode, expiresAt, label) {
+  const permission = (report.resourcePermissions ?? []).find((item) => (
+    item.groupPublicId === group.publicId &&
+    item.resourcePublicId === resourcePublicId &&
+    item.roleCode === roleCode &&
+    item.source === 'iam_group' &&
+    item.effective
+  ))
+  if (!permission) {
+    throw new Error(`${label}: missing permission ${roleCode} for condition assertion: ${JSON.stringify(report.resourcePermissions ?? [])}`)
+  }
+  assertPolicyConditions(permission, { expiresAt, allowedTriggerKinds: ['manual', 'scheduled'] }, `${label}: effective permission ${roleCode}`)
+}
+
+function assertPolicyConditions(item, expected, label) {
+  if (!item) {
+    throw new Error(`${label}: missing item for condition assertion`)
+  }
+  if (new Date(item.expiresAt).getTime() !== new Date(expected.expiresAt).getTime()) {
+    throw new Error(`${label}: expiresAt mismatch: ${JSON.stringify(item)}`)
+  }
+  if (new Date(item.conditions?.expiresAt).getTime() !== new Date(expected.expiresAt).getTime()) {
+    throw new Error(`${label}: conditions.expiresAt mismatch: ${JSON.stringify(item)}`)
+  }
+  for (const triggerKind of expected.allowedTriggerKinds ?? []) {
+    if (!(item.conditions?.allowedTriggerKinds ?? []).includes(triggerKind)) {
+      throw new Error(`${label}: missing allowedTriggerKind ${triggerKind}: ${JSON.stringify(item)}`)
+    }
   }
 }
 

@@ -9548,6 +9548,10 @@ components:
           examples:
             - example
           type: string
+        conditions:
+          $ref: "#/components/schemas/IAMPolicyConditions"
+          examples:
+            - example
         createdAt:
           description: RFC3339 UTC の timestamp です。
           examples:
@@ -9688,6 +9692,10 @@ components:
             - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
           format: uuid
           type: string
+        conditions:
+          $ref: "#/components/schemas/IAMPolicyConditions"
+          examples:
+            - example
         createdAt:
           description: RFC3339 UTC の timestamp です。
           examples:
@@ -10297,6 +10305,10 @@ components:
     IAMGroupBindingBody:
       additionalProperties: false
       properties:
+        conditions:
+          $ref: "#/components/schemas/IAMPolicyConditions"
+          examples:
+            - example
         createdAt:
           description: RFC3339 UTC の timestamp です。
           examples:
@@ -10398,6 +10410,10 @@ components:
     IAMGroupBindingWriteBody:
       additionalProperties: false
       properties:
+        conditions:
+          $ref: "#/components/schemas/IAMPolicyConditions"
+          examples:
+            - example
         expiresAt:
           description: RFC3339 UTC の timestamp です。
           examples:
@@ -10575,6 +10591,10 @@ components:
           format: uri
           readOnly: true
           type: string
+        conditions:
+          $ref: "#/components/schemas/IAMPolicyConditions"
+          examples:
+            - example
         createdAt:
           description: RFC3339 UTC の timestamp です。
           examples:
@@ -10697,6 +10717,10 @@ components:
           format: uri
           readOnly: true
           type: string
+        conditions:
+          $ref: "#/components/schemas/IAMPolicyConditions"
+          examples:
+            - example
         expiresAt:
           description: RFC3339 UTC の timestamp です。
           examples:
@@ -10768,6 +10792,10 @@ components:
           format: uri
           readOnly: true
           type: string
+        conditions:
+          $ref: "#/components/schemas/IAMPolicyConditions"
+          examples:
+            - example
         createdAt:
           description: RFC3339 UTC の timestamp です。
           examples:
@@ -10885,6 +10913,10 @@ components:
           format: uri
           readOnly: true
           type: string
+        conditions:
+          $ref: "#/components/schemas/IAMPolicyConditions"
+          examples:
+            - example
         expiresAt:
           description: RFC3339 UTC の timestamp です。
           examples:
@@ -11364,6 +11396,52 @@ components:
         - groupType
         - name
       type: object
+    IAMPolicyConditions:
+      additionalProperties: false
+      properties:
+        allowedClientIpCidrs:
+          examples:
+            - - example
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        allowedTriggerKinds:
+          examples:
+            - - example
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        expiresAt:
+          description: RFC3339 UTC の timestamp です。
+          examples:
+            - "2026-01-15T09:30:00Z"
+          format: date-time
+          type: string
+        requiresStepUp:
+          examples:
+            - true
+          type: boolean
+        resourceClassifications:
+          examples:
+            - - support
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        resourceTags:
+          examples:
+            - - support
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      type: object
     IAMRoleBody:
       additionalProperties: false
       properties:
@@ -11691,6 +11769,10 @@ components:
     IAMRolePolicyItemBody:
       additionalProperties: false
       properties:
+        conditions:
+          $ref: "#/components/schemas/IAMPolicyConditions"
+          examples:
+            - example
         createdAt:
           description: RFC3339 UTC の timestamp です。
           examples:
@@ -11741,6 +11823,10 @@ components:
     IAMRolePolicyItemWriteBody:
       additionalProperties: false
       properties:
+        conditions:
+          $ref: "#/components/schemas/IAMPolicyConditions"
+          examples:
+            - example
         expiresAt:
           description: RFC3339 UTC の timestamp です。
           examples:
@@ -12865,6 +12951,10 @@ components:
           format: uri
           readOnly: true
           type: string
+        conditions:
+          $ref: "#/components/schemas/IAMPolicyConditions"
+          examples:
+            - example
         expiresAt:
           description: RFC3339 UTC の timestamp です。
           examples:
@@ -12921,6 +13011,10 @@ components:
           format: uri
           readOnly: true
           type: string
+        conditions:
+          $ref: "#/components/schemas/IAMPolicyConditions"
+          examples:
+            - example
         expiresAt:
           description: RFC3339 UTC の timestamp です。
           examples:
@@ -20754,7 +20848,8 @@ paths:
                   summary: Example response
                   value:
                     items:
-                      - createdAt: "2026-01-15T09:30:00Z"
+                      - conditions: {}
+                        createdAt: "2026-01-15T09:30:00Z"
                         createdByUserId: 1
                         expiresAt: "2026-01-15T09:30:00Z"
                         publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
@@ -20835,7 +20930,8 @@ paths:
                 summary: Example request
                 value:
                   items:
-                    - expiresAt: "2026-01-15T09:30:00Z"
+                    - conditions: {}
+                      expiresAt: "2026-01-15T09:30:00Z"
                       roleCode: viewer
                   tenantSlug: acme
             schema:
@@ -20983,7 +21079,8 @@ paths:
                   summary: Example response
                   value:
                     items:
-                      - createdAt: "2026-01-15T09:30:00Z"
+                      - conditions: {}
+                        createdAt: "2026-01-15T09:30:00Z"
                         createdByUserId: 1
                         expiresAt: "2026-01-15T09:30:00Z"
                         publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
@@ -21067,6 +21164,17 @@ paths:
                 description: ローカル demo tenant を想定した request body 例です。
                 summary: Example request
                 value:
+                  conditions:
+                    allowedClientIpCidrs:
+                      - example
+                    allowedTriggerKinds:
+                      - example
+                    expiresAt: "2026-01-15T09:30:00Z"
+                    requiresStepUp: true
+                    resourceClassifications:
+                      - support
+                    resourceTags:
+                      - support
                   expiresAt: "2026-01-15T09:30:00Z"
                   resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                   roleCode: can_view
@@ -21085,6 +21193,17 @@ paths:
                   description: 成功時に返る response body の例です。
                   summary: Example response
                   value:
+                    conditions:
+                      allowedClientIpCidrs:
+                        - example
+                      allowedTriggerKinds:
+                        - example
+                      expiresAt: "2026-01-15T09:30:00Z"
+                      requiresStepUp: true
+                      resourceClassifications:
+                        - support
+                      resourceTags:
+                        - support
                     createdAt: "2026-01-15T09:30:00Z"
                     createdByUserId: 1
                     expiresAt: "2026-01-15T09:30:00Z"
@@ -21231,7 +21350,8 @@ paths:
                   summary: Example response
                   value:
                     items:
-                      - createdAt: "2026-01-15T09:30:00Z"
+                      - conditions: {}
+                        createdAt: "2026-01-15T09:30:00Z"
                         createdByUserId: 1
                         expiresAt: "2026-01-15T09:30:00Z"
                         publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
@@ -21315,6 +21435,17 @@ paths:
                 description: ローカル demo tenant を想定した request body 例です。
                 summary: Example request
                 value:
+                  conditions:
+                    allowedClientIpCidrs:
+                      - example
+                    allowedTriggerKinds:
+                      - example
+                    expiresAt: "2026-01-15T09:30:00Z"
+                    requiresStepUp: true
+                    resourceClassifications:
+                      - support
+                    resourceTags:
+                      - support
                   expiresAt: "2026-01-15T09:30:00Z"
                   resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                   roleCode: owner
@@ -21333,6 +21464,17 @@ paths:
                   description: 成功時に返る response body の例です。
                   summary: Example response
                   value:
+                    conditions:
+                      allowedClientIpCidrs:
+                        - example
+                      allowedTriggerKinds:
+                        - example
+                      expiresAt: "2026-01-15T09:30:00Z"
+                      requiresStepUp: true
+                      resourceClassifications:
+                        - support
+                      resourceTags:
+                        - support
                     createdAt: "2026-01-15T09:30:00Z"
                     createdByUserId: 1
                     expiresAt: "2026-01-15T09:30:00Z"
@@ -29050,7 +29192,8 @@ paths:
                 summary: Example request
                 value:
                   items:
-                    - expiresAt: "2026-01-15T09:30:00Z"
+                    - conditions: {}
+                      expiresAt: "2026-01-15T09:30:00Z"
                       roleCode: viewer
             schema:
               $ref: "#/components/schemas/TenantIAMGroupBindingReplaceBody"
@@ -29287,6 +29430,17 @@ paths:
                 description: ローカル demo tenant を想定した request body 例です。
                 summary: Example request
                 value:
+                  conditions:
+                    allowedClientIpCidrs:
+                      - example
+                    allowedTriggerKinds:
+                      - example
+                    expiresAt: "2026-01-15T09:30:00Z"
+                    requiresStepUp: true
+                    resourceClassifications:
+                      - support
+                    resourceTags:
+                      - support
                   expiresAt: "2026-01-15T09:30:00Z"
                   resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                   roleCode: can_view
@@ -29305,6 +29459,17 @@ paths:
                   summary: Example response
                   value:
                     $schema: https://example.com/schemas/IAMGroupDataAccessBindingBody.json
+                    conditions:
+                      allowedClientIpCidrs:
+                        - example
+                      allowedTriggerKinds:
+                        - example
+                      expiresAt: "2026-01-15T09:30:00Z"
+                      requiresStepUp: true
+                      resourceClassifications:
+                        - support
+                      resourceTags:
+                        - support
                     createdAt: "2026-01-15T09:30:00Z"
                     createdByUserId: 1
                     expiresAt: "2026-01-15T09:30:00Z"
@@ -29541,6 +29706,17 @@ paths:
                 description: ローカル demo tenant を想定した request body 例です。
                 summary: Example request
                 value:
+                  conditions:
+                    allowedClientIpCidrs:
+                      - example
+                    allowedTriggerKinds:
+                      - example
+                    expiresAt: "2026-01-15T09:30:00Z"
+                    requiresStepUp: true
+                    resourceClassifications:
+                      - support
+                    resourceTags:
+                      - support
                   expiresAt: "2026-01-15T09:30:00Z"
                   resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                   roleCode: owner
@@ -29559,6 +29735,17 @@ paths:
                   summary: Example response
                   value:
                     $schema: https://example.com/schemas/IAMGroupDriveBindingBody.json
+                    conditions:
+                      allowedClientIpCidrs:
+                        - example
+                      allowedTriggerKinds:
+                        - example
+                      expiresAt: "2026-01-15T09:30:00Z"
+                      requiresStepUp: true
+                      resourceClassifications:
+                        - support
+                      resourceTags:
+                        - support
                     createdAt: "2026-01-15T09:30:00Z"
                     createdByUserId: 1
                     expiresAt: "2026-01-15T09:30:00Z"
@@ -30672,7 +30859,8 @@ paths:
                     - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                   name: Acme
                   policyItems:
-                    - expiresAt: "2026-01-15T09:30:00Z"
+                    - conditions: {}
+                      expiresAt: "2026-01-15T09:30:00Z"
                       kind: tenant_role
                       resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       roleCode: viewer
@@ -30708,7 +30896,8 @@ paths:
                     groupCount: 3
                     name: Acme
                     policies:
-                      - createdAt: "2026-01-15T09:30:00Z"
+                      - conditions: {}
+                        createdAt: "2026-01-15T09:30:00Z"
                         expiresAt: "2026-01-15T09:30:00Z"
                         kind: tenant_role
                         resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
@@ -33046,6 +33235,7 @@ paths:
                         user: example
                     platformRoles:
                       - bindingPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        conditions: {}
                         createdAt: "2026-01-15T09:30:00Z"
                         effect: example
                         effective: true
@@ -33063,6 +33253,7 @@ paths:
                         bindingPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         catalogAction: example
                         catalogLabelKey: example
+                        conditions: {}
                         createdAt: "2026-01-15T09:30:00Z"
                         effective: true
                         expiresAt: "2026-01-15T09:30:00Z"
@@ -33094,6 +33285,7 @@ paths:
                       slug: example
                     tenantRoles:
                       - bindingPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                        conditions: {}
                         createdAt: "2026-01-15T09:30:00Z"
                         effect: example
                         effective: true

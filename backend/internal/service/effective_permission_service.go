@@ -335,6 +335,7 @@ type EffectiveRoleSource struct {
 	CreatedAt       *time.Time
 	UpdatedAt       *time.Time
 	ExpiresAt       *time.Time
+	Conditions      IAMPolicyConditions
 }
 
 type EffectiveResourcePermissionSource struct {
@@ -357,6 +358,7 @@ type EffectiveResourcePermissionSource struct {
 	UpdatedAt        *time.Time
 	RevokedAt        *time.Time
 	ExpiresAt        *time.Time
+	Conditions       IAMPolicyConditions
 	SyncedAt         *time.Time
 	OpenFGAUser      string
 	OpenFGARelation  string
@@ -844,6 +846,7 @@ func (s *EffectivePermissionService) appendTenantRoles(ctx context.Context, user
 			CreatedAt:       effectiveTimePtr(row.CreatedAt.Time, row.CreatedAt.Valid),
 			UpdatedAt:       effectiveTimePtr(row.UpdatedAt.Time, row.UpdatedAt.Valid),
 			ExpiresAt:       effectiveTimePtr(row.ExpiresAt.Time, row.ExpiresAt.Valid),
+			Conditions:      iamPolicyConditionsFromDB(row.ConditionsJson, effectiveTimePtr(row.ExpiresAt.Time, row.ExpiresAt.Valid)),
 		})
 	}
 	return nil
@@ -944,6 +947,7 @@ func (s *EffectivePermissionService) appendResourcePermissions(ctx context.Conte
 			UpdatedAt:        effectiveTimePtr(row.UpdatedAt.Time, row.UpdatedAt.Valid),
 			RevokedAt:        effectiveTimePtr(row.RevokedAt.Time, row.RevokedAt.Valid),
 			ExpiresAt:        effectiveTimePtr(row.ExpiresAt.Time, row.ExpiresAt.Valid),
+			Conditions:       iamPolicyConditionsFromDB(row.ConditionsJson, effectiveTimePtr(row.ExpiresAt.Time, row.ExpiresAt.Valid)),
 			SyncedAt:         effectiveTimePtr(row.SyncedAt.Time, row.SyncedAt.Valid),
 		})
 	}

@@ -5,6 +5,7 @@ INSERT INTO iam_group_bindings (
     scope_tenant_id,
     role_code,
     expires_at,
+    conditions_json,
     created_by_user_id
 ) VALUES (
     sqlc.arg(group_id),
@@ -12,6 +13,7 @@ INSERT INTO iam_group_bindings (
     sqlc.arg(scope_tenant_id),
     sqlc.arg(role_code),
     sqlc.arg(expires_at),
+    COALESCE(sqlc.arg(conditions_json)::jsonb, '{}'::jsonb),
     sqlc.arg(created_by_user_id)
 )
 ON CONFLICT (group_id, scope_tenant_id, role_code)
@@ -19,6 +21,7 @@ ON CONFLICT (group_id, scope_tenant_id, role_code)
 DO UPDATE
 SET
     expires_at = EXCLUDED.expires_at,
+    conditions_json = EXCLUDED.conditions_json,
     updated_at = now()
 RETURNING *;
 
@@ -44,6 +47,7 @@ INSERT INTO iam_group_bindings (
     scope_resource_id,
     role_code,
     expires_at,
+    conditions_json,
     status,
     created_by_user_id
 ) VALUES (
@@ -53,6 +57,7 @@ INSERT INTO iam_group_bindings (
     sqlc.arg(scope_resource_id),
     sqlc.arg(role_code),
     sqlc.arg(expires_at),
+    COALESCE(sqlc.arg(conditions_json)::jsonb, '{}'::jsonb),
     'pending_sync',
     sqlc.arg(created_by_user_id)
 )
@@ -61,6 +66,7 @@ ON CONFLICT (group_id, scope_type, scope_tenant_id, scope_resource_id, role_code
 DO UPDATE
 SET
     expires_at = EXCLUDED.expires_at,
+    conditions_json = EXCLUDED.conditions_json,
     status = 'pending_sync',
     sync_error = '',
     synced_at = NULL,
@@ -76,6 +82,7 @@ INSERT INTO iam_group_bindings (
     scope_tenant_id,
     role_code,
     expires_at,
+    conditions_json,
     status,
     created_by_user_id
 ) VALUES (
@@ -84,6 +91,7 @@ INSERT INTO iam_group_bindings (
     sqlc.arg(scope_tenant_id),
     sqlc.arg(role_code),
     sqlc.arg(expires_at),
+    COALESCE(sqlc.arg(conditions_json)::jsonb, '{}'::jsonb),
     'pending_sync',
     sqlc.arg(created_by_user_id)
 )
@@ -92,6 +100,7 @@ ON CONFLICT (group_id, scope_type, scope_tenant_id, role_code)
 DO UPDATE
 SET
     expires_at = EXCLUDED.expires_at,
+    conditions_json = EXCLUDED.conditions_json,
     status = 'pending_sync',
     sync_error = '',
     synced_at = NULL,
@@ -108,6 +117,7 @@ INSERT INTO iam_group_bindings (
     scope_resource_id,
     role_code,
     expires_at,
+    conditions_json,
     status,
     created_by_user_id
 ) VALUES (
@@ -117,6 +127,7 @@ INSERT INTO iam_group_bindings (
     sqlc.arg(scope_resource_id),
     sqlc.arg(role_code),
     sqlc.arg(expires_at),
+    COALESCE(sqlc.arg(conditions_json)::jsonb, '{}'::jsonb),
     'pending_sync',
     sqlc.arg(created_by_user_id)
 )
@@ -125,6 +136,7 @@ ON CONFLICT (group_id, scope_type, scope_tenant_id, scope_resource_id, role_code
 DO UPDATE
 SET
     expires_at = EXCLUDED.expires_at,
+    conditions_json = EXCLUDED.conditions_json,
     status = 'pending_sync',
     sync_error = '',
     synced_at = NULL,
@@ -198,6 +210,7 @@ SELECT
     COALESCE(w.name, f.name, fo.original_filename, '') AS scope_resource_name,
     b.role_code,
     b.expires_at,
+    b.conditions_json,
     b.status,
     b.sync_error,
     b.synced_at,
@@ -229,6 +242,7 @@ SELECT
     COALESCE(w.name, f.name, fo.original_filename, '') AS scope_resource_name,
     b.role_code,
     b.expires_at,
+    b.conditions_json,
     b.status,
     b.sync_error,
     b.synced_at,
@@ -266,6 +280,7 @@ SELECT
     END AS scope_resource_name,
     b.role_code,
     b.expires_at,
+    b.conditions_json,
     b.status,
     b.sync_error,
     b.synced_at,
@@ -303,6 +318,7 @@ SELECT
     END AS scope_resource_name,
     b.role_code,
     b.expires_at,
+    b.conditions_json,
     b.status,
     b.sync_error,
     b.synced_at,
@@ -416,6 +432,7 @@ SELECT
     b.role_code,
     b.status,
     b.expires_at,
+    b.conditions_json,
     b.created_by_user_id,
     b.revoked_by_user_id,
     b.revoked_at,

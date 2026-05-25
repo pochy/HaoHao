@@ -392,6 +392,7 @@ SELECT
     b.role_code,
     b.status,
     b.expires_at,
+    b.conditions_json,
     b.sync_error,
     b.synced_at,
     b.created_at,
@@ -436,6 +437,7 @@ type ListEffectiveIAMGroupBindingRowsRow struct {
 	RoleCode               string             `json:"role_code"`
 	Status                 string             `json:"status"`
 	ExpiresAt              pgtype.Timestamptz `json:"expires_at"`
+	ConditionsJson         []byte             `json:"conditions_json"`
 	SyncError              string             `json:"sync_error"`
 	SyncedAt               pgtype.Timestamptz `json:"synced_at"`
 	CreatedAt              pgtype.Timestamptz `json:"created_at"`
@@ -474,6 +476,7 @@ func (q *Queries) ListEffectiveIAMGroupBindingRows(ctx context.Context, userID i
 			&i.RoleCode,
 			&i.Status,
 			&i.ExpiresAt,
+			&i.ConditionsJson,
 			&i.SyncError,
 			&i.SyncedAt,
 			&i.CreatedAt,

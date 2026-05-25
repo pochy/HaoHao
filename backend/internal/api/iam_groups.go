@@ -89,19 +89,20 @@ type IAMGroupJoinRequestOutput struct {
 }
 
 type IAMGroupBindingBody struct {
-	PublicID               string     `json:"publicId" format:"uuid"`
-	ScopeType              string     `json:"scopeType" enum:"tenant"`
-	ScopeTenantID          int64      `json:"scopeTenantId"`
-	ScopeTenantSlug        string     `json:"scopeTenantSlug,omitempty"`
-	ScopeTenantDisplayName string     `json:"scopeTenantDisplayName,omitempty"`
-	RoleCode               string     `json:"roleCode"`
-	Status                 string     `json:"status"`
-	ExpiresAt              *time.Time `json:"expiresAt,omitempty" format:"date-time"`
-	CreatedByUserID        *int64     `json:"createdByUserId,omitempty"`
-	RevokedByUserID        *int64     `json:"revokedByUserId,omitempty"`
-	RevokedAt              *time.Time `json:"revokedAt,omitempty" format:"date-time"`
-	CreatedAt              time.Time  `json:"createdAt" format:"date-time"`
-	UpdatedAt              time.Time  `json:"updatedAt" format:"date-time"`
+	PublicID               string                      `json:"publicId" format:"uuid"`
+	ScopeType              string                      `json:"scopeType" enum:"tenant"`
+	ScopeTenantID          int64                       `json:"scopeTenantId"`
+	ScopeTenantSlug        string                      `json:"scopeTenantSlug,omitempty"`
+	ScopeTenantDisplayName string                      `json:"scopeTenantDisplayName,omitempty"`
+	RoleCode               string                      `json:"roleCode"`
+	Status                 string                      `json:"status"`
+	ExpiresAt              *time.Time                  `json:"expiresAt,omitempty" format:"date-time"`
+	Conditions             service.IAMPolicyConditions `json:"conditions,omitempty"`
+	CreatedByUserID        *int64                      `json:"createdByUserId,omitempty"`
+	RevokedByUserID        *int64                      `json:"revokedByUserId,omitempty"`
+	RevokedAt              *time.Time                  `json:"revokedAt,omitempty" format:"date-time"`
+	CreatedAt              time.Time                   `json:"createdAt" format:"date-time"`
+	UpdatedAt              time.Time                   `json:"updatedAt" format:"date-time"`
 }
 
 type IAMGroupBindingListOutput struct {
@@ -130,23 +131,24 @@ type IAMGroupTenantPolicyListOutput struct {
 }
 
 type IAMGroupDriveBindingBody struct {
-	PublicID               string     `json:"publicId" format:"uuid"`
-	ScopeType              string     `json:"scopeType" enum:"drive_workspace,drive_folder,drive_file"`
-	ScopeTenantID          int64      `json:"scopeTenantId"`
-	ScopeTenantSlug        string     `json:"scopeTenantSlug,omitempty"`
-	ScopeTenantDisplayName string     `json:"scopeTenantDisplayName,omitempty"`
-	ResourcePublicID       string     `json:"resourcePublicId" format:"uuid"`
-	ResourceName           string     `json:"resourceName,omitempty"`
-	RoleCode               string     `json:"roleCode" enum:"owner,editor,viewer"`
-	Status                 string     `json:"status" enum:"pending_sync,active,revoked"`
-	ExpiresAt              *time.Time `json:"expiresAt,omitempty" format:"date-time"`
-	SyncError              string     `json:"syncError,omitempty"`
-	SyncedAt               *time.Time `json:"syncedAt,omitempty" format:"date-time"`
-	CreatedByUserID        *int64     `json:"createdByUserId,omitempty"`
-	RevokedByUserID        *int64     `json:"revokedByUserId,omitempty"`
-	RevokedAt              *time.Time `json:"revokedAt,omitempty" format:"date-time"`
-	CreatedAt              time.Time  `json:"createdAt" format:"date-time"`
-	UpdatedAt              time.Time  `json:"updatedAt" format:"date-time"`
+	PublicID               string                      `json:"publicId" format:"uuid"`
+	ScopeType              string                      `json:"scopeType" enum:"drive_workspace,drive_folder,drive_file"`
+	ScopeTenantID          int64                       `json:"scopeTenantId"`
+	ScopeTenantSlug        string                      `json:"scopeTenantSlug,omitempty"`
+	ScopeTenantDisplayName string                      `json:"scopeTenantDisplayName,omitempty"`
+	ResourcePublicID       string                      `json:"resourcePublicId" format:"uuid"`
+	ResourceName           string                      `json:"resourceName,omitempty"`
+	RoleCode               string                      `json:"roleCode" enum:"owner,editor,viewer"`
+	Status                 string                      `json:"status" enum:"pending_sync,active,revoked"`
+	ExpiresAt              *time.Time                  `json:"expiresAt,omitempty" format:"date-time"`
+	Conditions             service.IAMPolicyConditions `json:"conditions,omitempty"`
+	SyncError              string                      `json:"syncError,omitempty"`
+	SyncedAt               *time.Time                  `json:"syncedAt,omitempty" format:"date-time"`
+	CreatedByUserID        *int64                      `json:"createdByUserId,omitempty"`
+	RevokedByUserID        *int64                      `json:"revokedByUserId,omitempty"`
+	RevokedAt              *time.Time                  `json:"revokedAt,omitempty" format:"date-time"`
+	CreatedAt              time.Time                   `json:"createdAt" format:"date-time"`
+	UpdatedAt              time.Time                   `json:"updatedAt" format:"date-time"`
 }
 
 type IAMGroupDriveBindingListOutput struct {
@@ -160,23 +162,24 @@ type IAMGroupDriveBindingOutput struct {
 }
 
 type IAMGroupDataAccessBindingBody struct {
-	PublicID                       string     `json:"publicId" format:"uuid"`
-	ScopeType                      string     `json:"scopeType" enum:"data_scope,dataset,work_table,data_pipeline"`
-	ScopeTenantID                  int64      `json:"scopeTenantId"`
-	ScopeTenantSlug                string     `json:"scopeTenantSlug,omitempty"`
-	ScopeTenantDisplayName         string     `json:"scopeTenantDisplayName,omitempty"`
-	ResourcePublicID               string     `json:"resourcePublicId,omitempty" format:"uuid"`
-	ResourceName                   string     `json:"resourceName,omitempty"`
-	RoleCode                       string     `json:"roleCode" enum:"can_view,can_query,can_export,can_run,can_manage_permissions,can_create_dataset,can_create_work_table,can_create_pipeline"`
-	Status                         string     `json:"status" enum:"pending_sync,active,revoked"`
-	ExpiresAt                      *time.Time `json:"expiresAt,omitempty" format:"date-time"`
-	SyncError                      string     `json:"syncError,omitempty"`
-	SyncedAt                       *time.Time `json:"syncedAt,omitempty" format:"date-time"`
-	CreatedByUserID                *int64     `json:"createdByUserId,omitempty"`
-	RevokedByUserID                *int64     `json:"revokedByUserId,omitempty"`
-	RevokedAt                      *time.Time `json:"revokedAt,omitempty" format:"date-time"`
-	CreatedAt                      time.Time  `json:"createdAt" format:"date-time"`
-	UpdatedAt                      time.Time  `json:"updatedAt" format:"date-time"`
+	PublicID               string                      `json:"publicId" format:"uuid"`
+	ScopeType              string                      `json:"scopeType" enum:"data_scope,dataset,work_table,data_pipeline"`
+	ScopeTenantID          int64                       `json:"scopeTenantId"`
+	ScopeTenantSlug        string                      `json:"scopeTenantSlug,omitempty"`
+	ScopeTenantDisplayName string                      `json:"scopeTenantDisplayName,omitempty"`
+	ResourcePublicID       string                      `json:"resourcePublicId,omitempty" format:"uuid"`
+	ResourceName           string                      `json:"resourceName,omitempty"`
+	RoleCode               string                      `json:"roleCode" enum:"can_view,can_query,can_export,can_run,can_manage_permissions,can_create_dataset,can_create_work_table,can_create_pipeline"`
+	Status                 string                      `json:"status" enum:"pending_sync,active,revoked"`
+	ExpiresAt              *time.Time                  `json:"expiresAt,omitempty" format:"date-time"`
+	Conditions             service.IAMPolicyConditions `json:"conditions,omitempty"`
+	SyncError              string                      `json:"syncError,omitempty"`
+	SyncedAt               *time.Time                  `json:"syncedAt,omitempty" format:"date-time"`
+	CreatedByUserID        *int64                      `json:"createdByUserId,omitempty"`
+	RevokedByUserID        *int64                      `json:"revokedByUserId,omitempty"`
+	RevokedAt              *time.Time                  `json:"revokedAt,omitempty" format:"date-time"`
+	CreatedAt              time.Time                   `json:"createdAt" format:"date-time"`
+	UpdatedAt              time.Time                   `json:"updatedAt" format:"date-time"`
 }
 
 type IAMGroupDataAccessBindingListOutput struct {
@@ -224,8 +227,9 @@ type IAMGroupJoinRequestDecisionBody struct {
 }
 
 type IAMGroupBindingWriteBody struct {
-	RoleCode  string     `json:"roleCode"`
-	ExpiresAt *time.Time `json:"expiresAt,omitempty" format:"date-time"`
+	RoleCode   string                       `json:"roleCode"`
+	ExpiresAt  *time.Time                   `json:"expiresAt,omitempty" format:"date-time"`
+	Conditions *service.IAMPolicyConditions `json:"conditions,omitempty"`
 }
 
 type PlatformIAMGroupBindingReplaceBody struct {
@@ -242,10 +246,11 @@ type TenantIAMGroupBindingReplaceBody struct {
 }
 
 type IAMGroupDriveBindingCreateBody struct {
-	ScopeType        string     `json:"scopeType" enum:"drive_workspace,drive_folder,drive_file"`
-	ResourcePublicID string     `json:"resourcePublicId" format:"uuid"`
-	RoleCode         string     `json:"roleCode" enum:"owner,editor,viewer"`
-	ExpiresAt        *time.Time `json:"expiresAt,omitempty" format:"date-time"`
+	ScopeType        string                       `json:"scopeType" enum:"drive_workspace,drive_folder,drive_file"`
+	ResourcePublicID string                       `json:"resourcePublicId" format:"uuid"`
+	RoleCode         string                       `json:"roleCode" enum:"owner,editor,viewer"`
+	ExpiresAt        *time.Time                   `json:"expiresAt,omitempty" format:"date-time"`
+	Conditions       *service.IAMPolicyConditions `json:"conditions,omitempty"`
 }
 
 type PlatformIAMGroupDriveBindingCreateBody struct {
@@ -254,10 +259,11 @@ type PlatformIAMGroupDriveBindingCreateBody struct {
 }
 
 type IAMGroupDataAccessBindingCreateBody struct {
-	ScopeType        string     `json:"scopeType" enum:"data_scope,dataset,work_table,data_pipeline"`
-	ResourcePublicID string     `json:"resourcePublicId,omitempty" format:"uuid"`
-	RoleCode         string     `json:"roleCode" enum:"can_view,can_query,can_export,can_run,can_manage,can_manage_permissions,can_create_dataset,can_create_work_table,can_create_pipeline"`
-	ExpiresAt        *time.Time `json:"expiresAt,omitempty" format:"date-time"`
+	ScopeType        string                       `json:"scopeType" enum:"data_scope,dataset,work_table,data_pipeline"`
+	ResourcePublicID string                       `json:"resourcePublicId,omitempty" format:"uuid"`
+	RoleCode         string                       `json:"roleCode" enum:"can_view,can_query,can_export,can_run,can_manage,can_manage_permissions,can_create_dataset,can_create_work_table,can_create_pipeline"`
+	ExpiresAt        *time.Time                   `json:"expiresAt,omitempty" format:"date-time"`
+	Conditions       *service.IAMPolicyConditions `json:"conditions,omitempty"`
 }
 
 type PlatformIAMGroupDataAccessBindingCreateBody struct {
@@ -1584,8 +1590,9 @@ func iamGroupBindingInputs(items []IAMGroupBindingWriteBody) []service.IAMGroupB
 	out := make([]service.IAMGroupBindingInput, 0, len(items))
 	for _, item := range items {
 		out = append(out, service.IAMGroupBindingInput{
-			RoleCode:  item.RoleCode,
-			ExpiresAt: item.ExpiresAt,
+			RoleCode:   item.RoleCode,
+			ExpiresAt:  item.ExpiresAt,
+			Conditions: item.Conditions,
 		})
 	}
 	return out
@@ -1628,6 +1635,7 @@ func toIAMGroupBindingBody(item service.IAMGroupBinding) IAMGroupBindingBody {
 		RoleCode:               item.RoleCode,
 		Status:                 item.Status,
 		ExpiresAt:              item.ExpiresAt,
+		Conditions:             item.Conditions,
 		CreatedByUserID:        item.CreatedByUserID,
 		RevokedByUserID:        item.RevokedByUserID,
 		RevokedAt:              item.RevokedAt,
@@ -1642,6 +1650,7 @@ func iamGroupDriveBindingInput(body IAMGroupDriveBindingCreateBody) service.IAMG
 		ResourcePublicID: body.ResourcePublicID,
 		RoleCode:         body.RoleCode,
 		ExpiresAt:        body.ExpiresAt,
+		Conditions:       body.Conditions,
 	}
 }
 
@@ -1651,6 +1660,7 @@ func iamGroupDataAccessBindingInput(body IAMGroupDataAccessBindingCreateBody) se
 		ResourcePublicID: body.ResourcePublicID,
 		RoleCode:         body.RoleCode,
 		ExpiresAt:        body.ExpiresAt,
+		Conditions:       body.Conditions,
 	}
 }
 
@@ -1682,6 +1692,7 @@ func toIAMGroupDriveBindingBody(item service.IAMGroupDriveBinding) IAMGroupDrive
 		RoleCode:               item.RoleCode,
 		Status:                 item.Status,
 		ExpiresAt:              item.ExpiresAt,
+		Conditions:             item.Conditions,
 		SyncError:              item.SyncError,
 		SyncedAt:               item.SyncedAt,
 		CreatedByUserID:        item.CreatedByUserID,
@@ -1694,23 +1705,24 @@ func toIAMGroupDriveBindingBody(item service.IAMGroupDriveBinding) IAMGroupDrive
 
 func toIAMGroupDataAccessBindingBody(item service.IAMGroupDataAccessBinding) IAMGroupDataAccessBindingBody {
 	return IAMGroupDataAccessBindingBody{
-		PublicID:                       item.PublicID,
-		ScopeType:                      item.ScopeType,
-		ScopeTenantID:                  item.ScopeTenantID,
-		ScopeTenantSlug:                item.ScopeTenantSlug,
-		ScopeTenantDisplayName:         item.ScopeTenantDisplayName,
-		ResourcePublicID:               item.ScopeResourcePublicID,
-		ResourceName:                   item.ScopeResourceName,
-		RoleCode:                       item.RoleCode,
-		Status:                         item.Status,
-		ExpiresAt:                      item.ExpiresAt,
-		SyncError:                      item.SyncError,
-		SyncedAt:                       item.SyncedAt,
-		CreatedByUserID:                item.CreatedByUserID,
-		RevokedByUserID:                item.RevokedByUserID,
-		RevokedAt:                      item.RevokedAt,
-		CreatedAt:                      item.CreatedAt.Time,
-		UpdatedAt:                      item.UpdatedAt.Time,
+		PublicID:               item.PublicID,
+		ScopeType:              item.ScopeType,
+		ScopeTenantID:          item.ScopeTenantID,
+		ScopeTenantSlug:        item.ScopeTenantSlug,
+		ScopeTenantDisplayName: item.ScopeTenantDisplayName,
+		ResourcePublicID:       item.ScopeResourcePublicID,
+		ResourceName:           item.ScopeResourceName,
+		RoleCode:               item.RoleCode,
+		Status:                 item.Status,
+		ExpiresAt:              item.ExpiresAt,
+		Conditions:             item.Conditions,
+		SyncError:              item.SyncError,
+		SyncedAt:               item.SyncedAt,
+		CreatedByUserID:        item.CreatedByUserID,
+		RevokedByUserID:        item.RevokedByUserID,
+		RevokedAt:              item.RevokedAt,
+		CreatedAt:              item.CreatedAt.Time,
+		UpdatedAt:              item.UpdatedAt.Time,
 	}
 }
 

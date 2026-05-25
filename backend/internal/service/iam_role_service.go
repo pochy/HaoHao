@@ -66,6 +66,7 @@ type IAMRolePolicyItem struct {
 	ResourcePublicID string
 	RoleCode         string
 	ExpiresAt        *time.Time
+	Conditions       IAMPolicyConditions
 	CreatedAt        pgtype.Timestamptz
 }
 
@@ -102,6 +103,7 @@ type IAMRolePolicyInput struct {
 	ResourcePublicID string
 	RoleCode         string
 	ExpiresAt        *time.Time
+	Conditions       *IAMPolicyConditions
 }
 
 func NewIAMRoleService(pool *pgxpool.Pool, queries *db.Queries, audit AuditRecorder, iamGroups *IAMGroupService) *IAMRoleService {
@@ -184,6 +186,7 @@ func (s *IAMRoleService) CreateRole(ctx context.Context, actorUserID, tenantID i
 			ResourcePublicID: iamRolePGUUID(policy.ResourcePublicID),
 			RoleCode:         policy.RoleCode,
 			ExpiresAt:        timestamptzFromPtr(policy.ExpiresAt),
+			ConditionsJson:   iamPolicyConditionsJSON(*policy.Conditions),
 		})
 		if err != nil {
 			return IAMRoleDetail{}, fmt.Errorf("create iam role policy item: %w", err)
@@ -340,6 +343,7 @@ func (s *IAMRoleService) materializePolicy(ctx context.Context, actorUserID int6
 			ScopeTenantID:   policy.ScopeTenantID,
 			RoleCode:        policy.RoleCode,
 			ExpiresAt:       policy.ExpiresAt,
+			ConditionsJson:  policy.ConditionsJson,
 			CreatedByUserID: pgtype.Int8{Int64: actorUserID, Valid: true},
 		})
 		if err != nil {
@@ -359,6 +363,7 @@ func (s *IAMRoleService) materializePolicy(ctx context.Context, actorUserID int6
 			ResourcePublicID: iamRoleUUIDString(policy.ResourcePublicID),
 			RoleCode:         policy.RoleCode,
 			ExpiresAt:        timePtrFromTimestamptz(policy.ExpiresAt),
+			Conditions:       iamPolicyConditionsPtr(iamPolicyConditionsFromDB(policy.ConditionsJson, timePtrFromTimestamptz(policy.ExpiresAt))),
 		}, auditCtx)
 		if err != nil {
 			return 0, false, err
@@ -377,6 +382,7 @@ func (s *IAMRoleService) materializePolicy(ctx context.Context, actorUserID int6
 			ResourcePublicID: iamRoleUUIDString(policy.ResourcePublicID),
 			RoleCode:         policy.RoleCode,
 			ExpiresAt:        timePtrFromTimestamptz(policy.ExpiresAt),
+			Conditions:       iamPolicyConditionsPtr(iamPolicyConditionsFromDB(policy.ConditionsJson, timePtrFromTimestamptz(policy.ExpiresAt))),
 		}, auditCtx)
 		if err != nil {
 			return 0, false, err
@@ -463,31 +469,36 @@ func (s *IAMRoleService) normalizePolicyInputs(ctx context.Context, tenantID int
 			ResourcePublicID: strings.TrimSpace(input.ResourcePublicID),
 			RoleCode:         strings.ToLower(strings.TrimSpace(input.RoleCode)),
 			ExpiresAt:        input.ExpiresAt,
+			Conditions:       input.Conditions,
 		}
 		switch policy.Kind {
 		case IAMRolePolicyTenantRole:
-			normalized, err := normalizeIAMGroupBindingInputs([]IAMGroupBindingInput{{RoleCode: policy.RoleCode, ExpiresAt: policy.ExpiresAt}})
+			normalized, err := normalizeIAMGroupBindingInputs([]IAMGroupBindingInput{{RoleCode: policy.RoleCode, ExpiresAt: policy.ExpiresAt, Conditions: policy.Conditions}})
 			if err != nil {
-				return nil, err
+				return nil, ErrIAMRoleInvalidInput
 			}
 			policy.ScopeType = IAMGroupScopeTenant
 			policy.RoleCode = normalized[0].RoleCode
+			policy.ExpiresAt = normalized[0].ExpiresAt
+			policy.Conditions = normalized[0].Conditions
 			policy.ResourcePublicID = ""
 		case IAMRolePolicyDrive:
-			normalized, err := normalizeIAMGroupDriveBindingInput(IAMGroupDriveBindingInput{ScopeType: policy.ScopeType, ResourcePublicID: policy.ResourcePublicID, RoleCode: policy.RoleCode, ExpiresAt: policy.ExpiresAt})
+			normalized, err := normalizeIAMGroupDriveBindingInput(IAMGroupDriveBindingInput{ScopeType: policy.ScopeType, ResourcePublicID: policy.ResourcePublicID, RoleCode: policy.RoleCode, ExpiresAt: policy.ExpiresAt, Conditions: policy.Conditions})
 			if err != nil {
-				return nil, err
+				return nil, ErrIAMRoleInvalidInput
 			}
 			if _, err := s.iamGroups.resolveDriveBindingResource(ctx, tenantID, normalized.ScopeType, normalized.ResourcePublicID); err != nil {
 				return nil, err
 			}
 			policy.ScopeType = normalized.ScopeType
 			policy.RoleCode = normalized.RoleCode
+			policy.ExpiresAt = normalized.ExpiresAt
+			policy.Conditions = normalized.Conditions
 			policy.ResourcePublicID = normalized.ResourcePublicID
 		case IAMRolePolicyDataAccess:
-			normalized, err := normalizeIAMGroupDataAccessBindingInput(IAMGroupDataAccessBindingInput{ScopeType: policy.ScopeType, ResourcePublicID: policy.ResourcePublicID, RoleCode: policy.RoleCode, ExpiresAt: policy.ExpiresAt})
+			normalized, err := normalizeIAMGroupDataAccessBindingInput(IAMGroupDataAccessBindingInput{ScopeType: policy.ScopeType, ResourcePublicID: policy.ResourcePublicID, RoleCode: policy.RoleCode, ExpiresAt: policy.ExpiresAt, Conditions: policy.Conditions})
 			if err != nil {
-				return nil, err
+				return nil, ErrIAMRoleInvalidInput
 			}
 			if normalized.ScopeType != IAMGroupScopeDataScope {
 				if _, err := s.iamGroups.resolveDataAccessBindingResource(ctx, tenantID, normalized.ScopeType, normalized.ResourcePublicID); err != nil {
@@ -496,6 +507,8 @@ func (s *IAMRoleService) normalizePolicyInputs(ctx context.Context, tenantID int
 			}
 			policy.ScopeType = normalized.ScopeType
 			policy.RoleCode = normalized.RoleCode
+			policy.ExpiresAt = normalized.ExpiresAt
+			policy.Conditions = normalized.Conditions
 			policy.ResourcePublicID = normalized.ResourcePublicID
 		default:
 			return nil, ErrIAMRoleInvalidInput
@@ -635,6 +648,7 @@ func iamRolePolicyItemsFromDB(rows []db.IamRolePolicyItem) []IAMRolePolicyItem {
 			ResourcePublicID: iamRoleUUIDString(row.ResourcePublicID),
 			RoleCode:         row.RoleCode,
 			ExpiresAt:        timePtrFromTimestamptz(row.ExpiresAt),
+			Conditions:       iamPolicyConditionsFromDB(row.ConditionsJson, timePtrFromTimestamptz(row.ExpiresAt)),
 			CreatedAt:        row.CreatedAt,
 		})
 	}

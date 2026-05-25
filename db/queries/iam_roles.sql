@@ -68,7 +68,8 @@ INSERT INTO iam_role_policy_items (
     scope_tenant_id,
     resource_public_id,
     role_code,
-    expires_at
+    expires_at,
+    conditions_json
 ) VALUES (
     sqlc.arg(role_id),
     sqlc.arg(kind),
@@ -76,7 +77,8 @@ INSERT INTO iam_role_policy_items (
     sqlc.arg(scope_tenant_id),
     sqlc.arg(resource_public_id),
     sqlc.arg(role_code),
-    sqlc.arg(expires_at)
+    sqlc.arg(expires_at),
+    COALESCE(sqlc.arg(conditions_json)::jsonb, '{}'::jsonb)
 )
 RETURNING *;
 

@@ -44,6 +44,48 @@ func TestNormalizeIAMGroupInputRequiresScopeTenantShape(t *testing.T) {
 	}
 }
 
+func TestNormalizeIAMPolicyConditionsExpiresAtCompatibility(t *testing.T) {
+	expiresAt := time.Date(2026, 6, 30, 23, 59, 59, 0, time.UTC)
+	conditionsAt := expiresAt
+	conditions, err := normalizeIAMPolicyConditions(&expiresAt, &IAMPolicyConditions{ExpiresAt: &conditionsAt})
+	if err != nil {
+		t.Fatalf("normalizeIAMPolicyConditions() error = %v", err)
+	}
+	if conditions.ExpiresAt == nil || !conditions.ExpiresAt.Equal(expiresAt) {
+		t.Fatalf("conditions.expiresAt = %#v, want %v", conditions.ExpiresAt, expiresAt)
+	}
+}
+
+func TestNormalizeIAMPolicyConditionsRejectsConflictingExpiresAt(t *testing.T) {
+	expiresAt := time.Date(2026, 6, 30, 23, 59, 59, 0, time.UTC)
+	conditionsAt := expiresAt.Add(time.Hour)
+	if _, err := normalizeIAMPolicyConditions(&expiresAt, &IAMPolicyConditions{ExpiresAt: &conditionsAt}); !errors.Is(err, ErrIAMGroupInvalidInput) {
+		t.Fatalf("normalizeIAMPolicyConditions() error = %v, want %v", err, ErrIAMGroupInvalidInput)
+	}
+}
+
+func TestNormalizeIAMPolicyConditionsCIDRsAndTriggerKinds(t *testing.T) {
+	conditions, err := normalizeIAMPolicyConditions(nil, &IAMPolicyConditions{
+		AllowedClientIPCIDRs: []string{" 203.0.113.1/24 ", "203.0.113.0/24"},
+		AllowedTriggerKinds:  []string{"Manual", "scheduled", "manual"},
+	})
+	if err != nil {
+		t.Fatalf("normalizeIAMPolicyConditions() error = %v", err)
+	}
+	if got := conditions.AllowedClientIPCIDRs; len(got) != 1 || got[0] != "203.0.113.0/24" {
+		t.Fatalf("AllowedClientIPCIDRs = %#v", got)
+	}
+	if got := conditions.AllowedTriggerKinds; len(got) != 2 || got[0] != "manual" || got[1] != "scheduled" {
+		t.Fatalf("AllowedTriggerKinds = %#v", got)
+	}
+}
+
+func TestNormalizeIAMPolicyConditionsRejectsInvalidTriggerKind(t *testing.T) {
+	if _, err := normalizeIAMPolicyConditions(nil, &IAMPolicyConditions{AllowedTriggerKinds: []string{"webhook"}}); !errors.Is(err, ErrIAMGroupInvalidInput) {
+		t.Fatalf("normalizeIAMPolicyConditions() error = %v, want %v", err, ErrIAMGroupInvalidInput)
+	}
+}
+
 func TestNormalizeIAMGroupInputDefaultsAndNormalizes(t *testing.T) {
 	got, err := normalizeIAMGroupInput(IAMGroupInput{
 		ScopeType:   " Platform ",

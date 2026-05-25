@@ -3730,6 +3730,7 @@ export type EffectiveResourcePermissionBody = {
     bindingPublicId?: string;
     catalogAction?: string;
     catalogLabelKey?: string;
+    conditions?: IamPolicyConditions;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -3779,6 +3780,7 @@ export type EffectiveResourcePermissionBody = {
 
 export type EffectiveRoleSourceBody = {
     bindingPublicId?: string;
+    conditions?: IamPolicyConditions;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -3998,6 +4000,7 @@ export type IamActionCatalogItemBody = {
 };
 
 export type IamGroupBindingBody = {
+    conditions?: IamPolicyConditions;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -4040,6 +4043,7 @@ export type IamGroupBindingListOutputBody = {
 };
 
 export type IamGroupBindingWriteBody = {
+    conditions?: IamPolicyConditions;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -4121,6 +4125,7 @@ export type IamGroupDataAccessBindingBody = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
+    conditions?: IamPolicyConditions;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -4166,6 +4171,7 @@ export type IamGroupDataAccessBindingCreateBody = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
+    conditions?: IamPolicyConditions;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -4194,6 +4200,7 @@ export type IamGroupDriveBindingBody = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
+    conditions?: IamPolicyConditions;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -4239,6 +4246,7 @@ export type IamGroupDriveBindingCreateBody = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
+    conditions?: IamPolicyConditions;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -4442,6 +4450,18 @@ export type IamGroupUpdateBody = {
     name: string;
 };
 
+export type IamPolicyConditions = {
+    allowedClientIpCidrs?: Array<string> | null;
+    allowedTriggerKinds?: Array<string> | null;
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    expiresAt?: string;
+    requiresStepUp?: boolean;
+    resourceClassifications?: Array<string> | null;
+    resourceTags?: Array<string> | null;
+};
+
 export type IamRoleBody = {
     archivedAt?: string;
     archivedByUserId?: number;
@@ -4563,6 +4583,7 @@ export type IamRoleListOutputBody = {
 };
 
 export type IamRolePolicyItemBody = {
+    conditions?: IamPolicyConditions;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -4585,6 +4606,7 @@ export type IamRolePolicyItemBody = {
 };
 
 export type IamRolePolicyItemWriteBody = {
+    conditions?: IamPolicyConditions;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -5005,6 +5027,7 @@ export type PlatformIamGroupDataAccessBindingCreateBody = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
+    conditions?: IamPolicyConditions;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -5029,6 +5052,7 @@ export type PlatformIamGroupDriveBindingCreateBody = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
+    conditions?: IamPolicyConditions;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -8762,6 +8786,7 @@ export type IamGroupCreateBodyWritable = {
 };
 
 export type IamGroupDataAccessBindingBodyWritable = {
+    conditions?: IamPolicyConditions;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -8803,6 +8828,7 @@ export type IamGroupDataAccessBindingBodyWritable = {
 };
 
 export type IamGroupDataAccessBindingCreateBodyWritable = {
+    conditions?: IamPolicyConditions;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -8823,6 +8849,7 @@ export type IamGroupDataAccessBindingListOutputBodyWritable = {
 };
 
 export type IamGroupDriveBindingBodyWritable = {
+    conditions?: IamPolicyConditions;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -8864,6 +8891,7 @@ export type IamGroupDriveBindingBodyWritable = {
 };
 
 export type IamGroupDriveBindingCreateBodyWritable = {
+    conditions?: IamPolicyConditions;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -9265,6 +9293,7 @@ export type PlatformIamGroupBindingReplaceBodyWritable = {
 };
 
 export type PlatformIamGroupDataAccessBindingCreateBodyWritable = {
+    conditions?: IamPolicyConditions;
     /**
      * RFC3339 UTC の timestamp です。
      */
@@ -9285,6 +9314,7 @@ export type PlatformIamGroupDataAccessBindingCreateBodyWritable = {
 };
 
 export type PlatformIamGroupDriveBindingCreateBodyWritable = {
+    conditions?: IamPolicyConditions;
     /**
      * RFC3339 UTC の timestamp です。
      */

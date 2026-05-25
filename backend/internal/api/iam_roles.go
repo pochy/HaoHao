@@ -28,13 +28,14 @@ type IAMRoleBody struct {
 }
 
 type IAMRolePolicyItemBody struct {
-	Kind             string     `json:"kind" enum:"tenant_role,drive,data_access"`
-	ScopeType        string     `json:"scopeType"`
-	ScopeTenantID    int64      `json:"scopeTenantId"`
-	ResourcePublicID string     `json:"resourcePublicId,omitempty" format:"uuid"`
-	RoleCode         string     `json:"roleCode"`
-	ExpiresAt        *time.Time `json:"expiresAt,omitempty" format:"date-time"`
-	CreatedAt        time.Time  `json:"createdAt" format:"date-time"`
+	Kind             string                      `json:"kind" enum:"tenant_role,drive,data_access"`
+	ScopeType        string                      `json:"scopeType"`
+	ScopeTenantID    int64                       `json:"scopeTenantId"`
+	ResourcePublicID string                      `json:"resourcePublicId,omitempty" format:"uuid"`
+	RoleCode         string                      `json:"roleCode"`
+	ExpiresAt        *time.Time                  `json:"expiresAt,omitempty" format:"date-time"`
+	Conditions       service.IAMPolicyConditions `json:"conditions,omitempty"`
+	CreatedAt        time.Time                   `json:"createdAt" format:"date-time"`
 }
 
 type IAMRoleGroupAssignmentBody struct {
@@ -68,11 +69,12 @@ type IAMRoleOutput struct {
 type IAMRoleNoContentOutput struct{}
 
 type IAMRolePolicyItemWriteBody struct {
-	Kind             string     `json:"kind" enum:"tenant_role,drive,data_access"`
-	ScopeType        string     `json:"scopeType"`
-	ResourcePublicID string     `json:"resourcePublicId,omitempty" format:"uuid"`
-	RoleCode         string     `json:"roleCode"`
-	ExpiresAt        *time.Time `json:"expiresAt,omitempty" format:"date-time"`
+	Kind             string                       `json:"kind" enum:"tenant_role,drive,data_access"`
+	ScopeType        string                       `json:"scopeType"`
+	ResourcePublicID string                       `json:"resourcePublicId,omitempty" format:"uuid"`
+	RoleCode         string                       `json:"roleCode"`
+	ExpiresAt        *time.Time                   `json:"expiresAt,omitempty" format:"date-time"`
+	Conditions       *service.IAMPolicyConditions `json:"conditions,omitempty"`
 }
 
 type IAMRoleCreateBody struct {
@@ -201,7 +203,7 @@ func registerIAMRoleRoutes(api huma.API, deps Dependencies) {
 func iamRoleCreateInput(body IAMRoleCreateBody) service.IAMRoleInput {
 	policies := make([]service.IAMRolePolicyInput, 0, len(body.PolicyItems))
 	for _, item := range body.PolicyItems {
-		policies = append(policies, service.IAMRolePolicyInput{Kind: item.Kind, ScopeType: item.ScopeType, ResourcePublicID: item.ResourcePublicID, RoleCode: item.RoleCode, ExpiresAt: item.ExpiresAt})
+		policies = append(policies, service.IAMRolePolicyInput{Kind: item.Kind, ScopeType: item.ScopeType, ResourcePublicID: item.ResourcePublicID, RoleCode: item.RoleCode, ExpiresAt: item.ExpiresAt, Conditions: item.Conditions})
 	}
 	return service.IAMRoleInput{Name: body.Name, Description: body.Description, PolicyItems: policies, GroupPublicIDs: body.GroupPublicIDs}
 }
@@ -225,7 +227,7 @@ func toIAMRoleBody(item service.IAMRole) IAMRoleBody {
 func iamRolePolicyBodies(items []service.IAMRolePolicyItem) []IAMRolePolicyItemBody {
 	out := make([]IAMRolePolicyItemBody, 0, len(items))
 	for _, item := range items {
-		out = append(out, IAMRolePolicyItemBody{Kind: item.Kind, ScopeType: item.ScopeType, ScopeTenantID: item.ScopeTenantID, ResourcePublicID: item.ResourcePublicID, RoleCode: item.RoleCode, ExpiresAt: item.ExpiresAt, CreatedAt: item.CreatedAt.Time})
+		out = append(out, IAMRolePolicyItemBody{Kind: item.Kind, ScopeType: item.ScopeType, ScopeTenantID: item.ScopeTenantID, ResourcePublicID: item.ResourcePublicID, RoleCode: item.RoleCode, ExpiresAt: item.ExpiresAt, Conditions: item.Conditions, CreatedAt: item.CreatedAt.Time})
 	}
 	return out
 }

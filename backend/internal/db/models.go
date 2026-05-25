@@ -1729,6 +1729,7 @@ type IamGroupBinding struct {
 	RoleCode        string             `json:"role_code"`
 	Status          string             `json:"status"`
 	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	ConditionsJson  []byte             `json:"conditions_json"`
 	SyncError       string             `json:"sync_error"`
 	SyncedAt        pgtype.Timestamptz `json:"synced_at"`
 	CreatedByUserID pgtype.Int8        `json:"created_by_user_id"`
@@ -1835,6 +1836,7 @@ type IamRolePolicyItem struct {
 	ResourcePublicID pgtype.UUID        `json:"resource_public_id"`
 	RoleCode         string             `json:"role_code"`
 	ExpiresAt        pgtype.Timestamptz `json:"expires_at"`
+	ConditionsJson   []byte             `json:"conditions_json"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 }
 
