@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import { toApiErrorMessage } from '../api/client'
@@ -10,6 +11,7 @@ import { useTenantStore } from '../stores/tenants'
 const router = useRouter()
 const store = useMachineClientStore()
 const tenantStore = useTenantStore()
+const { t } = useI18n()
 
 const provider = ref('zitadel')
 const providerClientId = ref('')
@@ -66,42 +68,42 @@ async function submit() {
 <template>
   <AdminAccessDenied
     v-if="store.status === 'forbidden'"
-    title="Machine clients にアクセスできません"
-    message="Machine clients を管理するには platform_system_superadmin / platform_system_admin / machine_client_admin が必要です。"
+    :title="t('machineClients.accessDeniedTitle')"
+    :message="t('machineClients.accessDeniedMessage')"
     role-label="platform_system_superadmin / platform_system_admin / machine_client_admin"
   />
 
   <section v-else class="panel stack">
     <div class="section-header">
       <div>
-        <span class="status-pill">New M2M</span>
-        <h2>New Machine Client</h2>
+        <span class="status-pill">{{ t('machineClients.eyebrow') }}</span>
+        <h2>{{ t('machineClients.newTitle') }}</h2>
       </div>
       <RouterLink class="secondary-button link-button" to="/iam/machine-clients">
-        Back
+        {{ t('machineClients.back') }}
       </RouterLink>
     </div>
 
     <form class="admin-form" @submit.prevent="submit">
       <label class="field">
-        <span class="field-label">Provider</span>
+        <span class="field-label">{{ t('machineClients.fields.provider') }}</span>
         <input v-model="provider" class="field-input" autocomplete="off">
       </label>
 
       <label class="field">
-        <span class="field-label">Provider client ID</span>
+        <span class="field-label">{{ t('machineClients.fields.providerClientId') }}</span>
         <input v-model="providerClientId" class="field-input" autocomplete="off" required>
       </label>
 
       <label class="field">
-        <span class="field-label">Display name</span>
+        <span class="field-label">{{ t('machineClients.fields.displayName') }}</span>
         <input v-model="displayName" class="field-input" autocomplete="off" required>
       </label>
 
       <label class="field">
-        <span class="field-label">Default tenant</span>
+        <span class="field-label">{{ t('machineClients.fields.defaultTenant') }}</span>
         <select v-model="defaultTenantId" class="field-input">
-          <option value="">None</option>
+          <option value="">{{ t('common.none') }}</option>
           <option v-for="tenant in tenantStore.items" :key="tenant.id" :value="String(tenant.id)">
             {{ tenant.displayName }} / {{ tenant.slug }}
           </option>
@@ -109,7 +111,7 @@ async function submit() {
       </label>
 
       <label class="field form-span">
-        <span class="field-label">Allowed scopes</span>
+        <span class="field-label">{{ t('machineClients.fields.allowedScopes') }}</span>
         <textarea
           v-model="allowedScopes"
           class="field-input textarea-input"
@@ -120,7 +122,7 @@ async function submit() {
 
       <label class="checkbox-field form-span">
         <input v-model="active" type="checkbox">
-        <span>Active</span>
+        <span>{{ t('common.active') }}</span>
       </label>
 
       <p v-if="errorMessage || store.errorMessage" class="error-message form-span">
@@ -129,10 +131,10 @@ async function submit() {
 
       <div class="action-row form-span">
         <button class="primary-button" :disabled="!canSubmit" type="submit">
-          {{ store.saving ? 'Saving...' : 'Create' }}
+          {{ store.saving ? t('machineClients.saving') : t('machineClients.create') }}
         </button>
         <RouterLink class="secondary-button link-button" to="/iam/machine-clients">
-          Cancel
+          {{ t('common.cancel') }}
         </RouterLink>
       </div>
     </form>

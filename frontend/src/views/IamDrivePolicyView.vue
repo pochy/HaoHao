@@ -32,7 +32,7 @@ const { t } = useI18n()
 
       <form class="drive-policy-form" @submit.prevent="detail.saveCommonSettings">
         <fieldset class="drive-policy-section">
-          <legend>Sharing links</legend>
+          <legend>{{ t('iamDrivePolicy.sections.sharingLinks') }}</legend>
           <div class="drive-policy-section-grid">
             <label class="checkbox-field">
               <input v-model="detail.drivePublicLinksEnabled.value" type="checkbox">
@@ -66,7 +66,7 @@ const { t } = useI18n()
         </fieldset>
 
         <fieldset class="drive-policy-section">
-          <legend>Download and admin access</legend>
+          <legend>{{ t('iamDrivePolicy.sections.downloadAndAdminAccess') }}</legend>
           <div class="drive-policy-section-grid">
             <label class="checkbox-field">
               <input v-model="detail.driveViewerDownloadEnabled.value" type="checkbox">
@@ -87,7 +87,7 @@ const { t } = useI18n()
         </fieldset>
 
         <fieldset class="drive-policy-section">
-          <legend>Limits and domains</legend>
+          <legend>{{ t('iamDrivePolicy.sections.limitsAndDomains') }}</legend>
           <div class="drive-policy-section-grid">
             <label class="field">
               <span class="field-label">{{ t('tenantAdmin.fields.maxLinkTtlHours') }}</span>

@@ -47,7 +47,7 @@ const scopeTypes: ScopeType[] = ['drive_workspace', 'drive_folder', 'drive_file'
 const tenantAdminStore = useTenantAdminStore()
 const route = useRoute()
 const router = useRouter()
-const { d, n } = useI18n()
+const { d, n, t } = useI18n()
 const { activeTenant, hasAccess, loadIamAccess } = useIamAccess()
 
 const items = ref<IamAccessBoundaryBody[]>([])
@@ -83,7 +83,7 @@ const principalOptions = computed(() => (
     : memberships.value.map((member) => ({ publicId: member.userPublicId, label: member.displayName || member.email }))
 ))
 const resourceOptions = computed<ResourceOption[]>(() => {
-  if (scopeType.value === 'data_scope') return [{ publicId: '', label: 'Tenant data scope' }]
+  if (scopeType.value === 'data_scope') return [{ publicId: '', label: t('iamBoundaries.tenantDataScope') }]
   if (scopeType.value === 'drive_workspace') return driveWorkspaces.value
   if (scopeType.value === 'drive_file') {
     return driveItems.value
@@ -243,47 +243,47 @@ function formatDate(value: string) {
 <template>
   <AdminAccessDenied
     v-if="!loading && !hasAccess"
-    title="IAM boundaries にアクセスできません"
-    message="Boundary を管理するには platform_system_superadmin / platform_system_admin / tenant_admin が必要です。"
+    :title="t('iamBoundaries.accessDeniedTitle')"
+    :message="t('iamBoundaries.accessDeniedMessage')"
     role-label="platform_system_superadmin / platform_system_admin / tenant_admin"
   />
 
   <section v-else class="stack iam-page">
     <PageHeader
-      eyebrow="IAM"
-      :title="mode === 'list' ? 'Access Boundaries' : mode === 'new' ? 'Boundary を作成' : 'Boundary を編集'"
-      :description="activeTenant ? `${activeTenant.displayName} / ${activeTenant.slug}` : '有効なテナントがありません。'"
+      :eyebrow="t('iamBoundaries.eyebrow')"
+      :title="mode === 'list' ? t('iamBoundaries.title') : mode === 'new' ? t('iamBoundaries.createTitle') : t('iamBoundaries.editTitle')"
+      :description="activeTenant ? `${activeTenant.displayName} / ${activeTenant.slug}` : t('iamBoundaries.descriptionNoTenant')"
     >
       <template #actions>
         <RouterLink v-if="mode !== 'list'" class="secondary-button link-button" to="/iam/boundaries">
           <ArrowLeft :size="16" aria-hidden="true" />
-          一覧
+          {{ t('iamBoundaries.backToList') }}
         </RouterLink>
         <RouterLink v-if="mode === 'list'" class="primary-button link-button" to="/iam/boundaries/new">
           <Plus :size="16" aria-hidden="true" />
-          新規作成
+          {{ t('iamBoundaries.create') }}
         </RouterLink>
         <button class="secondary-button" type="button" :disabled="loading" @click="load">
           <RefreshCw :size="16" aria-hidden="true" />
-          {{ loading ? 'Refreshing' : 'Refresh' }}
+          {{ loading ? t('iamBoundaries.refreshing') : t('common.refresh') }}
         </button>
       </template>
     </PageHeader>
 
     <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
 
-    <DataCard v-if="mode === 'list'" :title="`Active boundaries (${n(activeItems.length, 'integer')})`">
+    <DataCard v-if="mode === 'list'" :title="t('iamBoundaries.activeTitle', { count: n(activeItems.length, 'integer') })">
       <div v-if="activeItems.length > 0" class="admin-table iam-table">
         <table>
           <thead>
             <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Principal</th>
-              <th scope="col">Scope</th>
-              <th scope="col">Actions</th>
-              <th scope="col">Status</th>
-              <th scope="col">Updated</th>
-              <th scope="col">Actions</th>
+              <th scope="col">{{ t('iamBoundaries.columns.name') }}</th>
+              <th scope="col">{{ t('iamBoundaries.columns.principal') }}</th>
+              <th scope="col">{{ t('iamBoundaries.columns.scope') }}</th>
+              <th scope="col">{{ t('iamBoundaries.columns.actions') }}</th>
+              <th scope="col">{{ t('iamBoundaries.columns.status') }}</th>
+              <th scope="col">{{ t('iamBoundaries.columns.updated') }}</th>
+              <th scope="col">{{ t('common.actions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -308,47 +308,47 @@ function formatDate(value: string) {
           </tbody>
         </table>
       </div>
-      <EmptyState v-else :title="loading ? 'Loading' : 'Boundary がありません'" message="外部ユーザーや contractor group の上限をここで作成します。" />
+      <EmptyState v-else :title="loading ? t('common.loading') : t('iamBoundaries.noBoundariesTitle')" :message="t('iamBoundaries.noBoundariesMessage')" />
     </DataCard>
 
-    <DataCard v-else title="Boundary">
+    <DataCard v-else :title="t('iamBoundaries.formTitle')">
       <form class="stack" @submit.prevent="save">
         <div class="admin-form">
           <label class="field form-span">
-            <span class="field-label">Name</span>
+            <span class="field-label">{{ t('iamBoundaries.fields.name') }}</span>
             <input v-model="name" class="field-input" required maxlength="160">
           </label>
           <label class="field">
-            <span class="field-label">Principal type</span>
+            <span class="field-label">{{ t('iamBoundaries.fields.principalType') }}</span>
             <select v-model="principalType" class="field-input">
-              <option value="iam_group">IAM group</option>
-              <option value="user">User</option>
+              <option value="iam_group">{{ t('iamBoundaries.principalTypes.iamGroup') }}</option>
+              <option value="user">{{ t('iamBoundaries.principalTypes.user') }}</option>
             </select>
           </label>
           <label class="field">
-            <span class="field-label">Principal</span>
+            <span class="field-label">{{ t('iamBoundaries.fields.principal') }}</span>
             <select v-model="principalPublicId" class="field-input">
-              <option value="">選択してください</option>
+              <option value="">{{ t('iamBoundaries.selectPlaceholder') }}</option>
               <option v-for="item in principalOptions" :key="item.publicId" :value="item.publicId">{{ item.label }}</option>
             </select>
           </label>
           <label class="field">
-            <span class="field-label">Scope</span>
+            <span class="field-label">{{ t('iamBoundaries.fields.scope') }}</span>
             <select v-model="scopeType" class="field-input">
               <option v-for="scope in scopeTypes" :key="scope" :value="scope">{{ scope }}</option>
             </select>
           </label>
           <label v-if="scopeType !== 'data_scope'" class="field">
-            <span class="field-label">Resource</span>
+            <span class="field-label">{{ t('iamBoundaries.fields.resource') }}</span>
             <select v-model="resourcePublicId" class="field-input">
-              <option value="">選択してください</option>
+              <option value="">{{ t('iamBoundaries.selectPlaceholder') }}</option>
               <option v-for="item in resourceOptions" :key="item.publicId" :value="item.publicId">{{ item.label }}</option>
             </select>
           </label>
         </div>
 
         <fieldset class="field">
-          <legend class="field-label">Allowed actions</legend>
+          <legend class="field-label">{{ t('iamBoundaries.fields.allowedActions') }}</legend>
           <div class="iam-role-grid">
             <label v-for="item in actionOptions" :key="item.action" class="checkbox-field">
               <input v-model="allowedActions" type="checkbox" :value="item.action">
@@ -362,7 +362,7 @@ function formatDate(value: string) {
         <div class="iam-form-actions">
           <button class="primary-button" type="button" :disabled="!canSave" @click="save">
             <Save :size="16" aria-hidden="true" />
-            {{ saving ? 'Saving' : '保存' }}
+            {{ saving ? t('common.saving') : t('common.save') }}
           </button>
         </div>
       </form>
@@ -370,10 +370,10 @@ function formatDate(value: string) {
 
     <ConfirmActionDialog
       :open="pendingRevoke !== null"
-      title="Boundary を revoke"
-      :message="pendingRevoke ? `${pendingRevoke.name} を revoke します。許可済み resource / action の上限制約が無効になります。` : ''"
-      :confirm-label="saving ? 'Revoking' : 'Revoke'"
-      cancel-label="Cancel"
+      :title="t('iamBoundaries.revokeTitle')"
+      :message="pendingRevoke ? t('iamBoundaries.revokeMessage', { name: pendingRevoke.name }) : ''"
+      :confirm-label="saving ? t('iamBoundaries.revoking') : t('iamBoundaries.revoke')"
+      :cancel-label="t('common.cancel')"
       @cancel="closeRevokeConfirm"
       @confirm="revokePending"
     />

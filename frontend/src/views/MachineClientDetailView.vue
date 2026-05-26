@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
 import { toApiErrorMessage } from '../api/client'
@@ -11,6 +12,7 @@ import { useTenantStore } from '../stores/tenants'
 const route = useRoute()
 const store = useMachineClientStore()
 const tenantStore = useTenantStore()
+const { d, t } = useI18n()
 
 const provider = ref('')
 const providerClientId = ref('')
@@ -71,7 +73,7 @@ async function loadCurrent() {
   message.value = ''
   errorMessage.value = ''
   if (clientId.value === 0) {
-    errorMessage.value = 'Invalid machine client ID.'
+    errorMessage.value = t('machineClients.invalidId')
     return
   }
 
@@ -106,13 +108,10 @@ function parseScopes(value: string): string[] {
 
 function formatDate(value?: string) {
   if (!value) {
-    return 'Never'
+    return t('common.never')
   }
 
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value))
+  return d(new Date(value), 'short')
 }
 
 async function submit() {
@@ -132,14 +131,14 @@ async function submit() {
       allowedScopes: parseScopes(allowedScopes.value),
       active: active.value,
     })
-    message.value = 'Machine client を更新しました。'
+    message.value = t('machineClients.updatedMessage')
   } catch (error) {
     errorMessage.value = toApiErrorMessage(error)
   }
 }
 
 async function disableCurrent() {
-  if (!store.current || !window.confirm('この machine client を無効化しますか？')) {
+  if (!store.current || !window.confirm(t('machineClients.disableConfirm'))) {
     return
   }
 
@@ -149,7 +148,7 @@ async function disableCurrent() {
   try {
     await store.disable(store.current.id)
     active.value = false
-    message.value = 'Machine client を無効化しました。'
+    message.value = t('machineClients.disabledMessage')
   } catch (error) {
     errorMessage.value = toApiErrorMessage(error)
   }
@@ -159,24 +158,24 @@ async function disableCurrent() {
 <template>
   <AdminAccessDenied
     v-if="store.status === 'forbidden'"
-    title="Machine clients にアクセスできません"
-    message="Machine clients を管理するには platform_system_superadmin / platform_system_admin / machine_client_admin が必要です。"
+    :title="t('machineClients.accessDeniedTitle')"
+    :message="t('machineClients.accessDeniedMessage')"
     role-label="platform_system_superadmin / platform_system_admin / machine_client_admin"
   />
 
   <section v-else class="panel stack">
     <div class="section-header">
       <div>
-        <span class="status-pill">M2M</span>
-        <h2>Machine Client Detail</h2>
+        <span class="status-pill">{{ t('machineClients.eyebrow') }}</span>
+        <h2>{{ t('machineClients.detailTitle') }}</h2>
       </div>
       <RouterLink class="secondary-button link-button" to="/iam/machine-clients">
-        Back
+        {{ t('machineClients.back') }}
       </RouterLink>
     </div>
 
     <p v-if="store.status === 'loading'">
-      Loading machine client...
+      {{ t('machineClients.loadingDetail') }}
     </p>
     <p v-if="errorMessage || store.errorMessage" class="error-message">
       {{ errorMessage || store.errorMessage }}
@@ -187,24 +186,24 @@ async function disableCurrent() {
 
     <form v-if="store.current" class="admin-form" @submit.prevent="submit">
       <label class="field">
-        <span class="field-label">Provider</span>
+        <span class="field-label">{{ t('machineClients.fields.provider') }}</span>
         <input v-model="provider" class="field-input" autocomplete="off">
       </label>
 
       <label class="field">
-        <span class="field-label">Provider client ID</span>
+        <span class="field-label">{{ t('machineClients.fields.providerClientId') }}</span>
         <input v-model="providerClientId" class="field-input" autocomplete="off" required>
       </label>
 
       <label class="field">
-        <span class="field-label">Display name</span>
+        <span class="field-label">{{ t('machineClients.fields.displayName') }}</span>
         <input v-model="displayName" class="field-input" autocomplete="off" required>
       </label>
 
       <label class="field">
-        <span class="field-label">Default tenant</span>
+        <span class="field-label">{{ t('machineClients.fields.defaultTenant') }}</span>
         <select v-model="defaultTenantId" class="field-input">
-          <option value="">None</option>
+          <option value="">{{ t('common.none') }}</option>
           <option v-for="tenant in tenantOptions" :key="tenant.id" :value="String(tenant.id)">
             {{ tenant.displayName }} / {{ tenant.slug }}
           </option>
@@ -212,33 +211,33 @@ async function disableCurrent() {
       </label>
 
       <label class="field form-span">
-        <span class="field-label">Allowed scopes</span>
+        <span class="field-label">{{ t('machineClients.fields.allowedScopes') }}</span>
         <textarea v-model="allowedScopes" class="field-input textarea-input" rows="4" />
       </label>
 
       <label class="checkbox-field form-span">
         <input v-model="active" type="checkbox">
-        <span>Active</span>
+        <span>{{ t('common.active') }}</span>
       </label>
 
       <p v-if="providerClientIdChanged" class="warning-message form-span">
-        Provider client ID を変更しようとしています。Zitadel 側の client ID と一致しているか確認してください。
+        {{ t('machineClients.providerClientIdWarning') }}
       </p>
 
       <dl class="metadata-grid form-span">
         <div>
-          <dt>Created</dt>
+          <dt>{{ t('machineClients.fields.created') }}</dt>
           <dd>{{ formatDate(store.current.createdAt) }}</dd>
         </div>
         <div>
-          <dt>Updated</dt>
+          <dt>{{ t('machineClients.fields.updated') }}</dt>
           <dd>{{ formatDate(store.current.updatedAt) }}</dd>
         </div>
       </dl>
 
       <div class="action-row form-span">
         <button class="primary-button" :disabled="!canSubmit" type="submit">
-          {{ store.saving ? 'Saving...' : 'Save' }}
+          {{ store.saving ? t('machineClients.saving') : t('common.save') }}
         </button>
         <button
           class="secondary-button danger-button"
@@ -246,7 +245,7 @@ async function disableCurrent() {
           type="button"
           @click="disableCurrent"
         >
-          Disable
+          {{ t('machineClients.disable') }}
         </button>
       </div>
     </form>

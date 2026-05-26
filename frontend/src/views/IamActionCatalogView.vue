@@ -12,7 +12,7 @@ import EmptyState from '../components/EmptyState.vue'
 import PageHeader from '../components/PageHeader.vue'
 import { useIamAccess } from '../composables/useIamAccess'
 
-const { n } = useI18n()
+const { n, t } = useI18n()
 const { activeTenant, hasAccess, loadIamAccess } = useIamAccess()
 const items = ref<IamActionCatalogItemBody[]>([])
 const loading = ref(false)
@@ -44,32 +44,32 @@ async function load() {
 <template>
   <AdminAccessDenied
     v-if="!loading && !hasAccess"
-    title="Action catalog にアクセスできません"
-    message="IAM catalog を見るには platform_system_superadmin / platform_system_admin / tenant_admin が必要です。"
+    :title="t('iamActionCatalog.accessDeniedTitle')"
+    :message="t('iamActionCatalog.accessDeniedMessage')"
     role-label="platform_system_superadmin / platform_system_admin / tenant_admin"
   />
 
   <section v-else class="stack iam-page">
     <PageHeader
-      eyebrow="IAM"
-      title="Action Catalog"
-      :description="activeTenant ? `${activeTenant.displayName} / ${activeTenant.slug}` : '有効なテナントがありません。'"
+      :eyebrow="t('iamActionCatalog.eyebrow')"
+      :title="t('iamActionCatalog.title')"
+      :description="activeTenant ? `${activeTenant.displayName} / ${activeTenant.slug}` : t('iamActionCatalog.descriptionNoTenant')"
     >
       <template #actions>
         <button class="secondary-button" type="button" :disabled="loading" @click="load">
           <RefreshCw :size="16" aria-hidden="true" />
-          {{ loading ? 'Refreshing' : 'Refresh' }}
+          {{ loading ? t('iamActionCatalog.refreshing') : t('common.refresh') }}
         </button>
       </template>
     </PageHeader>
 
     <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
 
-    <DataCard :title="`Actions (${n(filteredItems.length, 'integer')})`">
+    <DataCard :title="t('iamActionCatalog.actionsTitle', { count: n(filteredItems.length, 'integer') })">
       <label class="field">
-        <span class="field-label">Domain</span>
+        <span class="field-label">{{ t('iamActionCatalog.domain') }}</span>
         <select v-model="domain" class="field-input">
-          <option value="">All</option>
+          <option value="">{{ t('common.all') }}</option>
           <option v-for="item in domains" :key="item" :value="item">{{ item }}</option>
         </select>
       </label>
@@ -77,11 +77,11 @@ async function load() {
         <table>
           <thead>
             <tr>
-              <th scope="col">Action</th>
-              <th scope="col">Resource</th>
-              <th scope="col">Binding</th>
-              <th scope="col">Sensitivity</th>
-              <th scope="col">Required conditions</th>
+              <th scope="col">{{ t('iamActionCatalog.columns.action') }}</th>
+              <th scope="col">{{ t('iamActionCatalog.columns.resource') }}</th>
+              <th scope="col">{{ t('iamActionCatalog.columns.binding') }}</th>
+              <th scope="col">{{ t('iamActionCatalog.columns.sensitivity') }}</th>
+              <th scope="col">{{ t('iamActionCatalog.columns.requiredConditions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -95,7 +95,7 @@ async function load() {
           </tbody>
         </table>
       </div>
-      <EmptyState v-else :title="loading ? 'Loading' : 'Action がありません'" message="Catalog API から action が返っていません。" />
+      <EmptyState v-else :title="loading ? t('common.loading') : t('iamActionCatalog.emptyTitle')" :message="t('iamActionCatalog.emptyMessage')" />
     </DataCard>
   </section>
 </template>
