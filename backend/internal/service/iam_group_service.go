@@ -762,6 +762,54 @@ func (s *IAMGroupService) ReplaceTenantRoleBindings(ctx context.Context, actorUs
 	return bindings, nil
 }
 
+func (s *IAMGroupService) CreateTenantRoleBinding(ctx context.Context, actorUserID int64, groupPublicID string, scopeTenantID int64, input IAMGroupBindingInput, auditCtx AuditContext) (IAMGroupBinding, error) {
+	if err := s.ensureConfigured(true); err != nil {
+		return IAMGroupBinding{}, err
+	}
+	group, err := s.getGroupByPublicID(ctx, groupPublicID)
+	if err != nil {
+		return IAMGroupBinding{}, err
+	}
+	if err := validateIAMGroupTenantBindingScope(group, scopeTenantID); err != nil {
+		return IAMGroupBinding{}, err
+	}
+	normalized, err := normalizeIAMGroupBindingInputs([]IAMGroupBindingInput{input})
+	if err != nil {
+		return IAMGroupBinding{}, err
+	}
+	if len(normalized) != 1 {
+		return IAMGroupBinding{}, ErrIAMGroupBindingRole
+	}
+	if err := s.ensureSCIMGroupTenantAllowed(ctx, group, scopeTenantID); err != nil {
+		return IAMGroupBinding{}, err
+	}
+	row, err := s.queries.CreateIAMGroupBinding(ctx, db.CreateIAMGroupBindingParams{
+		GroupID:         group.ID,
+		ScopeTenantID:   scopeTenantID,
+		RoleCode:        normalized[0].RoleCode,
+		ExpiresAt:       timestamptzFromPtr(normalized[0].ExpiresAt),
+		ConditionsJson:  iamPolicyConditionsJSON(*normalized[0].Conditions),
+		CreatedByUserID: pgtype.Int8{Int64: actorUserID, Valid: true},
+	})
+	if err != nil {
+		return IAMGroupBinding{}, fmt.Errorf("create iam group binding: %w", err)
+	}
+	binding := iamGroupBindingFromDB(row)
+	auditCtx.TenantID = &scopeTenantID
+	s.audit.RecordBestEffort(ctx, AuditEventInput{
+		AuditContext: auditCtx,
+		Action:       "iam_group_binding.create",
+		TargetType:   "iam_group_binding",
+		TargetID:     binding.PublicID,
+		Metadata: map[string]any{
+			"groupPublicId": group.PublicID,
+			"scopeTenantId": scopeTenantID,
+			"roleCode":      binding.RoleCode,
+		},
+	})
+	return binding, nil
+}
+
 func (s *IAMGroupService) RevokeBinding(ctx context.Context, actorUserID int64, groupPublicID, bindingPublicID string, auditCtx AuditContext) (IAMGroupBinding, error) {
 	if err := s.ensureConfigured(true); err != nil {
 		return IAMGroupBinding{}, err

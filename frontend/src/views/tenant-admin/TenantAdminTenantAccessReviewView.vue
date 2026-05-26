@@ -6,12 +6,17 @@ import { toApiErrorMessage } from '../../api/client'
 import type {
   AccessReviewAttestationBody,
   AccessReviewDecisionWriteBodyWritable,
+  AccessReviewRemediationBody,
   AccessReviewReportBody,
   AccessReviewReportItemBody,
+  IamGroupBody,
 } from '../../api/generated/types.gen'
+import { fetchTenantIamGroups } from '../../api/iam'
 import {
+  applyTenantAccessReviewRemediationAction,
   createTenantAccessReviewAttestation,
   fetchTenantAccessReviewAttestations,
+  fetchTenantAccessReviewRemediation,
   fetchTenantAccessReviewReport,
   saveTenantAccessReviewDecision,
   type AccessReviewFocus,
@@ -35,9 +40,14 @@ const decisionStatus = ref<DecisionStatus>('approved')
 const decisionNote = ref('')
 const nextReviewDate = ref('')
 const attestationNote = ref('')
+const remediation = ref<AccessReviewRemediationBody | null>(null)
+const iamGroups = ref<IamGroupBody[]>([])
+const targetGroupPublicId = ref('')
 const loading = ref(false)
 const savingDecision = ref(false)
 const submittingAttestation = ref(false)
+const loadingRemediation = ref(false)
+const applyingRemediation = ref(false)
 const errorMessage = ref('')
 const message = ref('')
 
@@ -65,6 +75,8 @@ watch(selectedItem, (item) => {
   decisionStatus.value = item?.decisionStatus ?? 'approved'
   decisionNote.value = item?.decisionNote ?? ''
   nextReviewDate.value = dateInputValue(item?.nextReviewAt)
+  targetGroupPublicId.value = ''
+  void loadRemediation()
 }, { immediate: true })
 
 watch(tenant, () => {
@@ -97,6 +109,53 @@ async function loadAll() {
     errorMessage.value = toApiErrorMessage(error)
   } finally {
     loading.value = false
+  }
+}
+
+async function loadRemediation() {
+  const slug = tenant.value?.slug
+  const item = selectedItem.value
+  remediation.value = null
+  if (!slug || !item) {
+    return
+  }
+  loadingRemediation.value = true
+  try {
+    const loaded = await fetchTenantAccessReviewRemediation(slug, item.fingerprint, filters.value)
+    remediation.value = loaded
+    if (item.reviewKind === 'overbroad_grant' && iamGroups.value.length === 0) {
+      iamGroups.value = await fetchTenantIamGroups(slug)
+    }
+  } catch (error) {
+    errorMessage.value = toApiErrorMessage(error)
+  } finally {
+    loadingRemediation.value = false
+  }
+}
+
+async function applyRemediation(action: NonNullable<AccessReviewRemediationBody['action']>) {
+  const slug = tenant.value?.slug
+  const item = selectedItem.value
+  if (!slug || !item) {
+    return
+  }
+  applyingRemediation.value = true
+  errorMessage.value = ''
+  message.value = ''
+  try {
+    const result = await applyTenantAccessReviewRemediationAction(slug, item.fingerprint, filters.value, {
+      action,
+      targetGroupPublicId: targetGroupPublicId.value || undefined,
+      decisionNote: decisionNote.value.trim() || undefined,
+    })
+    remediation.value = result
+    await loadAll()
+    selectedFingerprint.value = item.fingerprint
+    message.value = t('tenantAdmin.messages.accessReviewRemediationApplied')
+  } catch (error) {
+    errorMessage.value = toApiErrorMessage(error)
+  } finally {
+    applyingRemediation.value = false
   }
 }
 
@@ -168,6 +227,14 @@ function decisionLabel(status?: string) {
 
 function priorityClass(priority: string) {
   return priority === 'high' ? 'danger' : 'warning'
+}
+
+function remediationMessage(value?: string) {
+  return value ? t(`tenantAdmin.accessReview.remediationMessages.${value}`) : ''
+}
+
+function remediationStatusLabel(value?: string) {
+  return value ? t(`tenantAdmin.accessReview.remediationStatus.${value}`) : ''
 }
 </script>
 
@@ -362,6 +429,89 @@ function priorityClass(priority: string) {
             <dd class="monospace-cell">{{ selectedItem.sensitivity }}</dd>
           </div>
         </dl>
+
+        <div class="access-review-remediation stack">
+          <div class="section-header compact-section-header">
+            <div>
+              <span class="status-pill">{{ t('tenantAdmin.labels.remediation') }}</span>
+              <h3>{{ t('tenantAdmin.headings.accessReviewRemediation') }}</h3>
+            </div>
+            <span v-if="remediation" class="status-pill">{{ remediationStatusLabel(remediation.status) }}</span>
+          </div>
+
+          <p v-if="loadingRemediation" class="form-hint">{{ t('common.loading') }}</p>
+          <template v-else-if="remediation">
+            <p class="form-hint">{{ remediationMessage(remediation.message) }}</p>
+
+            <label v-if="selectedItem.reviewKind === 'overbroad_grant' && remediation.action === 'create_group_binding'" class="field">
+              <span class="field-label">{{ t('tenantAdmin.fields.targetGroup') }}</span>
+              <select v-model="targetGroupPublicId" class="field-input">
+                <option value="">{{ t('tenantAdmin.placeholders.selectGroup') }}</option>
+                <option v-for="group in iamGroups" :key="group.publicId" :value="group.publicId">
+                  {{ group.displayName || group.name }}
+                </option>
+              </select>
+            </label>
+
+            <dl v-if="remediation.preparedBoundary" class="metadata-grid">
+              <div>
+                <dt>{{ t('tenantAdmin.fields.principal') }}</dt>
+                <dd class="monospace-cell">{{ remediation.preparedBoundary.principalType }} / {{ remediation.preparedBoundary.principalPublicId }}</dd>
+              </div>
+              <div>
+                <dt>{{ t('tenantAdmin.fields.scope') }}</dt>
+                <dd class="monospace-cell">{{ remediation.preparedBoundary.scopeType }} / {{ remediation.preparedBoundary.resourcePublicId || '-' }}</dd>
+              </div>
+              <div>
+                <dt>{{ t('tenantAdmin.fields.allowedActions') }}</dt>
+                <dd class="monospace-cell">{{ (remediation.preparedBoundary.allowedActions ?? []).join(', ') }}</dd>
+              </div>
+            </dl>
+
+            <ul v-if="(remediation.safetyNotes ?? []).length > 0" class="access-review-reason-list">
+              <li v-for="note in remediation.safetyNotes ?? []" :key="note">{{ remediationMessage(note) }}</li>
+            </ul>
+
+            <div class="action-row">
+              <button
+                v-if="remediation.action === 'add_required_condition' && remediation.status === 'available'"
+                class="primary-button"
+                type="button"
+                :disabled="applyingRemediation"
+                @click="applyRemediation('add_required_condition')"
+              >
+                {{ applyingRemediation ? t('common.saving') : t('tenantAdmin.actions.addRequiredCondition') }}
+              </button>
+              <button
+                v-if="remediation.action === 'create_group_binding' && (remediation.status === 'available' || remediation.status === 'requires_input')"
+                class="primary-button"
+                type="button"
+                :disabled="applyingRemediation || !targetGroupPublicId"
+                @click="applyRemediation('create_group_binding')"
+              >
+                {{ applyingRemediation ? t('common.saving') : t('tenantAdmin.actions.createGroupBinding') }}
+              </button>
+              <button
+                v-if="remediation.action === 'archive_group' && remediation.status === 'available'"
+                class="danger-button"
+                type="button"
+                :disabled="applyingRemediation"
+                @click="applyRemediation('archive_group')"
+              >
+                {{ applyingRemediation ? t('common.saving') : t('tenantAdmin.actions.archiveGroup') }}
+              </button>
+              <button
+                v-if="selectedItem.reviewKind === 'break_glass_usage'"
+                class="secondary-button"
+                type="button"
+                :disabled="applyingRemediation"
+                @click="applyRemediation('mark_remediated')"
+              >
+                {{ applyingRemediation ? t('common.saving') : t('tenantAdmin.actions.markRemediated') }}
+              </button>
+            </div>
+          </template>
+        </div>
 
         <form class="stack" @submit.prevent="saveDecision">
           <label class="field">

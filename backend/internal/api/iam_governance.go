@@ -228,6 +228,33 @@ type AccessReviewDecisionOutput struct {
 	Body AccessReviewDecisionBody
 }
 
+type AccessReviewPreparedBoundaryBody struct {
+	PrincipalType     string   `json:"principalType,omitempty" enum:"user,iam_group"`
+	PrincipalPublicID string   `json:"principalPublicId,omitempty" format:"uuid"`
+	ScopeType         string   `json:"scopeType,omitempty"`
+	ResourcePublicID  string   `json:"resourcePublicId,omitempty" format:"uuid"`
+	AllowedActions    []string `json:"allowedActions,omitempty"`
+}
+
+type AccessReviewRemediationBody struct {
+	Fingerprint            string                            `json:"fingerprint"`
+	ReviewKind             string                            `json:"reviewKind" enum:"sensitive_permission,unused_group,boundary_violation,condition_missing,overbroad_grant,break_glass_usage"`
+	Action                 string                            `json:"action,omitempty" enum:"add_required_condition,create_group_binding,prepare_boundary_update,archive_group,mark_remediated"`
+	Status                 string                            `json:"status" enum:"available,requires_input,applied,not_supported"`
+	Message                string                            `json:"message,omitempty"`
+	RequiredInputs         []string                          `json:"requiredInputs,omitempty"`
+	SafetyNotes            []string                          `json:"safetyNotes,omitempty"`
+	CreatedBindingPublicID string                            `json:"createdBindingPublicId,omitempty" format:"uuid"`
+	UpdatedBindingPublicID string                            `json:"updatedBindingPublicId,omitempty" format:"uuid"`
+	Decision               *AccessReviewDecisionBody         `json:"decision,omitempty"`
+	NextRoute              string                            `json:"nextRoute,omitempty"`
+	PreparedBoundary       *AccessReviewPreparedBoundaryBody `json:"preparedBoundary,omitempty"`
+}
+
+type AccessReviewRemediationOutput struct {
+	Body AccessReviewRemediationBody
+}
+
 type AccessReviewAttestationBody struct {
 	PublicID            string    `json:"publicId" format:"uuid"`
 	TenantID            int64     `json:"tenantId"`
@@ -268,6 +295,14 @@ type AccessReviewAttestationCreateBody struct {
 	StaleDays     int32  `json:"staleDays,omitempty" minimum:"1" maximum:"3650"`
 	Limit         int32  `json:"limit,omitempty" minimum:"1" maximum:"1000"`
 	Note          string `json:"note,omitempty" maxLength:"4000"`
+}
+
+type AccessReviewRemediationApplyBody struct {
+	Action              string                       `json:"action" enum:"add_required_condition,create_group_binding,prepare_boundary_update,archive_group,mark_remediated"`
+	TargetGroupPublicID string                       `json:"targetGroupPublicId,omitempty" format:"uuid"`
+	RevokeOriginal      bool                         `json:"revokeOriginal,omitempty"`
+	Conditions          *service.IAMPolicyConditions `json:"conditions,omitempty"`
+	DecisionNote        string                       `json:"decisionNote,omitempty" maxLength:"2000"`
 }
 
 type GetTenantDirectGrantReportInput struct {
@@ -316,6 +351,28 @@ type PutTenantAccessReviewDecisionInput struct {
 	StaleDays     int32       `query:"staleDays,omitempty" minimum:"1" maximum:"3650" default:"90"`
 	Limit         int32       `query:"limit,omitempty" minimum:"1" maximum:"1000" default:"200"`
 	Body          AccessReviewDecisionWriteBody
+}
+
+type GetTenantAccessReviewRemediationInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	TenantSlug    string      `path:"tenantSlug" minLength:"3" maxLength:"64"`
+	Fingerprint   string      `path:"fingerprint" minLength:"64" maxLength:"64"`
+	Focus         string      `query:"focus,omitempty" enum:"all,sensitive_permissions,unused_groups,boundary_violations,condition_missing,overbroad_grants,break_glass_usage" default:"all"`
+	IncludeSystem bool        `query:"includeSystem,omitempty" default:"false"`
+	StaleDays     int32       `query:"staleDays,omitempty" minimum:"1" maximum:"3650" default:"90"`
+	Limit         int32       `query:"limit,omitempty" minimum:"1" maximum:"1000" default:"200"`
+}
+
+type PostTenantAccessReviewRemediationInput struct {
+	SessionCookie http.Cookie `cookie:"SESSION_ID"`
+	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
+	TenantSlug    string      `path:"tenantSlug" minLength:"3" maxLength:"64"`
+	Fingerprint   string      `path:"fingerprint" minLength:"64" maxLength:"64"`
+	Focus         string      `query:"focus,omitempty" enum:"all,sensitive_permissions,unused_groups,boundary_violations,condition_missing,overbroad_grants,break_glass_usage" default:"all"`
+	IncludeSystem bool        `query:"includeSystem,omitempty" default:"false"`
+	StaleDays     int32       `query:"staleDays,omitempty" minimum:"1" maximum:"3650" default:"90"`
+	Limit         int32       `query:"limit,omitempty" minimum:"1" maximum:"1000" default:"200"`
+	Body          AccessReviewRemediationApplyBody
 }
 
 type PostTenantAccessReviewAttestationInput struct {
@@ -465,6 +522,72 @@ func registerIAMGovernanceRoutes(api huma.API, deps Dependencies) {
 			return nil, toAccessReviewReportHTTPError(err)
 		}
 		return &AccessReviewDecisionOutput{Body: toAccessReviewDecisionBody(decision)}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "getTenantAccessReviewRemediation",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/remediations/{fingerprint}",
+		Summary:     "tenant admin 用 access review remediation option を返す",
+		Tags:        []string{DocTagTenantAdministration},
+		Security:    []map[string][]string{{"cookieAuth": {}}},
+	}, func(ctx context.Context, input *GetTenantAccessReviewRemediationInput) (*AccessReviewRemediationOutput, error) {
+		if deps.EffectivePermissionService == nil {
+			return nil, huma.Error503ServiceUnavailable("effective permission service is not configured")
+		}
+		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		result, err := deps.EffectivePermissionService.AccessReviewRemediationOptions(ctx, tenant.Slug, input.Fingerprint, service.AccessReviewReportFilter{
+			Focus:         input.Focus,
+			IncludeSystem: input.IncludeSystem,
+			StaleDays:     input.StaleDays,
+			Limit:         input.Limit,
+		}, sessionAuditContext(ctx, current, &tenant.ID))
+		if err != nil {
+			return nil, toAccessReviewReportHTTPError(err)
+		}
+		return &AccessReviewRemediationOutput{Body: toAccessReviewRemediationBody(result)}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "applyTenantAccessReviewRemediation",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/remediations/{fingerprint}",
+		Summary:     "tenant admin 用 access review remediation を適用する",
+		Tags:        []string{DocTagTenantAdministration},
+		Security:    []map[string][]string{{"cookieAuth": {}}},
+	}, func(ctx context.Context, input *PostTenantAccessReviewRemediationInput) (*AccessReviewRemediationOutput, error) {
+		if deps.EffectivePermissionService == nil {
+			return nil, huma.Error503ServiceUnavailable("effective permission service is not configured")
+		}
+		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
+		if err != nil {
+			return nil, err
+		}
+		switch input.Body.Action {
+		case "add_required_condition", "create_group_binding", "archive_group":
+			if err := requireStepUp(ctx, deps, current, "applyTenantAccessReviewRemediation", &tenant.ID); err != nil {
+				return nil, err
+			}
+		}
+		result, err := deps.EffectivePermissionService.ApplyAccessReviewRemediation(ctx, current.User.ID, tenant.Slug, input.Fingerprint, service.AccessReviewReportFilter{
+			Focus:         input.Focus,
+			IncludeSystem: input.IncludeSystem,
+			StaleDays:     input.StaleDays,
+			Limit:         input.Limit,
+		}, service.AccessReviewRemediationInput{
+			Action:              input.Body.Action,
+			TargetGroupPublicID: input.Body.TargetGroupPublicID,
+			RevokeOriginal:      input.Body.RevokeOriginal,
+			Conditions:          input.Body.Conditions,
+			DecisionNote:        input.Body.DecisionNote,
+		}, sessionAuditContext(ctx, current, &tenant.ID))
+		if err != nil {
+			return nil, toAccessReviewReportHTTPError(err)
+		}
+		return &AccessReviewRemediationOutput{Body: toAccessReviewRemediationBody(result)}, nil
 	})
 
 	huma.Register(api, huma.Operation{
@@ -731,6 +854,35 @@ func toAccessReviewDecisionBody(item service.AccessReviewDecision) AccessReviewD
 	}
 }
 
+func toAccessReviewRemediationBody(item service.AccessReviewRemediationResult) AccessReviewRemediationBody {
+	body := AccessReviewRemediationBody{
+		Fingerprint:            item.Fingerprint,
+		ReviewKind:             item.ReviewKind,
+		Action:                 item.Action,
+		Status:                 item.Status,
+		Message:                item.Message,
+		RequiredInputs:         item.RequiredInputs,
+		SafetyNotes:            item.SafetyNotes,
+		CreatedBindingPublicID: item.CreatedBindingPublicID,
+		UpdatedBindingPublicID: item.UpdatedBindingPublicID,
+		NextRoute:              item.NextRoute,
+	}
+	if item.Decision != nil {
+		decision := toAccessReviewDecisionBody(*item.Decision)
+		body.Decision = &decision
+	}
+	if item.PreparedBoundary != nil {
+		body.PreparedBoundary = &AccessReviewPreparedBoundaryBody{
+			PrincipalType:     item.PreparedBoundary.PrincipalType,
+			PrincipalPublicID: item.PreparedBoundary.PrincipalPublicID,
+			ScopeType:         item.PreparedBoundary.ScopeType,
+			ResourcePublicID:  item.PreparedBoundary.ResourcePublicID,
+			AllowedActions:    item.PreparedBoundary.AllowedActions,
+		}
+	}
+	return body
+}
+
 func accessReviewAttestationBodies(items []service.AccessReviewAttestation) []AccessReviewAttestationBody {
 	out := make([]AccessReviewAttestationBody, 0, len(items))
 	for _, item := range items {
@@ -798,6 +950,10 @@ func toAccessReviewReportHTTPError(err error) error {
 		return huma.Error404NotFound("tenant not found")
 	case errors.Is(err, service.ErrEffectivePermissionInvalidInput):
 		return huma.Error400BadRequest("invalid access review report request")
+	case errors.Is(err, service.ErrIAMGroupNotFound):
+		return huma.Error404NotFound("iam group not found")
+	case errors.Is(err, service.ErrIAMGroupInvalidInput), errors.Is(err, service.ErrIAMGroupBindingRole), errors.Is(err, service.ErrIAMGroupBindingScope):
+		return huma.Error400BadRequest("invalid access review remediation request")
 	default:
 		return huma.Error500InternalServerError("access review report failed")
 	}

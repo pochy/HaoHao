@@ -115,6 +115,51 @@ export type AccessReviewDecisionWriteBody = {
     nextReviewAt?: string;
 };
 
+export type AccessReviewPreparedBoundaryBody = {
+    allowedActions?: Array<string> | null;
+    principalPublicId?: string;
+    principalType?: 'user' | 'iam_group';
+    /**
+     * 対象 resource の public UUID です。
+     */
+    resourcePublicId?: string;
+    scopeType?: string;
+};
+
+export type AccessReviewRemediationApplyBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    action: 'add_required_condition' | 'create_group_binding' | 'prepare_boundary_update' | 'archive_group' | 'mark_remediated';
+    conditions?: IamPolicyConditions;
+    decisionNote?: string;
+    revokeOriginal?: boolean;
+    targetGroupPublicId?: string;
+};
+
+export type AccessReviewRemediationBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    action?: 'add_required_condition' | 'create_group_binding' | 'prepare_boundary_update' | 'archive_group' | 'mark_remediated';
+    createdBindingPublicId?: string;
+    decision?: AccessReviewDecisionBody;
+    fingerprint: string;
+    message?: string;
+    nextRoute?: string;
+    preparedBoundary?: AccessReviewPreparedBoundaryBody;
+    requiredInputs?: Array<string> | null;
+    reviewKind: 'sensitive_permission' | 'unused_group' | 'boundary_violation' | 'condition_missing' | 'overbroad_grant' | 'break_glass_usage';
+    safetyNotes?: Array<string> | null;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: 'available' | 'requires_input' | 'applied' | 'not_supported';
+    updatedBindingPublicId?: string;
+};
+
 export type AccessReviewReportBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -6719,6 +6764,32 @@ export type AccessReviewDecisionWriteBodyWritable = {
     decisionNote?: string;
     decisionStatus: 'approved' | 'remediation_required' | 'remediated' | 'dismissed';
     nextReviewAt?: string;
+};
+
+export type AccessReviewRemediationApplyBodyWritable = {
+    action: 'add_required_condition' | 'create_group_binding' | 'prepare_boundary_update' | 'archive_group' | 'mark_remediated';
+    conditions?: IamPolicyConditions;
+    decisionNote?: string;
+    revokeOriginal?: boolean;
+    targetGroupPublicId?: string;
+};
+
+export type AccessReviewRemediationBodyWritable = {
+    action?: 'add_required_condition' | 'create_group_binding' | 'prepare_boundary_update' | 'archive_group' | 'mark_remediated';
+    createdBindingPublicId?: string;
+    decision?: AccessReviewDecisionBodyWritable;
+    fingerprint: string;
+    message?: string;
+    nextRoute?: string;
+    preparedBoundary?: AccessReviewPreparedBoundaryBody;
+    requiredInputs?: Array<string> | null;
+    reviewKind: 'sensitive_permission' | 'unused_group' | 'boundary_violation' | 'condition_missing' | 'overbroad_grant' | 'break_glass_usage';
+    safetyNotes?: Array<string> | null;
+    /**
+     * 現在の lifecycle status です。
+     */
+    status: 'available' | 'requires_input' | 'applied' | 'not_supported';
+    updatedBindingPublicId?: string;
 };
 
 export type AccessReviewReportBodyWritable = {
@@ -14513,6 +14584,117 @@ export type PutTenantAccessReviewDecisionResponses = {
 };
 
 export type PutTenantAccessReviewDecisionResponse = PutTenantAccessReviewDecisionResponses[keyof PutTenantAccessReviewDecisionResponses];
+
+export type GetTenantAccessReviewRemediationData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `fingerprint` を指定します。
+         */
+        fingerprint: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `focus` です。
+         */
+        focus?: 'all' | 'sensitive_permissions' | 'unused_groups' | 'boundary_violations' | 'condition_missing' | 'overbroad_grants' | 'break_glass_usage';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
+         */
+        includeSystem?: boolean;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `staleDays` です。
+         */
+        staleDays?: number;
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/remediations/{fingerprint}';
+};
+
+export type GetTenantAccessReviewRemediationErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantAccessReviewRemediationError = GetTenantAccessReviewRemediationErrors[keyof GetTenantAccessReviewRemediationErrors];
+
+export type GetTenantAccessReviewRemediationResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: AccessReviewRemediationBody;
+};
+
+export type GetTenantAccessReviewRemediationResponse = GetTenantAccessReviewRemediationResponses[keyof GetTenantAccessReviewRemediationResponses];
+
+export type ApplyTenantAccessReviewRemediationData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: AccessReviewRemediationApplyBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `fingerprint` を指定します。
+         */
+        fingerprint: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `focus` です。
+         */
+        focus?: 'all' | 'sensitive_permissions' | 'unused_groups' | 'boundary_violations' | 'condition_missing' | 'overbroad_grants' | 'break_glass_usage';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
+         */
+        includeSystem?: boolean;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `staleDays` です。
+         */
+        staleDays?: number;
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/remediations/{fingerprint}';
+};
+
+export type ApplyTenantAccessReviewRemediationErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ApplyTenantAccessReviewRemediationError = ApplyTenantAccessReviewRemediationErrors[keyof ApplyTenantAccessReviewRemediationErrors];
+
+export type ApplyTenantAccessReviewRemediationResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: AccessReviewRemediationBody;
+};
+
+export type ApplyTenantAccessReviewRemediationResponse = ApplyTenantAccessReviewRemediationResponses[keyof ApplyTenantAccessReviewRemediationResponses];
 
 export type GetTenantDirectGrantReportData = {
     body?: never;

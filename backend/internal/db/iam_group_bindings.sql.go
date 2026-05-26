@@ -1443,3 +1443,42 @@ func (q *Queries) RevokeIAMGroupDriveBindingByID(ctx context.Context, arg Revoke
 	)
 	return i, err
 }
+
+const updateIAMGroupBindingConditionsByPublicID = `-- name: UpdateIAMGroupBindingConditionsByPublicID :one
+UPDATE iam_group_bindings
+SET
+    conditions_json = COALESCE($1::jsonb, '{}'::jsonb),
+    updated_at = now()
+WHERE public_id = $2
+RETURNING id, public_id, group_id, scope_type, scope_tenant_id, scope_resource_id, role_code, status, expires_at, conditions_json, sync_error, synced_at, created_by_user_id, revoked_by_user_id, revoked_at, created_at, updated_at
+`
+
+type UpdateIAMGroupBindingConditionsByPublicIDParams struct {
+	ConditionsJson []byte    `json:"conditions_json"`
+	PublicID       uuid.UUID `json:"public_id"`
+}
+
+func (q *Queries) UpdateIAMGroupBindingConditionsByPublicID(ctx context.Context, arg UpdateIAMGroupBindingConditionsByPublicIDParams) (IamGroupBinding, error) {
+	row := q.db.QueryRow(ctx, updateIAMGroupBindingConditionsByPublicID, arg.ConditionsJson, arg.PublicID)
+	var i IamGroupBinding
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.GroupID,
+		&i.ScopeType,
+		&i.ScopeTenantID,
+		&i.ScopeResourceID,
+		&i.RoleCode,
+		&i.Status,
+		&i.ExpiresAt,
+		&i.ConditionsJson,
+		&i.SyncError,
+		&i.SyncedAt,
+		&i.CreatedByUserID,
+		&i.RevokedByUserID,
+		&i.RevokedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}

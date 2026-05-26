@@ -30,6 +30,14 @@ SELECT *
 FROM iam_group_bindings
 WHERE public_id = sqlc.arg(public_id);
 
+-- name: UpdateIAMGroupBindingConditionsByPublicID :one
+UPDATE iam_group_bindings
+SET
+    conditions_json = COALESCE(sqlc.arg(conditions_json)::jsonb, '{}'::jsonb),
+    updated_at = now()
+WHERE public_id = sqlc.arg(public_id)
+RETURNING *;
+
 -- name: ListActiveIAMGroupBindingsForGroupTenant :many
 SELECT *
 FROM iam_group_bindings

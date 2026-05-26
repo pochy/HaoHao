@@ -176,6 +176,7 @@ func main() {
 	effectivePermissionService := service.NewEffectivePermissionService(queries, openFGAClient)
 	effectivePermissionService.SetAuditRecorder(auditService)
 	effectivePermissionService.SetAccessBoundaryService(iamAccessBoundaryService)
+	effectivePermissionService.SetIAMGroupService(iamGroupService)
 	accessReviewReminderService := service.NewAccessReviewReminderService(pool, queries, effectivePermissionService, notificationService)
 	driveService := service.NewDriveService(pool, queries, fileService, fileStorage, driveAuthorizationService, tenantSettingsService, auditService)
 	driveService.SetOutboxService(outboxService)

@@ -39,6 +39,7 @@ type EffectivePermissionService struct {
 	audit    AuditRecorder
 	now      func() time.Time
 	boundary *IAMAccessBoundaryService
+	iamGroup *IAMGroupService
 }
 
 type EffectivePermissionReport struct {
@@ -313,6 +314,37 @@ type AccessReviewAttestation struct {
 	CreatedAt           time.Time
 }
 
+type AccessReviewRemediationInput struct {
+	Action              string
+	TargetGroupPublicID string
+	RevokeOriginal      bool
+	Conditions          *IAMPolicyConditions
+	DecisionNote        string
+}
+
+type AccessReviewPreparedBoundary struct {
+	PrincipalType     string
+	PrincipalPublicID string
+	ScopeType         string
+	ResourcePublicID  string
+	AllowedActions    []string
+}
+
+type AccessReviewRemediationResult struct {
+	Fingerprint            string
+	ReviewKind             string
+	Action                 string
+	Status                 string
+	Message                string
+	RequiredInputs         []string
+	SafetyNotes            []string
+	CreatedBindingPublicID string
+	UpdatedBindingPublicID string
+	Decision               *AccessReviewDecision
+	NextRoute              string
+	PreparedBoundary       *AccessReviewPreparedBoundary
+}
+
 type EffectivePermissionUser struct {
 	ID          int64
 	PublicID    string
@@ -432,6 +464,13 @@ func (s *EffectivePermissionService) SetAccessBoundaryService(boundary *IAMAcces
 		return
 	}
 	s.boundary = boundary
+}
+
+func (s *EffectivePermissionService) SetIAMGroupService(iamGroup *IAMGroupService) {
+	if s == nil {
+		return
+	}
+	s.iamGroup = iamGroup
 }
 
 func (s *EffectivePermissionService) DirectGrantReport(ctx context.Context, tenantSlug string, filter DirectGrantReportFilter) (DirectGrantReport, error) {
@@ -721,6 +760,269 @@ func (s *EffectivePermissionService) UpsertAccessReviewDecision(ctx context.Cont
 		})
 	}
 	return decision, nil
+}
+
+func (s *EffectivePermissionService) AccessReviewRemediationOptions(ctx context.Context, tenantSlug, fingerprint string, filter AccessReviewReportFilter, auditCtx AuditContext) (AccessReviewRemediationResult, error) {
+	item, report, err := s.accessReviewItemByFingerprint(ctx, tenantSlug, fingerprint, filter)
+	if err != nil {
+		return AccessReviewRemediationResult{}, err
+	}
+	result := s.accessReviewRemediationForItem(*item, AccessReviewRemediationInput{})
+	if result.Fingerprint == "" {
+		result.Fingerprint = item.Fingerprint
+	}
+	result.ReviewKind = item.ReviewKind
+	if s.audit != nil {
+		auditCtx.TenantID = &report.Tenant.ID
+		s.audit.RecordBestEffort(ctx, AuditEventInput{
+			AuditContext: auditCtx,
+			Action:       "iam_access_review_remediation.prepare",
+			TargetType:   "iam_access_review_item",
+			TargetID:     item.Fingerprint,
+			Metadata: map[string]any{
+				"reviewKind": item.ReviewKind,
+				"action":     result.Action,
+				"status":     result.Status,
+			},
+		})
+	}
+	return result, nil
+}
+
+func (s *EffectivePermissionService) ApplyAccessReviewRemediation(ctx context.Context, actorUserID int64, tenantSlug, fingerprint string, filter AccessReviewReportFilter, input AccessReviewRemediationInput, auditCtx AuditContext) (AccessReviewRemediationResult, error) {
+	input.Action = strings.ToLower(strings.TrimSpace(input.Action))
+	item, report, err := s.accessReviewItemByFingerprint(ctx, tenantSlug, fingerprint, filter)
+	if err != nil {
+		return AccessReviewRemediationResult{}, err
+	}
+	result := s.accessReviewRemediationForItem(*item, input)
+	expectedAction := result.Action
+	result.Action = input.Action
+	result.Fingerprint = item.Fingerprint
+	result.ReviewKind = item.ReviewKind
+	if input.Action != "mark_remediated" && input.Action != expectedAction {
+		result.Status = "not_supported"
+		result.Message = "action_not_supported_for_finding"
+		s.recordAccessReviewRemediationApply(ctx, auditCtx, report.Tenant.ID, *item, result)
+		return result, nil
+	}
+	if input.Action != "mark_remediated" && (result.Status == "not_supported" || result.Status == "requires_input") {
+		s.recordAccessReviewRemediationApply(ctx, auditCtx, report.Tenant.ID, *item, result)
+		return result, nil
+	}
+	switch input.Action {
+	case "add_required_condition":
+		result, err = s.applyAccessReviewStepUpCondition(ctx, *item)
+	case "create_group_binding":
+		result, err = s.applyAccessReviewGroupBinding(ctx, actorUserID, report.Tenant.ID, *item, input, auditCtx)
+	case "prepare_boundary_update":
+		result = accessReviewBoundaryPreparation(*item)
+	case "archive_group":
+		result, err = s.applyAccessReviewArchiveGroup(ctx, actorUserID, *item, auditCtx)
+	case "mark_remediated":
+		var decision AccessReviewDecision
+		decision, err = s.UpsertAccessReviewDecision(ctx, actorUserID, tenantSlug, fingerprint, filter, AccessReviewDecisionInput{
+			Status: AccessReviewDecisionRemediated,
+			Note:   input.DecisionNote,
+		}, auditCtx)
+		result.Decision = &decision
+		result.Status = "applied"
+		result.Message = "decision_marked_remediated"
+	default:
+		result.Status = "not_supported"
+		result.Message = "unsupported_remediation_action"
+	}
+	if err != nil {
+		return AccessReviewRemediationResult{}, err
+	}
+	result.Action = input.Action
+	result.Fingerprint = item.Fingerprint
+	result.ReviewKind = item.ReviewKind
+	s.recordAccessReviewRemediationApply(ctx, auditCtx, report.Tenant.ID, *item, result)
+	return result, nil
+}
+
+func (s *EffectivePermissionService) accessReviewItemByFingerprint(ctx context.Context, tenantSlug, fingerprint string, filter AccessReviewReportFilter) (*AccessReviewReportItem, AccessReviewReport, error) {
+	if s == nil || s.queries == nil {
+		return nil, AccessReviewReport{}, fmt.Errorf("effective permission service is not configured")
+	}
+	fingerprint = strings.ToLower(strings.TrimSpace(fingerprint))
+	if fingerprint == "" {
+		return nil, AccessReviewReport{}, ErrEffectivePermissionInvalidInput
+	}
+	report, err := s.AccessReviewReport(ctx, tenantSlug, filter)
+	if err != nil {
+		return nil, AccessReviewReport{}, err
+	}
+	for i := range report.Items {
+		if report.Items[i].Fingerprint == fingerprint {
+			return &report.Items[i], report, nil
+		}
+	}
+	return nil, AccessReviewReport{}, ErrEffectivePermissionNotFound
+}
+
+func (s *EffectivePermissionService) accessReviewRemediationForItem(item AccessReviewReportItem, input AccessReviewRemediationInput) AccessReviewRemediationResult {
+	switch item.ReviewKind {
+	case "condition_missing":
+		if item.source == "iam_group" && item.BindingPublicID != "" {
+			return AccessReviewRemediationResult{Fingerprint: item.Fingerprint, ReviewKind: item.ReviewKind, Action: "add_required_condition", Status: "available", Message: "step_up_condition_can_be_added", SafetyNotes: []string{"preserves_existing_conditions"}}
+		}
+		return AccessReviewRemediationResult{Fingerprint: item.Fingerprint, ReviewKind: item.ReviewKind, Action: "create_group_binding", Status: "not_supported", Message: "direct_grant_condition_remediation_not_supported", SafetyNotes: []string{"move_permission_to_iam_group_binding"}}
+	case "overbroad_grant":
+		if item.principalType != "user" || item.source != "direct" {
+			return AccessReviewRemediationResult{Fingerprint: item.Fingerprint, ReviewKind: item.ReviewKind, Action: "create_group_binding", Status: "not_supported", Message: "only_direct_user_grants_can_be_copied_to_group"}
+		}
+		if strings.TrimSpace(input.TargetGroupPublicID) == "" {
+			return AccessReviewRemediationResult{Fingerprint: item.Fingerprint, ReviewKind: item.ReviewKind, Action: "create_group_binding", Status: "requires_input", Message: "target_group_required", RequiredInputs: []string{"targetGroupPublicId"}, SafetyNotes: []string{"does_not_add_user_to_group", "does_not_revoke_original_grant"}}
+		}
+		return AccessReviewRemediationResult{Fingerprint: item.Fingerprint, ReviewKind: item.ReviewKind, Action: "create_group_binding", Status: "available", Message: "group_binding_can_be_created", SafetyNotes: []string{"does_not_add_user_to_group", "does_not_revoke_original_grant"}}
+	case "boundary_violation":
+		return accessReviewBoundaryPreparation(item)
+	case "unused_group":
+		if item.source == IAMGroupSourceLocal {
+			return AccessReviewRemediationResult{Fingerprint: item.Fingerprint, ReviewKind: item.ReviewKind, Action: "archive_group", Status: "available", Message: "local_group_can_be_archived"}
+		}
+		return AccessReviewRemediationResult{Fingerprint: item.Fingerprint, ReviewKind: item.ReviewKind, Action: "archive_group", Status: "not_supported", Message: "managed_or_system_group_archive_not_supported", SafetyNotes: []string{"record_decision_instead"}}
+	case "break_glass_usage":
+		return AccessReviewRemediationResult{Fingerprint: item.Fingerprint, ReviewKind: item.ReviewKind, Action: "mark_remediated", Status: "not_supported", Message: "automatic_remediation_not_supported", SafetyNotes: []string{"save_access_review_decision_after_manual_follow_up"}}
+	default:
+		return AccessReviewRemediationResult{Fingerprint: item.Fingerprint, ReviewKind: item.ReviewKind, Action: "mark_remediated", Status: "available", Message: "decision_can_be_marked_remediated"}
+	}
+}
+
+func (s *EffectivePermissionService) applyAccessReviewStepUpCondition(ctx context.Context, item AccessReviewReportItem) (AccessReviewRemediationResult, error) {
+	if item.ReviewKind != "condition_missing" || item.source != "iam_group" || item.BindingPublicID == "" {
+		return AccessReviewRemediationResult{Status: "not_supported", Message: "step_up_condition_only_supported_for_iam_group_bindings"}, nil
+	}
+	bindingID, err := uuid.Parse(item.BindingPublicID)
+	if err != nil {
+		return AccessReviewRemediationResult{}, ErrEffectivePermissionNotFound
+	}
+	row, err := s.queries.GetIAMGroupBindingByPublicID(ctx, bindingID)
+	if errors.Is(err, pgx.ErrNoRows) || row.ScopeTenantID == 0 {
+		return AccessReviewRemediationResult{}, ErrEffectivePermissionNotFound
+	}
+	if err != nil {
+		return AccessReviewRemediationResult{}, fmt.Errorf("load iam group binding: %w", err)
+	}
+	conditions := iamPolicyConditionsFromDB(row.ConditionsJson, timePtrFromTimestamptz(row.ExpiresAt))
+	conditions.RequiresStepUp = true
+	normalized, err := normalizeIAMPolicyConditions(timePtrFromTimestamptz(row.ExpiresAt), &conditions)
+	if err != nil {
+		return AccessReviewRemediationResult{}, ErrEffectivePermissionInvalidInput
+	}
+	updated, err := s.queries.UpdateIAMGroupBindingConditionsByPublicID(ctx, db.UpdateIAMGroupBindingConditionsByPublicIDParams{
+		PublicID:       bindingID,
+		ConditionsJson: iamPolicyConditionsJSON(normalized),
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return AccessReviewRemediationResult{}, ErrEffectivePermissionNotFound
+	}
+	if err != nil {
+		return AccessReviewRemediationResult{}, fmt.Errorf("update iam group binding conditions: %w", err)
+	}
+	return AccessReviewRemediationResult{Status: "applied", Message: "step_up_condition_added", UpdatedBindingPublicID: updated.PublicID.String(), SafetyNotes: []string{"preserved_existing_conditions"}}, nil
+}
+
+func (s *EffectivePermissionService) applyAccessReviewGroupBinding(ctx context.Context, actorUserID, tenantID int64, item AccessReviewReportItem, input AccessReviewRemediationInput, auditCtx AuditContext) (AccessReviewRemediationResult, error) {
+	if input.RevokeOriginal {
+		return AccessReviewRemediationResult{Status: "not_supported", Message: "revoke_original_not_supported", SafetyNotes: []string{"original_grant_was_not_revoked"}}, nil
+	}
+	if s.iamGroup == nil {
+		return AccessReviewRemediationResult{}, fmt.Errorf("iam group service is not configured")
+	}
+	targetGroupPublicID := strings.TrimSpace(input.TargetGroupPublicID)
+	if targetGroupPublicID == "" {
+		return AccessReviewRemediationResult{Status: "requires_input", Message: "target_group_required", RequiredInputs: []string{"targetGroupPublicId"}}, nil
+	}
+	conditions := input.Conditions
+	switch item.PermissionKind {
+	case "tenant_role":
+		binding, err := s.iamGroup.CreateTenantRoleBinding(ctx, actorUserID, targetGroupPublicID, tenantID, IAMGroupBindingInput{RoleCode: item.RoleCode, Conditions: conditions}, auditCtx)
+		if err != nil {
+			return AccessReviewRemediationResult{}, err
+		}
+		return AccessReviewRemediationResult{Status: "applied", Message: "group_binding_created", CreatedBindingPublicID: binding.PublicID, SafetyNotes: []string{"user_membership_not_changed", "original_grant_not_revoked"}}, nil
+	case "drive_permission":
+		binding, err := s.iamGroup.CreateDriveBinding(ctx, actorUserID, targetGroupPublicID, tenantID, IAMGroupDriveBindingInput{ScopeType: item.ResourceType, ResourcePublicID: item.ResourcePublicID, RoleCode: item.RoleCode, Conditions: conditions}, auditCtx)
+		if err != nil {
+			return AccessReviewRemediationResult{}, err
+		}
+		return AccessReviewRemediationResult{Status: "applied", Message: "group_binding_created", CreatedBindingPublicID: binding.PublicID, SafetyNotes: []string{"user_membership_not_changed", "original_grant_not_revoked"}}, nil
+	case "data_access_permission":
+		roleCode := item.Action
+		if roleCode == "" {
+			roleCode = item.RoleCode
+		}
+		resourcePublicID := item.ResourcePublicID
+		if item.ResourceType == IAMGroupScopeDataScope {
+			resourcePublicID = ""
+		}
+		binding, err := s.iamGroup.CreateDataAccessBinding(ctx, actorUserID, targetGroupPublicID, tenantID, IAMGroupDataAccessBindingInput{ScopeType: item.ResourceType, ResourcePublicID: resourcePublicID, RoleCode: roleCode, Conditions: conditions}, auditCtx)
+		if err != nil {
+			return AccessReviewRemediationResult{}, err
+		}
+		return AccessReviewRemediationResult{Status: "applied", Message: "group_binding_created", CreatedBindingPublicID: binding.PublicID, SafetyNotes: []string{"user_membership_not_changed", "original_grant_not_revoked"}}, nil
+	default:
+		return AccessReviewRemediationResult{Status: "not_supported", Message: "permission_kind_not_supported"}, nil
+	}
+}
+
+func accessReviewBoundaryPreparation(item AccessReviewReportItem) AccessReviewRemediationResult {
+	action := item.Action
+	if action == "" {
+		action = item.RoleCode
+	}
+	if strings.HasPrefix(item.ResourceType, "drive_") {
+		action = driveRoleToRepresentativeAction(item.RoleCode)
+	}
+	return AccessReviewRemediationResult{
+		Fingerprint: item.Fingerprint,
+		ReviewKind:  item.ReviewKind,
+		Action:      "prepare_boundary_update",
+		Status:      "available",
+		Message:     "boundary_update_prepared",
+		PreparedBoundary: &AccessReviewPreparedBoundary{
+			PrincipalType:     boundaryPrincipalType(item.principalType),
+			PrincipalPublicID: item.SubjectPublicID,
+			ScopeType:         item.ResourceType,
+			ResourcePublicID:  item.ResourcePublicID,
+			AllowedActions:    []string{action},
+		},
+		SafetyNotes: []string{"boundary_not_modified"},
+	}
+}
+
+func (s *EffectivePermissionService) applyAccessReviewArchiveGroup(ctx context.Context, actorUserID int64, item AccessReviewReportItem, auditCtx AuditContext) (AccessReviewRemediationResult, error) {
+	if item.ReviewKind != "unused_group" || item.source != IAMGroupSourceLocal {
+		return AccessReviewRemediationResult{Status: "not_supported", Message: "only_local_unused_groups_can_be_archived"}, nil
+	}
+	if s.iamGroup == nil {
+		return AccessReviewRemediationResult{}, fmt.Errorf("iam group service is not configured")
+	}
+	if err := s.iamGroup.ArchiveGroup(ctx, actorUserID, item.GroupPublicID, auditCtx); err != nil {
+		return AccessReviewRemediationResult{}, err
+	}
+	return AccessReviewRemediationResult{Status: "applied", Message: "group_archived"}, nil
+}
+
+func (s *EffectivePermissionService) recordAccessReviewRemediationApply(ctx context.Context, auditCtx AuditContext, tenantID int64, item AccessReviewReportItem, result AccessReviewRemediationResult) {
+	if s == nil || s.audit == nil {
+		return
+	}
+	auditCtx.TenantID = &tenantID
+	s.audit.RecordBestEffort(ctx, AuditEventInput{
+		AuditContext: auditCtx,
+		Action:       "iam_access_review_remediation.apply",
+		TargetType:   "iam_access_review_item",
+		TargetID:     item.Fingerprint,
+		Metadata: map[string]any{
+			"reviewKind": item.ReviewKind,
+			"action":     result.Action,
+			"status":     result.Status,
+		},
+	})
 }
 
 func (s *EffectivePermissionService) SubmitAccessReviewAttestation(ctx context.Context, actorUserID int64, tenantSlug string, input AccessReviewAttestationInput, auditCtx AuditContext) (AccessReviewAttestation, error) {

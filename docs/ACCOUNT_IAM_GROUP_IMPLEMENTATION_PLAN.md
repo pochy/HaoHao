@@ -1951,6 +1951,17 @@ make smoke-iam-business-zitadel
 - tenant admin が通常 user API で content access できず、break-glass API では理由 / step-up / audit 付きで access できる。
 - effective permissions に `allowedBy` と `deniedBy` が同時に説明される。
 
+Phase 14F: Access review remediation workflow
+
+Status: Implemented v1。Access review item の fingerprint は保存済み decision ではなく、現在の `AccessReviewReport` から毎回再検索して検証する。未一致の remediation request は 404 とする。
+
+- `GET/POST /api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/remediations/{fingerprint}` を追加した。
+- 自動適用は安全側に限定する。IAM group binding の `requiresStepUp` 追加、direct user grant から明示 target IAM group への同等 binding 作成、local unused IAM group の archive、manual follow-up 後の `remediated` decision 保存だけを扱う。
+- `create_group_binding` は user の group membership 追加と original grant revoke を行わない。`revokeOriginal=true` は v1 では `not_supported`。
+- Direct data grant / direct Drive share / tenant admin direct grant の missing condition は自動変更せず、IAM group binding へ移す intent を返す。
+- Boundary violation は boundary を更新せず、既存 boundary API に渡せる principal / scope / resource / allowed actions の候補だけを返す。
+- Break-glass usage は自動修復せず、手動 follow-up と decision 保存を主導線にする。
+
 ## PR 分割案
 
 大きすぎる PR は避け、次の単位で分ける。

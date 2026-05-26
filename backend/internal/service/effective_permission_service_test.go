@@ -71,6 +71,68 @@ func TestEffectivePermissionConditionDecisionsMissingStepUpDoesNotDeny(t *testin
 	}
 }
 
+func TestAccessReviewRemediationConditionMissingGroupBindingAvailable(t *testing.T) {
+	svc := NewEffectivePermissionService(nil, nil)
+	got := svc.accessReviewRemediationForItem(AccessReviewReportItem{
+		Fingerprint:     "fp",
+		ReviewKind:      "condition_missing",
+		BindingPublicID: uuid.NewString(),
+		source:          "iam_group",
+	}, AccessReviewRemediationInput{})
+	if got.Action != "add_required_condition" || got.Status != "available" {
+		t.Fatalf("remediation option = %#v", got)
+	}
+}
+
+func TestAccessReviewRemediationConditionMissingDirectGrantUnsupported(t *testing.T) {
+	svc := NewEffectivePermissionService(nil, nil)
+	got := svc.accessReviewRemediationForItem(AccessReviewReportItem{
+		Fingerprint:   "fp",
+		ReviewKind:    "condition_missing",
+		principalType: "user",
+		source:        "direct",
+	}, AccessReviewRemediationInput{})
+	if got.Status != "not_supported" {
+		t.Fatalf("remediation option = %#v", got)
+	}
+}
+
+func TestAccessReviewRemediationOverbroadGrantRequiresTargetGroup(t *testing.T) {
+	svc := NewEffectivePermissionService(nil, nil)
+	item := AccessReviewReportItem{
+		Fingerprint:   "fp",
+		ReviewKind:    "overbroad_grant",
+		principalType: "user",
+		source:        "direct",
+	}
+	got := svc.accessReviewRemediationForItem(item, AccessReviewRemediationInput{})
+	if got.Status != "requires_input" || len(got.RequiredInputs) != 1 || got.RequiredInputs[0] != "targetGroupPublicId" {
+		t.Fatalf("remediation option without target group = %#v", got)
+	}
+	got = svc.accessReviewRemediationForItem(item, AccessReviewRemediationInput{TargetGroupPublicID: uuid.NewString()})
+	if got.Status != "available" || got.Action != "create_group_binding" {
+		t.Fatalf("remediation option with target group = %#v", got)
+	}
+}
+
+func TestAccessReviewStepUpConditionPreservesExistingConditions(t *testing.T) {
+	expiresAt := time.Now().Add(24 * time.Hour).UTC().Truncate(time.Second)
+	conditions, err := normalizeIAMPolicyConditions(&expiresAt, &IAMPolicyConditions{
+		AllowedClientIPCIDRs: []string{"192.0.2.0/24"},
+	})
+	if err != nil {
+		t.Fatalf("normalizeIAMPolicyConditions() error = %v", err)
+	}
+	conditions.RequiresStepUp = true
+	normalized, err := normalizeIAMPolicyConditions(&expiresAt, &conditions)
+	if err != nil {
+		t.Fatalf("normalizeIAMPolicyConditions() error = %v", err)
+	}
+	if !normalized.RequiresStepUp || len(normalized.AllowedClientIPCIDRs) != 1 || normalized.ExpiresAt == nil || !normalized.ExpiresAt.Equal(expiresAt) {
+		t.Fatalf("normalized conditions = %#v", normalized)
+	}
+}
+
 func TestValidDataCheckAction(t *testing.T) {
 	if !validDataCheckAction(DataResourceDataset, DataActionQuery) {
 		t.Fatal("dataset can_query should be valid")

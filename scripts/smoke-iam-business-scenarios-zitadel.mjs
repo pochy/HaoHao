@@ -1430,6 +1430,13 @@ async function assertAccessReviewFocusValues(adminSession, tenantSlug) {
     if (!report.summary || !Array.isArray(report.items)) {
       throw new Error(`access review focus ${focus} did not return report shape: ${JSON.stringify(report)}`)
     }
+    if (focus === 'condition_missing' && report.items.length > 0) {
+      const item = report.items[0]
+      const remediation = await adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/governance/access-review/remediations/${encodeURIComponent(item.fingerprint)}?focus=condition_missing&limit=5`)
+      if (remediation.fingerprint !== item.fingerprint || remediation.reviewKind !== item.reviewKind || !remediation.status) {
+        throw new Error(`access review remediation did not return expected shape: ${JSON.stringify(remediation)}`)
+      }
+    }
   }
 }
 

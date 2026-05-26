@@ -81,6 +81,7 @@ func openAPIExportDependencies(cfg config.Config) backendapi.Dependencies {
 	effectivePermissionService := service.NewEffectivePermissionService(nil, nil)
 	effectivePermissionService.SetAuditRecorder(auditService)
 	effectivePermissionService.SetAccessBoundaryService(iamAccessBoundaryService)
+	effectivePermissionService.SetIAMGroupService(iamGroupService)
 	entitlementService := service.NewEntitlementService(nil, auditService)
 	tenantDataExportService := service.NewTenantDataExportService(nil, nil, outboxService, fileService, auditService, cfg.DataExportTTL, entitlementService)
 	webhookService := service.NewWebhookService(nil, outboxService, entitlementService, auditService, nil, cfg.WebhookHTTPTimeout)

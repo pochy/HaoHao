@@ -352,6 +352,173 @@ components:
       required:
         - decisionStatus
       type: object
+    AccessReviewPreparedBoundaryBody:
+      additionalProperties: false
+      properties:
+        allowedActions:
+          examples:
+            - - example
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        principalPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        principalType:
+          enum:
+            - user
+            - iam_group
+          examples:
+            - user
+          type: string
+        resourcePublicId:
+          description: 対象 resource の public UUID です。
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        scopeType:
+          examples:
+            - example
+          type: string
+      type: object
+    AccessReviewRemediationApplyBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/AccessReviewRemediationApplyBody.json
+          format: uri
+          readOnly: true
+          type: string
+        action:
+          enum:
+            - add_required_condition
+            - create_group_binding
+            - prepare_boundary_update
+            - archive_group
+            - mark_remediated
+          examples:
+            - add_required_condition
+          type: string
+        conditions:
+          $ref: "#/components/schemas/IAMPolicyConditions"
+          examples:
+            - example
+        decisionNote:
+          examples:
+            - example
+          maxLength: 2000
+          type: string
+        revokeOriginal:
+          examples:
+            - true
+          type: boolean
+        targetGroupPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+      required:
+        - action
+      type: object
+    AccessReviewRemediationBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/AccessReviewRemediationBody.json
+          format: uri
+          readOnly: true
+          type: string
+        action:
+          enum:
+            - add_required_condition
+            - create_group_binding
+            - prepare_boundary_update
+            - archive_group
+            - mark_remediated
+          examples:
+            - add_required_condition
+          type: string
+        createdBindingPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        decision:
+          $ref: "#/components/schemas/AccessReviewDecisionBody"
+          examples:
+            - example
+        fingerprint:
+          examples:
+            - example
+          type: string
+        message:
+          examples:
+            - example
+          type: string
+        nextRoute:
+          examples:
+            - example
+          type: string
+        preparedBoundary:
+          $ref: "#/components/schemas/AccessReviewPreparedBoundaryBody"
+          examples:
+            - example
+        requiredInputs:
+          examples:
+            - - example
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        reviewKind:
+          enum:
+            - sensitive_permission
+            - unused_group
+            - boundary_violation
+            - condition_missing
+            - overbroad_grant
+            - break_glass_usage
+          examples:
+            - sensitive_permission
+          type: string
+        safetyNotes:
+          examples:
+            - - example
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        status:
+          description: 現在の lifecycle status です。
+          enum:
+            - available
+            - requires_input
+            - applied
+            - not_supported
+          examples:
+            - available
+          type: string
+        updatedBindingPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+      required:
+        - fingerprint
+        - reviewKind
+        - status
+      type: object
     AccessReviewReportBody:
       additionalProperties: false
       properties:
@@ -29052,6 +29219,349 @@ paths:
       security:
         - cookieAuth: []
       summary: tenant admin 用 access review decision を保存する
+      tags:
+        - Tenant Administration
+  /api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/remediations/{fingerprint}:
+    get:
+      description: |-
+        tenant admin 用 access review remediation option を返す。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+      operationId: getTenantAccessReviewRemediation
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            maxLength: 64
+            minLength: 3
+            type: string
+        - description: path 内の `fingerprint` を指定します。
+          example: example
+          in: path
+          name: fingerprint
+          required: true
+          schema:
+            maxLength: 64
+            minLength: 64
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `focus` です。
+          example: all
+          explode: false
+          in: query
+          name: focus
+          schema:
+            default: all
+            enum:
+              - all
+              - sensitive_permissions
+              - unused_groups
+              - boundary_violations
+              - condition_missing
+              - overbroad_grants
+              - break_glass_usage
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
+          example: true
+          explode: false
+          in: query
+          name: includeSystem
+          schema:
+            default: false
+            type: boolean
+        - description: 結果の絞り込みや pagination に使う query parameter `staleDays` です。
+          example: 1
+          explode: false
+          in: query
+          name: staleDays
+          schema:
+            default: 90
+            format: int32
+            maximum: 3650
+            minimum: 1
+            type: integer
+        - description: 返却件数の上限です。大量の結果は pagination で分割してください。
+          example: 50
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 200
+            format: int32
+            maximum: 1000
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    action: add_required_condition
+                    createdBindingPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    decision:
+                      $schema: https://example.com/schemas/AccessReviewDecisionBody.json
+                      createdAt: "2026-01-15T09:30:00Z"
+                      decidedAt: "2026-01-15T09:30:00Z"
+                      decidedByUserId: 1
+                      decisionNote: example
+                      decisionStatus: approved
+                      finding: example
+                      fingerprint: example
+                      nextReviewAt: "2026-01-15T09:30:00Z"
+                      publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                      reviewKind: sensitive_permission
+                      subjectName: Acme
+                      subjectPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                      subjectType: user
+                      tenantId: 1
+                      updatedAt: "2026-01-15T09:30:00Z"
+                    fingerprint: example
+                    message: example
+                    nextRoute: example
+                    preparedBoundary:
+                      allowedActions:
+                        - example
+                      principalPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                      principalType: user
+                      resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                      scopeType: example
+                    requiredInputs:
+                      - example
+                    reviewKind: sensitive_permission
+                    safetyNotes:
+                      - example
+                    status: available
+                    updatedBindingPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+              schema:
+                $ref: "#/components/schemas/AccessReviewRemediationBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: tenant admin 用 access review remediation option を返す
+      tags:
+        - Tenant Administration
+    post:
+      description: |-
+        tenant admin 用 access review remediation を適用する。
+
+        tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+
+        ### 使い方
+
+        - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+        - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+      operationId: applyTenantAccessReviewRemediation
+      parameters:
+        - description: login または session refresh で発行される browser session Cookie です。
+          example: sess_demo_1234567890
+          in: cookie
+          name: SESSION_ID
+          schema:
+            $ref: "#/components/schemas/Cookie"
+        - description: Cookie session を使う state-changing request に必要な CSRF token です。
+          example: csrf_demo_1234567890
+          in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - description: "tenant を識別する slug です。例: `acme`。"
+          example: acme
+          in: path
+          name: tenantSlug
+          required: true
+          schema:
+            maxLength: 64
+            minLength: 3
+            type: string
+        - description: path 内の `fingerprint` を指定します。
+          example: example
+          in: path
+          name: fingerprint
+          required: true
+          schema:
+            maxLength: 64
+            minLength: 64
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `focus` です。
+          example: all
+          explode: false
+          in: query
+          name: focus
+          schema:
+            default: all
+            enum:
+              - all
+              - sensitive_permissions
+              - unused_groups
+              - boundary_violations
+              - condition_missing
+              - overbroad_grants
+              - break_glass_usage
+            type: string
+        - description: 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
+          example: true
+          explode: false
+          in: query
+          name: includeSystem
+          schema:
+            default: false
+            type: boolean
+        - description: 結果の絞り込みや pagination に使う query parameter `staleDays` です。
+          example: 1
+          explode: false
+          in: query
+          name: staleDays
+          schema:
+            default: 90
+            format: int32
+            maximum: 3650
+            minimum: 1
+            type: integer
+        - description: 返却件数の上限です。大量の結果は pagination で分割してください。
+          example: 50
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 200
+            format: int32
+            maximum: 1000
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            examples:
+              default:
+                description: ローカル demo tenant を想定した request body 例です。
+                summary: Example request
+                value:
+                  action: add_required_condition
+                  conditions:
+                    allowedClientIpCidrs:
+                      - example
+                    allowedTriggerKinds:
+                      - example
+                    expiresAt: "2026-01-15T09:30:00Z"
+                    requiresStepUp: true
+                    resourceClassifications:
+                      - support
+                    resourceTags:
+                      - support
+                  decisionNote: example
+                  revokeOriginal: true
+                  targetGroupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+            schema:
+              $ref: "#/components/schemas/AccessReviewRemediationApplyBody"
+        description: request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  description: 成功時に返る response body の例です。
+                  summary: Example response
+                  value:
+                    $schema: https://example.com/schemas/AccessReviewRemediationBody.json
+                    action: add_required_condition
+                    createdBindingPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                    decision:
+                      $schema: https://example.com/schemas/AccessReviewDecisionBody.json
+                      createdAt: "2026-01-15T09:30:00Z"
+                      decidedAt: "2026-01-15T09:30:00Z"
+                      decidedByUserId: 1
+                      decisionNote: example
+                      decisionStatus: approved
+                      finding: example
+                      fingerprint: example
+                      nextReviewAt: "2026-01-15T09:30:00Z"
+                      publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                      reviewKind: sensitive_permission
+                      subjectName: Acme
+                      subjectPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                      subjectType: user
+                      tenantId: 1
+                      updatedAt: "2026-01-15T09:30:00Z"
+                    fingerprint: example
+                    message: example
+                    nextRoute: example
+                    preparedBoundary:
+                      allowedActions:
+                        - example
+                      principalPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                      principalType: user
+                      resourcePublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                      scopeType: example
+                    requiredInputs:
+                      - example
+                    reviewKind: sensitive_permission
+                    safetyNotes:
+                      - example
+                    status: available
+                    updatedBindingPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+              schema:
+                $ref: "#/components/schemas/AccessReviewRemediationBody"
+          description: 操作に成功し、response body に結果を返します。
+        default:
+          content:
+            application/problem+json:
+              examples:
+                validation:
+                  description: request body、path、query、header の validation に失敗した場合の例です。
+                  summary: Validation error
+                  value:
+                    detail: Request validation failed.
+                    errors:
+                      - location: body.name
+                        message: expected value to be at least 1 characters
+                        value: ""
+                    status: 422
+                    title: Unprocessable Entity
+                    type: https://example.com/problems/validation-error
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+      security:
+        - cookieAuth: []
+      summary: tenant admin 用 access review remediation を適用する
       tags:
         - Tenant Administration
   /api/v1/admin/tenants/{tenantSlug}/iam/governance/direct-grants:

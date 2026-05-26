@@ -3,8 +3,10 @@ import {
   approveTenantAdminDriveShareApproval,
   createTenantAdminDriveLocalSearchRebuild,
   createTenantAdminTenant,
+  applyTenantAccessReviewRemediation,
   createTenantAdminUser,
   deactivateTenantAdminTenant,
+  getTenantAccessReviewRemediation,
   getTenantAccessReviewReport,
   getTenantAdminDriveOpenFgaDrift,
   getTenantAdminDriveOcrStatus,
@@ -39,6 +41,8 @@ import type {
   AccessReviewAttestationCreateBodyWritable,
   AccessReviewDecisionBody,
   AccessReviewDecisionWriteBodyWritable,
+  AccessReviewRemediationApplyBodyWritable,
+  AccessReviewRemediationBody,
   AccessReviewReportBody,
   DriveShareInvitationBody,
   LocalSearchIndexJobBody,
@@ -129,6 +133,35 @@ export async function fetchTenantAccessReviewAttestations(
     throwOnError: true,
   }) as unknown as { items: AccessReviewAttestationBody[] | null }
   return data.items ?? []
+}
+
+export async function fetchTenantAccessReviewRemediation(
+  tenantSlug: string,
+  fingerprint: string,
+  filters: TenantAccessReviewFilters = {},
+): Promise<AccessReviewRemediationBody> {
+  return getTenantAccessReviewRemediation({
+    path: { tenantSlug, fingerprint },
+    query: filters,
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<AccessReviewRemediationBody>
+}
+
+export async function applyTenantAccessReviewRemediationAction(
+  tenantSlug: string,
+  fingerprint: string,
+  filters: TenantAccessReviewFilters,
+  body: AccessReviewRemediationApplyBodyWritable,
+): Promise<AccessReviewRemediationBody> {
+  return applyTenantAccessReviewRemediation({
+    headers: csrfHeaders(),
+    path: { tenantSlug, fingerprint },
+    query: filters,
+    body,
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<AccessReviewRemediationBody>
 }
 
 export async function fetchTenantAdminDriveShares(tenantSlug: string): Promise<TenantAdminDriveShareStateBody[]> {
