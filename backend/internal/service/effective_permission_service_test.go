@@ -109,6 +109,27 @@ func TestEvaluateIAMPolicyConditionsRuntime(t *testing.T) {
 	}
 }
 
+func TestEffectivePermissionRuntimeConditionDecisions(t *testing.T) {
+	got := effectivePermissionRuntimeConditionDecisions(EffectiveResourcePermissionSource{
+		Source:          "iam_group",
+		PermissionID:    "permission-1",
+		BindingPublicID: "binding-1",
+	}, []IAMConditionDecision{{
+		Condition: "resourceTags",
+		Decision:  "denied",
+		Reason:    "tag_not_matched",
+	}})
+	if len(got) != 1 {
+		t.Fatalf("runtime condition decisions = %#v", got)
+	}
+	if got[0].Condition != "resourceTags" || got[0].Decision != "denied" || got[0].Reason != "tag_not_matched" {
+		t.Fatalf("runtime condition decision = %#v", got[0])
+	}
+	if got[0].Source != "iam_group" || got[0].PermissionID != "permission-1" || got[0].BindingPublicID != "binding-1" {
+		t.Fatalf("runtime condition decision source = %#v", got[0])
+	}
+}
+
 func TestAccessReviewRemediationConditionMissingGroupBindingAvailable(t *testing.T) {
 	svc := NewEffectivePermissionService(nil, nil)
 	got := svc.accessReviewRemediationForItem(AccessReviewReportItem{

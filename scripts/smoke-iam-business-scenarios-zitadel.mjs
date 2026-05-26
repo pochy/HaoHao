@@ -698,6 +698,10 @@ async function uploadFile(session, workspacePublicId, filename, contentType, bod
   return file
 }
 
+async function updateDriveFileTags(session, filePublicId, tags) {
+  return session.json(`/api/v1/drive/files/${encodeURIComponent(filePublicId)}`, 'PATCH', { tags })
+}
+
 async function createDataset(session, driveFilePublicId, name) {
   const dataset = await session.json('/api/v1/datasets', 'POST', {
     driveFilePublicId,
@@ -1189,6 +1193,7 @@ async function runScenario(superadmin) {
     tenantSlug,
     groups,
     contractor,
+    salesUser,
     adminDeptUser,
     salesFile,
     dataset,
@@ -1249,7 +1254,7 @@ async function assertGroupMembershipEffectivePermissionsCleanup({ admin, tenantS
   }
 }
 
-async function runIamRoleScenario({ admin, tenantSlug, groups, contractor, adminDeptUser, salesFile, dataset, pipeline, version, contractorUserPublicId }) {
+async function runIamRoleScenario({ admin, tenantSlug, groups, contractor, salesUser, adminDeptUser, salesFile, dataset, pipeline, version, contractorUserPublicId }) {
   log('running iam role scenario')
 
   await expectDriveContentDenied(contractor, salesFile.publicId)
@@ -1381,6 +1386,75 @@ async function runIamRoleScenario({ admin, tenantSlug, groups, contractor, admin
   assertNoGroupResourcePermission(removedReport, groups.contractorReviewers, salesFile.publicId, 'iam role archive')
   assertNoGroupResourcePermission(removedReport, groups.contractorReviewers, dataset.publicId, 'iam role archive')
   assertNoGroupResourcePermission(removedReport, groups.contractorReviewers, pipeline.publicId, 'iam role archive')
+
+  await runConditionalPolicyScenario({
+    admin,
+    tenantSlug,
+    groups,
+    contractor,
+    salesUser,
+    salesFile,
+    pipeline,
+    version,
+    contractorUserPublicId,
+  })
+}
+
+async function runConditionalPolicyScenario({ admin, tenantSlug, groups, contractor, salesUser, salesFile, pipeline, version, contractorUserPublicId }) {
+  log('running conditional policy scenario')
+  await salesUser.selectTenant(tenantSlug)
+  await contractor.selectTenant(tenantSlug)
+  await updateDriveFileTags(salesUser, salesFile.publicId, ['finance'])
+
+  const roleName = `${roleNamePrefix} Conditions ${runId}`
+  const policies = [
+    { kind: 'tenant_role', scopeType: 'tenant', roleCode: 'data_pipeline_user' },
+    { kind: 'drive', scopeType: 'drive_file', resourcePublicId: salesFile.publicId, roleCode: 'viewer', conditions: { resourceTags: ['finance'] } },
+    { kind: 'data_access', scopeType: 'data_pipeline', resourcePublicId: pipeline.publicId, roleCode: 'can_view', conditions: { allowedClientIpCidrs: ['203.0.113.0/24'] } },
+    { kind: 'data_access', scopeType: 'data_pipeline', resourcePublicId: pipeline.publicId, roleCode: 'can_run', conditions: { allowedTriggerKinds: ['scheduled'] } },
+    { kind: 'data_access', scopeType: 'data_scope', roleCode: 'can_create_work_table' },
+  ]
+  const role = await createIamRole(admin, tenantSlug, {
+    name: roleName,
+    description: 'Temporary conditional policy runtime enforcement checks.',
+    groupPublicIds: [groups.contractorReviewers.publicId],
+    policyItems: policies,
+  })
+  assertIamRoleDetail(role, {
+    name: roleName,
+    groupPublicIds: [groups.contractorReviewers.publicId],
+    policies,
+    label: 'conditional role create response',
+  })
+
+  await contractor.request(`/api/v1/drive/files/${salesFile.publicId}/content`)
+  await updateDriveFileTags(salesUser, salesFile.publicId, ['legal'])
+  await expectDriveContentDenied(contractor, salesFile.publicId)
+  await assertConditionDeniedCheck(admin, tenantSlug, contractorUserPublicId, {
+    resourceType: 'drive_file',
+    resourcePublicId: salesFile.publicId,
+    action: 'can_download',
+    expectedCondition: 'resourceTags',
+  })
+
+  await contractor.expectStatus(`/api/v1/data-pipelines/${pipeline.publicId}`, 403)
+  await assertConditionDeniedCheck(admin, tenantSlug, contractorUserPublicId, {
+    resourceType: 'data_pipeline',
+    resourcePublicId: pipeline.publicId,
+    action: 'can_view',
+    expectedCondition: 'allowedClientIpCidrs',
+  })
+
+  await requestPipelineRun(contractor, version.publicId, 403)
+  await assertConditionDeniedCheck(admin, tenantSlug, contractorUserPublicId, {
+    resourceType: 'data_pipeline',
+    resourcePublicId: pipeline.publicId,
+    action: 'can_run',
+    expectedCondition: 'allowedTriggerKinds',
+  })
+
+  await archiveIamRole(admin, tenantSlug, role.publicId)
+  await updateDriveFileTags(salesUser, salesFile.publicId, [])
 }
 
 async function assertActionCatalog(admin, tenantSlug) {
@@ -1421,6 +1495,16 @@ async function effectivePermissionCheck(adminSession, tenantSlug, userPublicId, 
     checkAction: action,
   })
   return adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/users/${encodeURIComponent(userPublicId)}/effective-permissions?${params}`)
+}
+
+async function assertConditionDeniedCheck(adminSession, tenantSlug, userPublicId, { resourceType, resourcePublicId, action, expectedCondition }) {
+  const checked = await effectivePermissionCheck(adminSession, tenantSlug, userPublicId, { resourceType, resourcePublicId, action })
+  if (checked.check?.allowed || checked.check?.decision !== 'denied' || checked.check?.deniedBy !== 'condition') {
+    throw new Error(`effective permission check did not report condition denial: ${JSON.stringify(checked.check)}`)
+  }
+  if (!(checked.check?.conditionDecisions ?? []).some((item) => item.condition === expectedCondition && item.decision === 'denied')) {
+    throw new Error(`effective permission check did not include denied ${expectedCondition} condition: ${JSON.stringify(checked.check)}`)
+  }
 }
 
 async function assertAccessReviewFocusValues(adminSession, tenantSlug) {
@@ -1526,15 +1610,27 @@ function assertPolicyConditions(item, expected, label) {
   if (!item) {
     throw new Error(`${label}: missing item for condition assertion`)
   }
-  if (new Date(item.expiresAt).getTime() !== new Date(expected.expiresAt).getTime()) {
-    throw new Error(`${label}: expiresAt mismatch: ${JSON.stringify(item)}`)
-  }
-  if (new Date(item.conditions?.expiresAt).getTime() !== new Date(expected.expiresAt).getTime()) {
-    throw new Error(`${label}: conditions.expiresAt mismatch: ${JSON.stringify(item)}`)
+  if (expected.expiresAt) {
+    if (new Date(item.expiresAt).getTime() !== new Date(expected.expiresAt).getTime()) {
+      throw new Error(`${label}: expiresAt mismatch: ${JSON.stringify(item)}`)
+    }
+    if (new Date(item.conditions?.expiresAt).getTime() !== new Date(expected.expiresAt).getTime()) {
+      throw new Error(`${label}: conditions.expiresAt mismatch: ${JSON.stringify(item)}`)
+    }
   }
   for (const triggerKind of expected.allowedTriggerKinds ?? []) {
     if (!(item.conditions?.allowedTriggerKinds ?? []).includes(triggerKind)) {
       throw new Error(`${label}: missing allowedTriggerKind ${triggerKind}: ${JSON.stringify(item)}`)
+    }
+  }
+  for (const resourceTag of expected.resourceTags ?? []) {
+    if (!(item.conditions?.resourceTags ?? []).includes(resourceTag)) {
+      throw new Error(`${label}: missing resourceTag ${resourceTag}: ${JSON.stringify(item)}`)
+    }
+  }
+  for (const cidr of expected.allowedClientIpCidrs ?? []) {
+    if (!(item.conditions?.allowedClientIpCidrs ?? []).includes(cidr)) {
+      throw new Error(`${label}: missing allowedClientIpCidr ${cidr}: ${JSON.stringify(item)}`)
     }
   }
 }

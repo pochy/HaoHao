@@ -1657,7 +1657,7 @@ UI 側の完了条件:
 
 ## Phase 14: Fine-grained access control / boundary policy
 
-Status: Planned。AWS IAM 互換を目標にせず、HaoHao の業務 resource に合う細粒度 access control を、Zitadel / OpenFGA / HaoHao IAM の責務分離を維持したまま拡張する。
+Status: Implemented v1。AWS IAM 互換を目標にせず、HaoHao の業務 resource に合う細粒度 access control を、Zitadel / OpenFGA / HaoHao IAM の責務分離を維持したまま拡張した。
 
 ### 目的
 
@@ -1755,7 +1755,7 @@ requiredConditions[]
 
 Phase 14B: Conditional policy item
 
-Status: Implemented。IAM group binding と IAM role policy item に structured `conditions` を追加し、既存 `expiresAt` と `conditions.expiresAt` の互換を維持した。Phase 14B では `expiresAt` 以外の condition は保存・返却・validation までを実装し、runtime enforcement は Phase 14C / Phase 14E に分ける。
+Status: Implemented。IAM group binding と IAM role policy item に structured `conditions` を追加し、既存 `expiresAt` と `conditions.expiresAt` の互換を維持した。Phase 14B では condition の保存・返却・validation を実装し、runtime enforcement は Phase 14C / Phase 14E と残タスク実装で Drive / Dataset / Pipeline / boundary / effective permission check に接続した。
 
 Implemented storage:
 
@@ -1789,9 +1789,10 @@ allowedTriggerKinds
 評価責務:
 
 - Implemented: `expiresAt` は OpenFGA `not_expired` condition に同期する。
-- Planned: `requiresStepUp` は HaoHao service layer で Zitadel step-up state を評価する。
-- Planned: `allowedClientIpCidrs` は request metadata / audit request の client IP を使って HaoHao service layer で評価する。
-- Planned: `resourceClassifications` / `resourceTags` は HaoHao DB の Drive metadata、AI classification、dataset metadata を service layer で評価する。
+- Implemented: `requiresStepUp` は HaoHao service layer で Zitadel step-up state を評価する。
+- Implemented: `allowedClientIpCidrs` は request metadata / audit request の client IP を使って HaoHao service layer で評価する。
+- Implemented: `resourceClassifications` / `resourceTags` は HaoHao DB の Drive metadata、AI classification、dataset metadata を service layer で評価する。
+- Implemented: `allowedTriggerKinds` は Data Pipeline run request の trigger kind を使って HaoHao service layer で評価する。
 - OpenFGA に載せるのは relation と expiry までに限定し、resource metadata dependent condition は DB と同じ transaction boundary で評価する。
 
 Implemented validation:
@@ -1809,7 +1810,7 @@ Implemented:
 - `iam_access_boundaries` を追加し、`user` / `iam_group` principal、scope/resource、action catalog の `allowedActions`、Phase 14B の `conditions`、active/revoked 状態を保存する。
 - tenant-scoped IAM group は external managed group の v1 表現として扱う。tenant contractor は user principal boundary または所属 IAM group boundary で制限する。
 - Drive / Dataset authorization と effective permission check に boundary evaluator を組み込み、direct / group allow があっても boundary 外の action は deny する。
-- `expiresAt` と `allowedClientIpCidrs` は runtime で評価する。`requiresStepUp` / `resourceClassifications` / `resourceTags` / `allowedTriggerKinds` は v1 では保存・返却・validation までとし、session/resource/trigger context を伴う runtime enforcement は後続フェーズに残す。
+- `expiresAt`、`requiresStepUp`、`allowedClientIpCidrs`、`resourceClassifications`、`resourceTags`、`allowedTriggerKinds` は runtime で評価する。session/resource/trigger context は HaoHao service layer で組み立て、OpenFGA には relation と expiry だけを渡す。
 - tenant admin / platform admin bypass は Phase 14C では変更しない。`tenant_admin_break_glass_boundary` は Phase 14D の対象にする。
 - `scripts/smoke-iam-business-scenarios-zitadel.mjs` に IAM Role + access boundary の業務シナリオを追加した。group role で `data.pipeline.run` が許可されていても boundary が `data.pipeline.view` のみなら run が 403 になり、effective permission check が `deniedBy: "boundary"` を返すことを検証する。
 
@@ -1893,6 +1894,7 @@ deniedBy: boundary / condition / openfga / tenant / deactivated_user / step_up
 - Access review に boundary violation、overbroad grant、condition missing、break-glass usage を追加する。
 - Sensitive permission report は catalog の `sensitivity` を使って対象 action を決める。
 - UI は effective permission detail に allow source と denial source を分けて表示する。
+- Effective permission check は runtime condition 不一致を `deniedBy: "condition"` / `reason: "condition_denied"` として返し、評価した condition decision を `conditionDecisions[]` に含める。
 
 ### 実装判断
 
@@ -1943,13 +1945,13 @@ make smoke-iam-business-zitadel
 
 追加 scenario:
 
-- 外部協力会社 group に boundary を付け、指定 Drive file / Dataset / Pipeline 以外は deny になる。
-- Folder viewer を持つ user でも `restricted` classification file は boundary / condition で deny になる。
-- `can_export` grant を持つ user が step-up なしで export すると `step_up_required` になる。
-- `can_export` grant を持つ user が step-up 後に export できる。
-- `allowedClientIpCidrs` 外から同じ API を叩くと deny になる。
-- tenant admin が通常 user API で content access できず、break-glass API では理由 / step-up / audit 付きで access できる。
-- effective permissions に `allowedBy` と `deniedBy` が同時に説明される。
+- Implemented smoke: 外部協力会社 group に boundary を付け、指定 Drive file / Dataset / Pipeline 以外は deny になる。
+- Implemented smoke: Drive tag 条件に一致する file は許可され、tag 不一致になると condition deny になる。
+- Implemented smoke: `allowedClientIpCidrs` 外から同じ API を叩くと condition deny になる。
+- Implemented smoke: `allowedTriggerKinds` 外の manual pipeline run が condition deny になる。
+- Implemented smoke: tenant admin が通常 user API で content access できず、break-glass API では理由 / step-up / audit 付きで access できる。
+- Implemented unit/API: `can_export` grant を持つ user が step-up なしで export すると `step_up_required` になり、step-up 後に export authorization が条件評価へ進む。
+- Implemented effective permission: condition 不一致は `deniedBy: "condition"` と runtime `conditionDecisions[]` で説明される。
 
 Phase 14F: Access review remediation workflow
 

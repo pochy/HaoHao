@@ -1711,7 +1711,7 @@ func (s *EffectivePermissionService) check(ctx context.Context, user EffectivePe
 			check.Decision = "denied"
 			check.Reason = "boundary_denied"
 			check.DeniedBy = "boundary"
-		} else if ok, err := s.effectiveCheckConditionsPass(ctx, tenant.ID, normalized, matched); err != nil {
+		} else if ok, decisions, err := s.effectiveCheckConditionsPass(ctx, tenant.ID, normalized, matched); err != nil {
 			check.Decision = "unavailable"
 			check.Reason = "condition_error"
 			check.OpenFGAError = err.Error()
@@ -1722,6 +1722,9 @@ func (s *EffectivePermissionService) check(ctx context.Context, user EffectivePe
 			check.Decision = "denied"
 			check.Reason = "condition_denied"
 			check.DeniedBy = "condition"
+			check.ConditionDecisions = append(check.ConditionDecisions, decisions...)
+		} else if len(decisions) > 0 {
+			check.ConditionDecisions = append(check.ConditionDecisions, decisions...)
 		}
 	} else {
 		if user.Deactivated {
@@ -1733,33 +1736,45 @@ func (s *EffectivePermissionService) check(ctx context.Context, user EffectivePe
 	return check, nil
 }
 
-func (s *EffectivePermissionService) effectiveCheckConditionsPass(ctx context.Context, tenantID int64, input EffectivePermissionCheckInput, sources []EffectiveResourcePermissionSource) (bool, error) {
+func (s *EffectivePermissionService) effectiveCheckConditionsPass(ctx context.Context, tenantID int64, input EffectivePermissionCheckInput, sources []EffectiveResourcePermissionSource) (bool, []EffectivePermissionConditionDecision, error) {
 	if len(sources) == 0 {
-		return true, nil
+		return true, nil, nil
 	}
 	conditions := make([]IAMPolicyConditions, 0, len(sources))
+	conditionSources := make([]EffectiveResourcePermissionSource, 0, len(sources))
 	for _, source := range sources {
 		if iamPolicyConditionsEmpty(source.Conditions) {
-			return true, nil
+			return true, nil, nil
 		}
 		conditions = append(conditions, source.Conditions)
+		conditionSources = append(conditionSources, source)
 	}
 	if len(conditions) == 0 {
-		return true, nil
+		return true, nil, nil
 	}
 	var attrs IAMResourceAttributes
 	var err error
 	if s != nil && s.pool != nil {
 		attrs, err = iamResourceAttributes(ctx, s.pool, tenantID, input.ResourceType, input.ResourcePublicID)
 		if err != nil {
-			return false, err
+			return false, nil, err
 		}
 	}
 	now := time.Now
 	if s != nil && s.now != nil {
 		now = s.now
 	}
-	return iamPolicyConditionsPassAny(conditions, iamConditionContextFromRequest(ctx, now().UTC(), false, "", attrs)), nil
+	eval := iamConditionContextFromRequest(ctx, now().UTC(), false, "", attrs)
+	allowed := false
+	decisions := make([]EffectivePermissionConditionDecision, 0)
+	for i, condition := range conditions {
+		ok, evaluated := evaluateIAMPolicyConditions(condition, eval)
+		if ok {
+			allowed = true
+		}
+		decisions = append(decisions, effectivePermissionRuntimeConditionDecisions(conditionSources[i], evaluated)...)
+	}
+	return allowed, decisions, nil
 }
 
 func (s *EffectivePermissionService) evaluateBoundary(ctx context.Context, tenantID, userID int64, resourceType, resourcePublicID, action string) (IAMAccessBoundaryDecision, error) {
@@ -2042,6 +2057,21 @@ func effectivePermissionConditionDecisions(item IAMActionCatalogItem, sources []
 			}
 			out = append(out, decision)
 		}
+	}
+	return out
+}
+
+func effectivePermissionRuntimeConditionDecisions(source EffectiveResourcePermissionSource, evaluated []IAMConditionDecision) []EffectivePermissionConditionDecision {
+	out := make([]EffectivePermissionConditionDecision, 0, len(evaluated))
+	for _, item := range evaluated {
+		out = append(out, EffectivePermissionConditionDecision{
+			Condition:       item.Condition,
+			Decision:        item.Decision,
+			Reason:          item.Reason,
+			Source:          source.Source,
+			PermissionID:    source.PermissionID,
+			BindingPublicID: source.BindingPublicID,
+		})
 	}
 	return out
 }
