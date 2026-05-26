@@ -2393,6 +2393,35 @@ code {
   gap: 14px;
 }
 
+.drive-policy-form {
+  display: grid;
+  gap: 14px;
+}
+
+.drive-policy-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.drive-policy-section legend {
+  padding: 0 6px;
+  color: var(--text-strong);
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.drive-policy-section-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+
 .form-span {
   grid-column: 1 / -1;
 }
@@ -8057,6 +8086,7 @@ code {
   .data-access-grid,
   .data-access-inline-form,
   .data-access-permission-layout,
+  .drive-policy-section-grid,
   .iam-resource-grid,
   .metadata-grid,
   .snapshot-preview-metrics {

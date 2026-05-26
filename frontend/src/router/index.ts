@@ -58,6 +58,7 @@ const TenantAdminTenantOverviewView = () => import('../views/tenant-admin/Tenant
 const TenantAdminTenantMembersView = () => import('../views/tenant-admin/TenantAdminTenantMembersView.vue')
 const TenantAdminTenantInvitationsView = () => import('../views/tenant-admin/TenantAdminTenantInvitationsView.vue')
 const TenantAdminTenantSettingsView = () => import('../views/tenant-admin/TenantAdminTenantSettingsView.vue')
+const TenantAdminTenantDrivePolicyView = () => import('../views/tenant-admin/TenantAdminTenantDrivePolicyView.vue')
 const TenantAdminTenantDriveOperationsView = () => import('../views/tenant-admin/TenantAdminTenantDriveOperationsView.vue')
 const TenantAdminTenantEntitlementsView = () => import('../views/tenant-admin/TenantAdminTenantEntitlementsView.vue')
 const TenantAdminTenantWebhooksView = () => import('../views/tenant-admin/TenantAdminTenantWebhooksView.vue')
@@ -742,7 +743,7 @@ const router = createRouter({
         {
           path: 'drive-policy',
           name: 'tenant-admin-detail-drive-policy',
-          redirect: '/iam/drive-policy',
+          component: TenantAdminTenantDrivePolicyView,
         },
         {
           path: 'drive-operations',
@@ -824,9 +825,6 @@ router.beforeEach(async (to) => {
   const sessionStore = useSessionStore()
   await sessionStore.bootstrap()
 
-  if (to.path.match(/^\/tenant-admin\/[^/]+\/drive-policy\/?$/)) {
-    return { name: 'iam-drive-policy' }
-  }
   if (to.path.match(/^\/tenant-admin\/[^/]+\/support\/?$/)) {
     return { name: 'iam-support-access' }
   }
