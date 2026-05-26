@@ -30,7 +30,7 @@ type DriveAuthzMetrics interface {
 }
 
 func driveActorHasTenantAdminAccess(actor DriveActor) bool {
-	return actor.PlatformAdmin || actor.TenantAdmin
+	return actor.PlatformAdmin
 }
 
 func NewDriveAuthorizationService(client OpenFGAClient, cfg DriveAuthorizationConfig) *DriveAuthorizationService {

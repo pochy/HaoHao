@@ -246,8 +246,24 @@ func (s *DriveService) EndAdminContentAccessSession(ctx context.Context, tenantI
 }
 
 func (s *DriveService) GetAdminDriveFileMetadata(ctx context.Context, tenantID, actorUserID int64, filePublicID string, auditCtx AuditContext) (DriveFile, error) {
-	file, _, err := s.adminDriveFileAccess(ctx, tenantID, actorUserID, filePublicID, auditCtx, "metadata_viewed")
-	return file, err
+	actor, err := s.actor(ctx, tenantID, actorUserID)
+	if err != nil {
+		return DriveFile{}, err
+	}
+	if !actor.PlatformAdmin && !actor.TenantAdmin {
+		s.recordAuditBestEffort(ctx, actor, auditCtx, "drive.admin_content_access.denied", "drive_file", filePublicID, map[string]any{"reason": "missing_tenant_admin"})
+		return DriveFile{}, ErrDrivePermissionDenied
+	}
+	row, err := s.getDriveFileRow(ctx, tenantID, DriveResourceRef{Type: DriveResourceTypeFile, PublicID: filePublicID})
+	if err != nil {
+		return DriveFile{}, err
+	}
+	file := driveFileFromDB(row)
+	if file.DeletedAt != nil {
+		return DriveFile{}, ErrDriveNotFound
+	}
+	s.recordAuditBestEffort(ctx, actor, auditCtx, "drive.admin_content_access.metadata_viewed", "drive_file", file.PublicID, nil)
+	return file, nil
 }
 
 func (s *DriveService) AdminDriveFileContent(ctx context.Context, tenantID, actorUserID int64, filePublicID string, auditCtx AuditContext) (DriveFileDownload, error) {

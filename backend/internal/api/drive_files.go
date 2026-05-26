@@ -470,6 +470,15 @@ func RegisterRawDriveRoutes(router *gin.Engine, deps Dependencies, maxBytes, dat
 			}
 			return
 		}
+		if stepUpErr := requireStepUp(c.Request.Context(), deps, current, "downloadTenantAdminDriveContent", &tenant.ID); stepUpErr != nil {
+			var statusErr huma.StatusError
+			if errors.As(stepUpErr, &statusErr) {
+				c.JSON(statusErr.GetStatus(), gin.H{"title": statusErr.Error()})
+			} else {
+				c.JSON(http.StatusInternalServerError, gin.H{"title": "internal server error"})
+			}
+			return
+		}
 		download, err := deps.DriveService.AdminDriveFileContent(c.Request.Context(), tenant.ID, current.User.ID, c.Param("filePublicId"), sessionAuditContext(c.Request.Context(), current, &tenant.ID))
 		if err != nil {
 			writeRawDriveError(c, err)

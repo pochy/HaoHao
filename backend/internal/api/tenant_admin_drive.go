@@ -416,6 +416,9 @@ func registerTenantAdminDriveRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, err
 		}
+		if err := requireStepUp(ctx, deps, current, "startTenantAdminDriveContentAccessSession", &tenant.ID); err != nil {
+			return nil, err
+		}
 		session, err := deps.DriveService.StartAdminContentAccessSession(ctx, service.DriveStartAdminContentAccessInput{
 			TenantID:       tenant.ID,
 			ActorUserID:    current.User.ID,

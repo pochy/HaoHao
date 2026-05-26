@@ -14445,6 +14445,11 @@ components:
             - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
           format: uuid
           type: string
+        operationScope:
+          examples:
+            - example
+          maxLength: 64
+          type: string
         reason:
           examples:
             - example
@@ -14480,6 +14485,10 @@ components:
           examples:
             - demo@example.com
           format: email
+          type: string
+        operationScope:
+          examples:
+            - example
           type: string
         publicId:
           description: client や URL path で参照する public UUID です。
@@ -14523,6 +14532,7 @@ components:
         - tenantSlug
         - tenantDisplayName
         - reason
+        - operationScope
         - startedAt
         - expiresAt
       type: object
@@ -19554,6 +19564,7 @@ paths:
                       expiresAt: "2026-01-15T09:30:00Z"
                       impersonatedUserDisplayName: Acme
                       impersonatedUserEmail: demo@example.com
+                      operationScope: example
                       publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       reason: example
                       startedAt: "2026-01-15T09:30:00Z"
@@ -19811,6 +19822,7 @@ paths:
                       expiresAt: "2026-01-15T09:30:00Z"
                       impersonatedUserDisplayName: Acme
                       impersonatedUserEmail: demo@example.com
+                      operationScope: example
                       publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       reason: example
                       startedAt: "2026-01-15T09:30:00Z"
@@ -50739,6 +50751,7 @@ paths:
                       expiresAt: "2026-01-15T09:30:00Z"
                       impersonatedUserDisplayName: Acme
                       impersonatedUserEmail: demo@example.com
+                      operationScope: example
                       publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       reason: example
                       startedAt: "2026-01-15T09:30:00Z"
@@ -51993,6 +52006,7 @@ paths:
                       expiresAt: "2026-01-15T09:30:00Z"
                       impersonatedUserDisplayName: Acme
                       impersonatedUserEmail: demo@example.com
+                      operationScope: example
                       publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       reason: example
                       startedAt: "2026-01-15T09:30:00Z"
@@ -52202,6 +52216,7 @@ paths:
                       expiresAt: "2026-01-15T09:30:00Z"
                       impersonatedUserDisplayName: Acme
                       impersonatedUserEmail: demo@example.com
+                      operationScope: example
                       publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       reason: example
                       startedAt: "2026-01-15T09:30:00Z"
@@ -52325,6 +52340,7 @@ paths:
                 value:
                   durationMinutes: 1
                   impersonatedUserPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+                  operationScope: example
                   reason: example
                   tenantSlug: acme
             schema:
@@ -52344,6 +52360,7 @@ paths:
                       expiresAt: "2026-01-15T09:30:00Z"
                       impersonatedUserDisplayName: Acme
                       impersonatedUserEmail: demo@example.com
+                      operationScope: example
                       publicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       reason: example
                       startedAt: "2026-01-15T09:30:00Z"

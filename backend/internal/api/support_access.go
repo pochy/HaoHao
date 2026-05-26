@@ -20,6 +20,7 @@ type SupportAccessBody struct {
 	TenantSlug                  string    `json:"tenantSlug"`
 	TenantDisplayName           string    `json:"tenantDisplayName"`
 	Reason                      string    `json:"reason"`
+	OperationScope              string    `json:"operationScope"`
 	StartedAt                   time.Time `json:"startedAt" format:"date-time"`
 	ExpiresAt                   time.Time `json:"expiresAt" format:"date-time"`
 }
@@ -28,6 +29,7 @@ type StartSupportAccessBody struct {
 	TenantSlug               string `json:"tenantSlug" minLength:"3" maxLength:"64"`
 	ImpersonatedUserPublicID string `json:"impersonatedUserPublicId" format:"uuid"`
 	Reason                   string `json:"reason" minLength:"8" maxLength:"1000"`
+	OperationScope           string `json:"operationScope,omitempty" maxLength:"64"`
 	DurationMinutes          int    `json:"durationMinutes,omitempty" minimum:"1"`
 }
 
@@ -67,10 +69,14 @@ func registerSupportAccessRoutes(api huma.API, deps Dependencies) {
 		if !authCtx.HasRole("support_agent") {
 			return nil, huma.Error403Forbidden("support_agent role is required")
 		}
+		if err := requireStepUp(ctx, deps, current, "startSupportAccess", nil); err != nil {
+			return nil, err
+		}
 		item, err := deps.SupportAccessService.Start(ctx, input.SessionCookie.Value, current.User.ID, service.SupportAccessStartInput{
 			TenantSlug:               input.Body.TenantSlug,
 			ImpersonatedUserPublicID: input.Body.ImpersonatedUserPublicID,
 			Reason:                   input.Body.Reason,
+			OperationScope:           input.Body.OperationScope,
 			DurationMinutes:          input.Body.DurationMinutes,
 		}, sessionAuditContext(ctx, current, nil))
 		if err != nil {
@@ -114,7 +120,7 @@ func registerSupportAccessRoutes(api huma.API, deps Dependencies) {
 }
 
 func toSupportAccessBody(item service.SupportAccess) SupportAccessBody {
-	return SupportAccessBody{PublicID: item.PublicID, SupportUserEmail: item.SupportUserEmail, SupportUserDisplayName: item.SupportUserDisplayName, ImpersonatedUserEmail: item.ImpersonatedUserEmail, ImpersonatedUserDisplayName: item.ImpersonatedUserDisplayName, TenantSlug: item.TenantSlug, TenantDisplayName: item.TenantDisplayName, Reason: item.Reason, StartedAt: item.StartedAt, ExpiresAt: item.ExpiresAt}
+	return SupportAccessBody{PublicID: item.PublicID, SupportUserEmail: item.SupportUserEmail, SupportUserDisplayName: item.SupportUserDisplayName, ImpersonatedUserEmail: item.ImpersonatedUserEmail, ImpersonatedUserDisplayName: item.ImpersonatedUserDisplayName, TenantSlug: item.TenantSlug, TenantDisplayName: item.TenantDisplayName, Reason: item.Reason, OperationScope: item.OperationScope, StartedAt: item.StartedAt, ExpiresAt: item.ExpiresAt}
 }
 
 func toSupportAccessHTTPError(err error) error {

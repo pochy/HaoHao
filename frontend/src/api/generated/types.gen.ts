@@ -5408,6 +5408,7 @@ export type StartSupportAccessBody = {
     readonly $schema?: string;
     durationMinutes?: number;
     impersonatedUserPublicId: string;
+    operationScope?: string;
     reason: string;
     /**
      * tenant を識別する slug です。
@@ -5422,6 +5423,7 @@ export type SupportAccessBody = {
     expiresAt: string;
     impersonatedUserDisplayName: string;
     impersonatedUserEmail: string;
+    operationScope: string;
     /**
      * client や URL path で参照する public UUID です。
      */
@@ -9572,6 +9574,7 @@ export type StartAccountEmailChangeOutputBodyWritable = {
 export type StartSupportAccessBodyWritable = {
     durationMinutes?: number;
     impersonatedUserPublicId: string;
+    operationScope?: string;
     reason: string;
     /**
      * tenant を識別する slug です。

@@ -1868,10 +1868,11 @@ Decision order:
 
 Phase 14D: Tenant admin / break-glass narrowing
 
-- 通常 user API では `tenant_admin` の resource bypass を縮小する。
-- tenant admin が content / export / raw data へ触る場合は、管理 API、break-glass session、理由、step-up、audit を要求する。
-- metadata / permission management と content access を分ける。
-- support access は対象 tenant、理由、開始終了時刻、操作範囲を audit に残す。
+Status: Implemented v1。通常 Drive user API の `tenant_admin` resource bypass を縮小し、tenant admin は通常 API では OpenFGA / binding に従う。管理 API は metadata view と content access を分離し、metadata view は audit を残して許可、content access session 開始と raw content download は step-up / break-glass session / reason / audit を要求する。
+
+- Support access は `operation_scope` を保存・返却し、start 時に step-up を要求する。start / end audit には対象 tenant、理由、開始終了時刻、impersonated user、操作範囲を残す。
+- Dataset work table export の create / download は対象 work table の `can_export` と step-up を要求する。Tenant data export download は既存 step-up に加えて download audit を残す。
+- Smoke では tenant admin が通常 Drive API で未共有 file content を読めないこと、admin metadata は読めること、admin content / break-glass session は step-up なしで拒否されることを確認する。
 
 Phase 14E: Explanation / governance integration
 

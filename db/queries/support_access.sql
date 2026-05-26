@@ -4,9 +4,10 @@ INSERT INTO support_access_sessions (
     impersonated_user_id,
     tenant_id,
     reason,
+    operation_scope,
     expires_at
 ) VALUES (
-    $1, $2, $3, $4, $5
+    $1, $2, $3, $4, $5, $6
 )
 RETURNING *;
 
@@ -18,6 +19,7 @@ SELECT
     sas.impersonated_user_id,
     sas.tenant_id,
     sas.reason,
+    sas.operation_scope,
     sas.status,
     sas.started_at,
     sas.expires_at,

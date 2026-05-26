@@ -2132,6 +2132,7 @@ type SupportAccessSession struct {
 	ImpersonatedUserID int64              `json:"impersonated_user_id"`
 	TenantID           int64              `json:"tenant_id"`
 	Reason             string             `json:"reason"`
+	OperationScope     string             `json:"operation_scope"`
 	Status             string             `json:"status"`
 	StartedAt          pgtype.Timestamptz `json:"started_at"`
 	ExpiresAt          pgtype.Timestamptz `json:"expires_at"`

@@ -2582,6 +2582,21 @@ func (s *DatasetService) GetWorkTableExport(ctx context.Context, tenantID int64,
 	return item, nil
 }
 
+func (s *DatasetService) WorkTablePublicIDForExport(ctx context.Context, tenantID int64, exportPublicID string) (string, error) {
+	row, err := s.getWorkTableExportRow(ctx, tenantID, exportPublicID)
+	if err != nil {
+		return "", err
+	}
+	workTable, err := s.queries.GetDatasetWorkTableByIDForTenant(ctx, db.GetDatasetWorkTableByIDForTenantParams{ID: row.WorkTableID, TenantID: tenantID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrDatasetWorkTableNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("get export work table: %w", err)
+	}
+	return workTable.PublicID.String(), nil
+}
+
 func (s *DatasetService) DownloadWorkTableExport(ctx context.Context, tenantID int64, publicID string) (FileDownload, error) {
 	row, err := s.getWorkTableExportRow(ctx, tenantID, publicID)
 	if err != nil {

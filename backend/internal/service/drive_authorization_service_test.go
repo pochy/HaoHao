@@ -135,36 +135,36 @@ func TestDriveAuthorizationPlatformAdminFiltersTenantResourcesWithoutOpenFGA(t *
 	}
 }
 
-func TestDriveAuthorizationTenantAdminBypassesOpenFGAForTenantResources(t *testing.T) {
+func TestDriveAuthorizationTenantAdminUsesOpenFGAForTenantResources(t *testing.T) {
 	client := &fakeOpenFGAClient{checkAllowed: false}
 	svc := NewDriveAuthorizationService(client, DriveAuthorizationConfig{Enabled: true, FailClosed: true})
 	actor := testDriveActor()
 	actor.TenantAdmin = true
 
-	if err := svc.CanViewFile(context.Background(), actor, testDriveFile(false)); err != nil {
-		t.Fatalf("CanViewFile() error = %v, want nil", err)
+	if err := svc.CanViewFile(context.Background(), actor, testDriveFile(false)); !errors.Is(err, ErrDrivePermissionDenied) {
+		t.Fatalf("CanViewFile() error = %v, want ErrDrivePermissionDenied", err)
 	}
-	if err := svc.CanDownloadFile(context.Background(), actor, testDriveFile(false)); err != nil {
-		t.Fatalf("CanDownloadFile() error = %v, want nil", err)
+	if err := svc.CanDownloadFile(context.Background(), actor, testDriveFile(false)); !errors.Is(err, ErrDrivePermissionDenied) {
+		t.Fatalf("CanDownloadFile() error = %v, want ErrDrivePermissionDenied", err)
 	}
-	if err := svc.CanEditFile(context.Background(), actor, testDriveFile(false)); err != nil {
-		t.Fatalf("CanEditFile() error = %v, want nil", err)
+	if err := svc.CanEditFile(context.Background(), actor, testDriveFile(false)); !errors.Is(err, ErrDrivePermissionDenied) {
+		t.Fatalf("CanEditFile() error = %v, want ErrDrivePermissionDenied", err)
 	}
-	if err := svc.CanShareFile(context.Background(), actor, testDriveFile(false)); err != nil {
-		t.Fatalf("CanShareFile() error = %v, want nil", err)
+	if err := svc.CanShareFile(context.Background(), actor, testDriveFile(false)); !errors.Is(err, ErrDrivePermissionDenied) {
+		t.Fatalf("CanShareFile() error = %v, want ErrDrivePermissionDenied", err)
 	}
-	if err := svc.CanViewFolder(context.Background(), actor, testDriveFolder(false)); err != nil {
-		t.Fatalf("CanViewFolder() error = %v, want nil", err)
+	if err := svc.CanViewFolder(context.Background(), actor, testDriveFolder(false)); !errors.Is(err, ErrDrivePermissionDenied) {
+		t.Fatalf("CanViewFolder() error = %v, want ErrDrivePermissionDenied", err)
 	}
-	if err := svc.CanEditFolder(context.Background(), actor, testDriveFolder(false)); err != nil {
-		t.Fatalf("CanEditFolder() error = %v, want nil", err)
+	if err := svc.CanEditFolder(context.Background(), actor, testDriveFolder(false)); !errors.Is(err, ErrDrivePermissionDenied) {
+		t.Fatalf("CanEditFolder() error = %v, want ErrDrivePermissionDenied", err)
 	}
-	if len(client.checkCalls) != 0 {
-		t.Fatalf("OpenFGA Check calls = %d, want 0", len(client.checkCalls))
+	if len(client.checkCalls) != 6 {
+		t.Fatalf("OpenFGA Check calls = %d, want 6", len(client.checkCalls))
 	}
 }
 
-func TestDriveAuthorizationTenantAdminFiltersTenantResourcesWithoutOpenFGA(t *testing.T) {
+func TestDriveAuthorizationTenantAdminFiltersTenantResourcesWithOpenFGA(t *testing.T) {
 	client := &fakeOpenFGAClient{checkAllowed: false}
 	svc := NewDriveAuthorizationService(client, DriveAuthorizationConfig{Enabled: true, FailClosed: true})
 	actor := testDriveActor()
@@ -177,8 +177,8 @@ func TestDriveAuthorizationTenantAdminFiltersTenantResourcesWithoutOpenFGA(t *te
 	if err != nil {
 		t.Fatalf("FilterViewableFiles() error = %v, want nil", err)
 	}
-	if len(files) != 1 || files[0].PublicID != "file-public-id" {
-		t.Fatalf("FilterViewableFiles() = %#v, want only same-tenant file", files)
+	if len(files) != 0 {
+		t.Fatalf("FilterViewableFiles() = %#v, want none without OpenFGA allow", files)
 	}
 
 	folders, err := svc.FilterViewableFolders(context.Background(), actor, []DriveFolder{
@@ -188,11 +188,11 @@ func TestDriveAuthorizationTenantAdminFiltersTenantResourcesWithoutOpenFGA(t *te
 	if err != nil {
 		t.Fatalf("FilterViewableFolders() error = %v, want nil", err)
 	}
-	if len(folders) != 1 || folders[0].PublicID != "folder-public-id" {
-		t.Fatalf("FilterViewableFolders() = %#v, want only same-tenant folder", folders)
+	if len(folders) != 0 {
+		t.Fatalf("FilterViewableFolders() = %#v, want none without OpenFGA allow", folders)
 	}
-	if len(client.batchCalls) != 0 {
-		t.Fatalf("OpenFGA BatchCheck calls = %d, want 0", len(client.batchCalls))
+	if len(client.batchCalls) != 2 {
+		t.Fatalf("OpenFGA BatchCheck calls = %d, want 2", len(client.batchCalls))
 	}
 }
 

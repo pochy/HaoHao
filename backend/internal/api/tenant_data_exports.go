@@ -184,6 +184,18 @@ func registerTenantDataExportRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, huma.Error500InternalServerError("failed to read export body")
 		}
+		if deps.AuditService != nil {
+			deps.AuditService.RecordBestEffort(ctx, service.AuditEventInput{
+				AuditContext: sessionAuditContext(ctx, current, &tenant.ID),
+				Action:       "tenant_data_export.download",
+				TargetType:   "tenant_data_export",
+				TargetID:     input.ExportPublicID,
+				Metadata: map[string]any{
+					"contentType": download.File.ContentType,
+					"byteSize":    len(body),
+				},
+			})
+		}
 		return &DownloadTenantDataExportOutput{
 			ContentType:        download.File.ContentType,
 			ContentDisposition: fmt.Sprintf("attachment; filename=%q", download.File.OriginalFilename),

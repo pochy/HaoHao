@@ -108,6 +108,7 @@ export function createTenantAdminDetailContext() {
   const importFile = ref<File | null>(null)
   const supportUserPublicId = ref('')
   const supportReason = ref('')
+  const supportOperationScope = ref('general_support')
   const message = ref('')
   const errorMessage = ref('')
   const pendingAction = ref<PendingAction | null>(null)
@@ -829,6 +830,7 @@ export function createTenantAdminDetailContext() {
         tenantSlug: tenant.value.slug,
         impersonatedUserPublicId: supportUserPublicId.value.trim(),
         reason: supportReason.value.trim(),
+        operationScope: supportOperationScope.value.trim(),
         durationMinutes: 30,
       })
       sessionStore.supportAccess = result.access ?? null
@@ -1028,6 +1030,7 @@ export function createTenantAdminDetailContext() {
     startSupportAccess,
     store,
     supportReason,
+    supportOperationScope,
     supportUserPublicId,
     tenant,
     tenantRoleOptions,

@@ -18,11 +18,12 @@ INSERT INTO support_access_sessions (
     impersonated_user_id,
     tenant_id,
     reason,
+    operation_scope,
     expires_at
 ) VALUES (
-    $1, $2, $3, $4, $5
+    $1, $2, $3, $4, $5, $6
 )
-RETURNING id, public_id, support_user_id, impersonated_user_id, tenant_id, reason, status, started_at, expires_at, ended_at, created_at, updated_at
+RETURNING id, public_id, support_user_id, impersonated_user_id, tenant_id, reason, operation_scope, status, started_at, expires_at, ended_at, created_at, updated_at
 `
 
 type CreateSupportAccessSessionParams struct {
@@ -30,6 +31,7 @@ type CreateSupportAccessSessionParams struct {
 	ImpersonatedUserID int64              `json:"impersonated_user_id"`
 	TenantID           int64              `json:"tenant_id"`
 	Reason             string             `json:"reason"`
+	OperationScope     string             `json:"operation_scope"`
 	ExpiresAt          pgtype.Timestamptz `json:"expires_at"`
 }
 
@@ -39,6 +41,7 @@ func (q *Queries) CreateSupportAccessSession(ctx context.Context, arg CreateSupp
 		arg.ImpersonatedUserID,
 		arg.TenantID,
 		arg.Reason,
+		arg.OperationScope,
 		arg.ExpiresAt,
 	)
 	var i SupportAccessSession
@@ -49,6 +52,7 @@ func (q *Queries) CreateSupportAccessSession(ctx context.Context, arg CreateSupp
 		&i.ImpersonatedUserID,
 		&i.TenantID,
 		&i.Reason,
+		&i.OperationScope,
 		&i.Status,
 		&i.StartedAt,
 		&i.ExpiresAt,
@@ -67,7 +71,7 @@ SET
     updated_at = now()
 WHERE id = $1
   AND status = 'active'
-RETURNING id, public_id, support_user_id, impersonated_user_id, tenant_id, reason, status, started_at, expires_at, ended_at, created_at, updated_at
+RETURNING id, public_id, support_user_id, impersonated_user_id, tenant_id, reason, operation_scope, status, started_at, expires_at, ended_at, created_at, updated_at
 `
 
 func (q *Queries) EndSupportAccessSession(ctx context.Context, id int64) (SupportAccessSession, error) {
@@ -80,6 +84,7 @@ func (q *Queries) EndSupportAccessSession(ctx context.Context, id int64) (Suppor
 		&i.ImpersonatedUserID,
 		&i.TenantID,
 		&i.Reason,
+		&i.OperationScope,
 		&i.Status,
 		&i.StartedAt,
 		&i.ExpiresAt,
@@ -98,7 +103,7 @@ SET
     updated_at = now()
 WHERE id = $1
   AND status = 'active'
-RETURNING id, public_id, support_user_id, impersonated_user_id, tenant_id, reason, status, started_at, expires_at, ended_at, created_at, updated_at
+RETURNING id, public_id, support_user_id, impersonated_user_id, tenant_id, reason, operation_scope, status, started_at, expires_at, ended_at, created_at, updated_at
 `
 
 func (q *Queries) ExpireSupportAccessSession(ctx context.Context, id int64) (SupportAccessSession, error) {
@@ -111,6 +116,7 @@ func (q *Queries) ExpireSupportAccessSession(ctx context.Context, id int64) (Sup
 		&i.ImpersonatedUserID,
 		&i.TenantID,
 		&i.Reason,
+		&i.OperationScope,
 		&i.Status,
 		&i.StartedAt,
 		&i.ExpiresAt,
@@ -129,6 +135,7 @@ SELECT
     sas.impersonated_user_id,
     sas.tenant_id,
     sas.reason,
+    sas.operation_scope,
     sas.status,
     sas.started_at,
     sas.expires_at,
@@ -158,6 +165,7 @@ type GetSupportAccessSessionByIDRow struct {
 	ImpersonatedUserID          int64              `json:"impersonated_user_id"`
 	TenantID                    int64              `json:"tenant_id"`
 	Reason                      string             `json:"reason"`
+	OperationScope              string             `json:"operation_scope"`
 	Status                      string             `json:"status"`
 	StartedAt                   pgtype.Timestamptz `json:"started_at"`
 	ExpiresAt                   pgtype.Timestamptz `json:"expires_at"`
@@ -184,6 +192,7 @@ func (q *Queries) GetSupportAccessSessionByID(ctx context.Context, id int64) (Ge
 		&i.ImpersonatedUserID,
 		&i.TenantID,
 		&i.Reason,
+		&i.OperationScope,
 		&i.Status,
 		&i.StartedAt,
 		&i.ExpiresAt,

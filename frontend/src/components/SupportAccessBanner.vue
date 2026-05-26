@@ -27,7 +27,8 @@ async function endAccess() {
       <span>
         {{ sessionStore.supportAccess.supportUserEmail }} {{ t('supportAccess.as') }}
         {{ sessionStore.supportAccess.impersonatedUserEmail }} /
-        {{ sessionStore.supportAccess.tenantSlug }}
+        {{ sessionStore.supportAccess.tenantSlug }} /
+        {{ sessionStore.supportAccess.operationScope }}
       </span>
     </div>
     <button class="secondary-button compact-button" type="button" @click="endAccess">

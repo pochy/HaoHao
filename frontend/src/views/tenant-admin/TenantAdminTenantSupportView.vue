@@ -6,6 +6,7 @@ import { useTenantAdminDetailContext } from '../../tenant-admin/detail-context'
 const { t } = useI18n()
 const {
   startSupportAccess,
+  supportOperationScope,
   supportReason,
   supportUserPublicId,
 } = useTenantAdminDetailContext()
@@ -27,6 +28,11 @@ const {
       <label class="field">
         <span class="field-label">{{ t('tenantAdmin.fields.reason') }}</span>
         <input v-model="supportReason" class="field-input" autocomplete="off">
+      </label>
+
+      <label class="field">
+        <span class="field-label">{{ t('tenantAdmin.fields.operationScope') }}</span>
+        <input v-model="supportOperationScope" class="field-input" autocomplete="off">
       </label>
 
       <div class="action-row form-span">

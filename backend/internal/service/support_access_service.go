@@ -38,6 +38,7 @@ type SupportAccess struct {
 	TenantSlug                  string
 	TenantDisplayName           string
 	Reason                      string
+	OperationScope              string
 	Status                      string
 	StartedAt                   time.Time
 	ExpiresAt                   time.Time
@@ -48,6 +49,7 @@ type SupportAccessStartInput struct {
 	TenantSlug               string
 	ImpersonatedUserPublicID string
 	Reason                   string
+	OperationScope           string
 	DurationMinutes          int
 }
 
@@ -120,6 +122,7 @@ func (s *SupportAccessService) Start(ctx context.Context, sessionID string, supp
 		ImpersonatedUserID: impersonated.ID,
 		TenantID:           tenant.ID,
 		Reason:             normalized.Reason,
+		OperationScope:     normalized.OperationScope,
 		ExpiresAt:          pgTimestamp(expiresAt),
 	})
 	if err != nil {
@@ -139,6 +142,8 @@ func (s *SupportAccessService) Start(ctx context.Context, sessionID string, supp
 			Metadata: map[string]any{
 				"impersonatedUserId": impersonated.PublicID.String(),
 				"tenantSlug":         tenant.Slug,
+				"operationScope":     normalized.OperationScope,
+				"startedAt":          row.StartedAt.Time.Format(time.RFC3339),
 				"expiresAt":          expiresAt.Format(time.RFC3339),
 			},
 		})
@@ -189,6 +194,13 @@ func (s *SupportAccessService) End(ctx context.Context, sessionID string, auditC
 			Action:       "support_access.end",
 			TargetType:   "support_access",
 			TargetID:     current.SupportAccess.PublicID,
+			Metadata: map[string]any{
+				"impersonatedUserId": current.SupportAccess.ImpersonatedUserPublicID,
+				"tenantSlug":         current.SupportAccess.TenantSlug,
+				"operationScope":     current.SupportAccess.OperationScope,
+				"startedAt":          current.SupportAccess.StartedAt.Format(time.RFC3339),
+				"expiresAt":          current.SupportAccess.ExpiresAt.Format(time.RFC3339),
+			},
 		})
 	}
 	return nil
@@ -209,6 +221,7 @@ func (s *SupportAccessService) normalizeStartInput(input SupportAccessStartInput
 	input.TenantSlug = strings.ToLower(strings.TrimSpace(input.TenantSlug))
 	input.ImpersonatedUserPublicID = strings.TrimSpace(input.ImpersonatedUserPublicID)
 	input.Reason = strings.TrimSpace(input.Reason)
+	input.OperationScope = normalizeSupportAccessOperationScope(input.OperationScope)
 	if input.DurationMinutes <= 0 {
 		input.DurationMinutes = 30
 	}
@@ -234,11 +247,22 @@ func supportAccessFromRow(row db.GetSupportAccessSessionByIDRow) SupportAccess {
 		TenantSlug:                  row.TenantSlug,
 		TenantDisplayName:           row.TenantDisplayName,
 		Reason:                      row.Reason,
+		OperationScope:              row.OperationScope,
 		Status:                      row.Status,
 		StartedAt:                   timestamptzTime(row.StartedAt),
 		ExpiresAt:                   timestamptzTime(row.ExpiresAt),
 		EndedAt:                     timeFromPg(row.EndedAt),
 	}
+}
+
+func normalizeSupportAccessOperationScope(value string) string {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if value == "" {
+		return "general_support"
+	}
+	value = strings.ReplaceAll(value, "-", "_")
+	value = strings.ReplaceAll(value, " ", "_")
+	return value
 }
 
 func supportAccessFromSessionRow(row db.GetSupportAccessSessionByIDRow) *SupportAccess {

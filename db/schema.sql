@@ -4462,6 +4462,7 @@ CREATE TABLE public.support_access_sessions (
     impersonated_user_id bigint NOT NULL,
     tenant_id bigint NOT NULL,
     reason text NOT NULL,
+    operation_scope text DEFAULT 'general_support'::text NOT NULL,
     status text DEFAULT 'active'::text NOT NULL,
     started_at timestamp with time zone DEFAULT now() NOT NULL,
     expires_at timestamp with time zone NOT NULL,
@@ -4470,6 +4471,7 @@ CREATE TABLE public.support_access_sessions (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT support_access_sessions_check CHECK ((support_user_id <> impersonated_user_id)),
     CONSTRAINT support_access_sessions_check1 CHECK ((expires_at > started_at)),
+    CONSTRAINT support_access_sessions_operation_scope_check CHECK ((btrim(operation_scope) <> ''::text)),
     CONSTRAINT support_access_sessions_reason_check CHECK ((btrim(reason) <> ''::text)),
     CONSTRAINT support_access_sessions_status_check CHECK ((status = ANY (ARRAY['active'::text, 'ended'::text, 'expired'::text])))
 );

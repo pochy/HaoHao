@@ -1104,6 +1104,17 @@ async function runScenario(superadmin) {
   // and other tenants must not read the uploaded Drive file.
   await expectDriveContentDenied(engineeringUser, salesFile.publicId)
   await expectDriveContentDenied(otherUser, salesFile.publicId)
+  await expectDriveContentDenied(admin, salesFile.publicId)
+  await admin.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/drive/files/${salesFile.publicId}/metadata`)
+  await admin.expectStatus(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/drive/files/${salesFile.publicId}/content`, 403)
+  const breakGlassStartDenied = await admin.expectStatus(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/drive/content-access-sessions`, 403, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': admin.csrfToken() },
+    body: JSON.stringify({ reason: 'IAM scenario break-glass step-up guard', reasonCategory: 'security' }),
+  })
+  if (!JSON.stringify(breakGlassStartDenied).includes('step_up')) {
+    throw new Error(`break-glass session start did not require step-up: ${JSON.stringify(breakGlassStartDenied)}`)
+  }
 
   // Drive sharing is expressed only through IAM group Drive bindings. There are
   // no legacy Drive group bridge tables in this scenario.
@@ -1116,6 +1127,7 @@ async function runScenario(superadmin) {
   await addDriveBinding(admin, tenantSlug, groups.onboarding, engineeringFile.publicId, 'viewer')
   await addDriveBinding(admin, tenantSlug, groups.onboarding, onboardingFile.publicId, 'viewer')
   await addDriveBinding(admin, tenantSlug, groups.contractorReviewers, onboardingFile.publicId, 'viewer')
+  await addDriveBinding(admin, tenantSlug, groups.pipelineOwners, salesFile.publicId, 'viewer')
 
   await salesUser.request(`/api/v1/drive/files/${salesFile.publicId}/content`)
   await adminDeptUser.request(`/api/v1/drive/files/${salesFile.publicId}/content`)
