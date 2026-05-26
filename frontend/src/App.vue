@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 
 import AppSidebar from './components/AppSidebar.vue'
 import AppTopbar from './components/AppTopbar.vue'
+import IamSideNav from './components/IamSideNav.vue'
 import SupportAccessBanner from './components/SupportAccessBanner.vue'
 import { useNotificationStore } from './stores/notifications'
 import { useRealtimeStore } from './stores/realtime'
@@ -19,7 +20,9 @@ const sidebarCollapsedStorageKey = 'haohao.sidebar.collapsed'
 const sidebarCollapsed = ref(
   typeof window !== 'undefined' && window.localStorage.getItem(sidebarCollapsedStorageKey) === 'true',
 )
+const isIamRoute = computed(() => route.path === '/iam' || route.path.startsWith('/iam/'))
 const wideMain = computed(() => (
+  isIamRoute.value ||
   route.path === '/datasets' ||
   route.path.startsWith('/datasets/') ||
   route.path === '/data-pipelines' ||
@@ -79,7 +82,13 @@ watch(
         }"
       >
         <SupportAccessBanner />
-        <RouterView />
+        <div v-if="isIamRoute" class="iam-shell">
+          <IamSideNav />
+          <main class="iam-shell-content">
+            <RouterView />
+          </main>
+        </div>
+        <RouterView v-else />
       </main>
     </div>
   </div>
