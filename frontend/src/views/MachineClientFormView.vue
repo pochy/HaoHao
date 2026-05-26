@@ -56,7 +56,7 @@ async function submit() {
       active: active.value,
     })
 
-    await router.push({ name: 'machine-client-detail', params: { id: created.id } })
+    await router.push({ name: 'iam-machine-client-detail', params: { id: created.id } })
   } catch (error) {
     errorMessage.value = toApiErrorMessage(error)
   }
@@ -64,7 +64,12 @@ async function submit() {
 </script>
 
 <template>
-  <AdminAccessDenied v-if="store.status === 'forbidden'" />
+  <AdminAccessDenied
+    v-if="store.status === 'forbidden'"
+    title="Machine clients にアクセスできません"
+    message="Machine clients を管理するには platform_system_superadmin / platform_system_admin / machine_client_admin が必要です。"
+    role-label="platform_system_superadmin / platform_system_admin / machine_client_admin"
+  />
 
   <section v-else class="panel stack">
     <div class="section-header">
@@ -72,7 +77,7 @@ async function submit() {
         <span class="status-pill">New M2M</span>
         <h2>New Machine Client</h2>
       </div>
-      <RouterLink class="secondary-button link-button" to="/machine-clients">
+      <RouterLink class="secondary-button link-button" to="/iam/machine-clients">
         Back
       </RouterLink>
     </div>
@@ -126,7 +131,7 @@ async function submit() {
         <button class="primary-button" :disabled="!canSubmit" type="submit">
           {{ store.saving ? 'Saving...' : 'Create' }}
         </button>
-        <RouterLink class="secondary-button link-button" to="/machine-clients">
+        <RouterLink class="secondary-button link-button" to="/iam/machine-clients">
           Cancel
         </RouterLink>
       </div>

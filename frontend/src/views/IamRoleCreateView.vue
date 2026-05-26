@@ -14,11 +14,13 @@ import type {
   DriveWorkspaceBody,
   IamActionCatalogItemBody,
   IamGroupBody,
+  IamPolicyConditions,
   IamRolePolicyItemWriteBody,
 } from '../api/generated/types.gen'
 import AdminAccessDenied from '../components/AdminAccessDenied.vue'
 import DataCard from '../components/DataCard.vue'
 import EmptyState from '../components/EmptyState.vue'
+import IamPolicyConditionsEditor from '../components/IamPolicyConditionsEditor.vue'
 import PageHeader from '../components/PageHeader.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { useIamAccess } from '../composables/useIamAccess'
@@ -81,6 +83,7 @@ const driveItems = ref<DriveItemBody[]>([])
 const dataScopeType = ref('data_scope')
 const dataRoleCode = ref('can_view')
 const dataResourcePublicId = ref('')
+const policyConditions = ref<IamPolicyConditions | undefined>(undefined)
 const datasets = ref<Array<{ publicId: string, name: string, status: string }>>([])
 const workTables = ref<Array<{ publicId?: string, displayName: string, table: string, status: string }>>([])
 const pipelines = ref<Array<{ publicId: string, name: string, status: string }>>([])
@@ -258,6 +261,7 @@ function addPolicy() {
   if (!policies.value.some((item) => item.key === policy.key)) {
     policies.value.push(policy)
   }
+  policyConditions.value = undefined
 }
 
 function buildPolicyDraft(): PolicyDraft | null {
@@ -267,6 +271,7 @@ function buildPolicyDraft(): PolicyDraft | null {
       kind: 'tenant_role',
       scopeType: 'tenant',
       roleCode: tenantRoleCode.value,
+      conditions: policyConditions.value,
       label: tenantRoleCode.value,
       target: activeTenant.value ? `${activeTenant.value.displayName} / ${activeTenant.value.slug}` : 'tenant',
     }
@@ -282,6 +287,7 @@ function buildPolicyDraft(): PolicyDraft | null {
       scopeType: driveScopeType.value,
       resourcePublicId: resource,
       roleCode: driveRoleCode.value,
+      conditions: policyConditions.value,
       label: `Drive ${driveRoleCode.value}`,
       target: resourceLabel(resource),
     }
@@ -295,6 +301,7 @@ function buildPolicyDraft(): PolicyDraft | null {
     scopeType: dataScopeType.value,
     resourcePublicId: dataResourcePublicId.value || undefined,
     roleCode: dataRoleCode.value,
+    conditions: policyConditions.value,
     label: `Data ${dataRoleCode.value}`,
     target: dataResourcePublicId.value ? resourceLabel(dataResourcePublicId.value) : 'Tenant data scope',
   }
@@ -539,6 +546,8 @@ function formatDate(value: string) {
               </template>
             </div>
 
+            <IamPolicyConditionsEditor v-model="policyConditions" />
+
             <div class="iam-form-actions">
               <span v-if="policyAddHint" class="iam-inline-hint">{{ policyAddHint }}</span>
               <button class="secondary-button" :disabled="!canAddPolicy" type="button" @click="addPolicy">
@@ -554,6 +563,7 @@ function formatDate(value: string) {
                     <th scope="col">名前</th>
                     <th scope="col">タイプ</th>
                     <th scope="col">対象</th>
+                    <th scope="col">条件</th>
                     <th scope="col">削除</th>
                   </tr>
                 </thead>
@@ -562,6 +572,7 @@ function formatDate(value: string) {
                     <td><strong>{{ policy.label }}</strong></td>
                     <td class="monospace-cell">{{ policy.kind }} / {{ policy.scopeType }}</td>
                     <td>{{ policy.target }}</td>
+                    <td class="monospace-cell">{{ policy.conditions ? Object.keys(policy.conditions).join(', ') : '-' }}</td>
                     <td>
                       <button class="icon-button danger" type="button" @click="removePolicy(policy.key)">
                         <Trash2 :size="16" aria-hidden="true" />

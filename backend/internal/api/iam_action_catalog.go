@@ -42,7 +42,7 @@ func registerIAMActionCatalogRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{
 		OperationID: "listTenantIAMActionCatalog",
 		Method:      http.MethodGet,
-		Path:        "/api/v1/admin/tenants/{tenantSlug}/iam/action-catalog",
+		Path:        "/api/v1/iam/tenants/{tenantSlug}/action-catalog",
 		Summary:     "tenant IAM action catalog を返す",
 		Tags:        []string{DocTagTenantAdministration},
 		Security:    []map[string][]string{{"cookieAuth": {}}},

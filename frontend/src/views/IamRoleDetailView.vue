@@ -196,6 +196,7 @@ function formatDate(value?: string) {
                 <th scope="col">種類</th>
                 <th scope="col">スコープ</th>
                 <th scope="col">対象</th>
+                <th scope="col">条件</th>
                 <th scope="col">作成日時</th>
               </tr>
             </thead>
@@ -208,6 +209,7 @@ function formatDate(value?: string) {
                 <td class="monospace-cell">{{ policy.kind }}</td>
                 <td class="monospace-cell">{{ policy.scopeType }}</td>
                 <td>{{ policyTarget(policy) }}</td>
+                <td class="monospace-cell">{{ policy.conditions ? Object.keys(policy.conditions).join(', ') : '-' }}</td>
                 <td>{{ formatDate(policy.createdAt) }}</td>
               </tr>
             </tbody>

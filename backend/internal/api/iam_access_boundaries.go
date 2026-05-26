@@ -87,7 +87,7 @@ type DeleteTenantIAMAccessBoundaryInput struct {
 }
 
 func registerIAMAccessBoundaryRoutes(api huma.API, deps Dependencies) {
-	huma.Register(api, huma.Operation{OperationID: "listTenantIAMAccessBoundaries", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ListTenantIAMAccessBoundariesInput) (*IAMAccessBoundaryListOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "listTenantIAMAccessBoundaries", Method: http.MethodGet, Path: "/api/v1/iam/tenants/{tenantSlug}/access-boundaries", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ListTenantIAMAccessBoundariesInput) (*IAMAccessBoundaryListOutput, error) {
 		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -104,7 +104,7 @@ func registerIAMAccessBoundaryRoutes(api huma.API, deps Dependencies) {
 		return out, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "createTenantIAMAccessBoundary", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *CreateTenantIAMAccessBoundaryInput) (*IAMAccessBoundaryOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "createTenantIAMAccessBoundary", Method: http.MethodPost, Path: "/api/v1/iam/tenants/{tenantSlug}/access-boundaries", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *CreateTenantIAMAccessBoundaryInput) (*IAMAccessBoundaryOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -119,7 +119,7 @@ func registerIAMAccessBoundaryRoutes(api huma.API, deps Dependencies) {
 		return &IAMAccessBoundaryOutput{Body: toIAMAccessBoundaryBody(item)}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "getTenantIAMAccessBoundary", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMAccessBoundaryInput) (*IAMAccessBoundaryOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "getTenantIAMAccessBoundary", Method: http.MethodGet, Path: "/api/v1/iam/tenants/{tenantSlug}/access-boundaries/{boundaryPublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMAccessBoundaryInput) (*IAMAccessBoundaryOutput, error) {
 		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -134,7 +134,7 @@ func registerIAMAccessBoundaryRoutes(api huma.API, deps Dependencies) {
 		return &IAMAccessBoundaryOutput{Body: toIAMAccessBoundaryBody(item)}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "updateTenantIAMAccessBoundary", Method: http.MethodPatch, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *UpdateTenantIAMAccessBoundaryInput) (*IAMAccessBoundaryOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "updateTenantIAMAccessBoundary", Method: http.MethodPatch, Path: "/api/v1/iam/tenants/{tenantSlug}/access-boundaries/{boundaryPublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *UpdateTenantIAMAccessBoundaryInput) (*IAMAccessBoundaryOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -149,7 +149,7 @@ func registerIAMAccessBoundaryRoutes(api huma.API, deps Dependencies) {
 		return &IAMAccessBoundaryOutput{Body: toIAMAccessBoundaryBody(item)}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "deleteTenantIAMAccessBoundary", Method: http.MethodDelete, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DeleteTenantIAMAccessBoundaryInput) (*IAMAccessBoundaryNoContentOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "deleteTenantIAMAccessBoundary", Method: http.MethodDelete, Path: "/api/v1/iam/tenants/{tenantSlug}/access-boundaries/{boundaryPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DeleteTenantIAMAccessBoundaryInput) (*IAMAccessBoundaryNoContentOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err

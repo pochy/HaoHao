@@ -422,6 +422,7 @@ function formatDate(value?: string) {
                 <th scope="col">{{ t('iamGroups.columns.role') }}</th>
                 <th scope="col">{{ t('common.status') }}</th>
                 <th scope="col">{{ t('iamGroups.columns.expires') }}</th>
+                <th scope="col">Conditions</th>
                 <th scope="col">{{ t('common.updated') }}</th>
                 <th scope="col">{{ t('common.actions') }}</th>
               </tr>
@@ -441,6 +442,7 @@ function formatDate(value?: string) {
                 <td>
                   {{ formatDate(permission.expiresAt) }}
                 </td>
+                <td class="monospace-cell">{{ permission.conditions ? Object.keys(permission.conditions).join(', ') : '-' }}</td>
                 <td>{{ formatDate(permission.updatedAt) }}</td>
                 <td>
                   <button class="icon-button danger" :disabled="saving" :aria-label="t('iamGroups.removePermission')" type="button" @click="removePermission(permission)">

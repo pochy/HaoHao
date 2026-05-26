@@ -9,6 +9,7 @@ import type { TenantAdminMembershipBody, TenantAdminRoleBindingBody } from '../a
 import { useSessionStore } from '../stores/session'
 import { useTenantAdminStore } from '../stores/tenant-admin'
 import { useTenantCommonStore } from '../stores/tenant-common'
+import { useTenantStore } from '../stores/tenants'
 
 type PendingAction =
   | { kind: 'deactivate' }
@@ -19,6 +20,7 @@ export function createTenantAdminDetailContext() {
   const route = useRoute()
   const store = useTenantAdminStore()
   const commonStore = useTenantCommonStore()
+  const tenantStore = useTenantStore()
   const sessionStore = useSessionStore()
   const { d, t } = useI18n()
 
@@ -117,7 +119,7 @@ export function createTenantAdminDetailContext() {
     const raw = Array.isArray(route.params.tenantSlug)
       ? route.params.tenantSlug[0]
       : route.params.tenantSlug
-    return raw ?? ''
+    return raw ?? tenantStore.activeTenant?.slug ?? ''
   })
 
   const tenant = computed(() => store.current?.tenant ?? null)

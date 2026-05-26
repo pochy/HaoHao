@@ -3,17 +3,21 @@ import {
   addTenantIamGroupOwner,
   archiveTenantIamGroup,
   archiveTenantIamRole,
+  createTenantIamAccessBoundary,
   createTenantIamGroup,
   createTenantIamGroupDataAccessBinding,
   createTenantIamGroupDriveBinding,
   createTenantIamRole,
+  deleteTenantIamAccessBoundary,
   deleteTenantIamGroupBinding,
   deleteTenantIamGroupDataAccessBinding,
   deleteTenantIamGroupDriveBinding,
   getPlatformEffectivePermissions,
   getTenantEffectivePermissions,
+  getTenantIamAccessBoundary,
   getTenantIamGroup,
   getTenantIamRole,
+  listTenantIamAccessBoundaries,
   listTenantIamGroupBindings,
   listTenantIamGroupDataAccessBindings,
   listTenantIamGroupDriveBindings,
@@ -26,11 +30,14 @@ import {
   removeTenantIamGroupMember,
   removeTenantIamGroupOwner,
   replaceTenantIamGroupBindings,
+  updateTenantIamAccessBoundary,
   updateTenantIamRole,
 } from './generated/sdk.gen'
 import { readCookie } from './client'
 import type {
   EffectivePermissionReportBody,
+  IamAccessBoundaryBody,
+  IamAccessBoundaryWriteBodyWritable,
   IamGroupBindingBody,
   IamGroupBody,
   IamGroupBindingWriteBody,
@@ -43,6 +50,7 @@ import type {
   IamGroupMemberBody,
   IamGroupPrincipalWriteBody,
   IamActionCatalogItemBody,
+  IamPolicyConditions,
   IamRoleBody,
   IamRoleCreateBody,
   IamRoleDetailBody,
@@ -63,6 +71,65 @@ export async function fetchTenantIamActionCatalog(tenantSlug: string): Promise<I
   }) as unknown as { items: IamActionCatalogItemBody[] | null }
 
   return data.items ?? []
+}
+
+export async function fetchTenantIamAccessBoundaries(tenantSlug: string): Promise<IamAccessBoundaryBody[]> {
+  const data = await listTenantIamAccessBoundaries({
+    path: { tenantSlug },
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as { items: IamAccessBoundaryBody[] | null }
+
+  return data.items ?? []
+}
+
+export async function fetchTenantIamAccessBoundary(
+  tenantSlug: string,
+  boundaryPublicId: string,
+): Promise<IamAccessBoundaryBody> {
+  return getTenantIamAccessBoundary({
+    path: { tenantSlug, boundaryPublicId },
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<IamAccessBoundaryBody>
+}
+
+export async function createTenantIamAccessBoundaryItem(
+  tenantSlug: string,
+  body: IamAccessBoundaryWriteBodyWritable,
+): Promise<IamAccessBoundaryBody> {
+  return createTenantIamAccessBoundary({
+    headers: csrfHeaders(),
+    path: { tenantSlug },
+    body,
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<IamAccessBoundaryBody>
+}
+
+export async function updateTenantIamAccessBoundaryItem(
+  tenantSlug: string,
+  boundaryPublicId: string,
+  body: IamAccessBoundaryWriteBodyWritable,
+): Promise<IamAccessBoundaryBody> {
+  return updateTenantIamAccessBoundary({
+    headers: csrfHeaders(),
+    path: { tenantSlug, boundaryPublicId },
+    body,
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<IamAccessBoundaryBody>
+}
+
+export async function deleteTenantIamAccessBoundaryItem(
+  tenantSlug: string,
+  boundaryPublicId: string,
+): Promise<void> {
+  await deleteTenantIamAccessBoundary({
+    headers: csrfHeaders(),
+    path: { tenantSlug, boundaryPublicId },
+    throwOnError: true,
+  })
 }
 
 export type IamTenantSummary = {
@@ -155,6 +222,7 @@ export type IamGroupPermissionRow = {
   status: string
   updatedAt: string
   expiresAt?: string
+  conditions?: IamPolicyConditions
 }
 
 export function iamGroupPermissionRows(detail: IamGroupDetail): IamGroupPermissionRow[] {
@@ -170,6 +238,7 @@ export function iamGroupPermissionRows(detail: IamGroupDetail): IamGroupPermissi
       status: binding.status,
       updatedAt: binding.updatedAt,
       expiresAt: binding.expiresAt,
+      conditions: binding.conditions,
     })),
     ...detail.driveBindings.filter(isCurrentBinding).map((binding) => ({
       key: `drive:${binding.publicId}`,
@@ -182,6 +251,7 @@ export function iamGroupPermissionRows(detail: IamGroupDetail): IamGroupPermissi
       status: binding.status,
       updatedAt: binding.updatedAt,
       expiresAt: binding.expiresAt,
+      conditions: binding.conditions,
     })),
     ...detail.dataAccessBindings.filter(isCurrentBinding).map((binding) => ({
       key: `data_access:${binding.publicId}`,
@@ -194,6 +264,7 @@ export function iamGroupPermissionRows(detail: IamGroupDetail): IamGroupPermissi
       status: binding.status,
       updatedAt: binding.updatedAt,
       expiresAt: binding.expiresAt,
+      conditions: binding.conditions,
     })),
   ]
 }

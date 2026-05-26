@@ -187,7 +187,7 @@ func registerEffectivePermissionRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{
 		OperationID: "getTenantEffectivePermissions",
 		Method:      http.MethodGet,
-		Path:        "/api/v1/admin/tenants/{tenantSlug}/users/{userPublicId}/effective-permissions",
+		Path:        "/api/v1/iam/tenants/{tenantSlug}/users/{userPublicId}/effective-permissions",
 		Summary:     "tenant admin 用 effective permission preview を返す",
 		Tags:        []string{DocTagTenantAdministration},
 		Security: []map[string][]string{

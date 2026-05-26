@@ -12,12 +12,12 @@ import (
 )
 
 type TenantAdminDataAccessGrantBody struct {
-	SubjectType          string    `json:"subjectType" enum:"user"`
-	SubjectUserPublicID  string    `json:"subjectUserPublicId,omitempty" format:"uuid"`
-	SubjectUserEmail     string    `json:"subjectUserEmail,omitempty"`
-	SubjectUserName      string    `json:"subjectUserName,omitempty"`
-	Action               string    `json:"action"`
-	CreatedAt            time.Time `json:"createdAt" format:"date-time"`
+	SubjectType         string    `json:"subjectType" enum:"user"`
+	SubjectUserPublicID string    `json:"subjectUserPublicId,omitempty" format:"uuid"`
+	SubjectUserEmail    string    `json:"subjectUserEmail,omitempty"`
+	SubjectUserName     string    `json:"subjectUserName,omitempty"`
+	Action              string    `json:"action"`
+	CreatedAt           time.Time `json:"createdAt" format:"date-time"`
 }
 
 type TenantAdminDataAccessPermissionListOutput struct {
@@ -69,7 +69,7 @@ type TenantAdminDataAccessMutationInput struct {
 }
 
 func registerTenantAdminDataAccessRoutes(api huma.API, deps Dependencies) {
-	huma.Register(api, huma.Operation{OperationID: "listTenantAdminDataAccessResourcePermissions", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/data-access/{resourceType}/{resourcePublicId}/permissions", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessResourcePermissionInput) (*TenantAdminDataAccessPermissionListOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "listTenantAdminDataAccessResourcePermissions", Method: http.MethodGet, Path: "/api/v1/iam/tenants/{tenantSlug}/data-access/{resourceType}/{resourcePublicId}/permissions", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessResourcePermissionInput) (*TenantAdminDataAccessPermissionListOutput, error) {
 		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -77,7 +77,7 @@ func registerTenantAdminDataAccessRoutes(api huma.API, deps Dependencies) {
 		return listTenantAdminDataAccessPermissions(ctx, deps, tenant.ID, input.ResourceType, input.ResourcePublicID)
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "putTenantAdminDataAccessResourcePermissions", Method: http.MethodPut, Path: "/api/v1/admin/tenants/{tenantSlug}/data-access/{resourceType}/{resourcePublicId}/permissions", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessResourcePermissionUpdateInput) (*TenantAdminDataAccessNoContentOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "putTenantAdminDataAccessResourcePermissions", Method: http.MethodPut, Path: "/api/v1/iam/tenants/{tenantSlug}/data-access/{resourceType}/{resourcePublicId}/permissions", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessResourcePermissionUpdateInput) (*TenantAdminDataAccessNoContentOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -93,7 +93,7 @@ func registerTenantAdminDataAccessRoutes(api huma.API, deps Dependencies) {
 		return &TenantAdminDataAccessNoContentOutput{}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "listTenantAdminDataAccessScopePermissions", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/data-access/scope/permissions", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessScopePermissionInput) (*TenantAdminDataAccessPermissionListOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "listTenantAdminDataAccessScopePermissions", Method: http.MethodGet, Path: "/api/v1/iam/tenants/{tenantSlug}/data-access/scope/permissions", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessScopePermissionInput) (*TenantAdminDataAccessPermissionListOutput, error) {
 		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -101,7 +101,7 @@ func registerTenantAdminDataAccessRoutes(api huma.API, deps Dependencies) {
 		return listTenantAdminDataAccessPermissions(ctx, deps, tenant.ID, service.DataResourceScope, "")
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "putTenantAdminDataAccessScopePermissions", Method: http.MethodPut, Path: "/api/v1/admin/tenants/{tenantSlug}/data-access/scope/permissions", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessScopePermissionUpdateInput) (*TenantAdminDataAccessNoContentOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "putTenantAdminDataAccessScopePermissions", Method: http.MethodPut, Path: "/api/v1/iam/tenants/{tenantSlug}/data-access/scope/permissions", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessScopePermissionUpdateInput) (*TenantAdminDataAccessNoContentOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -117,7 +117,7 @@ func registerTenantAdminDataAccessRoutes(api huma.API, deps Dependencies) {
 		return &TenantAdminDataAccessNoContentOutput{}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "getTenantAdminDataAccessOpenFGADrift", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/drift", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessScopePermissionInput) (*TenantAdminDriveSyncOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "getTenantAdminDataAccessOpenFGADrift", Method: http.MethodGet, Path: "/api/v1/iam/tenants/{tenantSlug}/data-access/openfga-sync/drift", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessScopePermissionInput) (*TenantAdminDriveSyncOutput, error) {
 		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -129,7 +129,7 @@ func registerTenantAdminDataAccessRoutes(api huma.API, deps Dependencies) {
 		return toTenantAdminDriveSyncOutput(result), nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "repairTenantAdminDataAccessOpenFGASync", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/repair", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessMutationInput) (*TenantAdminDriveSyncOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "repairTenantAdminDataAccessOpenFGASync", Method: http.MethodPost, Path: "/api/v1/iam/tenants/{tenantSlug}/data-access/openfga-sync/repair", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantAdminDataAccessMutationInput) (*TenantAdminDriveSyncOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -170,12 +170,12 @@ func requireDatasetAuthz(deps Dependencies) (*service.DatasetAuthorizationServic
 
 func toTenantAdminDataAccessGrantBody(grant service.DatasetPermissionGrant) TenantAdminDataAccessGrantBody {
 	return TenantAdminDataAccessGrantBody{
-		SubjectType:          grant.SubjectType,
-		SubjectUserPublicID:  grant.SubjectUserPublicID,
-		SubjectUserEmail:     grant.SubjectUserEmail,
-		SubjectUserName:      grant.SubjectUserName,
-		Action:               grant.Action,
-		CreatedAt:            grant.CreatedAt.Time,
+		SubjectType:         grant.SubjectType,
+		SubjectUserPublicID: grant.SubjectUserPublicID,
+		SubjectUserEmail:    grant.SubjectUserEmail,
+		SubjectUserName:     grant.SubjectUserName,
+		Action:              grant.Action,
+		CreatedAt:           grant.CreatedAt.Time,
 	}
 }
 

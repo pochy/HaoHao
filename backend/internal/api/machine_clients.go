@@ -80,7 +80,7 @@ func registerMachineClientRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{
 		OperationID: "listMachineClients",
 		Method:      http.MethodGet,
-		Path:        "/api/v1/machine-clients",
+		Path:        "/api/v1/iam/machine-clients",
 		Summary:     "machine client を list する",
 		Tags:        []string{DocTagPlatformIntegrations},
 		Security: []map[string][]string{
@@ -105,7 +105,7 @@ func registerMachineClientRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{
 		OperationID: "createMachineClient",
 		Method:      http.MethodPost,
-		Path:        "/api/v1/machine-clients",
+		Path:        "/api/v1/iam/machine-clients",
 		Summary:     "machine client を作成する",
 		Tags:        []string{DocTagPlatformIntegrations},
 		Security: []map[string][]string{
@@ -126,7 +126,7 @@ func registerMachineClientRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{
 		OperationID: "getMachineClient",
 		Method:      http.MethodGet,
-		Path:        "/api/v1/machine-clients/{id}",
+		Path:        "/api/v1/iam/machine-clients/{id}",
 		Summary:     "machine client を取得する",
 		Tags:        []string{DocTagPlatformIntegrations},
 		Security: []map[string][]string{
@@ -146,7 +146,7 @@ func registerMachineClientRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{
 		OperationID: "updateMachineClient",
 		Method:      http.MethodPut,
-		Path:        "/api/v1/machine-clients/{id}",
+		Path:        "/api/v1/iam/machine-clients/{id}",
 		Summary:     "machine client を更新する",
 		Tags:        []string{DocTagPlatformIntegrations},
 		Security: []map[string][]string{
@@ -167,7 +167,7 @@ func registerMachineClientRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{
 		OperationID:   "deleteMachineClient",
 		Method:        http.MethodDelete,
-		Path:          "/api/v1/machine-clients/{id}",
+		Path:          "/api/v1/iam/machine-clients/{id}",
 		Summary:       "machine client を無効化する",
 		Tags:          []string{DocTagPlatformIntegrations},
 		DefaultStatus: http.StatusNoContent,
@@ -207,10 +207,14 @@ func requireMachineClientAdmin(ctx context.Context, deps Dependencies, sessionID
 		}
 		return service.CurrentSession{}, err
 	}
-	if !authCtx.HasRole("machine_client_admin") {
-		return service.CurrentSession{}, huma.Error403Forbidden("machine_client_admin role is required")
+	if !canManageMachineClients(authCtx) {
+		return service.CurrentSession{}, huma.Error403Forbidden("machine_client_admin or platform_system_admin role is required")
 	}
 	return current, nil
+}
+
+func canManageMachineClients(authCtx service.AuthContext) bool {
+	return authCtx.HasRole("machine_client_admin") || authCtx.HasPlatformSystemAdminRole()
 }
 
 func machineClientInputFromBody(body MachineClientRequestBody) service.MachineClientInput {

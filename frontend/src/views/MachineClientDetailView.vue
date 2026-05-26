@@ -157,7 +157,12 @@ async function disableCurrent() {
 </script>
 
 <template>
-  <AdminAccessDenied v-if="store.status === 'forbidden'" />
+  <AdminAccessDenied
+    v-if="store.status === 'forbidden'"
+    title="Machine clients にアクセスできません"
+    message="Machine clients を管理するには platform_system_superadmin / platform_system_admin / machine_client_admin が必要です。"
+    role-label="platform_system_superadmin / platform_system_admin / machine_client_admin"
+  />
 
   <section v-else class="panel stack">
     <div class="section-header">
@@ -165,7 +170,7 @@ async function disableCurrent() {
         <span class="status-pill">M2M</span>
         <h2>Machine Client Detail</h2>
       </div>
-      <RouterLink class="secondary-button link-button" to="/machine-clients">
+      <RouterLink class="secondary-button link-button" to="/iam/machine-clients">
         Back
       </RouterLink>
     </div>

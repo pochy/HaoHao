@@ -23,10 +23,12 @@ import type {
   IamActionCatalogItemBody,
   IamGroupDataAccessBindingCreateBody,
   IamGroupDriveBindingCreateBody,
+  IamPolicyConditions,
 } from '../api/generated/types.gen'
 import AdminAccessDenied from '../components/AdminAccessDenied.vue'
 import DataCard from '../components/DataCard.vue'
 import EmptyState from '../components/EmptyState.vue'
+import IamPolicyConditionsEditor from '../components/IamPolicyConditionsEditor.vue'
 import PageHeader from '../components/PageHeader.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { useIamAccess } from '../composables/useIamAccess'
@@ -92,6 +94,7 @@ const driveWorkspaces = ref<DriveWorkspaceBody[]>([])
 const dataScopeType = ref<DataScopeType>('dataset')
 const dataRoleCode = ref<DataRoleCode>('can_view')
 const dataManualPublicId = ref('')
+const bindingConditions = ref<IamPolicyConditions | undefined>(undefined)
 const datasets = ref<Array<{ publicId: string, name: string, status: string }>>([])
 const workTables = ref<Array<{ publicId?: string, displayName: string, table: string, status: string }>>([])
 const pipelines = ref<Array<{ publicId: string, name: string, status: string }>>([])
@@ -245,14 +248,22 @@ async function attachSelected() {
     const items = selectedCandidates.value.filter((candidate) => !candidate.attached)
     const tenantRoles = items.filter((candidate) => candidate.type === 'tenant_role')
     if (tenantRoles.length > 0) {
+      const currentTenantBindings = detail.value?.tenantBindings.filter((binding) => binding.status !== 'revoked') ?? []
       const roleCodes = new Set([
-        ...(detail.value?.tenantBindings.filter((binding) => binding.status !== 'revoked').map((binding) => binding.roleCode) ?? []),
+        ...currentTenantBindings.map((binding) => binding.roleCode),
         ...tenantRoles.map((candidate) => candidate.roleCode),
       ])
       await replaceTenantIamGroupTenantRoleBindings(
         activeTenantSlug.value,
         groupPublicId.value,
-        Array.from(roleCodes).map((roleCode) => ({ roleCode })),
+        Array.from(roleCodes).map((roleCode) => {
+          const current = currentTenantBindings.find((binding) => binding.roleCode === roleCode)
+          return {
+            roleCode,
+            expiresAt: current?.expiresAt,
+            conditions: tenantRoles.some((item) => item.roleCode === roleCode) ? bindingConditions.value : current?.conditions,
+          }
+        }),
       )
     }
 
@@ -328,7 +339,7 @@ function driveCandidate(resourcePublicId: string, target: string, scopeType: Dri
     scopeType,
     roleCode,
     attached: activeDriveKeys.value.has(key),
-    driveBody: { resourcePublicId, scopeType, roleCode },
+    driveBody: { resourcePublicId, scopeType, roleCode, conditions: bindingConditions.value },
   }
 }
 
@@ -346,6 +357,7 @@ function dataAccessCandidate(resourcePublicId: string, target: string, scopeType
       ...(resourcePublicId ? { resourcePublicId } : {}),
       scopeType,
       roleCode,
+      conditions: bindingConditions.value,
     },
   }
 }
@@ -498,6 +510,8 @@ function dataAccessAttachKey(scopeType: string, roleCode: string, resourcePublic
           <input v-model="dataManualPublicId" class="field-input" autocomplete="off">
         </label>
       </div>
+
+      <IamPolicyConditionsEditor v-model="bindingConditions" />
 
       <div v-if="filteredCandidates.length > 0" class="admin-table iam-table">
         <table>

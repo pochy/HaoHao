@@ -64,7 +64,7 @@ const navigationGroups: NavigationGroup[] = [
       { to: '/iam', labelKey: 'nav.items.iam', icon: ShieldCheck },
       { to: '/tenant-admin', labelKey: 'nav.items.tenants', icon: Building2 },
       { to: '/jobs', labelKey: 'nav.items.jobs', icon: ListChecks },
-      { to: '/machine-clients', labelKey: 'nav.items.machineClients', icon: KeyRound },
+      { to: '/iam/machine-clients', labelKey: 'nav.items.machineClients', icon: KeyRound },
       { to: '/integrations', labelKey: 'nav.items.integrations', icon: PlugZap },
     ],
   },

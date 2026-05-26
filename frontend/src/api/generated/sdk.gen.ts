@@ -1024,130 +1024,6 @@ export const updateTenantAdminTenant = <ThrowOnError extends boolean = false>(op
 });
 
 /**
- * GET /api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/drift。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const getTenantAdminDataAccessOpenFgaDrift = <ThrowOnError extends boolean = false>(options: Options<GetTenantAdminDataAccessOpenFgaDriftData, ThrowOnError>) => (options.client ?? client).get<GetTenantAdminDataAccessOpenFgaDriftResponses, GetTenantAdminDataAccessOpenFgaDriftErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/drift',
-    ...options
-});
-
-/**
- * POST /api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/repair。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const repairTenantAdminDataAccessOpenFgaSync = <ThrowOnError extends boolean = false>(options: Options<RepairTenantAdminDataAccessOpenFgaSyncData, ThrowOnError>) => (options.client ?? client).post<RepairTenantAdminDataAccessOpenFgaSyncResponses, RepairTenantAdminDataAccessOpenFgaSyncErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/repair',
-    ...options
-});
-
-/**
- * GET /api/v1/admin/tenants/{tenantSlug}/data-access/scope/permissions。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const listTenantAdminDataAccessScopePermissions = <ThrowOnError extends boolean = false>(options: Options<ListTenantAdminDataAccessScopePermissionsData, ThrowOnError>) => (options.client ?? client).get<ListTenantAdminDataAccessScopePermissionsResponses, ListTenantAdminDataAccessScopePermissionsErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/scope/permissions',
-    ...options
-});
-
-/**
- * PUT /api/v1/admin/tenants/{tenantSlug}/data-access/scope/permissions。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const putTenantAdminDataAccessScopePermissions = <ThrowOnError extends boolean = false>(options: Options<PutTenantAdminDataAccessScopePermissionsData, ThrowOnError>) => (options.client ?? client).put<PutTenantAdminDataAccessScopePermissionsResponses, PutTenantAdminDataAccessScopePermissionsErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/scope/permissions',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * GET /api/v1/admin/tenants/{tenantSlug}/data-access/{resourceType}/{resourcePublicId}/permissions。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const listTenantAdminDataAccessResourcePermissions = <ThrowOnError extends boolean = false>(options: Options<ListTenantAdminDataAccessResourcePermissionsData, ThrowOnError>) => (options.client ?? client).get<ListTenantAdminDataAccessResourcePermissionsResponses, ListTenantAdminDataAccessResourcePermissionsErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/{resourceType}/{resourcePublicId}/permissions',
-    ...options
-});
-
-/**
- * PUT /api/v1/admin/tenants/{tenantSlug}/data-access/{resourceType}/{resourcePublicId}/permissions。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const putTenantAdminDataAccessResourcePermissions = <ThrowOnError extends boolean = false>(options: Options<PutTenantAdminDataAccessResourcePermissionsData, ThrowOnError>) => (options.client ?? client).put<PutTenantAdminDataAccessResourcePermissionsResponses, PutTenantAdminDataAccessResourcePermissionsErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/{resourceType}/{resourcePublicId}/permissions',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
  * tenant admin 用 schema mapping example 一覧を返す
  *
  * tenant admin 用 schema mapping example 一覧を返す。
@@ -1343,53 +1219,6 @@ export const addDriveCleanRoomParticipant = <ThrowOnError extends boolean = fals
         'Content-Type': 'application/json',
         ...options.headers
     }
-});
-
-/**
- * Drive admin content break-glass session を開始する
- *
- * Drive admin content break-glass session を開始する。
- *
- * tenant admin が Drive audit、policy、operations health、search index、content access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const startTenantAdminDriveContentAccessSession = <ThrowOnError extends boolean = false>(options: Options<StartTenantAdminDriveContentAccessSessionData, ThrowOnError>) => (options.client ?? client).post<StartTenantAdminDriveContentAccessSessionResponses, StartTenantAdminDriveContentAccessSessionErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/drive/content-access-sessions',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Drive admin content break-glass session を終了する
- *
- * Drive admin content break-glass session を終了する。
- *
- * tenant admin が Drive audit、policy、operations health、search index、content access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const endTenantAdminDriveContentAccessSession = <ThrowOnError extends boolean = false>(options: Options<EndTenantAdminDriveContentAccessSessionData, ThrowOnError>) => (options.client ?? client).delete<EndTenantAdminDriveContentAccessSessionResponses, EndTenantAdminDriveContentAccessSessionErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/drive/content-access-sessions/current',
-    ...options
 });
 
 /**
@@ -2376,947 +2205,6 @@ export const downloadTenantDataExport = <ThrowOnError extends boolean = false>(o
 });
 
 /**
- * GET /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const listTenantIamAccessBoundaries = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamAccessBoundariesData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamAccessBoundariesResponses, ListTenantIamAccessBoundariesErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries',
-    ...options
-});
-
-/**
- * POST /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const createTenantIamAccessBoundary = <ThrowOnError extends boolean = false>(options: Options<CreateTenantIamAccessBoundaryData, ThrowOnError>) => (options.client ?? client).post<CreateTenantIamAccessBoundaryResponses, CreateTenantIamAccessBoundaryErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * DELETE /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const deleteTenantIamAccessBoundary = <ThrowOnError extends boolean = false>(options: Options<DeleteTenantIamAccessBoundaryData, ThrowOnError>) => (options.client ?? client).delete<DeleteTenantIamAccessBoundaryResponses, DeleteTenantIamAccessBoundaryErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}',
-    ...options
-});
-
-/**
- * GET /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const getTenantIamAccessBoundary = <ThrowOnError extends boolean = false>(options: Options<GetTenantIamAccessBoundaryData, ThrowOnError>) => (options.client ?? client).get<GetTenantIamAccessBoundaryResponses, GetTenantIamAccessBoundaryErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}',
-    ...options
-});
-
-/**
- * PATCH /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const updateTenantIamAccessBoundary = <ThrowOnError extends boolean = false>(options: Options<UpdateTenantIamAccessBoundaryData, ThrowOnError>) => (options.client ?? client).patch<UpdateTenantIamAccessBoundaryResponses, UpdateTenantIamAccessBoundaryErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * tenant IAM action catalog を返す
- *
- * tenant IAM action catalog を返す。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const listTenantIamActionCatalog = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamActionCatalogData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamActionCatalogResponses, ListTenantIamActionCatalogErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/action-catalog',
-    ...options
-});
-
-/**
- * tenant admin 用 access review report を返す
- *
- * tenant admin 用 access review report を返す。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const getTenantAccessReviewReport = <ThrowOnError extends boolean = false>(options: Options<GetTenantAccessReviewReportData, ThrowOnError>) => (options.client ?? client).get<GetTenantAccessReviewReportResponses, GetTenantAccessReviewReportErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review',
-    ...options
-});
-
-/**
- * tenant admin 用 access review attestation 履歴を返す
- *
- * tenant admin 用 access review attestation 履歴を返す。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const listTenantAccessReviewAttestations = <ThrowOnError extends boolean = false>(options: Options<ListTenantAccessReviewAttestationsData, ThrowOnError>) => (options.client ?? client).get<ListTenantAccessReviewAttestationsResponses, ListTenantAccessReviewAttestationsErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/attestations',
-    ...options
-});
-
-/**
- * tenant admin 用 access review attestation を作成する
- *
- * tenant admin 用 access review attestation を作成する。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const submitTenantAccessReviewAttestation = <ThrowOnError extends boolean = false>(options: Options<SubmitTenantAccessReviewAttestationData, ThrowOnError>) => (options.client ?? client).post<SubmitTenantAccessReviewAttestationResponses, SubmitTenantAccessReviewAttestationErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/attestations',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * tenant admin 用 access review decision を保存する
- *
- * tenant admin 用 access review decision を保存する。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const putTenantAccessReviewDecision = <ThrowOnError extends boolean = false>(options: Options<PutTenantAccessReviewDecisionData, ThrowOnError>) => (options.client ?? client).put<PutTenantAccessReviewDecisionResponses, PutTenantAccessReviewDecisionErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/decisions/{fingerprint}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * tenant admin 用 access review remediation option を返す
- *
- * tenant admin 用 access review remediation option を返す。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const getTenantAccessReviewRemediation = <ThrowOnError extends boolean = false>(options: Options<GetTenantAccessReviewRemediationData, ThrowOnError>) => (options.client ?? client).get<GetTenantAccessReviewRemediationResponses, GetTenantAccessReviewRemediationErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/remediations/{fingerprint}',
-    ...options
-});
-
-/**
- * tenant admin 用 access review remediation を適用する
- *
- * tenant admin 用 access review remediation を適用する。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const applyTenantAccessReviewRemediation = <ThrowOnError extends boolean = false>(options: Options<ApplyTenantAccessReviewRemediationData, ThrowOnError>) => (options.client ?? client).post<ApplyTenantAccessReviewRemediationResponses, ApplyTenantAccessReviewRemediationErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/remediations/{fingerprint}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * tenant admin 用 direct grant detection report を返す
- *
- * tenant admin 用 direct grant detection report を返す。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const getTenantDirectGrantReport = <ThrowOnError extends boolean = false>(options: Options<GetTenantDirectGrantReportData, ThrowOnError>) => (options.client ?? client).get<GetTenantDirectGrantReportResponses, GetTenantDirectGrantReportErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/direct-grants',
-    ...options
-});
-
-/**
- * tenant admin 用 sensitive permission report を返す
- *
- * tenant admin 用 sensitive permission report を返す。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const getTenantSensitivePermissionReport = <ThrowOnError extends boolean = false>(options: Options<GetTenantSensitivePermissionReportData, ThrowOnError>) => (options.client ?? client).get<GetTenantSensitivePermissionReportResponses, GetTenantSensitivePermissionReportErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/sensitive-permissions',
-    ...options
-});
-
-/**
- * tenant admin 用 unused IAM group report を返す
- *
- * tenant admin 用 unused IAM group report を返す。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const getTenantUnusedGroupReport = <ThrowOnError extends boolean = false>(options: Options<GetTenantUnusedGroupReportData, ThrowOnError>) => (options.client ?? client).get<GetTenantUnusedGroupReportResponses, GetTenantUnusedGroupReportErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/unused-groups',
-    ...options
-});
-
-/**
- * GET /api/v1/admin/tenants/{tenantSlug}/iam/groups。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const listTenantIamGroups = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamGroupsData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamGroupsResponses, ListTenantIamGroupsErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups',
-    ...options
-});
-
-/**
- * POST /api/v1/admin/tenants/{tenantSlug}/iam/groups。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const createTenantIamGroup = <ThrowOnError extends boolean = false>(options: Options<CreateTenantIamGroupData, ThrowOnError>) => (options.client ?? client).post<CreateTenantIamGroupResponses, CreateTenantIamGroupErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const archiveTenantIamGroup = <ThrowOnError extends boolean = false>(options: Options<ArchiveTenantIamGroupData, ThrowOnError>) => (options.client ?? client).delete<ArchiveTenantIamGroupResponses, ArchiveTenantIamGroupErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}',
-    ...options
-});
-
-/**
- * GET /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const getTenantIamGroup = <ThrowOnError extends boolean = false>(options: Options<GetTenantIamGroupData, ThrowOnError>) => (options.client ?? client).get<GetTenantIamGroupResponses, GetTenantIamGroupErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}',
-    ...options
-});
-
-/**
- * PATCH /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const updateTenantIamGroup = <ThrowOnError extends boolean = false>(options: Options<UpdateTenantIamGroupData, ThrowOnError>) => (options.client ?? client).patch<UpdateTenantIamGroupResponses, UpdateTenantIamGroupErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * GET /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const listTenantIamGroupBindings = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamGroupBindingsData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamGroupBindingsResponses, ListTenantIamGroupBindingsErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings',
-    ...options
-});
-
-/**
- * PUT /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const replaceTenantIamGroupBindings = <ThrowOnError extends boolean = false>(options: Options<ReplaceTenantIamGroupBindingsData, ThrowOnError>) => (options.client ?? client).put<ReplaceTenantIamGroupBindingsResponses, ReplaceTenantIamGroupBindingsErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings/{bindingPublicId}。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const deleteTenantIamGroupBinding = <ThrowOnError extends boolean = false>(options: Options<DeleteTenantIamGroupBindingData, ThrowOnError>) => (options.client ?? client).delete<DeleteTenantIamGroupBindingResponses, DeleteTenantIamGroupBindingErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings/{bindingPublicId}',
-    ...options
-});
-
-/**
- * GET /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const listTenantIamGroupDataAccessBindings = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamGroupDataAccessBindingsData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamGroupDataAccessBindingsResponses, ListTenantIamGroupDataAccessBindingsErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings',
-    ...options
-});
-
-/**
- * POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const createTenantIamGroupDataAccessBinding = <ThrowOnError extends boolean = false>(options: Options<CreateTenantIamGroupDataAccessBindingData, ThrowOnError>) => (options.client ?? client).post<CreateTenantIamGroupDataAccessBindingResponses, CreateTenantIamGroupDataAccessBindingErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings/{bindingPublicId}。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const deleteTenantIamGroupDataAccessBinding = <ThrowOnError extends boolean = false>(options: Options<DeleteTenantIamGroupDataAccessBindingData, ThrowOnError>) => (options.client ?? client).delete<DeleteTenantIamGroupDataAccessBindingResponses, DeleteTenantIamGroupDataAccessBindingErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings/{bindingPublicId}',
-    ...options
-});
-
-/**
- * GET /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const listTenantIamGroupDriveBindings = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamGroupDriveBindingsData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamGroupDriveBindingsResponses, ListTenantIamGroupDriveBindingsErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings',
-    ...options
-});
-
-/**
- * POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const createTenantIamGroupDriveBinding = <ThrowOnError extends boolean = false>(options: Options<CreateTenantIamGroupDriveBindingData, ThrowOnError>) => (options.client ?? client).post<CreateTenantIamGroupDriveBindingResponses, CreateTenantIamGroupDriveBindingErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings/{bindingPublicId}。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const deleteTenantIamGroupDriveBinding = <ThrowOnError extends boolean = false>(options: Options<DeleteTenantIamGroupDriveBindingData, ThrowOnError>) => (options.client ?? client).delete<DeleteTenantIamGroupDriveBindingResponses, DeleteTenantIamGroupDriveBindingErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings/{bindingPublicId}',
-    ...options
-});
-
-/**
- * GET /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const listTenantIamGroupJoinRequests = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamGroupJoinRequestsData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamGroupJoinRequestsResponses, ListTenantIamGroupJoinRequestsErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests',
-    ...options
-});
-
-/**
- * POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/approve。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const approveTenantIamGroupJoinRequest = <ThrowOnError extends boolean = false>(options: Options<ApproveTenantIamGroupJoinRequestData, ThrowOnError>) => (options.client ?? client).post<ApproveTenantIamGroupJoinRequestResponses, ApproveTenantIamGroupJoinRequestErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/approve',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/reject。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const rejectTenantIamGroupJoinRequest = <ThrowOnError extends boolean = false>(options: Options<RejectTenantIamGroupJoinRequestData, ThrowOnError>) => (options.client ?? client).post<RejectTenantIamGroupJoinRequestResponses, RejectTenantIamGroupJoinRequestErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/reject',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * GET /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const listTenantIamGroupMembers = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamGroupMembersData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamGroupMembersResponses, ListTenantIamGroupMembersErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members',
-    ...options
-});
-
-/**
- * POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const addTenantIamGroupMember = <ThrowOnError extends boolean = false>(options: Options<AddTenantIamGroupMemberData, ThrowOnError>) => (options.client ?? client).post<AddTenantIamGroupMemberResponses, AddTenantIamGroupMemberErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members/{userPublicId}。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const removeTenantIamGroupMember = <ThrowOnError extends boolean = false>(options: Options<RemoveTenantIamGroupMemberData, ThrowOnError>) => (options.client ?? client).delete<RemoveTenantIamGroupMemberResponses, RemoveTenantIamGroupMemberErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members/{userPublicId}',
-    ...options
-});
-
-/**
- * PATCH /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members/{userPublicId}。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const updateTenantIamGroupMemberExpiry = <ThrowOnError extends boolean = false>(options: Options<UpdateTenantIamGroupMemberExpiryData, ThrowOnError>) => (options.client ?? client).patch<UpdateTenantIamGroupMemberExpiryResponses, UpdateTenantIamGroupMemberExpiryErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members/{userPublicId}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * GET /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const listTenantIamGroupOwners = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamGroupOwnersData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamGroupOwnersResponses, ListTenantIamGroupOwnersErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners',
-    ...options
-});
-
-/**
- * POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const addTenantIamGroupOwner = <ThrowOnError extends boolean = false>(options: Options<AddTenantIamGroupOwnerData, ThrowOnError>) => (options.client ?? client).post<AddTenantIamGroupOwnerResponses, AddTenantIamGroupOwnerErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners/{userPublicId}。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const removeTenantIamGroupOwner = <ThrowOnError extends boolean = false>(options: Options<RemoveTenantIamGroupOwnerData, ThrowOnError>) => (options.client ?? client).delete<RemoveTenantIamGroupOwnerResponses, RemoveTenantIamGroupOwnerErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners/{userPublicId}',
-    ...options
-});
-
-/**
- * GET /api/v1/admin/tenants/{tenantSlug}/iam/roles。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const listTenantIamRoles = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamRolesData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamRolesResponses, ListTenantIamRolesErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/roles',
-    ...options
-});
-
-/**
- * POST /api/v1/admin/tenants/{tenantSlug}/iam/roles。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const createTenantIamRole = <ThrowOnError extends boolean = false>(options: Options<CreateTenantIamRoleData, ThrowOnError>) => (options.client ?? client).post<CreateTenantIamRoleResponses, CreateTenantIamRoleErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/roles',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * DELETE /api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const archiveTenantIamRole = <ThrowOnError extends boolean = false>(options: Options<ArchiveTenantIamRoleData, ThrowOnError>) => (options.client ?? client).delete<ArchiveTenantIamRoleResponses, ArchiveTenantIamRoleErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}',
-    ...options
-});
-
-/**
- * GET /api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const getTenantIamRole = <ThrowOnError extends boolean = false>(options: Options<GetTenantIamRoleData, ThrowOnError>) => (options.client ?? client).get<GetTenantIamRoleResponses, GetTenantIamRoleErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}',
-    ...options
-});
-
-/**
- * PATCH /api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const updateTenantIamRole = <ThrowOnError extends boolean = false>(options: Options<UpdateTenantIamRoleData, ThrowOnError>) => (options.client ?? client).patch<UpdateTenantIamRoleResponses, UpdateTenantIamRoleErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
  * Customer Signals import job 一覧を返す
  *
  * Customer Signals import job 一覧を返す。
@@ -3610,27 +2498,6 @@ export const createTenantAdminUser = <ThrowOnError extends boolean = false>(opti
         'Content-Type': 'application/json',
         ...options.headers
     }
-});
-
-/**
- * tenant admin 用 effective permission preview を返す
- *
- * tenant admin 用 effective permission preview を返す。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const getTenantEffectivePermissions = <ThrowOnError extends boolean = false>(options: Options<GetTenantEffectivePermissionsData, ThrowOnError>) => (options.client ?? client).get<GetTenantEffectivePermissionsResponses, GetTenantEffectivePermissionsErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/admin/tenants/{tenantSlug}/users/{userPublicId}/effective-permissions',
-    ...options
 });
 
 /**
@@ -7628,6 +6495,1322 @@ export const unpublishDatasetGoldPublication = <ThrowOnError extends boolean = f
 });
 
 /**
+ * machine client を list する
+ *
+ * machine client を list する。
+ *
+ * integration、machine client、entitlement、webhook の管理に使う endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const listMachineClients = <ThrowOnError extends boolean = false>(options?: Options<ListMachineClientsData, ThrowOnError>) => (options?.client ?? client).get<ListMachineClientsResponses, ListMachineClientsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/machine-clients',
+    ...options
+});
+
+/**
+ * machine client を作成する
+ *
+ * machine client を作成する。
+ *
+ * integration、machine client、entitlement、webhook の管理に使う endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const createMachineClient = <ThrowOnError extends boolean = false>(options: Options<CreateMachineClientData, ThrowOnError>) => (options.client ?? client).post<CreateMachineClientResponses, CreateMachineClientErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/machine-clients',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * machine client を無効化する
+ *
+ * machine client を無効化する。
+ *
+ * integration、machine client、entitlement、webhook の管理に使う endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const deleteMachineClient = <ThrowOnError extends boolean = false>(options: Options<DeleteMachineClientData, ThrowOnError>) => (options.client ?? client).delete<DeleteMachineClientResponses, DeleteMachineClientErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/machine-clients/{id}',
+    ...options
+});
+
+/**
+ * machine client を取得する
+ *
+ * machine client を取得する。
+ *
+ * integration、machine client、entitlement、webhook の管理に使う endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const getMachineClient = <ThrowOnError extends boolean = false>(options: Options<GetMachineClientData, ThrowOnError>) => (options.client ?? client).get<GetMachineClientResponses, GetMachineClientErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/machine-clients/{id}',
+    ...options
+});
+
+/**
+ * machine client を更新する
+ *
+ * machine client を更新する。
+ *
+ * integration、machine client、entitlement、webhook の管理に使う endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const updateMachineClient = <ThrowOnError extends boolean = false>(options: Options<UpdateMachineClientData, ThrowOnError>) => (options.client ?? client).put<UpdateMachineClientResponses, UpdateMachineClientErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/machine-clients/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 現在の support access を返す
+ *
+ * 現在の support access を返す。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const getCurrentSupportAccess = <ThrowOnError extends boolean = false>(options?: Options<GetCurrentSupportAccessData, ThrowOnError>) => (options?.client ?? client).get<GetCurrentSupportAccessResponses, GetCurrentSupportAccessErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/support-access/current',
+    ...options
+});
+
+/**
+ * support access を終了する
+ *
+ * support access を終了する。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const endSupportAccess = <ThrowOnError extends boolean = false>(options: Options<EndSupportAccessData, ThrowOnError>) => (options.client ?? client).post<EndSupportAccessResponses, EndSupportAccessErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/support-access/end',
+    ...options
+});
+
+/**
+ * support access を開始する
+ *
+ * support access を開始する。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const startSupportAccess = <ThrowOnError extends boolean = false>(options: Options<StartSupportAccessData, ThrowOnError>) => (options.client ?? client).post<StartSupportAccessResponses, StartSupportAccessErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/support-access/start',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * GET /api/v1/iam/tenants/{tenantSlug}/access-boundaries。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const listTenantIamAccessBoundaries = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamAccessBoundariesData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamAccessBoundariesResponses, ListTenantIamAccessBoundariesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/access-boundaries',
+    ...options
+});
+
+/**
+ * POST /api/v1/iam/tenants/{tenantSlug}/access-boundaries。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const createTenantIamAccessBoundary = <ThrowOnError extends boolean = false>(options: Options<CreateTenantIamAccessBoundaryData, ThrowOnError>) => (options.client ?? client).post<CreateTenantIamAccessBoundaryResponses, CreateTenantIamAccessBoundaryErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/access-boundaries',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * DELETE /api/v1/iam/tenants/{tenantSlug}/access-boundaries/{boundaryPublicId}。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const deleteTenantIamAccessBoundary = <ThrowOnError extends boolean = false>(options: Options<DeleteTenantIamAccessBoundaryData, ThrowOnError>) => (options.client ?? client).delete<DeleteTenantIamAccessBoundaryResponses, DeleteTenantIamAccessBoundaryErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/access-boundaries/{boundaryPublicId}',
+    ...options
+});
+
+/**
+ * GET /api/v1/iam/tenants/{tenantSlug}/access-boundaries/{boundaryPublicId}。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const getTenantIamAccessBoundary = <ThrowOnError extends boolean = false>(options: Options<GetTenantIamAccessBoundaryData, ThrowOnError>) => (options.client ?? client).get<GetTenantIamAccessBoundaryResponses, GetTenantIamAccessBoundaryErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/access-boundaries/{boundaryPublicId}',
+    ...options
+});
+
+/**
+ * PATCH /api/v1/iam/tenants/{tenantSlug}/access-boundaries/{boundaryPublicId}。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const updateTenantIamAccessBoundary = <ThrowOnError extends boolean = false>(options: Options<UpdateTenantIamAccessBoundaryData, ThrowOnError>) => (options.client ?? client).patch<UpdateTenantIamAccessBoundaryResponses, UpdateTenantIamAccessBoundaryErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/access-boundaries/{boundaryPublicId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * tenant IAM action catalog を返す
+ *
+ * tenant IAM action catalog を返す。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const listTenantIamActionCatalog = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamActionCatalogData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamActionCatalogResponses, ListTenantIamActionCatalogErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/action-catalog',
+    ...options
+});
+
+/**
+ * GET /api/v1/iam/tenants/{tenantSlug}/data-access/openfga-sync/drift。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const getTenantAdminDataAccessOpenFgaDrift = <ThrowOnError extends boolean = false>(options: Options<GetTenantAdminDataAccessOpenFgaDriftData, ThrowOnError>) => (options.client ?? client).get<GetTenantAdminDataAccessOpenFgaDriftResponses, GetTenantAdminDataAccessOpenFgaDriftErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/data-access/openfga-sync/drift',
+    ...options
+});
+
+/**
+ * POST /api/v1/iam/tenants/{tenantSlug}/data-access/openfga-sync/repair。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const repairTenantAdminDataAccessOpenFgaSync = <ThrowOnError extends boolean = false>(options: Options<RepairTenantAdminDataAccessOpenFgaSyncData, ThrowOnError>) => (options.client ?? client).post<RepairTenantAdminDataAccessOpenFgaSyncResponses, RepairTenantAdminDataAccessOpenFgaSyncErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/data-access/openfga-sync/repair',
+    ...options
+});
+
+/**
+ * GET /api/v1/iam/tenants/{tenantSlug}/data-access/scope/permissions。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const listTenantAdminDataAccessScopePermissions = <ThrowOnError extends boolean = false>(options: Options<ListTenantAdminDataAccessScopePermissionsData, ThrowOnError>) => (options.client ?? client).get<ListTenantAdminDataAccessScopePermissionsResponses, ListTenantAdminDataAccessScopePermissionsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/data-access/scope/permissions',
+    ...options
+});
+
+/**
+ * PUT /api/v1/iam/tenants/{tenantSlug}/data-access/scope/permissions。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const putTenantAdminDataAccessScopePermissions = <ThrowOnError extends boolean = false>(options: Options<PutTenantAdminDataAccessScopePermissionsData, ThrowOnError>) => (options.client ?? client).put<PutTenantAdminDataAccessScopePermissionsResponses, PutTenantAdminDataAccessScopePermissionsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/data-access/scope/permissions',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * GET /api/v1/iam/tenants/{tenantSlug}/data-access/{resourceType}/{resourcePublicId}/permissions。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const listTenantAdminDataAccessResourcePermissions = <ThrowOnError extends boolean = false>(options: Options<ListTenantAdminDataAccessResourcePermissionsData, ThrowOnError>) => (options.client ?? client).get<ListTenantAdminDataAccessResourcePermissionsResponses, ListTenantAdminDataAccessResourcePermissionsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/data-access/{resourceType}/{resourcePublicId}/permissions',
+    ...options
+});
+
+/**
+ * PUT /api/v1/iam/tenants/{tenantSlug}/data-access/{resourceType}/{resourcePublicId}/permissions。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const putTenantAdminDataAccessResourcePermissions = <ThrowOnError extends boolean = false>(options: Options<PutTenantAdminDataAccessResourcePermissionsData, ThrowOnError>) => (options.client ?? client).put<PutTenantAdminDataAccessResourcePermissionsResponses, PutTenantAdminDataAccessResourcePermissionsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/data-access/{resourceType}/{resourcePublicId}/permissions',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Drive admin content break-glass session を開始する
+ *
+ * Drive admin content break-glass session を開始する。
+ *
+ * tenant admin が Drive audit、policy、operations health、search index、content access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const startTenantAdminDriveContentAccessSession = <ThrowOnError extends boolean = false>(options: Options<StartTenantAdminDriveContentAccessSessionData, ThrowOnError>) => (options.client ?? client).post<StartTenantAdminDriveContentAccessSessionResponses, StartTenantAdminDriveContentAccessSessionErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/drive/content-access-sessions',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Drive admin content break-glass session を終了する
+ *
+ * Drive admin content break-glass session を終了する。
+ *
+ * tenant admin が Drive audit、policy、operations health、search index、content access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const endTenantAdminDriveContentAccessSession = <ThrowOnError extends boolean = false>(options: Options<EndTenantAdminDriveContentAccessSessionData, ThrowOnError>) => (options.client ?? client).delete<EndTenantAdminDriveContentAccessSessionResponses, EndTenantAdminDriveContentAccessSessionErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/drive/content-access-sessions/current',
+    ...options
+});
+
+/**
+ * tenant admin 用 access review report を返す
+ *
+ * tenant admin 用 access review report を返す。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const getTenantAccessReviewReport = <ThrowOnError extends boolean = false>(options: Options<GetTenantAccessReviewReportData, ThrowOnError>) => (options.client ?? client).get<GetTenantAccessReviewReportResponses, GetTenantAccessReviewReportErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/governance/access-review',
+    ...options
+});
+
+/**
+ * tenant admin 用 access review attestation 履歴を返す
+ *
+ * tenant admin 用 access review attestation 履歴を返す。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const listTenantAccessReviewAttestations = <ThrowOnError extends boolean = false>(options: Options<ListTenantAccessReviewAttestationsData, ThrowOnError>) => (options.client ?? client).get<ListTenantAccessReviewAttestationsResponses, ListTenantAccessReviewAttestationsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/governance/access-review/attestations',
+    ...options
+});
+
+/**
+ * tenant admin 用 access review attestation を作成する
+ *
+ * tenant admin 用 access review attestation を作成する。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const submitTenantAccessReviewAttestation = <ThrowOnError extends boolean = false>(options: Options<SubmitTenantAccessReviewAttestationData, ThrowOnError>) => (options.client ?? client).post<SubmitTenantAccessReviewAttestationResponses, SubmitTenantAccessReviewAttestationErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/governance/access-review/attestations',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * tenant admin 用 access review decision を保存する
+ *
+ * tenant admin 用 access review decision を保存する。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const putTenantAccessReviewDecision = <ThrowOnError extends boolean = false>(options: Options<PutTenantAccessReviewDecisionData, ThrowOnError>) => (options.client ?? client).put<PutTenantAccessReviewDecisionResponses, PutTenantAccessReviewDecisionErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/governance/access-review/decisions/{fingerprint}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * tenant admin 用 access review remediation option を返す
+ *
+ * tenant admin 用 access review remediation option を返す。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const getTenantAccessReviewRemediation = <ThrowOnError extends boolean = false>(options: Options<GetTenantAccessReviewRemediationData, ThrowOnError>) => (options.client ?? client).get<GetTenantAccessReviewRemediationResponses, GetTenantAccessReviewRemediationErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/governance/access-review/remediations/{fingerprint}',
+    ...options
+});
+
+/**
+ * tenant admin 用 access review remediation を適用する
+ *
+ * tenant admin 用 access review remediation を適用する。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const applyTenantAccessReviewRemediation = <ThrowOnError extends boolean = false>(options: Options<ApplyTenantAccessReviewRemediationData, ThrowOnError>) => (options.client ?? client).post<ApplyTenantAccessReviewRemediationResponses, ApplyTenantAccessReviewRemediationErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/governance/access-review/remediations/{fingerprint}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * tenant admin 用 direct grant detection report を返す
+ *
+ * tenant admin 用 direct grant detection report を返す。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const getTenantDirectGrantReport = <ThrowOnError extends boolean = false>(options: Options<GetTenantDirectGrantReportData, ThrowOnError>) => (options.client ?? client).get<GetTenantDirectGrantReportResponses, GetTenantDirectGrantReportErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/governance/direct-grants',
+    ...options
+});
+
+/**
+ * tenant admin 用 sensitive permission report を返す
+ *
+ * tenant admin 用 sensitive permission report を返す。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const getTenantSensitivePermissionReport = <ThrowOnError extends boolean = false>(options: Options<GetTenantSensitivePermissionReportData, ThrowOnError>) => (options.client ?? client).get<GetTenantSensitivePermissionReportResponses, GetTenantSensitivePermissionReportErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/governance/sensitive-permissions',
+    ...options
+});
+
+/**
+ * tenant admin 用 unused IAM group report を返す
+ *
+ * tenant admin 用 unused IAM group report を返す。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const getTenantUnusedGroupReport = <ThrowOnError extends boolean = false>(options: Options<GetTenantUnusedGroupReportData, ThrowOnError>) => (options.client ?? client).get<GetTenantUnusedGroupReportResponses, GetTenantUnusedGroupReportErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/governance/unused-groups',
+    ...options
+});
+
+/**
+ * GET /api/v1/iam/tenants/{tenantSlug}/groups。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const listTenantIamGroups = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamGroupsData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamGroupsResponses, ListTenantIamGroupsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups',
+    ...options
+});
+
+/**
+ * POST /api/v1/iam/tenants/{tenantSlug}/groups。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const createTenantIamGroup = <ThrowOnError extends boolean = false>(options: Options<CreateTenantIamGroupData, ThrowOnError>) => (options.client ?? client).post<CreateTenantIamGroupResponses, CreateTenantIamGroupErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * DELETE /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const archiveTenantIamGroup = <ThrowOnError extends boolean = false>(options: Options<ArchiveTenantIamGroupData, ThrowOnError>) => (options.client ?? client).delete<ArchiveTenantIamGroupResponses, ArchiveTenantIamGroupErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}',
+    ...options
+});
+
+/**
+ * GET /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const getTenantIamGroup = <ThrowOnError extends boolean = false>(options: Options<GetTenantIamGroupData, ThrowOnError>) => (options.client ?? client).get<GetTenantIamGroupResponses, GetTenantIamGroupErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}',
+    ...options
+});
+
+/**
+ * PATCH /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const updateTenantIamGroup = <ThrowOnError extends boolean = false>(options: Options<UpdateTenantIamGroupData, ThrowOnError>) => (options.client ?? client).patch<UpdateTenantIamGroupResponses, UpdateTenantIamGroupErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * GET /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/bindings。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const listTenantIamGroupBindings = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamGroupBindingsData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamGroupBindingsResponses, ListTenantIamGroupBindingsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/bindings',
+    ...options
+});
+
+/**
+ * PUT /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/bindings。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const replaceTenantIamGroupBindings = <ThrowOnError extends boolean = false>(options: Options<ReplaceTenantIamGroupBindingsData, ThrowOnError>) => (options.client ?? client).put<ReplaceTenantIamGroupBindingsResponses, ReplaceTenantIamGroupBindingsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/bindings',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * DELETE /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/bindings/{bindingPublicId}。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const deleteTenantIamGroupBinding = <ThrowOnError extends boolean = false>(options: Options<DeleteTenantIamGroupBindingData, ThrowOnError>) => (options.client ?? client).delete<DeleteTenantIamGroupBindingResponses, DeleteTenantIamGroupBindingErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/bindings/{bindingPublicId}',
+    ...options
+});
+
+/**
+ * GET /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/data-access-bindings。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const listTenantIamGroupDataAccessBindings = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamGroupDataAccessBindingsData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamGroupDataAccessBindingsResponses, ListTenantIamGroupDataAccessBindingsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/data-access-bindings',
+    ...options
+});
+
+/**
+ * POST /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/data-access-bindings。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const createTenantIamGroupDataAccessBinding = <ThrowOnError extends boolean = false>(options: Options<CreateTenantIamGroupDataAccessBindingData, ThrowOnError>) => (options.client ?? client).post<CreateTenantIamGroupDataAccessBindingResponses, CreateTenantIamGroupDataAccessBindingErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/data-access-bindings',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * DELETE /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/data-access-bindings/{bindingPublicId}。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const deleteTenantIamGroupDataAccessBinding = <ThrowOnError extends boolean = false>(options: Options<DeleteTenantIamGroupDataAccessBindingData, ThrowOnError>) => (options.client ?? client).delete<DeleteTenantIamGroupDataAccessBindingResponses, DeleteTenantIamGroupDataAccessBindingErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/data-access-bindings/{bindingPublicId}',
+    ...options
+});
+
+/**
+ * GET /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/drive-bindings。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const listTenantIamGroupDriveBindings = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamGroupDriveBindingsData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamGroupDriveBindingsResponses, ListTenantIamGroupDriveBindingsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/drive-bindings',
+    ...options
+});
+
+/**
+ * POST /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/drive-bindings。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const createTenantIamGroupDriveBinding = <ThrowOnError extends boolean = false>(options: Options<CreateTenantIamGroupDriveBindingData, ThrowOnError>) => (options.client ?? client).post<CreateTenantIamGroupDriveBindingResponses, CreateTenantIamGroupDriveBindingErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/drive-bindings',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * DELETE /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/drive-bindings/{bindingPublicId}。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const deleteTenantIamGroupDriveBinding = <ThrowOnError extends boolean = false>(options: Options<DeleteTenantIamGroupDriveBindingData, ThrowOnError>) => (options.client ?? client).delete<DeleteTenantIamGroupDriveBindingResponses, DeleteTenantIamGroupDriveBindingErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/drive-bindings/{bindingPublicId}',
+    ...options
+});
+
+/**
+ * GET /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/join-requests。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const listTenantIamGroupJoinRequests = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamGroupJoinRequestsData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamGroupJoinRequestsResponses, ListTenantIamGroupJoinRequestsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/join-requests',
+    ...options
+});
+
+/**
+ * POST /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/join-requests/{requestPublicId}/approve。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const approveTenantIamGroupJoinRequest = <ThrowOnError extends boolean = false>(options: Options<ApproveTenantIamGroupJoinRequestData, ThrowOnError>) => (options.client ?? client).post<ApproveTenantIamGroupJoinRequestResponses, ApproveTenantIamGroupJoinRequestErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/join-requests/{requestPublicId}/approve',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * POST /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/join-requests/{requestPublicId}/reject。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const rejectTenantIamGroupJoinRequest = <ThrowOnError extends boolean = false>(options: Options<RejectTenantIamGroupJoinRequestData, ThrowOnError>) => (options.client ?? client).post<RejectTenantIamGroupJoinRequestResponses, RejectTenantIamGroupJoinRequestErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/join-requests/{requestPublicId}/reject',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * GET /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const listTenantIamGroupMembers = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamGroupMembersData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamGroupMembersResponses, ListTenantIamGroupMembersErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members',
+    ...options
+});
+
+/**
+ * POST /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const addTenantIamGroupMember = <ThrowOnError extends boolean = false>(options: Options<AddTenantIamGroupMemberData, ThrowOnError>) => (options.client ?? client).post<AddTenantIamGroupMemberResponses, AddTenantIamGroupMemberErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * DELETE /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members/{userPublicId}。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const removeTenantIamGroupMember = <ThrowOnError extends boolean = false>(options: Options<RemoveTenantIamGroupMemberData, ThrowOnError>) => (options.client ?? client).delete<RemoveTenantIamGroupMemberResponses, RemoveTenantIamGroupMemberErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members/{userPublicId}',
+    ...options
+});
+
+/**
+ * PATCH /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members/{userPublicId}。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const updateTenantIamGroupMemberExpiry = <ThrowOnError extends boolean = false>(options: Options<UpdateTenantIamGroupMemberExpiryData, ThrowOnError>) => (options.client ?? client).patch<UpdateTenantIamGroupMemberExpiryResponses, UpdateTenantIamGroupMemberExpiryErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members/{userPublicId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * GET /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/owners。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const listTenantIamGroupOwners = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamGroupOwnersData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamGroupOwnersResponses, ListTenantIamGroupOwnersErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/owners',
+    ...options
+});
+
+/**
+ * POST /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/owners。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const addTenantIamGroupOwner = <ThrowOnError extends boolean = false>(options: Options<AddTenantIamGroupOwnerData, ThrowOnError>) => (options.client ?? client).post<AddTenantIamGroupOwnerResponses, AddTenantIamGroupOwnerErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/owners',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * DELETE /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/owners/{userPublicId}。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const removeTenantIamGroupOwner = <ThrowOnError extends boolean = false>(options: Options<RemoveTenantIamGroupOwnerData, ThrowOnError>) => (options.client ?? client).delete<RemoveTenantIamGroupOwnerResponses, RemoveTenantIamGroupOwnerErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/owners/{userPublicId}',
+    ...options
+});
+
+/**
+ * GET /api/v1/iam/tenants/{tenantSlug}/roles。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const listTenantIamRoles = <ThrowOnError extends boolean = false>(options: Options<ListTenantIamRolesData, ThrowOnError>) => (options.client ?? client).get<ListTenantIamRolesResponses, ListTenantIamRolesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/roles',
+    ...options
+});
+
+/**
+ * POST /api/v1/iam/tenants/{tenantSlug}/roles。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const createTenantIamRole = <ThrowOnError extends boolean = false>(options: Options<CreateTenantIamRoleData, ThrowOnError>) => (options.client ?? client).post<CreateTenantIamRoleResponses, CreateTenantIamRoleErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/roles',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * DELETE /api/v1/iam/tenants/{tenantSlug}/roles/{rolePublicId}。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const archiveTenantIamRole = <ThrowOnError extends boolean = false>(options: Options<ArchiveTenantIamRoleData, ThrowOnError>) => (options.client ?? client).delete<ArchiveTenantIamRoleResponses, ArchiveTenantIamRoleErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/roles/{rolePublicId}',
+    ...options
+});
+
+/**
+ * GET /api/v1/iam/tenants/{tenantSlug}/roles/{rolePublicId}。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const getTenantIamRole = <ThrowOnError extends boolean = false>(options: Options<GetTenantIamRoleData, ThrowOnError>) => (options.client ?? client).get<GetTenantIamRoleResponses, GetTenantIamRoleErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/roles/{rolePublicId}',
+    ...options
+});
+
+/**
+ * PATCH /api/v1/iam/tenants/{tenantSlug}/roles/{rolePublicId}。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
+ */
+export const updateTenantIamRole = <ThrowOnError extends boolean = false>(options: Options<UpdateTenantIamRoleData, ThrowOnError>) => (options.client ?? client).patch<UpdateTenantIamRoleResponses, UpdateTenantIamRoleErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/roles/{rolePublicId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * tenant admin 用 effective permission preview を返す
+ *
+ * tenant admin 用 effective permission preview を返す。
+ *
+ * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
+ *
+ * ### 使い方
+ *
+ * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
+ */
+export const getTenantEffectivePermissions = <ThrowOnError extends boolean = false>(options: Options<GetTenantEffectivePermissionsData, ThrowOnError>) => (options.client ?? client).get<GetTenantEffectivePermissionsResponses, GetTenantEffectivePermissionsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION_ID',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/iam/tenants/{tenantSlug}/users/{userPublicId}/effective-permissions',
+    ...options
+});
+
+/**
  * downstream integration の接続状態を返す
  *
  * downstream integration の接続状態を返す。
@@ -8046,121 +8229,6 @@ export const logout = <ThrowOnError extends boolean = false>(options: Options<Lo
 });
 
 /**
- * machine client を list する
- *
- * machine client を list する。
- *
- * integration、machine client、entitlement、webhook の管理に使う endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const listMachineClients = <ThrowOnError extends boolean = false>(options?: Options<ListMachineClientsData, ThrowOnError>) => (options?.client ?? client).get<ListMachineClientsResponses, ListMachineClientsErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/machine-clients',
-    ...options
-});
-
-/**
- * machine client を作成する
- *
- * machine client を作成する。
- *
- * integration、machine client、entitlement、webhook の管理に使う endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const createMachineClient = <ThrowOnError extends boolean = false>(options: Options<CreateMachineClientData, ThrowOnError>) => (options.client ?? client).post<CreateMachineClientResponses, CreateMachineClientErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/machine-clients',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * machine client を無効化する
- *
- * machine client を無効化する。
- *
- * integration、machine client、entitlement、webhook の管理に使う endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const deleteMachineClient = <ThrowOnError extends boolean = false>(options: Options<DeleteMachineClientData, ThrowOnError>) => (options.client ?? client).delete<DeleteMachineClientResponses, DeleteMachineClientErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/machine-clients/{id}',
-    ...options
-});
-
-/**
- * machine client を取得する
- *
- * machine client を取得する。
- *
- * integration、machine client、entitlement、webhook の管理に使う endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const getMachineClient = <ThrowOnError extends boolean = false>(options: Options<GetMachineClientData, ThrowOnError>) => (options.client ?? client).get<GetMachineClientResponses, GetMachineClientErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/machine-clients/{id}',
-    ...options
-});
-
-/**
- * machine client を更新する
- *
- * machine client を更新する。
- *
- * integration、machine client、entitlement、webhook の管理に使う endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const updateMachineClient = <ThrowOnError extends boolean = false>(options: Options<UpdateMachineClientData, ThrowOnError>) => (options.client ?? client).put<UpdateMachineClientResponses, UpdateMachineClientErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/machine-clients/{id}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
  * active tenant の Medallion catalog asset 一覧を返す
  *
  * active tenant の Medallion catalog asset 一覧を返す。
@@ -8376,74 +8444,6 @@ export const selectTenant = <ThrowOnError extends boolean = false>(options: Opti
             type: 'apiKey'
         }],
     url: '/api/v1/session/tenant',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * 現在の support access を返す
- *
- * 現在の support access を返す。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const getCurrentSupportAccess = <ThrowOnError extends boolean = false>(options?: Options<GetCurrentSupportAccessData, ThrowOnError>) => (options?.client ?? client).get<GetCurrentSupportAccessResponses, GetCurrentSupportAccessErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/support/access/current',
-    ...options
-});
-
-/**
- * support access を終了する
- *
- * support access を終了する。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- */
-export const endSupportAccess = <ThrowOnError extends boolean = false>(options: Options<EndSupportAccessData, ThrowOnError>) => (options.client ?? client).post<EndSupportAccessResponses, EndSupportAccessErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/support/access/end',
-    ...options
-});
-
-/**
- * support access を開始する
- *
- * support access を開始する。
- *
- * tenant admin 権限を持つ user が tenant lifecycle や support access を管理する endpoint です。
- *
- * ### 使い方
- *
- * - `SESSION_ID` Cookie が必要です。状態変更 request では `X-CSRF-Token` も送ります。
- * - request body は `application/json` を基本にし、必須 field と enum は schema に従って指定します。
- */
-export const startSupportAccess = <ThrowOnError extends boolean = false>(options: Options<StartSupportAccessData, ThrowOnError>) => (options.client ?? client).post<StartSupportAccessResponses, StartSupportAccessErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION_ID',
-            type: 'apiKey'
-        }],
-    url: '/api/v1/support/access/start',
     ...options,
     headers: {
         'Content-Type': 'application/json',

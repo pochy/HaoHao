@@ -45,6 +45,12 @@ const IamGroupsListView = () => import('../views/IamGroupsListView.vue')
 const IamGroupCreateView = () => import('../views/IamGroupCreateView.vue')
 const IamGroupDetailView = () => import('../views/IamGroupDetailView.vue')
 const IamGroupPermissionAttachView = () => import('../views/IamGroupPermissionAttachView.vue')
+const IamActionCatalogView = () => import('../views/IamActionCatalogView.vue')
+const IamAccessBoundariesView = () => import('../views/IamAccessBoundariesView.vue')
+const IamAccessReviewView = () => import('../views/IamAccessReviewView.vue')
+const IamDataAccessView = () => import('../views/IamDataAccessView.vue')
+const IamDrivePolicyView = () => import('../views/IamDrivePolicyView.vue')
+const IamSupportAccessView = () => import('../views/IamSupportAccessView.vue')
 const TenantAdminTenantsView = () => import('../views/TenantAdminTenantsView.vue')
 const TenantAdminTenantFormView = () => import('../views/TenantAdminTenantFormView.vue')
 const TenantAdminTenantShellView = () => import('../views/tenant-admin/TenantAdminTenantShellView.vue')
@@ -52,14 +58,10 @@ const TenantAdminTenantOverviewView = () => import('../views/tenant-admin/Tenant
 const TenantAdminTenantMembersView = () => import('../views/tenant-admin/TenantAdminTenantMembersView.vue')
 const TenantAdminTenantInvitationsView = () => import('../views/tenant-admin/TenantAdminTenantInvitationsView.vue')
 const TenantAdminTenantSettingsView = () => import('../views/tenant-admin/TenantAdminTenantSettingsView.vue')
-const TenantAdminTenantDrivePolicyView = () => import('../views/tenant-admin/TenantAdminTenantDrivePolicyView.vue')
 const TenantAdminTenantDriveOperationsView = () => import('../views/tenant-admin/TenantAdminTenantDriveOperationsView.vue')
 const TenantAdminTenantEntitlementsView = () => import('../views/tenant-admin/TenantAdminTenantEntitlementsView.vue')
-const TenantAdminTenantSupportView = () => import('../views/tenant-admin/TenantAdminTenantSupportView.vue')
 const TenantAdminTenantWebhooksView = () => import('../views/tenant-admin/TenantAdminTenantWebhooksView.vue')
 const TenantAdminTenantDataView = () => import('../views/tenant-admin/TenantAdminTenantDataView.vue')
-const TenantAdminTenantDataAccessView = () => import('../views/tenant-admin/TenantAdminTenantDataAccessView.vue')
-const TenantAdminTenantAccessReviewView = () => import('../views/tenant-admin/TenantAdminTenantAccessReviewView.vue')
 const MachineClientsView = () => import('../views/MachineClientsView.vue')
 const MachineClientFormView = () => import('../views/MachineClientFormView.vue')
 const MachineClientDetailView = () => import('../views/MachineClientDetailView.vue')
@@ -543,6 +545,138 @@ const router = createRouter({
       },
     },
     {
+      path: '/iam/action-catalog',
+      name: 'iam-action-catalog',
+      component: IamActionCatalogView,
+      meta: {
+        requiresAuth: true,
+        title: 'IAM Action Catalog',
+        group: 'Admin',
+        titleKey: 'routes.iamActionCatalog',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/boundaries',
+      name: 'iam-boundaries',
+      component: IamAccessBoundariesView,
+      meta: {
+        requiresAuth: true,
+        title: 'IAM Boundaries',
+        group: 'Admin',
+        titleKey: 'routes.iamBoundaries',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/boundaries/new',
+      name: 'iam-boundary-new',
+      component: IamAccessBoundariesView,
+      meta: {
+        requiresAuth: true,
+        title: 'New IAM Boundary',
+        group: 'Admin',
+        titleKey: 'routes.iamBoundaryNew',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/boundaries/:boundaryPublicId',
+      name: 'iam-boundary-detail',
+      component: IamAccessBoundariesView,
+      meta: {
+        requiresAuth: true,
+        title: 'IAM Boundary Detail',
+        group: 'Admin',
+        titleKey: 'routes.iamBoundaryDetail',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/governance/access-review',
+      name: 'iam-access-review',
+      component: IamAccessReviewView,
+      meta: {
+        requiresAuth: true,
+        title: 'IAM Access Review',
+        group: 'Admin',
+        titleKey: 'routes.iamAccessReview',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/data-access',
+      name: 'iam-data-access',
+      component: IamDataAccessView,
+      meta: {
+        requiresAuth: true,
+        title: 'IAM Data Access',
+        group: 'Admin',
+        titleKey: 'routes.iamDataAccess',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/drive-policy',
+      name: 'iam-drive-policy',
+      component: IamDrivePolicyView,
+      meta: {
+        requiresAuth: true,
+        title: 'IAM Drive Policy',
+        group: 'Admin',
+        titleKey: 'routes.iamDrivePolicy',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/support-access',
+      name: 'iam-support-access',
+      component: IamSupportAccessView,
+      meta: {
+        requiresAuth: true,
+        title: 'IAM Support Access',
+        group: 'Admin',
+        titleKey: 'routes.iamSupportAccess',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/machine-clients',
+      name: 'iam-machine-clients',
+      component: MachineClientsView,
+      meta: {
+        requiresAuth: true,
+        title: 'Machine Clients',
+        group: 'Admin',
+        titleKey: 'nav.items.machineClients',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/machine-clients/new',
+      name: 'iam-machine-client-new',
+      component: MachineClientFormView,
+      meta: {
+        requiresAuth: true,
+        title: 'New Machine Client',
+        group: 'Admin',
+        titleKey: 'routes.newMachineClient',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/machine-clients/:id',
+      name: 'iam-machine-client-detail',
+      component: MachineClientDetailView,
+      meta: {
+        requiresAuth: true,
+        title: 'Machine Client Detail',
+        group: 'Admin',
+        titleKey: 'routes.machineClientDetail',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
       path: '/tenant-admin',
       name: 'tenant-admin',
       component: TenantAdminTenantsView,
@@ -608,7 +742,7 @@ const router = createRouter({
         {
           path: 'drive-policy',
           name: 'tenant-admin-detail-drive-policy',
-          component: TenantAdminTenantDrivePolicyView,
+          redirect: '/iam/drive-policy',
         },
         {
           path: 'drive-operations',
@@ -623,7 +757,7 @@ const router = createRouter({
         {
           path: 'support',
           name: 'tenant-admin-detail-support',
-          component: TenantAdminTenantSupportView,
+          redirect: '/iam/support-access',
         },
         {
           path: 'webhooks',
@@ -638,19 +772,19 @@ const router = createRouter({
         {
           path: 'data-access',
           name: 'tenant-admin-detail-data-access',
-          component: TenantAdminTenantDataAccessView,
+          redirect: '/iam/data-access',
         },
         {
           path: 'access-review',
           name: 'tenant-admin-detail-access-review',
-          component: TenantAdminTenantAccessReviewView,
+          redirect: '/iam/governance/access-review',
         },
       ],
     },
     {
       path: '/machine-clients',
       name: 'machine-clients',
-      component: MachineClientsView,
+      redirect: '/iam/machine-clients',
       meta: {
         requiresAuth: true,
         title: 'Machine Clients',
@@ -662,7 +796,7 @@ const router = createRouter({
     {
       path: '/machine-clients/new',
       name: 'machine-client-new',
-      component: MachineClientFormView,
+      redirect: '/iam/machine-clients/new',
       meta: {
         requiresAuth: true,
         title: 'New Machine Client',
@@ -674,7 +808,7 @@ const router = createRouter({
     {
       path: '/machine-clients/:id',
       name: 'machine-client-detail',
-      component: MachineClientDetailView,
+      redirect: (to) => `/iam/machine-clients/${to.params.id}`,
       meta: {
         requiresAuth: true,
         title: 'Machine Client Detail',
@@ -689,6 +823,19 @@ const router = createRouter({
 router.beforeEach(async (to) => {
   const sessionStore = useSessionStore()
   await sessionStore.bootstrap()
+
+  if (to.path.match(/^\/tenant-admin\/[^/]+\/drive-policy\/?$/)) {
+    return { name: 'iam-drive-policy' }
+  }
+  if (to.path.match(/^\/tenant-admin\/[^/]+\/support\/?$/)) {
+    return { name: 'iam-support-access' }
+  }
+  if (to.path.match(/^\/tenant-admin\/[^/]+\/data-access\/?$/)) {
+    return { name: 'iam-data-access' }
+  }
+  if (to.path.match(/^\/tenant-admin\/[^/]+\/access-review\/?$/)) {
+    return { name: 'iam-access-review' }
+  }
 
   if (to.meta.requiresAuth && sessionStore.status !== 'authenticated') {
     return { name: 'login' }

@@ -127,11 +127,27 @@ const quickLinks = computed(() => [
     visible: canUseActiveTenantIam.value,
   },
   {
+    key: 'action-catalog',
+    icon: FileKey2,
+    label: 'Action Catalog',
+    description: 'Drive / Data / Pipeline action の正本を確認します。',
+    to: '/iam/action-catalog',
+    visible: canUseActiveTenantIam.value,
+  },
+  {
+    key: 'boundaries',
+    icon: ShieldUser,
+    label: 'Access Boundaries',
+    description: 'Principal / resource boundary を管理します。',
+    to: '/iam/boundaries',
+    visible: canUseActiveTenantIam.value,
+  },
+  {
     key: 'access-review',
     icon: ListChecks,
     label: t('iamDashboard.quickLinks.accessReview'),
     description: t('iamDashboard.quickLinks.accessReviewDescription'),
-    to: activeTenant.value ? `/tenant-admin/${activeTenant.value.slug}/access-review` : '/tenant-admin',
+    to: '/iam/governance/access-review',
     visible: canUseActiveTenantIam.value,
   },
   {
@@ -139,7 +155,7 @@ const quickLinks = computed(() => [
     icon: Database,
     label: t('iamDashboard.quickLinks.dataAccess'),
     description: t('iamDashboard.quickLinks.dataAccessDescription'),
-    to: activeTenant.value ? `/tenant-admin/${activeTenant.value.slug}/data-access` : '/tenant-admin',
+    to: '/iam/data-access',
     visible: canUseActiveTenantIam.value,
   },
   {
@@ -147,7 +163,7 @@ const quickLinks = computed(() => [
     icon: FolderOpen,
     label: t('iamDashboard.quickLinks.drivePolicy'),
     description: t('iamDashboard.quickLinks.drivePolicyDescription'),
-    to: activeTenant.value ? `/tenant-admin/${activeTenant.value.slug}/drive-policy` : '/tenant-admin',
+    to: '/iam/drive-policy',
     visible: canUseActiveTenantIam.value,
   },
   {
@@ -155,7 +171,7 @@ const quickLinks = computed(() => [
     icon: KeyRound,
     label: t('iamDashboard.quickLinks.machineClients'),
     description: t('iamDashboard.quickLinks.machineClientsDescription'),
-    to: '/machine-clients',
+    to: '/iam/machine-clients',
     visible: accessLevel.value === 'platform_system_superadmin' || accessLevel.value === 'platform_system_admin',
   },
 ].filter((item) => item.visible))

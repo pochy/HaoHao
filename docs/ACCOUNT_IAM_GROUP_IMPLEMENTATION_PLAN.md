@@ -334,19 +334,19 @@ GET    /api/v1/admin/iam/groups/{groupPublicId}/owners
 POST   /api/v1/admin/iam/groups/{groupPublicId}/owners
 DELETE /api/v1/admin/iam/groups/{groupPublicId}/owners/{userPublicId}
 
-GET    /api/v1/admin/tenants/{tenantSlug}/iam/groups
-POST   /api/v1/admin/tenants/{tenantSlug}/iam/groups
-GET    /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}
-PATCH  /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}
-DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}
+GET    /api/v1/iam/tenants/{tenantSlug}/groups
+POST   /api/v1/iam/tenants/{tenantSlug}/groups
+GET    /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}
+PATCH  /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}
+DELETE /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}
 
-GET    /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members
-POST   /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members
-DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members/{userPublicId}
+GET    /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members
+POST   /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members
+DELETE /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members/{userPublicId}
 
-GET    /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners
-POST   /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners
-DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners/{userPublicId}
+GET    /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/owners
+POST   /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/owners
+DELETE /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/owners/{userPublicId}
 ```
 
 Guard:
@@ -479,9 +479,9 @@ GET    /api/v1/admin/iam/groups/{groupPublicId}/bindings
 PUT    /api/v1/admin/iam/groups/{groupPublicId}/bindings
 DELETE /api/v1/admin/iam/groups/{groupPublicId}/bindings/{bindingPublicId}
 
-GET    /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings
-PUT    /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings
-DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings/{bindingPublicId}
+GET    /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/bindings
+PUT    /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/bindings
+DELETE /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/bindings/{bindingPublicId}
 ```
 
 Guard:
@@ -610,17 +610,17 @@ GET    /api/v1/admin/iam/groups/{groupPublicId}/drive-bindings
 POST   /api/v1/admin/iam/groups/{groupPublicId}/drive-bindings
 DELETE /api/v1/admin/iam/groups/{groupPublicId}/drive-bindings/{bindingPublicId}
 
-GET    /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings
-POST   /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings
-DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings/{bindingPublicId}
+GET    /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/drive-bindings
+POST   /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/drive-bindings
+DELETE /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/drive-bindings/{bindingPublicId}
 
 GET    /api/v1/admin/iam/groups/{groupPublicId}/data-access-bindings
 POST   /api/v1/admin/iam/groups/{groupPublicId}/data-access-bindings
 DELETE /api/v1/admin/iam/groups/{groupPublicId}/data-access-bindings/{bindingPublicId}
 
-GET    /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings
-POST   /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings
-DELETE /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings/{bindingPublicId}
+GET    /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/data-access-bindings
+POST   /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/data-access-bindings
+DELETE /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/data-access-bindings/{bindingPublicId}
 
 GET    /api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/drift
 POST   /api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/repair
@@ -878,10 +878,10 @@ Enterprise 運用に必要な棚卸し、期限、申請、レビューを追加
 - tenant role inheritance と effective permission preview の membership expiry 判定
 - OpenFGA `group#member` / `dataset_group#member` / group binding tuple の `not_expired` condition
 - Dataset authorization check / batch check の `current_time` context
-- `GET /api/v1/admin/tenants/{tenantSlug}/iam/governance/direct-grants`
+- `GET /api/v1/iam/tenants/{tenantSlug}/governance/direct-grants`
 - Direct tenant role、tenant role override、Drive user share、Data Access user grant の検出
 - `kind` / `includeInactive` / `limit` による Direct grant report filter
-- `GET /api/v1/admin/tenants/{tenantSlug}/iam/governance/sensitive-permissions`
+- `GET /api/v1/iam/tenants/{tenantSlug}/governance/sensitive-permissions`
 - Sensitive permission preset:
   - tenant role: `tenant_admin`
   - Drive: `owner`, `editor`
@@ -891,7 +891,7 @@ Enterprise 運用に必要な棚卸し、期限、申請、レビューを追加
 - `principalType=all|user|group`
 - `includeInactive` / `limit` による Sensitive permission report filter
 - Group principal は group-level grant / binding として検出し、member 展開はしない
-- `GET /api/v1/admin/tenants/{tenantSlug}/iam/governance/unused-groups`
+- `GET /api/v1/iam/tenants/{tenantSlug}/governance/unused-groups`
 - Tenant IAM group の unused reason:
   - `no_active_members`
   - `no_owners`
@@ -900,7 +900,7 @@ Enterprise 運用に必要な棚卸し、期限、申請、レビューを追加
   - `sync_error`
   - `stale`
 - `reason` / `source` / `includeSystem` / `staleDays` / `limit` による Unused group report filter
-- `GET /api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review`
+- `GET /api/v1/iam/tenants/{tenantSlug}/governance/access-review`
 - Sensitive permission と Unused group findings を `reviewKind` / `priority` / `recommendation` 付きの review item に正規化
 - `focus=all|sensitive_permissions|unused_groups`
 - `includeSystem` / `staleDays` / `limit` による Access review report filter
@@ -908,17 +908,17 @@ Enterprise 運用に必要な棚卸し、期限、申請、レビューを追加
 - `POST /api/v1/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests`
 - `GET /api/v1/tenants/{tenantSlug}/iam/join-requests`
 - `POST /api/v1/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/cancel`
-- `GET /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests`
-- `POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/approve`
-- `POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/reject`
+- `GET /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/join-requests`
+- `POST /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/join-requests/{requestPublicId}/approve`
+- `POST /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/join-requests/{requestPublicId}/reject`
 - Join request の `pending|approved|rejected|cancelled` status と audit event
 - `iam_access_review_decisions`
 - `iam_access_review_attestations`
 - Access review item の `fingerprint`
 - Access review item の `decisionStatus` / `decisionNote` / `nextReviewAt` / `decidedAt`
-- `PUT /api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/decisions/{fingerprint}`
-- `POST /api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/attestations`
-- `GET /api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/attestations`
+- `PUT /api/v1/iam/tenants/{tenantSlug}/governance/access-review/decisions/{fingerprint}`
+- `POST /api/v1/iam/tenants/{tenantSlug}/governance/access-review/attestations`
+- `GET /api/v1/iam/tenants/{tenantSlug}/governance/access-review/attestations`
 - Access review decision / attestation の audit event
 - Tenant admin UI `/tenant-admin/{tenantSlug}/access-review`
 - Access review filter:
@@ -1605,12 +1605,12 @@ Phase 12 後に、IAM 管理 UI の初期実装を開始した。
   - `/iam/roles/new` で AWS IAM role create を参考にした 3 step wizard を実装した。
   - Step 1 で role name / description を入力する。
   - Step 2 で trusted IAM groups と tenant role / Drive / Data Access permission items を選択する。
-  - Step 3 で内容を確認し、`POST /api/v1/admin/tenants/{tenantSlug}/iam/roles` を実行する。
+  - Step 3 で内容を確認し、`POST /api/v1/iam/tenants/{tenantSlug}/roles` を実行する。
   - Drive は workspace / folder / file、Data Access は data scope / dataset / work table / data pipeline を対象にできる。
   - 作成時に選択 group へ IAM group binding を materialize し、以後の authorization は既存 IAM group binding / OpenFGA 経路を使う。
 - Backend:
   - `0067_iam_roles` で `iam_roles`、`iam_role_policy_items`、`iam_role_group_assignments`、`iam_role_materialized_bindings` を clean baseline migration として追加した。
-  - `GET/POST /api/v1/admin/tenants/{tenantSlug}/iam/roles` と `GET/PATCH/DELETE /api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}` を追加した。
+  - `GET/POST /api/v1/iam/tenants/{tenantSlug}/roles` と `GET/PATCH/DELETE /api/v1/iam/tenants/{tenantSlug}/roles/{rolePublicId}` を追加した。
   - `IAMRoleService` は role definition と group assignment を保存し、tenant role / Drive / Data Access policy item を既存 IAM group binding API に materialize する。
   - role archive は `iam_role_materialized_bindings` に記録された active binding だけを revoke し、role とは別に作られた同一権限を巻き込まない。
 - Generated / wiring:
@@ -1725,7 +1725,7 @@ data.scope.view / create_dataset / create_work_table / create_pipeline
 Implemented API:
 
 ```text
-GET /api/v1/admin/tenants/{tenantSlug}/iam/action-catalog
+GET /api/v1/iam/tenants/{tenantSlug}/action-catalog
 ```
 
 Catalog item:
@@ -1828,12 +1828,12 @@ v1 runtime 対象は `principal_resource_boundary` / `principal_action_boundary`
 初期 API:
 
 ```text
-GET    /api/v1/admin/tenants/{tenantSlug}/iam/action-catalog
-GET    /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries
-POST   /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries
-GET    /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}
-PATCH  /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}
-DELETE /api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}
+GET    /api/v1/iam/tenants/{tenantSlug}/action-catalog
+GET    /api/v1/iam/tenants/{tenantSlug}/access-boundaries
+POST   /api/v1/iam/tenants/{tenantSlug}/access-boundaries
+GET    /api/v1/iam/tenants/{tenantSlug}/access-boundaries/{boundaryPublicId}
+PATCH  /api/v1/iam/tenants/{tenantSlug}/access-boundaries/{boundaryPublicId}
+DELETE /api/v1/iam/tenants/{tenantSlug}/access-boundaries/{boundaryPublicId}
 ```
 
 Boundary write body:
@@ -1957,12 +1957,49 @@ Phase 14F: Access review remediation workflow
 
 Status: Implemented v1。Access review item の fingerprint は保存済み decision ではなく、現在の `AccessReviewReport` から毎回再検索して検証する。未一致の remediation request は 404 とする。
 
-- `GET/POST /api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/remediations/{fingerprint}` を追加した。
+- `GET/POST /api/v1/iam/tenants/{tenantSlug}/governance/access-review/remediations/{fingerprint}` を追加した。
 - 自動適用は安全側に限定する。IAM group binding の `requiresStepUp` 追加、direct user grant から明示 target IAM group への同等 binding 作成、local unused IAM group の archive、manual follow-up 後の `remediated` decision 保存だけを扱う。
 - `create_group_binding` は user の group membership 追加と original grant revoke を行わない。`revokeOriginal=true` は v1 では `not_supported`。
 - Direct data grant / direct Drive share / tenant admin direct grant の missing condition は自動変更せず、IAM group binding へ移す intent を返す。
 - Boundary violation は boundary を更新せず、既存 boundary API に渡せる principal / scope / resource / allowed actions の候補だけを返す。
 - Break-glass usage は自動修復せず、手動 follow-up と decision 保存を主導線にする。
+
+### 2026-05-27 Phase 14 IAM UI 実装 / 検証
+
+Phase 14 の action catalog、conditional policy、access boundary、governance を IAM ページ配下で操作できる UI を追加した。IAM / 認証・認可周りの管理導線は今後 `/iam` に集約する。
+
+実装済み UI:
+
+- `/iam/action-catalog`: tenant action catalog を表示し、domain / sensitivity / condition requirement を確認できる。
+- `/iam/boundaries`: access boundary の一覧、作成、編集、revoke。principal は user / IAM group、scope は Drive / Data / Pipeline resource、conditions は structured form と JSON editor の両方に対応する。
+- `/iam/governance/access-review`: sensitive permission、boundary violation、overbroad grant、remediation、attestation を確認する。
+- `/iam/data-access`: 既存 Data Access permission 操作を IAM 配下に移動した wrapper。
+- `/iam/drive-policy`: Drive authorization / break-glass / content access policy を IAM 配下に移動した wrapper。
+- `/iam/support-access`: support access operation scope を IAM 配下に移動した wrapper。
+- `/iam/machine-clients`: Machine Clients を IAM 配下に移動し、旧 `/machine-clients*` は新 route に redirect する。
+
+API / route 集約:
+
+- Phase 14 UI は tenant IAM API として `/api/v1/iam/tenants/{tenantSlug}/...` を使う。
+- 旧 tenant-admin IAM 系 route の `/tenant-admin/{tenantSlug}/drive-policy`、`/support`、`/data-access`、`/access-review` は、それぞれ `/iam/drive-policy`、`/iam/support-access`、`/iam/data-access`、`/iam/governance/access-review` に redirect する。
+- Machine Clients API は `/api/v1/iam/machine-clients` を使い、`machine_client_admin` に加えて `platform_system_superadmin` / `platform_system_admin` でも管理できる。
+
+今回の不具合修正:
+
+- Access Boundaries の保存ボタンで `Maximum recursive updates exceeded` が発生し POST / PATCH されない問題を修正した。`IamPolicyConditionsEditor` は同値の `update:modelValue` を再 emit しない。
+- Access Boundaries の revoke は native `window.confirm()` をやめ、アプリ内 confirm dialog に統一した。cancel は無変更、confirm は DELETE 後に list refresh する。
+- 旧 tenant-admin Data Access URL が IAM route に寄らず旧 path のまま表示されるケースを、router guard の明示 redirect で修正した。
+- superadmin session で `/iam/machine-clients` が 403 になる問題を、Machine Clients 管理権限の platform admin 許可で修正した。
+
+実行済み確認:
+
+- `GOCACHE=/tmp/haohao-go-build go test ./backend/internal/api ./backend/internal/service`
+- `npm --prefix frontend run build`
+- `make smoke-iam-business-zitadel`
+- agent-browser:
+  - Access Boundary の作成、JSON conditions の invalid / valid 適用、PATCH、modal cancel、modal confirm revoke、DELETE 後の list refresh。
+  - `/machine-clients` から `/iam/machine-clients` への redirect と `GET /api/v1/iam/machine-clients` 200。
+  - Action Catalog、Access Review、Drive Policy、Data Access の IAM route 表示と、Phase 14 IAM API path。
 
 ## PR 分割案
 
@@ -2162,7 +2199,7 @@ Tenant:
 
 3. tenant admin で部署 group を作成する。
 
-   `POST /api/v1/admin/tenants/{tenantSlug}/iam/groups`
+   `POST /api/v1/iam/tenants/{tenantSlug}/groups`
 
    期待:
 
@@ -2172,7 +2209,7 @@ Tenant:
 
 4. tenant admin で部署 group に一般ユーザーを追加する。
 
-   `POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members`
+   `POST /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members`
 
    期待:
 
@@ -2199,7 +2236,7 @@ Tenant:
 
 6. Drive file を部署 group に共有する。
 
-   `POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings`
+   `POST /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/drive-bindings`
 
    現実的なパターン:
 
@@ -2238,7 +2275,7 @@ Tenant:
    - `POST /api/v1/data-pipelines`
    - `POST /api/v1/data-pipeline-versions/{versionPublicId}/publish`
    - `POST /api/v1/data-pipeline-versions/{versionPublicId}/runs`
-   - Data Access binding は `POST /api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings`
+   - Data Access binding は `POST /api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/data-access-bindings`
 
    権限パターン:
 

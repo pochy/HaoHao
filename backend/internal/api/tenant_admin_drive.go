@@ -407,7 +407,7 @@ func registerTenantAdminDriveRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{
 		OperationID: "startTenantAdminDriveContentAccessSession",
 		Method:      http.MethodPost,
-		Path:        "/api/v1/admin/tenants/{tenantSlug}/drive/content-access-sessions",
+		Path:        "/api/v1/iam/tenants/{tenantSlug}/drive/content-access-sessions",
 		Tags:        []string{DocTagDriveAdminGovernance},
 		Summary:     "Drive admin content break-glass session を開始する",
 		Security:    []map[string][]string{{"cookieAuth": {}}},
@@ -434,7 +434,7 @@ func registerTenantAdminDriveRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{
 		OperationID:   "endTenantAdminDriveContentAccessSession",
 		Method:        http.MethodDelete,
-		Path:          "/api/v1/admin/tenants/{tenantSlug}/drive/content-access-sessions/current",
+		Path:          "/api/v1/iam/tenants/{tenantSlug}/drive/content-access-sessions/current",
 		Tags:          []string{DocTagDriveAdminGovernance},
 		Summary:       "Drive admin content break-glass session を終了する",
 		DefaultStatus: http.StatusNoContent,

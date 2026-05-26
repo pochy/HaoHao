@@ -123,7 +123,7 @@ type ArchiveTenantIAMRoleInput struct {
 }
 
 func registerIAMRoleRoutes(api huma.API, deps Dependencies) {
-	huma.Register(api, huma.Operation{OperationID: "listTenantIAMRoles", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/roles", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ListTenantIAMRolesInput) (*IAMRoleListOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "listTenantIAMRoles", Method: http.MethodGet, Path: "/api/v1/iam/tenants/{tenantSlug}/roles", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ListTenantIAMRolesInput) (*IAMRoleListOutput, error) {
 		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -140,7 +140,7 @@ func registerIAMRoleRoutes(api huma.API, deps Dependencies) {
 		return out, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "createTenantIAMRole", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/roles", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *CreateTenantIAMRoleInput) (*IAMRoleOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "createTenantIAMRole", Method: http.MethodPost, Path: "/api/v1/iam/tenants/{tenantSlug}/roles", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *CreateTenantIAMRoleInput) (*IAMRoleOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -155,7 +155,7 @@ func registerIAMRoleRoutes(api huma.API, deps Dependencies) {
 		return &IAMRoleOutput{Body: toIAMRoleDetailBody(detail)}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "getTenantIAMRole", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMRoleInput) (*IAMRoleOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "getTenantIAMRole", Method: http.MethodGet, Path: "/api/v1/iam/tenants/{tenantSlug}/roles/{rolePublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMRoleInput) (*IAMRoleOutput, error) {
 		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -170,7 +170,7 @@ func registerIAMRoleRoutes(api huma.API, deps Dependencies) {
 		return &IAMRoleOutput{Body: toIAMRoleDetailBody(detail)}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "updateTenantIAMRole", Method: http.MethodPatch, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *UpdateTenantIAMRoleInput) (*IAMRoleOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "updateTenantIAMRole", Method: http.MethodPatch, Path: "/api/v1/iam/tenants/{tenantSlug}/roles/{rolePublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *UpdateTenantIAMRoleInput) (*IAMRoleOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -185,7 +185,7 @@ func registerIAMRoleRoutes(api huma.API, deps Dependencies) {
 		return &IAMRoleOutput{Body: toIAMRoleDetailBody(detail)}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "archiveTenantIAMRole", Method: http.MethodDelete, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ArchiveTenantIAMRoleInput) (*IAMRoleNoContentOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "archiveTenantIAMRole", Method: http.MethodDelete, Path: "/api/v1/iam/tenants/{tenantSlug}/roles/{rolePublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ArchiveTenantIAMRoleInput) (*IAMRoleNoContentOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err

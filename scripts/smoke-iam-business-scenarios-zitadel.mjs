@@ -545,7 +545,7 @@ async function tenantUserPublicIds(adminSession, tenantSlug) {
 }
 
 async function ensureGroup(adminSession, tenantSlug, def) {
-  const list = await adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/groups?limit=200`)
+  const list = await adminSession.request(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/groups?limit=200`)
   const existing = (list.items ?? []).find((item) => item.name === def.name && item.status === 'active')
   if (existing) {
     // Reused groups must still be recorded, otherwise cleanup-only runs after a
@@ -555,7 +555,7 @@ async function ensureGroup(adminSession, tenantSlug, def) {
     }
     return existing
   }
-  const group = await adminSession.json(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/groups`, 'POST', {
+  const group = await adminSession.json(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/groups`, 'POST', {
     groupType: def.groupType,
     name: def.name,
     displayName: def.displayName,
@@ -566,7 +566,7 @@ async function ensureGroup(adminSession, tenantSlug, def) {
 }
 
 async function addGroupMember(adminSession, tenantSlug, group, userPublicId, expiresAt) {
-  await adminSession.json(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/groups/${encodeURIComponent(group.publicId)}/members`, 'POST', {
+  await adminSession.json(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/groups/${encodeURIComponent(group.publicId)}/members`, 'POST', {
     userPublicId,
     ...(expiresAt ? { expiresAt } : {}),
   }).catch((error) => {
@@ -577,7 +577,7 @@ async function addGroupMember(adminSession, tenantSlug, group, userPublicId, exp
 }
 
 async function removeGroupMember(adminSession, tenantSlug, group, userPublicId) {
-  await adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/groups/${encodeURIComponent(group.publicId)}/members/${encodeURIComponent(userPublicId)}`, {
+  await adminSession.request(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/groups/${encodeURIComponent(group.publicId)}/members/${encodeURIComponent(userPublicId)}`, {
     method: 'DELETE',
     headers: { 'X-CSRF-Token': adminSession.csrfToken() },
   }).catch((error) => {
@@ -587,7 +587,7 @@ async function removeGroupMember(adminSession, tenantSlug, group, userPublicId) 
 }
 
 async function addDriveBinding(adminSession, tenantSlug, group, resourcePublicId, roleCode, scopeType = 'drive_file') {
-  const binding = await adminSession.json(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/groups/${encodeURIComponent(group.publicId)}/drive-bindings`, 'POST', {
+  const binding = await adminSession.json(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/groups/${encodeURIComponent(group.publicId)}/drive-bindings`, 'POST', {
     scopeType,
     resourcePublicId,
     roleCode,
@@ -597,7 +597,7 @@ async function addDriveBinding(adminSession, tenantSlug, group, resourcePublicId
 }
 
 async function replaceTenantRoleBindings(adminSession, tenantSlug, group, items) {
-  const response = await adminSession.json(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/groups/${encodeURIComponent(group.publicId)}/bindings`, 'PUT', {
+  const response = await adminSession.json(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/groups/${encodeURIComponent(group.publicId)}/bindings`, 'PUT', {
     items,
   })
   for (const binding of response.items ?? []) {
@@ -609,7 +609,7 @@ async function replaceTenantRoleBindings(adminSession, tenantSlug, group, items)
 }
 
 async function addDataBinding(adminSession, tenantSlug, group, scopeType, resourcePublicId, roleCode, expiresAt) {
-  const binding = await adminSession.json(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/groups/${encodeURIComponent(group.publicId)}/data-access-bindings`, 'POST', {
+  const binding = await adminSession.json(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/groups/${encodeURIComponent(group.publicId)}/data-access-bindings`, 'POST', {
     scopeType,
     // data_scope bindings intentionally omit resourcePublicId. Resource-scoped
     // dataset/work_table/data_pipeline bindings must provide it.
@@ -622,20 +622,20 @@ async function addDataBinding(adminSession, tenantSlug, group, scopeType, resour
 }
 
 async function createIamRole(adminSession, tenantSlug, body) {
-  const role = await adminSession.json(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/roles`, 'POST', body)
+  const role = await adminSession.json(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/roles`, 'POST', body)
   created.roles.push({ tenantSlug, rolePublicId: role.publicId })
   return role
 }
 
 async function createAccessBoundary(adminSession, tenantSlug, body) {
-  const boundary = await adminSession.json(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/access-boundaries`, 'POST', body)
+  const boundary = await adminSession.json(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/access-boundaries`, 'POST', body)
   created.boundaries.push({ tenantSlug, boundaryPublicId: boundary.publicId })
   return boundary
 }
 
 async function deleteAccessBoundary(adminSession, tenantSlug, boundaryPublicId, { ignoreErrors = false } = {}) {
   try {
-    await adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/access-boundaries/${encodeURIComponent(boundaryPublicId)}`, {
+    await adminSession.request(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/access-boundaries/${encodeURIComponent(boundaryPublicId)}`, {
       method: 'DELETE',
       headers: { 'X-CSRF-Token': adminSession.csrfToken() },
     })
@@ -651,17 +651,17 @@ async function deleteAccessBoundary(adminSession, tenantSlug, boundaryPublicId, 
 }
 
 async function getIamRole(adminSession, tenantSlug, rolePublicId) {
-  return adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/roles/${encodeURIComponent(rolePublicId)}`)
+  return adminSession.request(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/roles/${encodeURIComponent(rolePublicId)}`)
 }
 
 async function listIamRoles(adminSession, tenantSlug) {
-  const response = await adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/roles`)
+  const response = await adminSession.request(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/roles`)
   return response.items ?? []
 }
 
 async function archiveIamRole(adminSession, tenantSlug, rolePublicId, { ignoreErrors = false } = {}) {
   try {
-    await adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/roles/${encodeURIComponent(rolePublicId)}`, {
+    await adminSession.request(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/roles/${encodeURIComponent(rolePublicId)}`, {
       method: 'DELETE',
       headers: { 'X-CSRF-Token': adminSession.csrfToken() },
     })
@@ -825,7 +825,7 @@ async function cleanup(superadmin) {
       await archiveIamRole(session, tenantSlug, item.rolePublicId, { ignoreErrors: true })
     }
 
-    const scenarioBoundaries = await session.request(`/api/v1/admin/tenants/${tenantSlug}/iam/access-boundaries`)
+    const scenarioBoundaries = await session.request(`/api/v1/iam/tenants/${tenantSlug}/access-boundaries`)
       .then((list) => (list.items ?? [])
         .filter((item) => String(item.name ?? '').startsWith(roleNamePrefix))
         .map((item) => ({ tenantSlug, boundaryPublicId: item.publicId })))
@@ -841,7 +841,7 @@ async function cleanup(superadmin) {
 
     // Discover scenario groups by stable names so cleanup works after a failed
     // run, a SKIP_CLEANUP debug run, or a later cleanup-only invocation.
-    const scenarioGroups = await session.request(`/api/v1/admin/tenants/${tenantSlug}/iam/groups?limit=200`)
+    const scenarioGroups = await session.request(`/api/v1/iam/tenants/${tenantSlug}/groups?limit=200`)
       .then((list) => (list.items ?? [])
         .filter((item) => groupDefs.some((def) => def.name === item.name))
         .map((item) => ({ tenantSlug, groupPublicId: item.publicId })))
@@ -852,7 +852,7 @@ async function cleanup(superadmin) {
       }
     }
     for (const item of scenarioGroups) {
-      const bindings = await session.request(`/api/v1/admin/tenants/${tenantSlug}/iam/groups/${item.groupPublicId}/bindings`)
+      const bindings = await session.request(`/api/v1/iam/tenants/${tenantSlug}/groups/${item.groupPublicId}/bindings`)
         .then((list) => list.items ?? [])
         .catch(() => [])
       for (const binding of bindings) {
@@ -863,31 +863,31 @@ async function cleanup(superadmin) {
     }
 
     for (const item of [...created.tenantBindings].reverse().filter((entry) => entry.tenantSlug === tenantSlug)) {
-      await session.request(`/api/v1/admin/tenants/${tenantSlug}/iam/groups/${item.groupPublicId}/bindings/${item.bindingPublicId}`, {
+      await session.request(`/api/v1/iam/tenants/${tenantSlug}/groups/${item.groupPublicId}/bindings/${item.bindingPublicId}`, {
         method: 'DELETE',
         headers: { 'X-CSRF-Token': session.csrfToken() },
       }).catch(ignoreMissing)
     }
     for (const item of [...created.driveBindings].reverse().filter((entry) => entry.tenantSlug === tenantSlug)) {
-      await session.request(`/api/v1/admin/tenants/${tenantSlug}/iam/groups/${item.groupPublicId}/drive-bindings/${item.bindingPublicId}`, {
+      await session.request(`/api/v1/iam/tenants/${tenantSlug}/groups/${item.groupPublicId}/drive-bindings/${item.bindingPublicId}`, {
         method: 'DELETE',
         headers: { 'X-CSRF-Token': session.csrfToken() },
       }).catch(ignoreMissing)
     }
     for (const item of [...created.dataBindings].reverse().filter((entry) => entry.tenantSlug === tenantSlug)) {
-      await session.request(`/api/v1/admin/tenants/${tenantSlug}/iam/groups/${item.groupPublicId}/data-access-bindings/${item.bindingPublicId}`, {
+      await session.request(`/api/v1/iam/tenants/${tenantSlug}/groups/${item.groupPublicId}/data-access-bindings/${item.bindingPublicId}`, {
         method: 'DELETE',
         headers: { 'X-CSRF-Token': session.csrfToken() },
       }).catch(ignoreMissing)
     }
     for (const item of [...created.groupMembers].reverse().filter((entry) => entry.tenantSlug === tenantSlug)) {
-      await session.request(`/api/v1/admin/tenants/${tenantSlug}/iam/groups/${item.groupPublicId}/members/${item.userPublicId}`, {
+      await session.request(`/api/v1/iam/tenants/${tenantSlug}/groups/${item.groupPublicId}/members/${item.userPublicId}`, {
         method: 'DELETE',
         headers: { 'X-CSRF-Token': session.csrfToken() },
       }).catch(ignoreMissing)
     }
     for (const item of [...created.groups].reverse().filter((entry) => entry.tenantSlug === tenantSlug)) {
-      await session.request(`/api/v1/admin/tenants/${tenantSlug}/iam/groups/${item.groupPublicId}`, {
+      await session.request(`/api/v1/iam/tenants/${tenantSlug}/groups/${item.groupPublicId}`, {
         method: 'DELETE',
         headers: { 'X-CSRF-Token': session.csrfToken() },
       }).catch(ignoreMissing)
@@ -1111,7 +1111,7 @@ async function runScenario(superadmin) {
   await expectDriveContentDenied(admin, salesFile.publicId)
   await admin.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/drive/files/${salesFile.publicId}/metadata`)
   await admin.expectStatus(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/drive/files/${salesFile.publicId}/content`, 403)
-  const breakGlassStartDenied = await admin.expectStatus(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/drive/content-access-sessions`, 403, {
+  const breakGlassStartDenied = await admin.expectStatus(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/drive/content-access-sessions`, 403, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': admin.csrfToken() },
     body: JSON.stringify({ reason: 'IAM scenario break-glass step-up guard', reasonCategory: 'security' }),
@@ -1210,8 +1210,8 @@ async function runScenario(superadmin) {
   // against information disclosure.
   await otherUser.expectAnyStatus(`/api/v1/datasets/${dataset.publicId}`, [403, 404])
   await otherUser.expectAnyStatus(`/api/v1/data-pipelines/${pipeline.publicId}`, [403, 404])
-  await admin.expectStatus(`/api/v1/admin/tenants/${otherTenantSlug}/iam/groups`, 403)
-  await admin.expectStatus(`/api/v1/admin/tenants/${tenantSlug}/iam/groups/${groups.sales.publicId}/drive-bindings`, 400, {
+  await admin.expectStatus(`/api/v1/iam/tenants/${otherTenantSlug}/groups`, 403)
+  await admin.expectStatus(`/api/v1/iam/tenants/${tenantSlug}/groups/${groups.sales.publicId}/drive-bindings`, 400, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': admin.csrfToken() },
     body: JSON.stringify({ scopeType: 'drive_file', resourcePublicId: '00000000-0000-0000-0000-000000000000', roleCode: 'viewer' }),
@@ -1225,7 +1225,7 @@ async function runScenario(superadmin) {
     throw new Error('permission-filtered Drive search returned sales file to engineering user')
   }
 
-  const report = await admin.request(`/api/v1/admin/tenants/${tenantSlug}/users/${encodeURIComponent(userIds[users.admin1.email])}/effective-permissions?checkResourceType=dataset&checkResourcePublicId=${encodeURIComponent(dataset.publicId)}&checkAction=can_view`)
+  const report = await admin.request(`/api/v1/iam/tenants/${tenantSlug}/users/${encodeURIComponent(userIds[users.admin1.email])}/effective-permissions?checkResourceType=dataset&checkResourcePublicId=${encodeURIComponent(dataset.publicId)}&checkAction=can_view`)
   const reportText = JSON.stringify(report)
   if (!reportText.includes('iam_group') || !reportText.includes('allowed')) {
     throw new Error(`effective permissions did not explain IAM group allow: ${reportText}`)
@@ -1331,7 +1331,7 @@ async function runIamRoleScenario({ admin, tenantSlug, groups, contractor, sales
       allowedActions: ['data.pipeline.view'],
     }),
   ]
-  const listedBoundaries = await admin.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/access-boundaries`)
+  const listedBoundaries = await admin.request(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/access-boundaries`)
   for (const boundary of boundaries) {
     if (!(listedBoundaries.items ?? []).some((item) => item.publicId === boundary.publicId && item.status === 'active')) {
       throw new Error(`access boundary list is missing active boundary ${boundary.publicId}: ${JSON.stringify(listedBoundaries)}`)
@@ -1458,7 +1458,7 @@ async function runConditionalPolicyScenario({ admin, tenantSlug, groups, contrac
 }
 
 async function assertActionCatalog(admin, tenantSlug) {
-  const catalog = await admin.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/action-catalog`)
+  const catalog = await admin.request(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/action-catalog`)
   const items = catalog.items ?? []
   const expected = [
     { action: 'data.pipeline.run', iamBindingKind: 'data_access', iamRoleCode: 'can_run', sensitivity: 'high_risk' },
@@ -1485,7 +1485,7 @@ async function assertActionCatalog(admin, tenantSlug) {
 }
 
 async function effectivePermissions(adminSession, tenantSlug, userPublicId) {
-  return adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/users/${encodeURIComponent(userPublicId)}/effective-permissions`)
+  return adminSession.request(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/users/${encodeURIComponent(userPublicId)}/effective-permissions`)
 }
 
 async function effectivePermissionCheck(adminSession, tenantSlug, userPublicId, { resourceType, resourcePublicId, action }) {
@@ -1494,7 +1494,7 @@ async function effectivePermissionCheck(adminSession, tenantSlug, userPublicId, 
     checkResourcePublicId: resourcePublicId,
     checkAction: action,
   })
-  return adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/users/${encodeURIComponent(userPublicId)}/effective-permissions?${params}`)
+  return adminSession.request(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/users/${encodeURIComponent(userPublicId)}/effective-permissions?${params}`)
 }
 
 async function assertConditionDeniedCheck(adminSession, tenantSlug, userPublicId, { resourceType, resourcePublicId, action, expectedCondition }) {
@@ -1510,13 +1510,13 @@ async function assertConditionDeniedCheck(adminSession, tenantSlug, userPublicId
 async function assertAccessReviewFocusValues(adminSession, tenantSlug) {
   const focusValues = ['boundary_violations', 'condition_missing', 'overbroad_grants', 'break_glass_usage']
   for (const focus of focusValues) {
-    const report = await adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/governance/access-review?focus=${encodeURIComponent(focus)}&limit=5`)
+    const report = await adminSession.request(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/governance/access-review?focus=${encodeURIComponent(focus)}&limit=5`)
     if (!report.summary || !Array.isArray(report.items)) {
       throw new Error(`access review focus ${focus} did not return report shape: ${JSON.stringify(report)}`)
     }
     if (focus === 'condition_missing' && report.items.length > 0) {
       const item = report.items[0]
-      const remediation = await adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/governance/access-review/remediations/${encodeURIComponent(item.fingerprint)}?focus=condition_missing&limit=5`)
+      const remediation = await adminSession.request(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/governance/access-review/remediations/${encodeURIComponent(item.fingerprint)}?focus=condition_missing&limit=5`)
       if (remediation.fingerprint !== item.fingerprint || remediation.reviewKind !== item.reviewKind || !remediation.status) {
         throw new Error(`access review remediation did not return expected shape: ${JSON.stringify(remediation)}`)
       }
@@ -1645,7 +1645,7 @@ function assertNoGroupResourcePermission(report, group, resourcePublicId, label)
 }
 
 async function assertUserIsNotGroupMember(adminSession, tenantSlug, group, userPublicId) {
-  const response = await adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/groups/${encodeURIComponent(group.publicId)}/members`)
+  const response = await adminSession.request(`/api/v1/iam/tenants/${encodeURIComponent(tenantSlug)}/groups/${encodeURIComponent(group.publicId)}/members`)
   const stillMember = (response.items ?? []).some((member) => member.userPublicId === userPublicId)
   if (stillMember) {
     throw new Error(`${group.displayName || group.name}: removed user still appears in active group members`)

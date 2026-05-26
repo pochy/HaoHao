@@ -894,7 +894,7 @@ func registerPlatformIAMGroupDataAccessBindingRoutes(api huma.API, deps Dependen
 }
 
 func registerTenantIAMGroupRoutes(api huma.API, deps Dependencies) {
-	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroups", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ListTenantIAMGroupsInput) (*IAMGroupListOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroups", Method: http.MethodGet, Path: "/api/v1/iam/tenants/{tenantSlug}/groups", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ListTenantIAMGroupsInput) (*IAMGroupListOutput, error) {
 		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -908,7 +908,7 @@ func registerTenantIAMGroupRoutes(api huma.API, deps Dependencies) {
 		return out, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "createTenantIAMGroup", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *CreateTenantIAMGroupInput) (*IAMGroupOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "createTenantIAMGroup", Method: http.MethodPost, Path: "/api/v1/iam/tenants/{tenantSlug}/groups", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *CreateTenantIAMGroupInput) (*IAMGroupOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -920,7 +920,7 @@ func registerTenantIAMGroupRoutes(api huma.API, deps Dependencies) {
 		return &IAMGroupOutput{Body: toIAMGroupBody(group, nil, nil)}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "getTenantIAMGroup", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupInput) (*IAMGroupOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "getTenantIAMGroup", Method: http.MethodGet, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupInput) (*IAMGroupOutput, error) {
 		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -935,7 +935,7 @@ func registerTenantIAMGroupRoutes(api huma.API, deps Dependencies) {
 		return &IAMGroupOutput{Body: toIAMGroupBody(group, members, owners)}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "updateTenantIAMGroup", Method: http.MethodPatch, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *UpdateTenantIAMGroupInput) (*IAMGroupOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "updateTenantIAMGroup", Method: http.MethodPatch, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *UpdateTenantIAMGroupInput) (*IAMGroupOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -950,7 +950,7 @@ func registerTenantIAMGroupRoutes(api huma.API, deps Dependencies) {
 		return &IAMGroupOutput{Body: toIAMGroupBody(group, nil, nil)}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "archiveTenantIAMGroup", Method: http.MethodDelete, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ArchiveTenantIAMGroupInput) (*IAMGroupNoContentOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "archiveTenantIAMGroup", Method: http.MethodDelete, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ArchiveTenantIAMGroupInput) (*IAMGroupNoContentOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -1011,7 +1011,7 @@ func registerTenantIAMGroupJoinRequestRoutes(api huma.API, deps Dependencies) {
 		return &IAMGroupJoinRequestOutput{Body: toIAMGroupJoinRequestBody(request)}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroupJoinRequests", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ListTenantIAMGroupJoinRequestsInput) (*IAMGroupJoinRequestListOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroupJoinRequests", Method: http.MethodGet, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/join-requests", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ListTenantIAMGroupJoinRequestsInput) (*IAMGroupJoinRequestListOutput, error) {
 		_, tenant, err := requireTenantIAMGroupMemberManager(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug, input.GroupPublicID)
 		if err != nil {
 			return nil, err
@@ -1025,7 +1025,7 @@ func registerTenantIAMGroupJoinRequestRoutes(api huma.API, deps Dependencies) {
 		return out, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "approveTenantIAMGroupJoinRequest", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/approve", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DecideTenantIAMGroupJoinRequestInput) (*IAMGroupJoinRequestOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "approveTenantIAMGroupJoinRequest", Method: http.MethodPost, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/join-requests/{requestPublicId}/approve", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DecideTenantIAMGroupJoinRequestInput) (*IAMGroupJoinRequestOutput, error) {
 		current, tenant, err := requireTenantIAMGroupMemberManager(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug, input.GroupPublicID)
 		if err != nil {
 			return nil, err
@@ -1037,7 +1037,7 @@ func registerTenantIAMGroupJoinRequestRoutes(api huma.API, deps Dependencies) {
 		return &IAMGroupJoinRequestOutput{Body: toIAMGroupJoinRequestBody(request)}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "rejectTenantIAMGroupJoinRequest", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/reject", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DecideTenantIAMGroupJoinRequestInput) (*IAMGroupJoinRequestOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "rejectTenantIAMGroupJoinRequest", Method: http.MethodPost, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/join-requests/{requestPublicId}/reject", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DecideTenantIAMGroupJoinRequestInput) (*IAMGroupJoinRequestOutput, error) {
 		current, tenant, err := requireTenantIAMGroupMemberManager(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug, input.GroupPublicID)
 		if err != nil {
 			return nil, err
@@ -1051,7 +1051,7 @@ func registerTenantIAMGroupJoinRequestRoutes(api huma.API, deps Dependencies) {
 }
 
 func registerTenantIAMGroupPrincipalRoutes(api huma.API, deps Dependencies) {
-	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroupMembers", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupInput) (*IAMGroupPrincipalListOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroupMembers", Method: http.MethodGet, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupInput) (*IAMGroupPrincipalListOutput, error) {
 		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -1068,7 +1068,7 @@ func registerTenantIAMGroupPrincipalRoutes(api huma.API, deps Dependencies) {
 		}{Items: iamGroupPrincipalBodies(members)}}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "addTenantIAMGroupMember", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupPrincipalCreateInput) (*IAMGroupNoContentOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "addTenantIAMGroupMember", Method: http.MethodPost, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupPrincipalCreateInput) (*IAMGroupNoContentOutput, error) {
 		current, tenant, err := requireTenantIAMGroupMemberManager(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug, input.GroupPublicID)
 		if err != nil {
 			return nil, err
@@ -1079,7 +1079,7 @@ func registerTenantIAMGroupPrincipalRoutes(api huma.API, deps Dependencies) {
 		return &IAMGroupNoContentOutput{}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "updateTenantIAMGroupMemberExpiry", Method: http.MethodPatch, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members/{userPublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupPrincipalUpdateInput) (*IAMGroupPrincipalOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "updateTenantIAMGroupMemberExpiry", Method: http.MethodPatch, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members/{userPublicId}", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupPrincipalUpdateInput) (*IAMGroupPrincipalOutput, error) {
 		current, tenant, err := requireTenantIAMGroupMemberManager(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug, input.GroupPublicID)
 		if err != nil {
 			return nil, err
@@ -1091,7 +1091,7 @@ func registerTenantIAMGroupPrincipalRoutes(api huma.API, deps Dependencies) {
 		return &IAMGroupPrincipalOutput{Body: iamGroupPrincipalBody(member)}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "removeTenantIAMGroupMember", Method: http.MethodDelete, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members/{userPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupPrincipalDeleteInput) (*IAMGroupNoContentOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "removeTenantIAMGroupMember", Method: http.MethodDelete, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members/{userPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupPrincipalDeleteInput) (*IAMGroupNoContentOutput, error) {
 		current, tenant, err := requireTenantIAMGroupMemberManager(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug, input.GroupPublicID)
 		if err != nil {
 			return nil, err
@@ -1106,7 +1106,7 @@ func registerTenantIAMGroupPrincipalRoutes(api huma.API, deps Dependencies) {
 }
 
 func registerTenantIAMGroupOwnerRoutes(api huma.API, deps Dependencies) {
-	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroupOwners", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupInput) (*IAMGroupPrincipalListOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroupOwners", Method: http.MethodGet, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/owners", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupInput) (*IAMGroupPrincipalListOutput, error) {
 		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -1123,7 +1123,7 @@ func registerTenantIAMGroupOwnerRoutes(api huma.API, deps Dependencies) {
 		}{Items: iamGroupPrincipalBodies(owners)}}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "addTenantIAMGroupOwner", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupPrincipalCreateInput) (*IAMGroupNoContentOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "addTenantIAMGroupOwner", Method: http.MethodPost, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/owners", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupPrincipalCreateInput) (*IAMGroupNoContentOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -1141,7 +1141,7 @@ func registerTenantIAMGroupOwnerRoutes(api huma.API, deps Dependencies) {
 		return &IAMGroupNoContentOutput{}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "removeTenantIAMGroupOwner", Method: http.MethodDelete, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners/{userPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupPrincipalDeleteInput) (*IAMGroupNoContentOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "removeTenantIAMGroupOwner", Method: http.MethodDelete, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/owners/{userPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupPrincipalDeleteInput) (*IAMGroupNoContentOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -1163,7 +1163,7 @@ func registerTenantIAMGroupOwnerRoutes(api huma.API, deps Dependencies) {
 }
 
 func registerTenantIAMGroupBindingRoutes(api huma.API, deps Dependencies) {
-	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroupBindings", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupInput) (*IAMGroupBindingListOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroupBindings", Method: http.MethodGet, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupInput) (*IAMGroupBindingListOutput, error) {
 		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -1180,7 +1180,7 @@ func registerTenantIAMGroupBindingRoutes(api huma.API, deps Dependencies) {
 		return out, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "replaceTenantIAMGroupBindings", Method: http.MethodPut, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ReplaceTenantIAMGroupBindingsInput) (*IAMGroupBindingListOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "replaceTenantIAMGroupBindings", Method: http.MethodPut, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *ReplaceTenantIAMGroupBindingsInput) (*IAMGroupBindingListOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -1201,7 +1201,7 @@ func registerTenantIAMGroupBindingRoutes(api huma.API, deps Dependencies) {
 		return out, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "deleteTenantIAMGroupBinding", Method: http.MethodDelete, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings/{bindingPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DeleteTenantIAMGroupBindingInput) (*IAMGroupNoContentOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "deleteTenantIAMGroupBinding", Method: http.MethodDelete, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/bindings/{bindingPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DeleteTenantIAMGroupBindingInput) (*IAMGroupNoContentOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -1224,7 +1224,7 @@ func registerTenantIAMGroupBindingRoutes(api huma.API, deps Dependencies) {
 }
 
 func registerTenantIAMGroupDriveBindingRoutes(api huma.API, deps Dependencies) {
-	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroupDriveBindings", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupInput) (*IAMGroupDriveBindingListOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroupDriveBindings", Method: http.MethodGet, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/drive-bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupInput) (*IAMGroupDriveBindingListOutput, error) {
 		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -1241,7 +1241,7 @@ func registerTenantIAMGroupDriveBindingRoutes(api huma.API, deps Dependencies) {
 		return out, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "createTenantIAMGroupDriveBinding", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *CreateTenantIAMGroupDriveBindingInput) (*IAMGroupDriveBindingOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "createTenantIAMGroupDriveBinding", Method: http.MethodPost, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/drive-bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *CreateTenantIAMGroupDriveBindingInput) (*IAMGroupDriveBindingOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -1260,7 +1260,7 @@ func registerTenantIAMGroupDriveBindingRoutes(api huma.API, deps Dependencies) {
 		return &IAMGroupDriveBindingOutput{Body: toIAMGroupDriveBindingBody(binding)}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "deleteTenantIAMGroupDriveBinding", Method: http.MethodDelete, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings/{bindingPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DeleteTenantIAMGroupDriveBindingInput) (*IAMGroupNoContentOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "deleteTenantIAMGroupDriveBinding", Method: http.MethodDelete, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/drive-bindings/{bindingPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DeleteTenantIAMGroupDriveBindingInput) (*IAMGroupNoContentOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -1280,7 +1280,7 @@ func registerTenantIAMGroupDriveBindingRoutes(api huma.API, deps Dependencies) {
 }
 
 func registerTenantIAMGroupDataAccessBindingRoutes(api huma.API, deps Dependencies) {
-	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroupDataAccessBindings", Method: http.MethodGet, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupInput) (*IAMGroupDataAccessBindingListOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "listTenantIAMGroupDataAccessBindings", Method: http.MethodGet, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/data-access-bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *TenantIAMGroupInput) (*IAMGroupDataAccessBindingListOutput, error) {
 		_, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, "", input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -1297,7 +1297,7 @@ func registerTenantIAMGroupDataAccessBindingRoutes(api huma.API, deps Dependenci
 		return out, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "createTenantIAMGroupDataAccessBinding", Method: http.MethodPost, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *CreateTenantIAMGroupDataAccessBindingInput) (*IAMGroupDataAccessBindingOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "createTenantIAMGroupDataAccessBinding", Method: http.MethodPost, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/data-access-bindings", Tags: []string{DocTagTenantAdministration}, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *CreateTenantIAMGroupDataAccessBindingInput) (*IAMGroupDataAccessBindingOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err
@@ -1321,7 +1321,7 @@ func registerTenantIAMGroupDataAccessBindingRoutes(api huma.API, deps Dependenci
 		return &IAMGroupDataAccessBindingOutput{Body: toIAMGroupDataAccessBindingBody(binding)}, nil
 	})
 
-	huma.Register(api, huma.Operation{OperationID: "deleteTenantIAMGroupDataAccessBinding", Method: http.MethodDelete, Path: "/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings/{bindingPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DeleteTenantIAMGroupDataAccessBindingInput) (*IAMGroupNoContentOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "deleteTenantIAMGroupDataAccessBinding", Method: http.MethodDelete, Path: "/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/data-access-bindings/{bindingPublicId}", Tags: []string{DocTagTenantAdministration}, DefaultStatus: http.StatusNoContent, Security: []map[string][]string{{"cookieAuth": {}}}}, func(ctx context.Context, input *DeleteTenantIAMGroupDataAccessBindingInput) (*IAMGroupNoContentOutput, error) {
 		current, tenant, err := requireAdminTenantID(ctx, deps, input.SessionCookie.Value, input.CSRFToken, input.TenantSlug)
 		if err != nil {
 			return nil, err

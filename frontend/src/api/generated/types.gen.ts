@@ -11934,226 +11934,6 @@ export type UpdateTenantAdminTenantResponses = {
 
 export type UpdateTenantAdminTenantResponse = UpdateTenantAdminTenantResponses[keyof UpdateTenantAdminTenantResponses];
 
-export type GetTenantAdminDataAccessOpenFgaDriftData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/drift';
-};
-
-export type GetTenantAdminDataAccessOpenFgaDriftErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type GetTenantAdminDataAccessOpenFgaDriftError = GetTenantAdminDataAccessOpenFgaDriftErrors[keyof GetTenantAdminDataAccessOpenFgaDriftErrors];
-
-export type GetTenantAdminDataAccessOpenFgaDriftResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: TenantAdminDriveSyncOutputBody;
-};
-
-export type GetTenantAdminDataAccessOpenFgaDriftResponse = GetTenantAdminDataAccessOpenFgaDriftResponses[keyof GetTenantAdminDataAccessOpenFgaDriftResponses];
-
-export type RepairTenantAdminDataAccessOpenFgaSyncData = {
-    body?: never;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/openfga-sync/repair';
-};
-
-export type RepairTenantAdminDataAccessOpenFgaSyncErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type RepairTenantAdminDataAccessOpenFgaSyncError = RepairTenantAdminDataAccessOpenFgaSyncErrors[keyof RepairTenantAdminDataAccessOpenFgaSyncErrors];
-
-export type RepairTenantAdminDataAccessOpenFgaSyncResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: TenantAdminDriveSyncOutputBody;
-};
-
-export type RepairTenantAdminDataAccessOpenFgaSyncResponse = RepairTenantAdminDataAccessOpenFgaSyncResponses[keyof RepairTenantAdminDataAccessOpenFgaSyncResponses];
-
-export type ListTenantAdminDataAccessScopePermissionsData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/scope/permissions';
-};
-
-export type ListTenantAdminDataAccessScopePermissionsErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ListTenantAdminDataAccessScopePermissionsError = ListTenantAdminDataAccessScopePermissionsErrors[keyof ListTenantAdminDataAccessScopePermissionsErrors];
-
-export type ListTenantAdminDataAccessScopePermissionsResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: TenantAdminDataAccessPermissionListOutputBody;
-};
-
-export type ListTenantAdminDataAccessScopePermissionsResponse = ListTenantAdminDataAccessScopePermissionsResponses[keyof ListTenantAdminDataAccessScopePermissionsResponses];
-
-export type PutTenantAdminDataAccessScopePermissionsData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: TenantAdminDataAccessPermissionWriteBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/scope/permissions';
-};
-
-export type PutTenantAdminDataAccessScopePermissionsErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type PutTenantAdminDataAccessScopePermissionsError = PutTenantAdminDataAccessScopePermissionsErrors[keyof PutTenantAdminDataAccessScopePermissionsErrors];
-
-export type PutTenantAdminDataAccessScopePermissionsResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type PutTenantAdminDataAccessScopePermissionsResponse = PutTenantAdminDataAccessScopePermissionsResponses[keyof PutTenantAdminDataAccessScopePermissionsResponses];
-
-export type ListTenantAdminDataAccessResourcePermissionsData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `resourceType` を指定します。
-         */
-        resourceType: 'dataset' | 'work_table' | 'data_pipeline';
-        /**
-         * path 内の `resourcePublicId` を指定します。
-         */
-        resourcePublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/{resourceType}/{resourcePublicId}/permissions';
-};
-
-export type ListTenantAdminDataAccessResourcePermissionsErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ListTenantAdminDataAccessResourcePermissionsError = ListTenantAdminDataAccessResourcePermissionsErrors[keyof ListTenantAdminDataAccessResourcePermissionsErrors];
-
-export type ListTenantAdminDataAccessResourcePermissionsResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: TenantAdminDataAccessPermissionListOutputBody;
-};
-
-export type ListTenantAdminDataAccessResourcePermissionsResponse = ListTenantAdminDataAccessResourcePermissionsResponses[keyof ListTenantAdminDataAccessResourcePermissionsResponses];
-
-export type PutTenantAdminDataAccessResourcePermissionsData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: TenantAdminDataAccessPermissionWriteBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `resourceType` を指定します。
-         */
-        resourceType: 'dataset' | 'work_table' | 'data_pipeline';
-        /**
-         * path 内の `resourcePublicId` を指定します。
-         */
-        resourcePublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/data-access/{resourceType}/{resourcePublicId}/permissions';
-};
-
-export type PutTenantAdminDataAccessResourcePermissionsErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type PutTenantAdminDataAccessResourcePermissionsError = PutTenantAdminDataAccessResourcePermissionsErrors[keyof PutTenantAdminDataAccessResourcePermissionsErrors];
-
-export type PutTenantAdminDataAccessResourcePermissionsResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type PutTenantAdminDataAccessResourcePermissionsResponse = PutTenantAdminDataAccessResourcePermissionsResponses[keyof PutTenantAdminDataAccessResourcePermissionsResponses];
-
 export type ListTenantAdminSchemaMappingExamplesData = {
     body?: never;
     path: {
@@ -12485,81 +12265,6 @@ export type AddDriveCleanRoomParticipantResponses = {
 };
 
 export type AddDriveCleanRoomParticipantResponse = AddDriveCleanRoomParticipantResponses[keyof AddDriveCleanRoomParticipantResponses];
-
-export type StartTenantAdminDriveContentAccessSessionData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: TenantAdminDriveAdminContentSessionInputBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/drive/content-access-sessions';
-};
-
-export type StartTenantAdminDriveContentAccessSessionErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type StartTenantAdminDriveContentAccessSessionError = StartTenantAdminDriveContentAccessSessionErrors[keyof StartTenantAdminDriveContentAccessSessionErrors];
-
-export type StartTenantAdminDriveContentAccessSessionResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: TenantAdminDriveAdminContentSessionBody;
-};
-
-export type StartTenantAdminDriveContentAccessSessionResponse = StartTenantAdminDriveContentAccessSessionResponses[keyof StartTenantAdminDriveContentAccessSessionResponses];
-
-export type EndTenantAdminDriveContentAccessSessionData = {
-    body?: never;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/drive/content-access-sessions/current';
-};
-
-export type EndTenantAdminDriveContentAccessSessionErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type EndTenantAdminDriveContentAccessSessionError = EndTenantAdminDriveContentAccessSessionErrors[keyof EndTenantAdminDriveContentAccessSessionErrors];
-
-export type EndTenantAdminDriveContentAccessSessionResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type EndTenantAdminDriveContentAccessSessionResponse = EndTenantAdminDriveContentAccessSessionResponses[keyof EndTenantAdminDriveContentAccessSessionResponses];
 
 export type CreateDriveEDiscoveryConnectionData = {
     /**
@@ -14188,1821 +13893,6 @@ export type DownloadTenantDataExportResponses = {
 
 export type DownloadTenantDataExportResponse = DownloadTenantDataExportResponses[keyof DownloadTenantDataExportResponses];
 
-export type ListTenantIamAccessBoundariesData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries';
-};
-
-export type ListTenantIamAccessBoundariesErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ListTenantIamAccessBoundariesError = ListTenantIamAccessBoundariesErrors[keyof ListTenantIamAccessBoundariesErrors];
-
-export type ListTenantIamAccessBoundariesResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamAccessBoundaryListOutputBody;
-};
-
-export type ListTenantIamAccessBoundariesResponse = ListTenantIamAccessBoundariesResponses[keyof ListTenantIamAccessBoundariesResponses];
-
-export type CreateTenantIamAccessBoundaryData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: IamAccessBoundaryWriteBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries';
-};
-
-export type CreateTenantIamAccessBoundaryErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type CreateTenantIamAccessBoundaryError = CreateTenantIamAccessBoundaryErrors[keyof CreateTenantIamAccessBoundaryErrors];
-
-export type CreateTenantIamAccessBoundaryResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamAccessBoundaryBody;
-};
-
-export type CreateTenantIamAccessBoundaryResponse = CreateTenantIamAccessBoundaryResponses[keyof CreateTenantIamAccessBoundaryResponses];
-
-export type DeleteTenantIamAccessBoundaryData = {
-    body?: never;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `boundaryPublicId` を指定します。
-         */
-        boundaryPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}';
-};
-
-export type DeleteTenantIamAccessBoundaryErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type DeleteTenantIamAccessBoundaryError = DeleteTenantIamAccessBoundaryErrors[keyof DeleteTenantIamAccessBoundaryErrors];
-
-export type DeleteTenantIamAccessBoundaryResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type DeleteTenantIamAccessBoundaryResponse = DeleteTenantIamAccessBoundaryResponses[keyof DeleteTenantIamAccessBoundaryResponses];
-
-export type GetTenantIamAccessBoundaryData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `boundaryPublicId` を指定します。
-         */
-        boundaryPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}';
-};
-
-export type GetTenantIamAccessBoundaryErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type GetTenantIamAccessBoundaryError = GetTenantIamAccessBoundaryErrors[keyof GetTenantIamAccessBoundaryErrors];
-
-export type GetTenantIamAccessBoundaryResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamAccessBoundaryBody;
-};
-
-export type GetTenantIamAccessBoundaryResponse = GetTenantIamAccessBoundaryResponses[keyof GetTenantIamAccessBoundaryResponses];
-
-export type UpdateTenantIamAccessBoundaryData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: IamAccessBoundaryWriteBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `boundaryPublicId` を指定します。
-         */
-        boundaryPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/access-boundaries/{boundaryPublicId}';
-};
-
-export type UpdateTenantIamAccessBoundaryErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type UpdateTenantIamAccessBoundaryError = UpdateTenantIamAccessBoundaryErrors[keyof UpdateTenantIamAccessBoundaryErrors];
-
-export type UpdateTenantIamAccessBoundaryResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamAccessBoundaryBody;
-};
-
-export type UpdateTenantIamAccessBoundaryResponse = UpdateTenantIamAccessBoundaryResponses[keyof UpdateTenantIamAccessBoundaryResponses];
-
-export type ListTenantIamActionCatalogData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/action-catalog';
-};
-
-export type ListTenantIamActionCatalogErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ListTenantIamActionCatalogError = ListTenantIamActionCatalogErrors[keyof ListTenantIamActionCatalogErrors];
-
-export type ListTenantIamActionCatalogResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamActionCatalogBody;
-};
-
-export type ListTenantIamActionCatalogResponse = ListTenantIamActionCatalogResponses[keyof ListTenantIamActionCatalogResponses];
-
-export type GetTenantAccessReviewReportData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: {
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `focus` です。
-         */
-        focus?: 'all' | 'sensitive_permissions' | 'unused_groups' | 'boundary_violations' | 'condition_missing' | 'overbroad_grants' | 'break_glass_usage';
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
-         */
-        includeSystem?: boolean;
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `staleDays` です。
-         */
-        staleDays?: number;
-        /**
-         * 返却件数の上限です。大量の結果は pagination で分割してください。
-         */
-        limit?: number;
-    };
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review';
-};
-
-export type GetTenantAccessReviewReportErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type GetTenantAccessReviewReportError = GetTenantAccessReviewReportErrors[keyof GetTenantAccessReviewReportErrors];
-
-export type GetTenantAccessReviewReportResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: AccessReviewReportBody;
-};
-
-export type GetTenantAccessReviewReportResponse = GetTenantAccessReviewReportResponses[keyof GetTenantAccessReviewReportResponses];
-
-export type ListTenantAccessReviewAttestationsData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: {
-        /**
-         * 返却件数の上限です。大量の結果は pagination で分割してください。
-         */
-        limit?: number;
-    };
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/attestations';
-};
-
-export type ListTenantAccessReviewAttestationsErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ListTenantAccessReviewAttestationsError = ListTenantAccessReviewAttestationsErrors[keyof ListTenantAccessReviewAttestationsErrors];
-
-export type ListTenantAccessReviewAttestationsResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: AccessReviewAttestationListOutputBody;
-};
-
-export type ListTenantAccessReviewAttestationsResponse = ListTenantAccessReviewAttestationsResponses[keyof ListTenantAccessReviewAttestationsResponses];
-
-export type SubmitTenantAccessReviewAttestationData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: AccessReviewAttestationCreateBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/attestations';
-};
-
-export type SubmitTenantAccessReviewAttestationErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type SubmitTenantAccessReviewAttestationError = SubmitTenantAccessReviewAttestationErrors[keyof SubmitTenantAccessReviewAttestationErrors];
-
-export type SubmitTenantAccessReviewAttestationResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: AccessReviewAttestationBody;
-};
-
-export type SubmitTenantAccessReviewAttestationResponse = SubmitTenantAccessReviewAttestationResponses[keyof SubmitTenantAccessReviewAttestationResponses];
-
-export type PutTenantAccessReviewDecisionData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: AccessReviewDecisionWriteBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `fingerprint` を指定します。
-         */
-        fingerprint: string;
-    };
-    query?: {
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `focus` です。
-         */
-        focus?: 'all' | 'sensitive_permissions' | 'unused_groups' | 'boundary_violations' | 'condition_missing' | 'overbroad_grants' | 'break_glass_usage';
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
-         */
-        includeSystem?: boolean;
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `staleDays` です。
-         */
-        staleDays?: number;
-        /**
-         * 返却件数の上限です。大量の結果は pagination で分割してください。
-         */
-        limit?: number;
-    };
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/decisions/{fingerprint}';
-};
-
-export type PutTenantAccessReviewDecisionErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type PutTenantAccessReviewDecisionError = PutTenantAccessReviewDecisionErrors[keyof PutTenantAccessReviewDecisionErrors];
-
-export type PutTenantAccessReviewDecisionResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: AccessReviewDecisionBody;
-};
-
-export type PutTenantAccessReviewDecisionResponse = PutTenantAccessReviewDecisionResponses[keyof PutTenantAccessReviewDecisionResponses];
-
-export type GetTenantAccessReviewRemediationData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `fingerprint` を指定します。
-         */
-        fingerprint: string;
-    };
-    query?: {
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `focus` です。
-         */
-        focus?: 'all' | 'sensitive_permissions' | 'unused_groups' | 'boundary_violations' | 'condition_missing' | 'overbroad_grants' | 'break_glass_usage';
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
-         */
-        includeSystem?: boolean;
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `staleDays` です。
-         */
-        staleDays?: number;
-        /**
-         * 返却件数の上限です。大量の結果は pagination で分割してください。
-         */
-        limit?: number;
-    };
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/remediations/{fingerprint}';
-};
-
-export type GetTenantAccessReviewRemediationErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type GetTenantAccessReviewRemediationError = GetTenantAccessReviewRemediationErrors[keyof GetTenantAccessReviewRemediationErrors];
-
-export type GetTenantAccessReviewRemediationResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: AccessReviewRemediationBody;
-};
-
-export type GetTenantAccessReviewRemediationResponse = GetTenantAccessReviewRemediationResponses[keyof GetTenantAccessReviewRemediationResponses];
-
-export type ApplyTenantAccessReviewRemediationData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: AccessReviewRemediationApplyBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `fingerprint` を指定します。
-         */
-        fingerprint: string;
-    };
-    query?: {
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `focus` です。
-         */
-        focus?: 'all' | 'sensitive_permissions' | 'unused_groups' | 'boundary_violations' | 'condition_missing' | 'overbroad_grants' | 'break_glass_usage';
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
-         */
-        includeSystem?: boolean;
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `staleDays` です。
-         */
-        staleDays?: number;
-        /**
-         * 返却件数の上限です。大量の結果は pagination で分割してください。
-         */
-        limit?: number;
-    };
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/remediations/{fingerprint}';
-};
-
-export type ApplyTenantAccessReviewRemediationErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ApplyTenantAccessReviewRemediationError = ApplyTenantAccessReviewRemediationErrors[keyof ApplyTenantAccessReviewRemediationErrors];
-
-export type ApplyTenantAccessReviewRemediationResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: AccessReviewRemediationBody;
-};
-
-export type ApplyTenantAccessReviewRemediationResponse = ApplyTenantAccessReviewRemediationResponses[keyof ApplyTenantAccessReviewRemediationResponses];
-
-export type GetTenantDirectGrantReportData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: {
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `kind` です。
-         */
-        kind?: 'all' | 'tenant_role' | 'tenant_role_override' | 'drive_share' | 'data_access_grant';
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `includeInactive` です。
-         */
-        includeInactive?: boolean;
-        /**
-         * 返却件数の上限です。大量の結果は pagination で分割してください。
-         */
-        limit?: number;
-    };
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/direct-grants';
-};
-
-export type GetTenantDirectGrantReportErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type GetTenantDirectGrantReportError = GetTenantDirectGrantReportErrors[keyof GetTenantDirectGrantReportErrors];
-
-export type GetTenantDirectGrantReportResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: DirectGrantReportBody;
-};
-
-export type GetTenantDirectGrantReportResponse = GetTenantDirectGrantReportResponses[keyof GetTenantDirectGrantReportResponses];
-
-export type GetTenantSensitivePermissionReportData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: {
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `kind` です。
-         */
-        kind?: 'all' | 'tenant_role' | 'drive_permission' | 'data_access_permission';
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `principalType` です。
-         */
-        principalType?: 'all' | 'user' | 'group';
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `includeInactive` です。
-         */
-        includeInactive?: boolean;
-        /**
-         * 返却件数の上限です。大量の結果は pagination で分割してください。
-         */
-        limit?: number;
-    };
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/sensitive-permissions';
-};
-
-export type GetTenantSensitivePermissionReportErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type GetTenantSensitivePermissionReportError = GetTenantSensitivePermissionReportErrors[keyof GetTenantSensitivePermissionReportErrors];
-
-export type GetTenantSensitivePermissionReportResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: SensitivePermissionReportBody;
-};
-
-export type GetTenantSensitivePermissionReportResponse = GetTenantSensitivePermissionReportResponses[keyof GetTenantSensitivePermissionReportResponses];
-
-export type GetTenantUnusedGroupReportData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: {
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `reason` です。
-         */
-        reason?: 'all' | 'no_active_members' | 'no_owners' | 'no_bindings' | 'no_effective_bindings' | 'sync_error' | 'stale';
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `source` です。
-         */
-        source?: 'all' | 'local' | 'scim' | 'zitadel';
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
-         */
-        includeSystem?: boolean;
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `staleDays` です。
-         */
-        staleDays?: number;
-        /**
-         * 返却件数の上限です。大量の結果は pagination で分割してください。
-         */
-        limit?: number;
-    };
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/governance/unused-groups';
-};
-
-export type GetTenantUnusedGroupReportErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type GetTenantUnusedGroupReportError = GetTenantUnusedGroupReportErrors[keyof GetTenantUnusedGroupReportErrors];
-
-export type GetTenantUnusedGroupReportResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: UnusedGroupReportBody;
-};
-
-export type GetTenantUnusedGroupReportResponse = GetTenantUnusedGroupReportResponses[keyof GetTenantUnusedGroupReportResponses];
-
-export type ListTenantIamGroupsData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: {
-        /**
-         * 返却件数の上限です。大量の結果は pagination で分割してください。
-         */
-        limit?: number;
-    };
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups';
-};
-
-export type ListTenantIamGroupsErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ListTenantIamGroupsError = ListTenantIamGroupsErrors[keyof ListTenantIamGroupsErrors];
-
-export type ListTenantIamGroupsResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamGroupListOutputBody;
-};
-
-export type ListTenantIamGroupsResponse = ListTenantIamGroupsResponses[keyof ListTenantIamGroupsResponses];
-
-export type CreateTenantIamGroupData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: IamGroupCreateBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups';
-};
-
-export type CreateTenantIamGroupErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type CreateTenantIamGroupError = CreateTenantIamGroupErrors[keyof CreateTenantIamGroupErrors];
-
-export type CreateTenantIamGroupResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamGroupBody;
-};
-
-export type CreateTenantIamGroupResponse = CreateTenantIamGroupResponses[keyof CreateTenantIamGroupResponses];
-
-export type ArchiveTenantIamGroupData = {
-    body?: never;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}';
-};
-
-export type ArchiveTenantIamGroupErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ArchiveTenantIamGroupError = ArchiveTenantIamGroupErrors[keyof ArchiveTenantIamGroupErrors];
-
-export type ArchiveTenantIamGroupResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type ArchiveTenantIamGroupResponse = ArchiveTenantIamGroupResponses[keyof ArchiveTenantIamGroupResponses];
-
-export type GetTenantIamGroupData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}';
-};
-
-export type GetTenantIamGroupErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type GetTenantIamGroupError = GetTenantIamGroupErrors[keyof GetTenantIamGroupErrors];
-
-export type GetTenantIamGroupResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamGroupBody;
-};
-
-export type GetTenantIamGroupResponse = GetTenantIamGroupResponses[keyof GetTenantIamGroupResponses];
-
-export type UpdateTenantIamGroupData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: IamGroupUpdateBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}';
-};
-
-export type UpdateTenantIamGroupErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type UpdateTenantIamGroupError = UpdateTenantIamGroupErrors[keyof UpdateTenantIamGroupErrors];
-
-export type UpdateTenantIamGroupResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamGroupBody;
-};
-
-export type UpdateTenantIamGroupResponse = UpdateTenantIamGroupResponses[keyof UpdateTenantIamGroupResponses];
-
-export type ListTenantIamGroupBindingsData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings';
-};
-
-export type ListTenantIamGroupBindingsErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ListTenantIamGroupBindingsError = ListTenantIamGroupBindingsErrors[keyof ListTenantIamGroupBindingsErrors];
-
-export type ListTenantIamGroupBindingsResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamGroupBindingListOutputBody;
-};
-
-export type ListTenantIamGroupBindingsResponse = ListTenantIamGroupBindingsResponses[keyof ListTenantIamGroupBindingsResponses];
-
-export type ReplaceTenantIamGroupBindingsData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: TenantIamGroupBindingReplaceBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings';
-};
-
-export type ReplaceTenantIamGroupBindingsErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ReplaceTenantIamGroupBindingsError = ReplaceTenantIamGroupBindingsErrors[keyof ReplaceTenantIamGroupBindingsErrors];
-
-export type ReplaceTenantIamGroupBindingsResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamGroupBindingListOutputBody;
-};
-
-export type ReplaceTenantIamGroupBindingsResponse = ReplaceTenantIamGroupBindingsResponses[keyof ReplaceTenantIamGroupBindingsResponses];
-
-export type DeleteTenantIamGroupBindingData = {
-    body?: never;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-        /**
-         * path 内の `bindingPublicId` を指定します。
-         */
-        bindingPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/bindings/{bindingPublicId}';
-};
-
-export type DeleteTenantIamGroupBindingErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type DeleteTenantIamGroupBindingError = DeleteTenantIamGroupBindingErrors[keyof DeleteTenantIamGroupBindingErrors];
-
-export type DeleteTenantIamGroupBindingResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type DeleteTenantIamGroupBindingResponse = DeleteTenantIamGroupBindingResponses[keyof DeleteTenantIamGroupBindingResponses];
-
-export type ListTenantIamGroupDataAccessBindingsData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings';
-};
-
-export type ListTenantIamGroupDataAccessBindingsErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ListTenantIamGroupDataAccessBindingsError = ListTenantIamGroupDataAccessBindingsErrors[keyof ListTenantIamGroupDataAccessBindingsErrors];
-
-export type ListTenantIamGroupDataAccessBindingsResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamGroupDataAccessBindingListOutputBody;
-};
-
-export type ListTenantIamGroupDataAccessBindingsResponse = ListTenantIamGroupDataAccessBindingsResponses[keyof ListTenantIamGroupDataAccessBindingsResponses];
-
-export type CreateTenantIamGroupDataAccessBindingData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: IamGroupDataAccessBindingCreateBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings';
-};
-
-export type CreateTenantIamGroupDataAccessBindingErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type CreateTenantIamGroupDataAccessBindingError = CreateTenantIamGroupDataAccessBindingErrors[keyof CreateTenantIamGroupDataAccessBindingErrors];
-
-export type CreateTenantIamGroupDataAccessBindingResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamGroupDataAccessBindingBody;
-};
-
-export type CreateTenantIamGroupDataAccessBindingResponse = CreateTenantIamGroupDataAccessBindingResponses[keyof CreateTenantIamGroupDataAccessBindingResponses];
-
-export type DeleteTenantIamGroupDataAccessBindingData = {
-    body?: never;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-        /**
-         * path 内の `bindingPublicId` を指定します。
-         */
-        bindingPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/data-access-bindings/{bindingPublicId}';
-};
-
-export type DeleteTenantIamGroupDataAccessBindingErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type DeleteTenantIamGroupDataAccessBindingError = DeleteTenantIamGroupDataAccessBindingErrors[keyof DeleteTenantIamGroupDataAccessBindingErrors];
-
-export type DeleteTenantIamGroupDataAccessBindingResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type DeleteTenantIamGroupDataAccessBindingResponse = DeleteTenantIamGroupDataAccessBindingResponses[keyof DeleteTenantIamGroupDataAccessBindingResponses];
-
-export type ListTenantIamGroupDriveBindingsData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings';
-};
-
-export type ListTenantIamGroupDriveBindingsErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ListTenantIamGroupDriveBindingsError = ListTenantIamGroupDriveBindingsErrors[keyof ListTenantIamGroupDriveBindingsErrors];
-
-export type ListTenantIamGroupDriveBindingsResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamGroupDriveBindingListOutputBody;
-};
-
-export type ListTenantIamGroupDriveBindingsResponse = ListTenantIamGroupDriveBindingsResponses[keyof ListTenantIamGroupDriveBindingsResponses];
-
-export type CreateTenantIamGroupDriveBindingData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: IamGroupDriveBindingCreateBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings';
-};
-
-export type CreateTenantIamGroupDriveBindingErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type CreateTenantIamGroupDriveBindingError = CreateTenantIamGroupDriveBindingErrors[keyof CreateTenantIamGroupDriveBindingErrors];
-
-export type CreateTenantIamGroupDriveBindingResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamGroupDriveBindingBody;
-};
-
-export type CreateTenantIamGroupDriveBindingResponse = CreateTenantIamGroupDriveBindingResponses[keyof CreateTenantIamGroupDriveBindingResponses];
-
-export type DeleteTenantIamGroupDriveBindingData = {
-    body?: never;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-        /**
-         * path 内の `bindingPublicId` を指定します。
-         */
-        bindingPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/drive-bindings/{bindingPublicId}';
-};
-
-export type DeleteTenantIamGroupDriveBindingErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type DeleteTenantIamGroupDriveBindingError = DeleteTenantIamGroupDriveBindingErrors[keyof DeleteTenantIamGroupDriveBindingErrors];
-
-export type DeleteTenantIamGroupDriveBindingResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type DeleteTenantIamGroupDriveBindingResponse = DeleteTenantIamGroupDriveBindingResponses[keyof DeleteTenantIamGroupDriveBindingResponses];
-
-export type ListTenantIamGroupJoinRequestsData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: {
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `status` です。
-         */
-        status?: 'pending' | 'approved' | 'rejected' | 'cancelled' | 'all';
-        /**
-         * 返却件数の上限です。大量の結果は pagination で分割してください。
-         */
-        limit?: number;
-    };
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests';
-};
-
-export type ListTenantIamGroupJoinRequestsErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ListTenantIamGroupJoinRequestsError = ListTenantIamGroupJoinRequestsErrors[keyof ListTenantIamGroupJoinRequestsErrors];
-
-export type ListTenantIamGroupJoinRequestsResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamGroupJoinRequestListOutputBody;
-};
-
-export type ListTenantIamGroupJoinRequestsResponse = ListTenantIamGroupJoinRequestsResponses[keyof ListTenantIamGroupJoinRequestsResponses];
-
-export type ApproveTenantIamGroupJoinRequestData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: IamGroupJoinRequestDecisionBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-        /**
-         * path 内の `requestPublicId` を指定します。
-         */
-        requestPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/approve';
-};
-
-export type ApproveTenantIamGroupJoinRequestErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ApproveTenantIamGroupJoinRequestError = ApproveTenantIamGroupJoinRequestErrors[keyof ApproveTenantIamGroupJoinRequestErrors];
-
-export type ApproveTenantIamGroupJoinRequestResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamGroupJoinRequestBody;
-};
-
-export type ApproveTenantIamGroupJoinRequestResponse = ApproveTenantIamGroupJoinRequestResponses[keyof ApproveTenantIamGroupJoinRequestResponses];
-
-export type RejectTenantIamGroupJoinRequestData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: IamGroupJoinRequestDecisionBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-        /**
-         * path 内の `requestPublicId` を指定します。
-         */
-        requestPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/join-requests/{requestPublicId}/reject';
-};
-
-export type RejectTenantIamGroupJoinRequestErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type RejectTenantIamGroupJoinRequestError = RejectTenantIamGroupJoinRequestErrors[keyof RejectTenantIamGroupJoinRequestErrors];
-
-export type RejectTenantIamGroupJoinRequestResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamGroupJoinRequestBody;
-};
-
-export type RejectTenantIamGroupJoinRequestResponse = RejectTenantIamGroupJoinRequestResponses[keyof RejectTenantIamGroupJoinRequestResponses];
-
-export type ListTenantIamGroupMembersData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members';
-};
-
-export type ListTenantIamGroupMembersErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ListTenantIamGroupMembersError = ListTenantIamGroupMembersErrors[keyof ListTenantIamGroupMembersErrors];
-
-export type ListTenantIamGroupMembersResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamGroupPrincipalListOutputBody;
-};
-
-export type ListTenantIamGroupMembersResponse = ListTenantIamGroupMembersResponses[keyof ListTenantIamGroupMembersResponses];
-
-export type AddTenantIamGroupMemberData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: IamGroupPrincipalWriteBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members';
-};
-
-export type AddTenantIamGroupMemberErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type AddTenantIamGroupMemberError = AddTenantIamGroupMemberErrors[keyof AddTenantIamGroupMemberErrors];
-
-export type AddTenantIamGroupMemberResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type AddTenantIamGroupMemberResponse = AddTenantIamGroupMemberResponses[keyof AddTenantIamGroupMemberResponses];
-
-export type RemoveTenantIamGroupMemberData = {
-    body?: never;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-        /**
-         * path 内の `userPublicId` を指定します。
-         */
-        userPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members/{userPublicId}';
-};
-
-export type RemoveTenantIamGroupMemberErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type RemoveTenantIamGroupMemberError = RemoveTenantIamGroupMemberErrors[keyof RemoveTenantIamGroupMemberErrors];
-
-export type RemoveTenantIamGroupMemberResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type RemoveTenantIamGroupMemberResponse = RemoveTenantIamGroupMemberResponses[keyof RemoveTenantIamGroupMemberResponses];
-
-export type UpdateTenantIamGroupMemberExpiryData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: IamGroupPrincipalExpiryBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-        /**
-         * path 内の `userPublicId` を指定します。
-         */
-        userPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/members/{userPublicId}';
-};
-
-export type UpdateTenantIamGroupMemberExpiryErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type UpdateTenantIamGroupMemberExpiryError = UpdateTenantIamGroupMemberExpiryErrors[keyof UpdateTenantIamGroupMemberExpiryErrors];
-
-export type UpdateTenantIamGroupMemberExpiryResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamGroupMemberBody;
-};
-
-export type UpdateTenantIamGroupMemberExpiryResponse = UpdateTenantIamGroupMemberExpiryResponses[keyof UpdateTenantIamGroupMemberExpiryResponses];
-
-export type ListTenantIamGroupOwnersData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners';
-};
-
-export type ListTenantIamGroupOwnersErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ListTenantIamGroupOwnersError = ListTenantIamGroupOwnersErrors[keyof ListTenantIamGroupOwnersErrors];
-
-export type ListTenantIamGroupOwnersResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamGroupPrincipalListOutputBody;
-};
-
-export type ListTenantIamGroupOwnersResponse = ListTenantIamGroupOwnersResponses[keyof ListTenantIamGroupOwnersResponses];
-
-export type AddTenantIamGroupOwnerData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: IamGroupPrincipalWriteBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners';
-};
-
-export type AddTenantIamGroupOwnerErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type AddTenantIamGroupOwnerError = AddTenantIamGroupOwnerErrors[keyof AddTenantIamGroupOwnerErrors];
-
-export type AddTenantIamGroupOwnerResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type AddTenantIamGroupOwnerResponse = AddTenantIamGroupOwnerResponses[keyof AddTenantIamGroupOwnerResponses];
-
-export type RemoveTenantIamGroupOwnerData = {
-    body?: never;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `groupPublicId` を指定します。
-         */
-        groupPublicId: string;
-        /**
-         * path 内の `userPublicId` を指定します。
-         */
-        userPublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/groups/{groupPublicId}/owners/{userPublicId}';
-};
-
-export type RemoveTenantIamGroupOwnerErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type RemoveTenantIamGroupOwnerError = RemoveTenantIamGroupOwnerErrors[keyof RemoveTenantIamGroupOwnerErrors];
-
-export type RemoveTenantIamGroupOwnerResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type RemoveTenantIamGroupOwnerResponse = RemoveTenantIamGroupOwnerResponses[keyof RemoveTenantIamGroupOwnerResponses];
-
-export type ListTenantIamRolesData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/roles';
-};
-
-export type ListTenantIamRolesErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ListTenantIamRolesError = ListTenantIamRolesErrors[keyof ListTenantIamRolesErrors];
-
-export type ListTenantIamRolesResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamRoleListOutputBody;
-};
-
-export type ListTenantIamRolesResponse = ListTenantIamRolesResponses[keyof ListTenantIamRolesResponses];
-
-export type CreateTenantIamRoleData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: IamRoleCreateBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/roles';
-};
-
-export type CreateTenantIamRoleErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type CreateTenantIamRoleError = CreateTenantIamRoleErrors[keyof CreateTenantIamRoleErrors];
-
-export type CreateTenantIamRoleResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamRoleDetailBody;
-};
-
-export type CreateTenantIamRoleResponse = CreateTenantIamRoleResponses[keyof CreateTenantIamRoleResponses];
-
-export type ArchiveTenantIamRoleData = {
-    body?: never;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `rolePublicId` を指定します。
-         */
-        rolePublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}';
-};
-
-export type ArchiveTenantIamRoleErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ArchiveTenantIamRoleError = ArchiveTenantIamRoleErrors[keyof ArchiveTenantIamRoleErrors];
-
-export type ArchiveTenantIamRoleResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type ArchiveTenantIamRoleResponse = ArchiveTenantIamRoleResponses[keyof ArchiveTenantIamRoleResponses];
-
-export type GetTenantIamRoleData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `rolePublicId` を指定します。
-         */
-        rolePublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}';
-};
-
-export type GetTenantIamRoleErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type GetTenantIamRoleError = GetTenantIamRoleErrors[keyof GetTenantIamRoleErrors];
-
-export type GetTenantIamRoleResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamRoleDetailBody;
-};
-
-export type GetTenantIamRoleResponse = GetTenantIamRoleResponses[keyof GetTenantIamRoleResponses];
-
-export type UpdateTenantIamRoleData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: IamRoleUpdateBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `rolePublicId` を指定します。
-         */
-        rolePublicId: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/tenants/{tenantSlug}/iam/roles/{rolePublicId}';
-};
-
-export type UpdateTenantIamRoleErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type UpdateTenantIamRoleError = UpdateTenantIamRoleErrors[keyof UpdateTenantIamRoleErrors];
-
-export type UpdateTenantIamRoleResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: IamRoleDetailBody;
-};
-
-export type UpdateTenantIamRoleResponse = UpdateTenantIamRoleResponses[keyof UpdateTenantIamRoleResponses];
-
 export type ListCustomerSignalImportsData = {
     body?: never;
     path: {
@@ -16489,53 +14379,6 @@ export type CreateTenantAdminUserResponses = {
 };
 
 export type CreateTenantAdminUserResponse = CreateTenantAdminUserResponses[keyof CreateTenantAdminUserResponses];
-
-export type GetTenantEffectivePermissionsData = {
-    body?: never;
-    path: {
-        /**
-         * tenant を識別する slug です。例: `acme`。
-         */
-        tenantSlug: string;
-        /**
-         * path 内の `userPublicId` を指定します。
-         */
-        userPublicId: string;
-    };
-    query?: {
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `checkResourceType` です。
-         */
-        checkResourceType?: string;
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `checkResourcePublicId` です。
-         */
-        checkResourcePublicId?: string;
-        /**
-         * 結果の絞り込みや pagination に使う query parameter `checkAction` です。
-         */
-        checkAction?: string;
-    };
-    url: '/api/v1/admin/tenants/{tenantSlug}/users/{userPublicId}/effective-permissions';
-};
-
-export type GetTenantEffectivePermissionsErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type GetTenantEffectivePermissionsError = GetTenantEffectivePermissionsErrors[keyof GetTenantEffectivePermissionsErrors];
-
-export type GetTenantEffectivePermissionsResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: EffectivePermissionReportBody;
-};
-
-export type GetTenantEffectivePermissionsResponse = GetTenantEffectivePermissionsResponses[keyof GetTenantEffectivePermissionsResponses];
 
 export type ListWebhooksData = {
     body?: never;
@@ -23129,6 +20972,2417 @@ export type UnpublishDatasetGoldPublicationResponses = {
 
 export type UnpublishDatasetGoldPublicationResponse = UnpublishDatasetGoldPublicationResponses[keyof UnpublishDatasetGoldPublicationResponses];
 
+export type ListMachineClientsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/iam/machine-clients';
+};
+
+export type ListMachineClientsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListMachineClientsError = ListMachineClientsErrors[keyof ListMachineClientsErrors];
+
+export type ListMachineClientsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: ListMachineClientsOutputBody;
+};
+
+export type ListMachineClientsResponse = ListMachineClientsResponses[keyof ListMachineClientsResponses];
+
+export type CreateMachineClientData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: MachineClientRequestBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/iam/machine-clients';
+};
+
+export type CreateMachineClientErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type CreateMachineClientError = CreateMachineClientErrors[keyof CreateMachineClientErrors];
+
+export type CreateMachineClientResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: MachineClientBody;
+};
+
+export type CreateMachineClientResponse = CreateMachineClientResponses[keyof CreateMachineClientResponses];
+
+export type DeleteMachineClientData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * path 内の `id` を指定します。
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/iam/machine-clients/{id}';
+};
+
+export type DeleteMachineClientErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type DeleteMachineClientError = DeleteMachineClientErrors[keyof DeleteMachineClientErrors];
+
+export type DeleteMachineClientResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type DeleteMachineClientResponse = DeleteMachineClientResponses[keyof DeleteMachineClientResponses];
+
+export type GetMachineClientData = {
+    body?: never;
+    path: {
+        /**
+         * path 内の `id` を指定します。
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/iam/machine-clients/{id}';
+};
+
+export type GetMachineClientErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetMachineClientError = GetMachineClientErrors[keyof GetMachineClientErrors];
+
+export type GetMachineClientResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: MachineClientBody;
+};
+
+export type GetMachineClientResponse = GetMachineClientResponses[keyof GetMachineClientResponses];
+
+export type UpdateMachineClientData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: MachineClientRequestBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * path 内の `id` を指定します。
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/iam/machine-clients/{id}';
+};
+
+export type UpdateMachineClientErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type UpdateMachineClientError = UpdateMachineClientErrors[keyof UpdateMachineClientErrors];
+
+export type UpdateMachineClientResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: MachineClientBody;
+};
+
+export type UpdateMachineClientResponse = UpdateMachineClientResponses[keyof UpdateMachineClientResponses];
+
+export type GetCurrentSupportAccessData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/iam/support-access/current';
+};
+
+export type GetCurrentSupportAccessErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetCurrentSupportAccessError = GetCurrentSupportAccessErrors[keyof GetCurrentSupportAccessErrors];
+
+export type GetCurrentSupportAccessResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: SupportAccessOutputBody;
+};
+
+export type GetCurrentSupportAccessResponse = GetCurrentSupportAccessResponses[keyof GetCurrentSupportAccessResponses];
+
+export type EndSupportAccessData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/iam/support-access/end';
+};
+
+export type EndSupportAccessErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type EndSupportAccessError = EndSupportAccessErrors[keyof EndSupportAccessErrors];
+
+export type EndSupportAccessResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type EndSupportAccessResponse = EndSupportAccessResponses[keyof EndSupportAccessResponses];
+
+export type StartSupportAccessData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: StartSupportAccessBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/iam/support-access/start';
+};
+
+export type StartSupportAccessErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type StartSupportAccessError = StartSupportAccessErrors[keyof StartSupportAccessErrors];
+
+export type StartSupportAccessResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: SupportAccessOutputBody;
+};
+
+export type StartSupportAccessResponse = StartSupportAccessResponses[keyof StartSupportAccessResponses];
+
+export type ListTenantIamAccessBoundariesData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/access-boundaries';
+};
+
+export type ListTenantIamAccessBoundariesErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamAccessBoundariesError = ListTenantIamAccessBoundariesErrors[keyof ListTenantIamAccessBoundariesErrors];
+
+export type ListTenantIamAccessBoundariesResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamAccessBoundaryListOutputBody;
+};
+
+export type ListTenantIamAccessBoundariesResponse = ListTenantIamAccessBoundariesResponses[keyof ListTenantIamAccessBoundariesResponses];
+
+export type CreateTenantIamAccessBoundaryData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamAccessBoundaryWriteBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/access-boundaries';
+};
+
+export type CreateTenantIamAccessBoundaryErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type CreateTenantIamAccessBoundaryError = CreateTenantIamAccessBoundaryErrors[keyof CreateTenantIamAccessBoundaryErrors];
+
+export type CreateTenantIamAccessBoundaryResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamAccessBoundaryBody;
+};
+
+export type CreateTenantIamAccessBoundaryResponse = CreateTenantIamAccessBoundaryResponses[keyof CreateTenantIamAccessBoundaryResponses];
+
+export type DeleteTenantIamAccessBoundaryData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `boundaryPublicId` を指定します。
+         */
+        boundaryPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/access-boundaries/{boundaryPublicId}';
+};
+
+export type DeleteTenantIamAccessBoundaryErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type DeleteTenantIamAccessBoundaryError = DeleteTenantIamAccessBoundaryErrors[keyof DeleteTenantIamAccessBoundaryErrors];
+
+export type DeleteTenantIamAccessBoundaryResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type DeleteTenantIamAccessBoundaryResponse = DeleteTenantIamAccessBoundaryResponses[keyof DeleteTenantIamAccessBoundaryResponses];
+
+export type GetTenantIamAccessBoundaryData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `boundaryPublicId` を指定します。
+         */
+        boundaryPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/access-boundaries/{boundaryPublicId}';
+};
+
+export type GetTenantIamAccessBoundaryErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantIamAccessBoundaryError = GetTenantIamAccessBoundaryErrors[keyof GetTenantIamAccessBoundaryErrors];
+
+export type GetTenantIamAccessBoundaryResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamAccessBoundaryBody;
+};
+
+export type GetTenantIamAccessBoundaryResponse = GetTenantIamAccessBoundaryResponses[keyof GetTenantIamAccessBoundaryResponses];
+
+export type UpdateTenantIamAccessBoundaryData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamAccessBoundaryWriteBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `boundaryPublicId` を指定します。
+         */
+        boundaryPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/access-boundaries/{boundaryPublicId}';
+};
+
+export type UpdateTenantIamAccessBoundaryErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type UpdateTenantIamAccessBoundaryError = UpdateTenantIamAccessBoundaryErrors[keyof UpdateTenantIamAccessBoundaryErrors];
+
+export type UpdateTenantIamAccessBoundaryResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamAccessBoundaryBody;
+};
+
+export type UpdateTenantIamAccessBoundaryResponse = UpdateTenantIamAccessBoundaryResponses[keyof UpdateTenantIamAccessBoundaryResponses];
+
+export type ListTenantIamActionCatalogData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/action-catalog';
+};
+
+export type ListTenantIamActionCatalogErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamActionCatalogError = ListTenantIamActionCatalogErrors[keyof ListTenantIamActionCatalogErrors];
+
+export type ListTenantIamActionCatalogResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamActionCatalogBody;
+};
+
+export type ListTenantIamActionCatalogResponse = ListTenantIamActionCatalogResponses[keyof ListTenantIamActionCatalogResponses];
+
+export type GetTenantAdminDataAccessOpenFgaDriftData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/data-access/openfga-sync/drift';
+};
+
+export type GetTenantAdminDataAccessOpenFgaDriftErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantAdminDataAccessOpenFgaDriftError = GetTenantAdminDataAccessOpenFgaDriftErrors[keyof GetTenantAdminDataAccessOpenFgaDriftErrors];
+
+export type GetTenantAdminDataAccessOpenFgaDriftResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: TenantAdminDriveSyncOutputBody;
+};
+
+export type GetTenantAdminDataAccessOpenFgaDriftResponse = GetTenantAdminDataAccessOpenFgaDriftResponses[keyof GetTenantAdminDataAccessOpenFgaDriftResponses];
+
+export type RepairTenantAdminDataAccessOpenFgaSyncData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/data-access/openfga-sync/repair';
+};
+
+export type RepairTenantAdminDataAccessOpenFgaSyncErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type RepairTenantAdminDataAccessOpenFgaSyncError = RepairTenantAdminDataAccessOpenFgaSyncErrors[keyof RepairTenantAdminDataAccessOpenFgaSyncErrors];
+
+export type RepairTenantAdminDataAccessOpenFgaSyncResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: TenantAdminDriveSyncOutputBody;
+};
+
+export type RepairTenantAdminDataAccessOpenFgaSyncResponse = RepairTenantAdminDataAccessOpenFgaSyncResponses[keyof RepairTenantAdminDataAccessOpenFgaSyncResponses];
+
+export type ListTenantAdminDataAccessScopePermissionsData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/data-access/scope/permissions';
+};
+
+export type ListTenantAdminDataAccessScopePermissionsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantAdminDataAccessScopePermissionsError = ListTenantAdminDataAccessScopePermissionsErrors[keyof ListTenantAdminDataAccessScopePermissionsErrors];
+
+export type ListTenantAdminDataAccessScopePermissionsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: TenantAdminDataAccessPermissionListOutputBody;
+};
+
+export type ListTenantAdminDataAccessScopePermissionsResponse = ListTenantAdminDataAccessScopePermissionsResponses[keyof ListTenantAdminDataAccessScopePermissionsResponses];
+
+export type PutTenantAdminDataAccessScopePermissionsData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: TenantAdminDataAccessPermissionWriteBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/data-access/scope/permissions';
+};
+
+export type PutTenantAdminDataAccessScopePermissionsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type PutTenantAdminDataAccessScopePermissionsError = PutTenantAdminDataAccessScopePermissionsErrors[keyof PutTenantAdminDataAccessScopePermissionsErrors];
+
+export type PutTenantAdminDataAccessScopePermissionsResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type PutTenantAdminDataAccessScopePermissionsResponse = PutTenantAdminDataAccessScopePermissionsResponses[keyof PutTenantAdminDataAccessScopePermissionsResponses];
+
+export type ListTenantAdminDataAccessResourcePermissionsData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `resourceType` を指定します。
+         */
+        resourceType: 'dataset' | 'work_table' | 'data_pipeline';
+        /**
+         * path 内の `resourcePublicId` を指定します。
+         */
+        resourcePublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/data-access/{resourceType}/{resourcePublicId}/permissions';
+};
+
+export type ListTenantAdminDataAccessResourcePermissionsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantAdminDataAccessResourcePermissionsError = ListTenantAdminDataAccessResourcePermissionsErrors[keyof ListTenantAdminDataAccessResourcePermissionsErrors];
+
+export type ListTenantAdminDataAccessResourcePermissionsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: TenantAdminDataAccessPermissionListOutputBody;
+};
+
+export type ListTenantAdminDataAccessResourcePermissionsResponse = ListTenantAdminDataAccessResourcePermissionsResponses[keyof ListTenantAdminDataAccessResourcePermissionsResponses];
+
+export type PutTenantAdminDataAccessResourcePermissionsData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: TenantAdminDataAccessPermissionWriteBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `resourceType` を指定します。
+         */
+        resourceType: 'dataset' | 'work_table' | 'data_pipeline';
+        /**
+         * path 内の `resourcePublicId` を指定します。
+         */
+        resourcePublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/data-access/{resourceType}/{resourcePublicId}/permissions';
+};
+
+export type PutTenantAdminDataAccessResourcePermissionsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type PutTenantAdminDataAccessResourcePermissionsError = PutTenantAdminDataAccessResourcePermissionsErrors[keyof PutTenantAdminDataAccessResourcePermissionsErrors];
+
+export type PutTenantAdminDataAccessResourcePermissionsResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type PutTenantAdminDataAccessResourcePermissionsResponse = PutTenantAdminDataAccessResourcePermissionsResponses[keyof PutTenantAdminDataAccessResourcePermissionsResponses];
+
+export type StartTenantAdminDriveContentAccessSessionData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: TenantAdminDriveAdminContentSessionInputBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/drive/content-access-sessions';
+};
+
+export type StartTenantAdminDriveContentAccessSessionErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type StartTenantAdminDriveContentAccessSessionError = StartTenantAdminDriveContentAccessSessionErrors[keyof StartTenantAdminDriveContentAccessSessionErrors];
+
+export type StartTenantAdminDriveContentAccessSessionResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: TenantAdminDriveAdminContentSessionBody;
+};
+
+export type StartTenantAdminDriveContentAccessSessionResponse = StartTenantAdminDriveContentAccessSessionResponses[keyof StartTenantAdminDriveContentAccessSessionResponses];
+
+export type EndTenantAdminDriveContentAccessSessionData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/drive/content-access-sessions/current';
+};
+
+export type EndTenantAdminDriveContentAccessSessionErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type EndTenantAdminDriveContentAccessSessionError = EndTenantAdminDriveContentAccessSessionErrors[keyof EndTenantAdminDriveContentAccessSessionErrors];
+
+export type EndTenantAdminDriveContentAccessSessionResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type EndTenantAdminDriveContentAccessSessionResponse = EndTenantAdminDriveContentAccessSessionResponses[keyof EndTenantAdminDriveContentAccessSessionResponses];
+
+export type GetTenantAccessReviewReportData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `focus` です。
+         */
+        focus?: 'all' | 'sensitive_permissions' | 'unused_groups' | 'boundary_violations' | 'condition_missing' | 'overbroad_grants' | 'break_glass_usage';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
+         */
+        includeSystem?: boolean;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `staleDays` です。
+         */
+        staleDays?: number;
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/iam/tenants/{tenantSlug}/governance/access-review';
+};
+
+export type GetTenantAccessReviewReportErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantAccessReviewReportError = GetTenantAccessReviewReportErrors[keyof GetTenantAccessReviewReportErrors];
+
+export type GetTenantAccessReviewReportResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: AccessReviewReportBody;
+};
+
+export type GetTenantAccessReviewReportResponse = GetTenantAccessReviewReportResponses[keyof GetTenantAccessReviewReportResponses];
+
+export type ListTenantAccessReviewAttestationsData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: {
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/iam/tenants/{tenantSlug}/governance/access-review/attestations';
+};
+
+export type ListTenantAccessReviewAttestationsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantAccessReviewAttestationsError = ListTenantAccessReviewAttestationsErrors[keyof ListTenantAccessReviewAttestationsErrors];
+
+export type ListTenantAccessReviewAttestationsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: AccessReviewAttestationListOutputBody;
+};
+
+export type ListTenantAccessReviewAttestationsResponse = ListTenantAccessReviewAttestationsResponses[keyof ListTenantAccessReviewAttestationsResponses];
+
+export type SubmitTenantAccessReviewAttestationData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: AccessReviewAttestationCreateBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/governance/access-review/attestations';
+};
+
+export type SubmitTenantAccessReviewAttestationErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type SubmitTenantAccessReviewAttestationError = SubmitTenantAccessReviewAttestationErrors[keyof SubmitTenantAccessReviewAttestationErrors];
+
+export type SubmitTenantAccessReviewAttestationResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: AccessReviewAttestationBody;
+};
+
+export type SubmitTenantAccessReviewAttestationResponse = SubmitTenantAccessReviewAttestationResponses[keyof SubmitTenantAccessReviewAttestationResponses];
+
+export type PutTenantAccessReviewDecisionData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: AccessReviewDecisionWriteBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `fingerprint` を指定します。
+         */
+        fingerprint: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `focus` です。
+         */
+        focus?: 'all' | 'sensitive_permissions' | 'unused_groups' | 'boundary_violations' | 'condition_missing' | 'overbroad_grants' | 'break_glass_usage';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
+         */
+        includeSystem?: boolean;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `staleDays` です。
+         */
+        staleDays?: number;
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/iam/tenants/{tenantSlug}/governance/access-review/decisions/{fingerprint}';
+};
+
+export type PutTenantAccessReviewDecisionErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type PutTenantAccessReviewDecisionError = PutTenantAccessReviewDecisionErrors[keyof PutTenantAccessReviewDecisionErrors];
+
+export type PutTenantAccessReviewDecisionResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: AccessReviewDecisionBody;
+};
+
+export type PutTenantAccessReviewDecisionResponse = PutTenantAccessReviewDecisionResponses[keyof PutTenantAccessReviewDecisionResponses];
+
+export type GetTenantAccessReviewRemediationData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `fingerprint` を指定します。
+         */
+        fingerprint: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `focus` です。
+         */
+        focus?: 'all' | 'sensitive_permissions' | 'unused_groups' | 'boundary_violations' | 'condition_missing' | 'overbroad_grants' | 'break_glass_usage';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
+         */
+        includeSystem?: boolean;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `staleDays` です。
+         */
+        staleDays?: number;
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/iam/tenants/{tenantSlug}/governance/access-review/remediations/{fingerprint}';
+};
+
+export type GetTenantAccessReviewRemediationErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantAccessReviewRemediationError = GetTenantAccessReviewRemediationErrors[keyof GetTenantAccessReviewRemediationErrors];
+
+export type GetTenantAccessReviewRemediationResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: AccessReviewRemediationBody;
+};
+
+export type GetTenantAccessReviewRemediationResponse = GetTenantAccessReviewRemediationResponses[keyof GetTenantAccessReviewRemediationResponses];
+
+export type ApplyTenantAccessReviewRemediationData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: AccessReviewRemediationApplyBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `fingerprint` を指定します。
+         */
+        fingerprint: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `focus` です。
+         */
+        focus?: 'all' | 'sensitive_permissions' | 'unused_groups' | 'boundary_violations' | 'condition_missing' | 'overbroad_grants' | 'break_glass_usage';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
+         */
+        includeSystem?: boolean;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `staleDays` です。
+         */
+        staleDays?: number;
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/iam/tenants/{tenantSlug}/governance/access-review/remediations/{fingerprint}';
+};
+
+export type ApplyTenantAccessReviewRemediationErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ApplyTenantAccessReviewRemediationError = ApplyTenantAccessReviewRemediationErrors[keyof ApplyTenantAccessReviewRemediationErrors];
+
+export type ApplyTenantAccessReviewRemediationResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: AccessReviewRemediationBody;
+};
+
+export type ApplyTenantAccessReviewRemediationResponse = ApplyTenantAccessReviewRemediationResponses[keyof ApplyTenantAccessReviewRemediationResponses];
+
+export type GetTenantDirectGrantReportData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `kind` です。
+         */
+        kind?: 'all' | 'tenant_role' | 'tenant_role_override' | 'drive_share' | 'data_access_grant';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `includeInactive` です。
+         */
+        includeInactive?: boolean;
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/iam/tenants/{tenantSlug}/governance/direct-grants';
+};
+
+export type GetTenantDirectGrantReportErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantDirectGrantReportError = GetTenantDirectGrantReportErrors[keyof GetTenantDirectGrantReportErrors];
+
+export type GetTenantDirectGrantReportResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: DirectGrantReportBody;
+};
+
+export type GetTenantDirectGrantReportResponse = GetTenantDirectGrantReportResponses[keyof GetTenantDirectGrantReportResponses];
+
+export type GetTenantSensitivePermissionReportData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `kind` です。
+         */
+        kind?: 'all' | 'tenant_role' | 'drive_permission' | 'data_access_permission';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `principalType` です。
+         */
+        principalType?: 'all' | 'user' | 'group';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `includeInactive` です。
+         */
+        includeInactive?: boolean;
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/iam/tenants/{tenantSlug}/governance/sensitive-permissions';
+};
+
+export type GetTenantSensitivePermissionReportErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantSensitivePermissionReportError = GetTenantSensitivePermissionReportErrors[keyof GetTenantSensitivePermissionReportErrors];
+
+export type GetTenantSensitivePermissionReportResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: SensitivePermissionReportBody;
+};
+
+export type GetTenantSensitivePermissionReportResponse = GetTenantSensitivePermissionReportResponses[keyof GetTenantSensitivePermissionReportResponses];
+
+export type GetTenantUnusedGroupReportData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `reason` です。
+         */
+        reason?: 'all' | 'no_active_members' | 'no_owners' | 'no_bindings' | 'no_effective_bindings' | 'sync_error' | 'stale';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `source` です。
+         */
+        source?: 'all' | 'local' | 'scim' | 'zitadel';
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
+         */
+        includeSystem?: boolean;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `staleDays` です。
+         */
+        staleDays?: number;
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/iam/tenants/{tenantSlug}/governance/unused-groups';
+};
+
+export type GetTenantUnusedGroupReportErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantUnusedGroupReportError = GetTenantUnusedGroupReportErrors[keyof GetTenantUnusedGroupReportErrors];
+
+export type GetTenantUnusedGroupReportResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: UnusedGroupReportBody;
+};
+
+export type GetTenantUnusedGroupReportResponse = GetTenantUnusedGroupReportResponses[keyof GetTenantUnusedGroupReportResponses];
+
+export type ListTenantIamGroupsData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: {
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups';
+};
+
+export type ListTenantIamGroupsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamGroupsError = ListTenantIamGroupsErrors[keyof ListTenantIamGroupsErrors];
+
+export type ListTenantIamGroupsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupListOutputBody;
+};
+
+export type ListTenantIamGroupsResponse = ListTenantIamGroupsResponses[keyof ListTenantIamGroupsResponses];
+
+export type CreateTenantIamGroupData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupCreateBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups';
+};
+
+export type CreateTenantIamGroupErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type CreateTenantIamGroupError = CreateTenantIamGroupErrors[keyof CreateTenantIamGroupErrors];
+
+export type CreateTenantIamGroupResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupBody;
+};
+
+export type CreateTenantIamGroupResponse = CreateTenantIamGroupResponses[keyof CreateTenantIamGroupResponses];
+
+export type ArchiveTenantIamGroupData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}';
+};
+
+export type ArchiveTenantIamGroupErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ArchiveTenantIamGroupError = ArchiveTenantIamGroupErrors[keyof ArchiveTenantIamGroupErrors];
+
+export type ArchiveTenantIamGroupResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type ArchiveTenantIamGroupResponse = ArchiveTenantIamGroupResponses[keyof ArchiveTenantIamGroupResponses];
+
+export type GetTenantIamGroupData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}';
+};
+
+export type GetTenantIamGroupErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantIamGroupError = GetTenantIamGroupErrors[keyof GetTenantIamGroupErrors];
+
+export type GetTenantIamGroupResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupBody;
+};
+
+export type GetTenantIamGroupResponse = GetTenantIamGroupResponses[keyof GetTenantIamGroupResponses];
+
+export type UpdateTenantIamGroupData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupUpdateBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}';
+};
+
+export type UpdateTenantIamGroupErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type UpdateTenantIamGroupError = UpdateTenantIamGroupErrors[keyof UpdateTenantIamGroupErrors];
+
+export type UpdateTenantIamGroupResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupBody;
+};
+
+export type UpdateTenantIamGroupResponse = UpdateTenantIamGroupResponses[keyof UpdateTenantIamGroupResponses];
+
+export type ListTenantIamGroupBindingsData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/bindings';
+};
+
+export type ListTenantIamGroupBindingsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamGroupBindingsError = ListTenantIamGroupBindingsErrors[keyof ListTenantIamGroupBindingsErrors];
+
+export type ListTenantIamGroupBindingsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupBindingListOutputBody;
+};
+
+export type ListTenantIamGroupBindingsResponse = ListTenantIamGroupBindingsResponses[keyof ListTenantIamGroupBindingsResponses];
+
+export type ReplaceTenantIamGroupBindingsData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: TenantIamGroupBindingReplaceBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/bindings';
+};
+
+export type ReplaceTenantIamGroupBindingsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ReplaceTenantIamGroupBindingsError = ReplaceTenantIamGroupBindingsErrors[keyof ReplaceTenantIamGroupBindingsErrors];
+
+export type ReplaceTenantIamGroupBindingsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupBindingListOutputBody;
+};
+
+export type ReplaceTenantIamGroupBindingsResponse = ReplaceTenantIamGroupBindingsResponses[keyof ReplaceTenantIamGroupBindingsResponses];
+
+export type DeleteTenantIamGroupBindingData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `bindingPublicId` を指定します。
+         */
+        bindingPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/bindings/{bindingPublicId}';
+};
+
+export type DeleteTenantIamGroupBindingErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type DeleteTenantIamGroupBindingError = DeleteTenantIamGroupBindingErrors[keyof DeleteTenantIamGroupBindingErrors];
+
+export type DeleteTenantIamGroupBindingResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type DeleteTenantIamGroupBindingResponse = DeleteTenantIamGroupBindingResponses[keyof DeleteTenantIamGroupBindingResponses];
+
+export type ListTenantIamGroupDataAccessBindingsData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/data-access-bindings';
+};
+
+export type ListTenantIamGroupDataAccessBindingsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamGroupDataAccessBindingsError = ListTenantIamGroupDataAccessBindingsErrors[keyof ListTenantIamGroupDataAccessBindingsErrors];
+
+export type ListTenantIamGroupDataAccessBindingsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupDataAccessBindingListOutputBody;
+};
+
+export type ListTenantIamGroupDataAccessBindingsResponse = ListTenantIamGroupDataAccessBindingsResponses[keyof ListTenantIamGroupDataAccessBindingsResponses];
+
+export type CreateTenantIamGroupDataAccessBindingData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupDataAccessBindingCreateBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/data-access-bindings';
+};
+
+export type CreateTenantIamGroupDataAccessBindingErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type CreateTenantIamGroupDataAccessBindingError = CreateTenantIamGroupDataAccessBindingErrors[keyof CreateTenantIamGroupDataAccessBindingErrors];
+
+export type CreateTenantIamGroupDataAccessBindingResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupDataAccessBindingBody;
+};
+
+export type CreateTenantIamGroupDataAccessBindingResponse = CreateTenantIamGroupDataAccessBindingResponses[keyof CreateTenantIamGroupDataAccessBindingResponses];
+
+export type DeleteTenantIamGroupDataAccessBindingData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `bindingPublicId` を指定します。
+         */
+        bindingPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/data-access-bindings/{bindingPublicId}';
+};
+
+export type DeleteTenantIamGroupDataAccessBindingErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type DeleteTenantIamGroupDataAccessBindingError = DeleteTenantIamGroupDataAccessBindingErrors[keyof DeleteTenantIamGroupDataAccessBindingErrors];
+
+export type DeleteTenantIamGroupDataAccessBindingResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type DeleteTenantIamGroupDataAccessBindingResponse = DeleteTenantIamGroupDataAccessBindingResponses[keyof DeleteTenantIamGroupDataAccessBindingResponses];
+
+export type ListTenantIamGroupDriveBindingsData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/drive-bindings';
+};
+
+export type ListTenantIamGroupDriveBindingsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamGroupDriveBindingsError = ListTenantIamGroupDriveBindingsErrors[keyof ListTenantIamGroupDriveBindingsErrors];
+
+export type ListTenantIamGroupDriveBindingsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupDriveBindingListOutputBody;
+};
+
+export type ListTenantIamGroupDriveBindingsResponse = ListTenantIamGroupDriveBindingsResponses[keyof ListTenantIamGroupDriveBindingsResponses];
+
+export type CreateTenantIamGroupDriveBindingData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupDriveBindingCreateBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/drive-bindings';
+};
+
+export type CreateTenantIamGroupDriveBindingErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type CreateTenantIamGroupDriveBindingError = CreateTenantIamGroupDriveBindingErrors[keyof CreateTenantIamGroupDriveBindingErrors];
+
+export type CreateTenantIamGroupDriveBindingResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupDriveBindingBody;
+};
+
+export type CreateTenantIamGroupDriveBindingResponse = CreateTenantIamGroupDriveBindingResponses[keyof CreateTenantIamGroupDriveBindingResponses];
+
+export type DeleteTenantIamGroupDriveBindingData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `bindingPublicId` を指定します。
+         */
+        bindingPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/drive-bindings/{bindingPublicId}';
+};
+
+export type DeleteTenantIamGroupDriveBindingErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type DeleteTenantIamGroupDriveBindingError = DeleteTenantIamGroupDriveBindingErrors[keyof DeleteTenantIamGroupDriveBindingErrors];
+
+export type DeleteTenantIamGroupDriveBindingResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type DeleteTenantIamGroupDriveBindingResponse = DeleteTenantIamGroupDriveBindingResponses[keyof DeleteTenantIamGroupDriveBindingResponses];
+
+export type ListTenantIamGroupJoinRequestsData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `status` です。
+         */
+        status?: 'pending' | 'approved' | 'rejected' | 'cancelled' | 'all';
+        /**
+         * 返却件数の上限です。大量の結果は pagination で分割してください。
+         */
+        limit?: number;
+    };
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/join-requests';
+};
+
+export type ListTenantIamGroupJoinRequestsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamGroupJoinRequestsError = ListTenantIamGroupJoinRequestsErrors[keyof ListTenantIamGroupJoinRequestsErrors];
+
+export type ListTenantIamGroupJoinRequestsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupJoinRequestListOutputBody;
+};
+
+export type ListTenantIamGroupJoinRequestsResponse = ListTenantIamGroupJoinRequestsResponses[keyof ListTenantIamGroupJoinRequestsResponses];
+
+export type ApproveTenantIamGroupJoinRequestData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupJoinRequestDecisionBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `requestPublicId` を指定します。
+         */
+        requestPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/join-requests/{requestPublicId}/approve';
+};
+
+export type ApproveTenantIamGroupJoinRequestErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ApproveTenantIamGroupJoinRequestError = ApproveTenantIamGroupJoinRequestErrors[keyof ApproveTenantIamGroupJoinRequestErrors];
+
+export type ApproveTenantIamGroupJoinRequestResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupJoinRequestBody;
+};
+
+export type ApproveTenantIamGroupJoinRequestResponse = ApproveTenantIamGroupJoinRequestResponses[keyof ApproveTenantIamGroupJoinRequestResponses];
+
+export type RejectTenantIamGroupJoinRequestData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupJoinRequestDecisionBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `requestPublicId` を指定します。
+         */
+        requestPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/join-requests/{requestPublicId}/reject';
+};
+
+export type RejectTenantIamGroupJoinRequestErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type RejectTenantIamGroupJoinRequestError = RejectTenantIamGroupJoinRequestErrors[keyof RejectTenantIamGroupJoinRequestErrors];
+
+export type RejectTenantIamGroupJoinRequestResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupJoinRequestBody;
+};
+
+export type RejectTenantIamGroupJoinRequestResponse = RejectTenantIamGroupJoinRequestResponses[keyof RejectTenantIamGroupJoinRequestResponses];
+
+export type ListTenantIamGroupMembersData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members';
+};
+
+export type ListTenantIamGroupMembersErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamGroupMembersError = ListTenantIamGroupMembersErrors[keyof ListTenantIamGroupMembersErrors];
+
+export type ListTenantIamGroupMembersResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupPrincipalListOutputBody;
+};
+
+export type ListTenantIamGroupMembersResponse = ListTenantIamGroupMembersResponses[keyof ListTenantIamGroupMembersResponses];
+
+export type AddTenantIamGroupMemberData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupPrincipalWriteBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members';
+};
+
+export type AddTenantIamGroupMemberErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type AddTenantIamGroupMemberError = AddTenantIamGroupMemberErrors[keyof AddTenantIamGroupMemberErrors];
+
+export type AddTenantIamGroupMemberResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type AddTenantIamGroupMemberResponse = AddTenantIamGroupMemberResponses[keyof AddTenantIamGroupMemberResponses];
+
+export type RemoveTenantIamGroupMemberData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `userPublicId` を指定します。
+         */
+        userPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members/{userPublicId}';
+};
+
+export type RemoveTenantIamGroupMemberErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type RemoveTenantIamGroupMemberError = RemoveTenantIamGroupMemberErrors[keyof RemoveTenantIamGroupMemberErrors];
+
+export type RemoveTenantIamGroupMemberResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type RemoveTenantIamGroupMemberResponse = RemoveTenantIamGroupMemberResponses[keyof RemoveTenantIamGroupMemberResponses];
+
+export type UpdateTenantIamGroupMemberExpiryData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupPrincipalExpiryBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `userPublicId` を指定します。
+         */
+        userPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/members/{userPublicId}';
+};
+
+export type UpdateTenantIamGroupMemberExpiryErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type UpdateTenantIamGroupMemberExpiryError = UpdateTenantIamGroupMemberExpiryErrors[keyof UpdateTenantIamGroupMemberExpiryErrors];
+
+export type UpdateTenantIamGroupMemberExpiryResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupMemberBody;
+};
+
+export type UpdateTenantIamGroupMemberExpiryResponse = UpdateTenantIamGroupMemberExpiryResponses[keyof UpdateTenantIamGroupMemberExpiryResponses];
+
+export type ListTenantIamGroupOwnersData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/owners';
+};
+
+export type ListTenantIamGroupOwnersErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamGroupOwnersError = ListTenantIamGroupOwnersErrors[keyof ListTenantIamGroupOwnersErrors];
+
+export type ListTenantIamGroupOwnersResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamGroupPrincipalListOutputBody;
+};
+
+export type ListTenantIamGroupOwnersResponse = ListTenantIamGroupOwnersResponses[keyof ListTenantIamGroupOwnersResponses];
+
+export type AddTenantIamGroupOwnerData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamGroupPrincipalWriteBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/owners';
+};
+
+export type AddTenantIamGroupOwnerErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type AddTenantIamGroupOwnerError = AddTenantIamGroupOwnerErrors[keyof AddTenantIamGroupOwnerErrors];
+
+export type AddTenantIamGroupOwnerResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type AddTenantIamGroupOwnerResponse = AddTenantIamGroupOwnerResponses[keyof AddTenantIamGroupOwnerResponses];
+
+export type RemoveTenantIamGroupOwnerData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `groupPublicId` を指定します。
+         */
+        groupPublicId: string;
+        /**
+         * path 内の `userPublicId` を指定します。
+         */
+        userPublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/groups/{groupPublicId}/owners/{userPublicId}';
+};
+
+export type RemoveTenantIamGroupOwnerErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type RemoveTenantIamGroupOwnerError = RemoveTenantIamGroupOwnerErrors[keyof RemoveTenantIamGroupOwnerErrors];
+
+export type RemoveTenantIamGroupOwnerResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type RemoveTenantIamGroupOwnerResponse = RemoveTenantIamGroupOwnerResponses[keyof RemoveTenantIamGroupOwnerResponses];
+
+export type ListTenantIamRolesData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/roles';
+};
+
+export type ListTenantIamRolesErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ListTenantIamRolesError = ListTenantIamRolesErrors[keyof ListTenantIamRolesErrors];
+
+export type ListTenantIamRolesResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamRoleListOutputBody;
+};
+
+export type ListTenantIamRolesResponse = ListTenantIamRolesResponses[keyof ListTenantIamRolesResponses];
+
+export type CreateTenantIamRoleData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamRoleCreateBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/roles';
+};
+
+export type CreateTenantIamRoleErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type CreateTenantIamRoleError = CreateTenantIamRoleErrors[keyof CreateTenantIamRoleErrors];
+
+export type CreateTenantIamRoleResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamRoleDetailBody;
+};
+
+export type CreateTenantIamRoleResponse = CreateTenantIamRoleResponses[keyof CreateTenantIamRoleResponses];
+
+export type ArchiveTenantIamRoleData = {
+    body?: never;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `rolePublicId` を指定します。
+         */
+        rolePublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/roles/{rolePublicId}';
+};
+
+export type ArchiveTenantIamRoleErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type ArchiveTenantIamRoleError = ArchiveTenantIamRoleErrors[keyof ArchiveTenantIamRoleErrors];
+
+export type ArchiveTenantIamRoleResponses = {
+    /**
+     * 操作に成功しました。response body はありません。
+     */
+    204: void;
+};
+
+export type ArchiveTenantIamRoleResponse = ArchiveTenantIamRoleResponses[keyof ArchiveTenantIamRoleResponses];
+
+export type GetTenantIamRoleData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `rolePublicId` を指定します。
+         */
+        rolePublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/roles/{rolePublicId}';
+};
+
+export type GetTenantIamRoleErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantIamRoleError = GetTenantIamRoleErrors[keyof GetTenantIamRoleErrors];
+
+export type GetTenantIamRoleResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamRoleDetailBody;
+};
+
+export type GetTenantIamRoleResponse = GetTenantIamRoleResponses[keyof GetTenantIamRoleResponses];
+
+export type UpdateTenantIamRoleData = {
+    /**
+     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
+     */
+    body: IamRoleUpdateBodyWritable;
+    headers: {
+        /**
+         * Cookie session を使う state-changing request に必要な CSRF token です。
+         */
+        'X-CSRF-Token': string;
+    };
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `rolePublicId` を指定します。
+         */
+        rolePublicId: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/tenants/{tenantSlug}/roles/{rolePublicId}';
+};
+
+export type UpdateTenantIamRoleErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type UpdateTenantIamRoleError = UpdateTenantIamRoleErrors[keyof UpdateTenantIamRoleErrors];
+
+export type UpdateTenantIamRoleResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: IamRoleDetailBody;
+};
+
+export type UpdateTenantIamRoleResponse = UpdateTenantIamRoleResponses[keyof UpdateTenantIamRoleResponses];
+
+export type GetTenantEffectivePermissionsData = {
+    body?: never;
+    path: {
+        /**
+         * tenant を識別する slug です。例: `acme`。
+         */
+        tenantSlug: string;
+        /**
+         * path 内の `userPublicId` を指定します。
+         */
+        userPublicId: string;
+    };
+    query?: {
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `checkResourceType` です。
+         */
+        checkResourceType?: string;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `checkResourcePublicId` です。
+         */
+        checkResourcePublicId?: string;
+        /**
+         * 結果の絞り込みや pagination に使う query parameter `checkAction` です。
+         */
+        checkAction?: string;
+    };
+    url: '/api/v1/iam/tenants/{tenantSlug}/users/{userPublicId}/effective-permissions';
+};
+
+export type GetTenantEffectivePermissionsErrors = {
+    /**
+     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
+     */
+    default: ErrorModel;
+};
+
+export type GetTenantEffectivePermissionsError = GetTenantEffectivePermissionsErrors[keyof GetTenantEffectivePermissionsErrors];
+
+export type GetTenantEffectivePermissionsResponses = {
+    /**
+     * 操作に成功し、response body に結果を返します。
+     */
+    200: EffectivePermissionReportBody;
+};
+
+export type GetTenantEffectivePermissionsResponse = GetTenantEffectivePermissionsResponses[keyof GetTenantEffectivePermissionsResponses];
+
 export type ListIntegrationsData = {
     body?: never;
     path?: never;
@@ -23836,170 +24090,6 @@ export type LogoutResponses = {
 
 export type LogoutResponse = LogoutResponses[keyof LogoutResponses];
 
-export type ListMachineClientsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/machine-clients';
-};
-
-export type ListMachineClientsErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type ListMachineClientsError = ListMachineClientsErrors[keyof ListMachineClientsErrors];
-
-export type ListMachineClientsResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: ListMachineClientsOutputBody;
-};
-
-export type ListMachineClientsResponse = ListMachineClientsResponses[keyof ListMachineClientsResponses];
-
-export type CreateMachineClientData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: MachineClientRequestBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v1/machine-clients';
-};
-
-export type CreateMachineClientErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type CreateMachineClientError = CreateMachineClientErrors[keyof CreateMachineClientErrors];
-
-export type CreateMachineClientResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: MachineClientBody;
-};
-
-export type CreateMachineClientResponse = CreateMachineClientResponses[keyof CreateMachineClientResponses];
-
-export type DeleteMachineClientData = {
-    body?: never;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * path 内の `id` を指定します。
-         */
-        id: number;
-    };
-    query?: never;
-    url: '/api/v1/machine-clients/{id}';
-};
-
-export type DeleteMachineClientErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type DeleteMachineClientError = DeleteMachineClientErrors[keyof DeleteMachineClientErrors];
-
-export type DeleteMachineClientResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type DeleteMachineClientResponse = DeleteMachineClientResponses[keyof DeleteMachineClientResponses];
-
-export type GetMachineClientData = {
-    body?: never;
-    path: {
-        /**
-         * path 内の `id` を指定します。
-         */
-        id: number;
-    };
-    query?: never;
-    url: '/api/v1/machine-clients/{id}';
-};
-
-export type GetMachineClientErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type GetMachineClientError = GetMachineClientErrors[keyof GetMachineClientErrors];
-
-export type GetMachineClientResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: MachineClientBody;
-};
-
-export type GetMachineClientResponse = GetMachineClientResponses[keyof GetMachineClientResponses];
-
-export type UpdateMachineClientData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: MachineClientRequestBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path: {
-        /**
-         * path 内の `id` を指定します。
-         */
-        id: number;
-    };
-    query?: never;
-    url: '/api/v1/machine-clients/{id}';
-};
-
-export type UpdateMachineClientErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type UpdateMachineClientError = UpdateMachineClientErrors[keyof UpdateMachineClientErrors];
-
-export type UpdateMachineClientResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: MachineClientBody;
-};
-
-export type UpdateMachineClientResponse = UpdateMachineClientResponses[keyof UpdateMachineClientResponses];
-
 export type ListMedallionAssetsData = {
     body?: never;
     path?: never;
@@ -24349,96 +24439,6 @@ export type SelectTenantResponses = {
 };
 
 export type SelectTenantResponse = SelectTenantResponses[keyof SelectTenantResponses];
-
-export type GetCurrentSupportAccessData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/support/access/current';
-};
-
-export type GetCurrentSupportAccessErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type GetCurrentSupportAccessError = GetCurrentSupportAccessErrors[keyof GetCurrentSupportAccessErrors];
-
-export type GetCurrentSupportAccessResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: SupportAccessOutputBody;
-};
-
-export type GetCurrentSupportAccessResponse = GetCurrentSupportAccessResponses[keyof GetCurrentSupportAccessResponses];
-
-export type EndSupportAccessData = {
-    body?: never;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v1/support/access/end';
-};
-
-export type EndSupportAccessErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type EndSupportAccessError = EndSupportAccessErrors[keyof EndSupportAccessErrors];
-
-export type EndSupportAccessResponses = {
-    /**
-     * 操作に成功しました。response body はありません。
-     */
-    204: void;
-};
-
-export type EndSupportAccessResponse = EndSupportAccessResponses[keyof EndSupportAccessResponses];
-
-export type StartSupportAccessData = {
-    /**
-     * request body には操作に必要な field を JSON で指定します。必須 field、enum、文字数制限は schema を参照してください。
-     */
-    body: StartSupportAccessBodyWritable;
-    headers: {
-        /**
-         * Cookie session を使う state-changing request に必要な CSRF token です。
-         */
-        'X-CSRF-Token': string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v1/support/access/start';
-};
-
-export type StartSupportAccessErrors = {
-    /**
-     * Problem Details 形式の error response です。validation、authentication、authorization、conflict、rate limit、server error などで返ります。
-     */
-    default: ErrorModel;
-};
-
-export type StartSupportAccessError = StartSupportAccessErrors[keyof StartSupportAccessErrors];
-
-export type StartSupportAccessResponses = {
-    /**
-     * 操作に成功し、response body に結果を返します。
-     */
-    200: SupportAccessOutputBody;
-};
-
-export type StartSupportAccessResponse = StartSupportAccessResponses[keyof StartSupportAccessResponses];
 
 export type ListTenantsData = {
     body?: never;

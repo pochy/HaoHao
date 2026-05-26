@@ -392,7 +392,7 @@ func registerIAMGovernanceRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{
 		OperationID: "getTenantDirectGrantReport",
 		Method:      http.MethodGet,
-		Path:        "/api/v1/admin/tenants/{tenantSlug}/iam/governance/direct-grants",
+		Path:        "/api/v1/iam/tenants/{tenantSlug}/governance/direct-grants",
 		Summary:     "tenant admin 用 direct grant detection report を返す",
 		Tags:        []string{DocTagTenantAdministration},
 		Security:    []map[string][]string{{"cookieAuth": {}}},
@@ -417,7 +417,7 @@ func registerIAMGovernanceRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{
 		OperationID: "getTenantSensitivePermissionReport",
 		Method:      http.MethodGet,
-		Path:        "/api/v1/admin/tenants/{tenantSlug}/iam/governance/sensitive-permissions",
+		Path:        "/api/v1/iam/tenants/{tenantSlug}/governance/sensitive-permissions",
 		Summary:     "tenant admin 用 sensitive permission report を返す",
 		Tags:        []string{DocTagTenantAdministration},
 		Security:    []map[string][]string{{"cookieAuth": {}}},
@@ -443,7 +443,7 @@ func registerIAMGovernanceRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{
 		OperationID: "getTenantUnusedGroupReport",
 		Method:      http.MethodGet,
-		Path:        "/api/v1/admin/tenants/{tenantSlug}/iam/governance/unused-groups",
+		Path:        "/api/v1/iam/tenants/{tenantSlug}/governance/unused-groups",
 		Summary:     "tenant admin 用 unused IAM group report を返す",
 		Tags:        []string{DocTagTenantAdministration},
 		Security:    []map[string][]string{{"cookieAuth": {}}},
@@ -470,7 +470,7 @@ func registerIAMGovernanceRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{
 		OperationID: "getTenantAccessReviewReport",
 		Method:      http.MethodGet,
-		Path:        "/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review",
+		Path:        "/api/v1/iam/tenants/{tenantSlug}/governance/access-review",
 		Summary:     "tenant admin 用 access review report を返す",
 		Tags:        []string{DocTagTenantAdministration},
 		Security:    []map[string][]string{{"cookieAuth": {}}},
@@ -496,7 +496,7 @@ func registerIAMGovernanceRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{
 		OperationID: "putTenantAccessReviewDecision",
 		Method:      http.MethodPut,
-		Path:        "/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/decisions/{fingerprint}",
+		Path:        "/api/v1/iam/tenants/{tenantSlug}/governance/access-review/decisions/{fingerprint}",
 		Summary:     "tenant admin 用 access review decision を保存する",
 		Tags:        []string{DocTagTenantAdministration},
 		Security:    []map[string][]string{{"cookieAuth": {}}},
@@ -527,7 +527,7 @@ func registerIAMGovernanceRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{
 		OperationID: "getTenantAccessReviewRemediation",
 		Method:      http.MethodGet,
-		Path:        "/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/remediations/{fingerprint}",
+		Path:        "/api/v1/iam/tenants/{tenantSlug}/governance/access-review/remediations/{fingerprint}",
 		Summary:     "tenant admin 用 access review remediation option を返す",
 		Tags:        []string{DocTagTenantAdministration},
 		Security:    []map[string][]string{{"cookieAuth": {}}},
@@ -554,7 +554,7 @@ func registerIAMGovernanceRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{
 		OperationID: "applyTenantAccessReviewRemediation",
 		Method:      http.MethodPost,
-		Path:        "/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/remediations/{fingerprint}",
+		Path:        "/api/v1/iam/tenants/{tenantSlug}/governance/access-review/remediations/{fingerprint}",
 		Summary:     "tenant admin 用 access review remediation を適用する",
 		Tags:        []string{DocTagTenantAdministration},
 		Security:    []map[string][]string{{"cookieAuth": {}}},
@@ -593,7 +593,7 @@ func registerIAMGovernanceRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{
 		OperationID: "submitTenantAccessReviewAttestation",
 		Method:      http.MethodPost,
-		Path:        "/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/attestations",
+		Path:        "/api/v1/iam/tenants/{tenantSlug}/governance/access-review/attestations",
 		Summary:     "tenant admin 用 access review attestation を作成する",
 		Tags:        []string{DocTagTenantAdministration},
 		Security:    []map[string][]string{{"cookieAuth": {}}},
@@ -624,7 +624,7 @@ func registerIAMGovernanceRoutes(api huma.API, deps Dependencies) {
 	huma.Register(api, huma.Operation{
 		OperationID: "listTenantAccessReviewAttestations",
 		Method:      http.MethodGet,
-		Path:        "/api/v1/admin/tenants/{tenantSlug}/iam/governance/access-review/attestations",
+		Path:        "/api/v1/iam/tenants/{tenantSlug}/governance/access-review/attestations",
 		Summary:     "tenant admin 用 access review attestation 履歴を返す",
 		Tags:        []string{DocTagTenantAdministration},
 		Security:    []map[string][]string{{"cookieAuth": {}}},

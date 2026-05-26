@@ -49,7 +49,7 @@ func TestNewOpenAPIExportSurfaces(t *testing.T) {
 				"/api/v1/session",
 				"/api/v1/csrf",
 				"/api/v1/integrations",
-				"/api/v1/machine-clients",
+				"/api/v1/iam/machine-clients",
 				"/api/v1/drive/items",
 			},
 			blockPrefixes: []string{"/api/external/", "/api/m2m/", "/api/scim/"},

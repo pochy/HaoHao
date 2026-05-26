@@ -29,7 +29,12 @@ function formatScopes(item: MachineClientBody) {
 </script>
 
 <template>
-  <AdminAccessDenied v-if="store.status === 'forbidden'" />
+  <AdminAccessDenied
+    v-if="store.status === 'forbidden'"
+    title="Machine clients にアクセスできません"
+    message="Machine clients を管理するには platform_system_superadmin / platform_system_admin / machine_client_admin が必要です。"
+    role-label="platform_system_superadmin / platform_system_admin / machine_client_admin"
+  />
 
   <section v-else class="stack">
     <PageHeader
@@ -42,7 +47,7 @@ function formatScopes(item: MachineClientBody) {
         <button class="secondary-button" :disabled="store.status === 'loading'" type="button" @click="store.loadList()">
           {{ store.status === 'loading' ? 'Refreshing...' : 'Refresh' }}
         </button>
-        <RouterLink class="primary-button link-button" to="/machine-clients/new">
+        <RouterLink class="primary-button link-button" to="/iam/machine-clients/new">
           New
         </RouterLink>
       </div>
@@ -80,7 +85,7 @@ function formatScopes(item: MachineClientBody) {
         <tbody>
           <tr v-for="item in store.items" :key="item.id">
             <td>
-              <RouterLink class="text-link" :to="{ name: 'machine-client-detail', params: { id: item.id } }">
+              <RouterLink class="text-link" :to="{ name: 'iam-machine-client-detail', params: { id: item.id } }">
                 {{ item.displayName }}
               </RouterLink>
               <span class="cell-subtle">{{ item.provider }}</span>
@@ -102,7 +107,7 @@ function formatScopes(item: MachineClientBody) {
 
     <EmptyState v-else-if="store.status === 'ready'" title="No machine clients" message="Machine client はまだ登録されていません。">
       <template #actions>
-        <RouterLink class="primary-button link-button" to="/machine-clients/new">
+        <RouterLink class="primary-button link-button" to="/iam/machine-clients/new">
           New Machine Client
         </RouterLink>
       </template>

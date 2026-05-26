@@ -9,6 +9,7 @@ import {
   type EffectivePermissionCheckQuery,
   addTenantIamGroupMemberItem,
   fetchTenantEffectivePermissions,
+  fetchTenantIamActionCatalog,
   fetchTenantIamGroupDetail,
   fetchTenantIamGroups,
   removeTenantIamGroupMemberItem,
@@ -17,6 +18,7 @@ import type {
   EffectivePermissionReportBody,
   EffectiveResourcePermissionBody,
   EffectiveRoleSourceBody,
+  IamActionCatalogItemBody,
   IamGroupBody,
   TenantAdminMembershipBody,
   TenantAdminRoleBindingBody,
@@ -46,6 +48,7 @@ const addingGroups = ref(false)
 const groupSearch = ref('')
 const selectedGroupPublicIds = ref<string[]>([])
 const effectivePermissions = ref<EffectivePermissionReportBody | null>(null)
+const actionCatalog = ref<IamActionCatalogItemBody[]>([])
 const checkResourceType = ref('')
 const checkResourcePublicId = ref('')
 const checkAction = ref('')
@@ -122,6 +125,7 @@ async function load() {
       loadGroupMemberships(),
       fetchTenantEffectivePermissions(activeTenantSlug.value, userPublicId.value).catch(() => null),
     ])
+    actionCatalog.value = await fetchTenantIamActionCatalog(activeTenantSlug.value).catch(() => [])
     allGroups.value = groupItems.all
     groups.value = groupItems.current
     effectivePermissions.value = report
@@ -369,7 +373,7 @@ function checkTone(decision?: string) {
       <form class="iam-check-form" @submit.prevent="runPermissionCheck">
         <label class="field">
           <span class="field-label">Resource type</span>
-          <input v-model="checkResourceType" class="field-input" type="text" placeholder="drive_file / dataset / data_pipeline">
+          <input v-model="checkResourceType" class="field-input" type="text" list="iam-check-resource-types" placeholder="drive_file / dataset / data_pipeline">
         </label>
         <label class="field">
           <span class="field-label">Resource public ID</span>
@@ -377,8 +381,14 @@ function checkTone(decision?: string) {
         </label>
         <label class="field">
           <span class="field-label">Action</span>
-          <input v-model="checkAction" class="field-input" type="text" placeholder="can_view / can_export">
+          <input v-model="checkAction" class="field-input" type="text" list="iam-check-actions" placeholder="data.dataset.view / can_export">
         </label>
+        <datalist id="iam-check-resource-types">
+          <option v-for="item in actionCatalog" :key="`resource:${item.action}`" :value="item.resourceType" />
+        </datalist>
+        <datalist id="iam-check-actions">
+          <option v-for="item in actionCatalog" :key="item.action" :value="item.action" />
+        </datalist>
         <button class="secondary-button" type="submit" :disabled="loading || !checkResourceType || !checkAction">
           判定
         </button>
