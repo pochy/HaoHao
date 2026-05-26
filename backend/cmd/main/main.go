@@ -171,12 +171,14 @@ func main() {
 		FailClosed: cfg.OpenFGA.FailClosed,
 		Metrics:    metrics,
 		Boundary:   iamAccessBoundaryService,
+		Pool:       pool,
 	})
 	iamGroupService.SetOpenFGAClient(openFGAClient)
 	effectivePermissionService := service.NewEffectivePermissionService(queries, openFGAClient)
 	effectivePermissionService.SetAuditRecorder(auditService)
 	effectivePermissionService.SetAccessBoundaryService(iamAccessBoundaryService)
 	effectivePermissionService.SetIAMGroupService(iamGroupService)
+	effectivePermissionService.SetPool(pool)
 	accessReviewReminderService := service.NewAccessReviewReminderService(pool, queries, effectivePermissionService, notificationService)
 	driveService := service.NewDriveService(pool, queries, fileService, fileStorage, driveAuthorizationService, tenantSettingsService, auditService)
 	driveService.SetOutboxService(outboxService)

@@ -96,6 +96,10 @@ func (s *DatasetAuthorizationService) SetAccessBoundaryService(boundary *IAMAcce
 }
 
 func (s *DatasetAuthorizationService) CheckResourceAction(ctx context.Context, tenantID, actorUserID int64, resourceType, resourcePublicID, action string) error {
+	return s.CheckResourceActionWithConditions(ctx, tenantID, actorUserID, resourceType, resourcePublicID, action, IAMConditionEvaluationContext{})
+}
+
+func (s *DatasetAuthorizationService) CheckResourceActionWithConditions(ctx context.Context, tenantID, actorUserID int64, resourceType, resourcePublicID, action string, eval IAMConditionEvaluationContext) error {
 	if strings.TrimSpace(resourcePublicID) == "" {
 		return ErrDataPermissionDenied
 	}
@@ -106,10 +110,17 @@ func (s *DatasetAuthorizationService) CheckResourceAction(ctx context.Context, t
 	if err := s.check(ctx, user, action, openFGADataResource(resourceType, resourcePublicID)); err != nil {
 		return err
 	}
-	return s.checkBoundary(ctx, tenantID, actorUserID, resourceType, resourcePublicID, action)
+	if err := s.checkBoundary(ctx, tenantID, actorUserID, resourceType, resourcePublicID, action); err != nil {
+		return err
+	}
+	return s.checkIAMGroupConditions(ctx, tenantID, actorUserID, resourceType, resourcePublicID, action, eval)
 }
 
 func (s *DatasetAuthorizationService) CheckScopeAction(ctx context.Context, tenantID, actorUserID int64, action string) error {
+	return s.CheckScopeActionWithConditions(ctx, tenantID, actorUserID, action, IAMConditionEvaluationContext{})
+}
+
+func (s *DatasetAuthorizationService) CheckScopeActionWithConditions(ctx context.Context, tenantID, actorUserID int64, action string, eval IAMConditionEvaluationContext) error {
 	user, err := s.openFGAUserForID(ctx, actorUserID)
 	if err != nil {
 		return err
@@ -124,7 +135,10 @@ func (s *DatasetAuthorizationService) CheckScopeAction(ctx context.Context, tena
 	if err := s.check(ctx, user, action, openFGADataScope(scope.PublicID.String())); err != nil {
 		return err
 	}
-	return s.checkBoundary(ctx, tenantID, actorUserID, DataResourceScope, "", action)
+	if err := s.checkBoundary(ctx, tenantID, actorUserID, DataResourceScope, "", action); err != nil {
+		return err
+	}
+	return s.checkIAMGroupConditions(ctx, tenantID, actorUserID, DataResourceScope, "", action, eval)
 }
 
 func (s *DatasetAuthorizationService) FilterResourcePublicIDs(ctx context.Context, actorUserID int64, resourceType, action string, publicIDs []string) (map[string]bool, error) {
@@ -654,6 +668,79 @@ func (s *DatasetAuthorizationService) checkBoundary(ctx context.Context, tenantI
 
 func (s *DatasetAuthorizationService) boundaryAllows(ctx context.Context, tenantID, actorUserID int64, resourceType, resourcePublicID, action string) bool {
 	return s.checkBoundary(ctx, tenantID, actorUserID, resourceType, resourcePublicID, action) == nil
+}
+
+func (s *DatasetAuthorizationService) checkIAMGroupConditions(ctx context.Context, tenantID, actorUserID int64, resourceType, resourcePublicID, action string, eval IAMConditionEvaluationContext) error {
+	if s == nil || s.pool == nil {
+		return nil
+	}
+	if ok, err := s.hasDirectDataGrant(ctx, tenantID, actorUserID, resourceType, resourcePublicID, action); err != nil {
+		return err
+	} else if ok {
+		return nil
+	}
+	grants, err := listMatchingIAMGroupConditionalGrants(ctx, s.pool, tenantID, actorUserID, resourceType, resourcePublicID, action)
+	if err != nil {
+		return err
+	}
+	if len(grants) == 0 {
+		return nil
+	}
+	attrs, err := iamResourceAttributes(ctx, s.pool, tenantID, resourceType, resourcePublicID)
+	if err != nil {
+		return err
+	}
+	conditions := make([]IAMPolicyConditions, 0, len(grants))
+	for _, grant := range grants {
+		conditions = append(conditions, grant.Conditions)
+	}
+	if eval.Now.IsZero() {
+		eval.Now = time.Now().UTC()
+	}
+	if eval.ClientIP == "" {
+		requestEval := iamConditionContextFromRequest(ctx, eval.Now, eval.StepUpSatisfied, eval.TriggerKind, attrs)
+		eval.ClientIP = requestEval.ClientIP
+		if !eval.StepUpSatisfied {
+			eval.StepUpSatisfied = requestEval.StepUpSatisfied
+		}
+	}
+	eval.ResourceAttributes = attrs
+	if iamPolicyConditionsPassAny(conditions, eval) {
+		return nil
+	}
+	return ErrDataPermissionDenied
+}
+
+func (s *DatasetAuthorizationService) hasDirectDataGrant(ctx context.Context, tenantID, actorUserID int64, resourceType, resourcePublicID, action string) (bool, error) {
+	if resourceType == DataResourceScope {
+		var ok bool
+		err := s.pool.QueryRow(ctx, `
+SELECT EXISTS (
+  SELECT 1
+  FROM dataset_permission_grants g
+  WHERE g.tenant_id = $1
+    AND g.subject_type = 'user'
+    AND g.subject_user_id = $2
+    AND g.resource_type = 'data_scope'
+    AND g.revoked_at IS NULL
+    AND (g.action = $3 OR g.action = 'can_manage_permissions')
+)`, tenantID, actorUserID, action).Scan(&ok)
+		return ok, err
+	}
+	var ok bool
+	err := s.pool.QueryRow(ctx, `
+SELECT EXISTS (
+  SELECT 1
+  FROM dataset_permission_grants g
+  WHERE g.tenant_id = $1
+    AND g.subject_type = 'user'
+    AND g.subject_user_id = $2
+    AND g.resource_type = $3
+    AND g.resource_public_id = $4
+    AND g.revoked_at IS NULL
+    AND (g.action = $5 OR g.action = 'can_manage_permissions' OR (g.action = 'can_query' AND $5 = 'can_export'))
+)`, tenantID, actorUserID, resourceType, uuidMust(resourcePublicID), action).Scan(&ok)
+	return ok, err
 }
 
 func (s *DatasetAuthorizationService) dataResourceTenantID(ctx context.Context, resourceType, resourcePublicID string) (int64, error) {

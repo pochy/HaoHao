@@ -1418,8 +1418,14 @@ func (s *DataPipelineService) RequestRun(ctx context.Context, tenantID int64, us
 	if !pipeline.PublishedVersionID.Valid || pipeline.PublishedVersionID.Int64 != version.ID {
 		return DataPipelineRun{}, ErrDataPipelineVersionUnpublished
 	}
+	if triggerKind == "" {
+		triggerKind = "manual"
+	}
+	if triggerKind != "manual" && triggerKind != "scheduled" {
+		return DataPipelineRun{}, fmt.Errorf("%w: unsupported trigger kind", ErrInvalidDataPipelineInput)
+	}
 	if userID != nil {
-		if err := s.authzCheckResource(ctx, tenantID, *userID, DataResourceDataPipeline, pipeline.PublicID.String(), DataActionRun); err != nil {
+		if err := s.authzCheckResourceWithConditions(ctx, tenantID, *userID, DataResourceDataPipeline, pipeline.PublicID.String(), DataActionRun, IAMConditionEvaluationContext{TriggerKind: triggerKind}); err != nil {
 			return DataPipelineRun{}, err
 		}
 	}
@@ -1440,12 +1446,6 @@ func (s *DataPipelineService) RequestRun(ctx context.Context, tenantID int64, us
 				return DataPipelineRun{}, err
 			}
 		}
-	}
-	if triggerKind == "" {
-		triggerKind = "manual"
-	}
-	if triggerKind != "manual" && triggerKind != "scheduled" {
-		return DataPipelineRun{}, fmt.Errorf("%w: unsupported trigger kind", ErrInvalidDataPipelineInput)
 	}
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -1775,6 +1775,13 @@ func (s *DataPipelineService) authzCheckResource(ctx context.Context, tenantID, 
 		return nil
 	}
 	return s.authz.CheckResourceAction(ctx, tenantID, actorUserID, resourceType, resourcePublicID, action)
+}
+
+func (s *DataPipelineService) authzCheckResourceWithConditions(ctx context.Context, tenantID, actorUserID int64, resourceType, resourcePublicID, action string, eval IAMConditionEvaluationContext) error {
+	if s == nil || s.authz == nil {
+		return nil
+	}
+	return s.authz.CheckResourceActionWithConditions(ctx, tenantID, actorUserID, resourceType, resourcePublicID, action, eval)
 }
 
 func (s *DataPipelineService) authzCheckScope(ctx context.Context, tenantID, actorUserID int64, action string) error {

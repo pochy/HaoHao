@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var (
@@ -40,6 +41,7 @@ type EffectivePermissionService struct {
 	now      func() time.Time
 	boundary *IAMAccessBoundaryService
 	iamGroup *IAMGroupService
+	pool     *pgxpool.Pool
 }
 
 type EffectivePermissionReport struct {
@@ -464,6 +466,13 @@ func (s *EffectivePermissionService) SetAccessBoundaryService(boundary *IAMAcces
 		return
 	}
 	s.boundary = boundary
+}
+
+func (s *EffectivePermissionService) SetPool(pool *pgxpool.Pool) {
+	if s == nil {
+		return
+	}
+	s.pool = pool
 }
 
 func (s *EffectivePermissionService) SetIAMGroupService(iamGroup *IAMGroupService) {
@@ -1702,6 +1711,17 @@ func (s *EffectivePermissionService) check(ctx context.Context, user EffectivePe
 			check.Decision = "denied"
 			check.Reason = "boundary_denied"
 			check.DeniedBy = "boundary"
+		} else if ok, err := s.effectiveCheckConditionsPass(ctx, tenant.ID, normalized, matched); err != nil {
+			check.Decision = "unavailable"
+			check.Reason = "condition_error"
+			check.OpenFGAError = err.Error()
+			check.DeniedBy = "condition"
+			return check, nil
+		} else if !ok {
+			check.Allowed = false
+			check.Decision = "denied"
+			check.Reason = "condition_denied"
+			check.DeniedBy = "condition"
 		}
 	} else {
 		if user.Deactivated {
@@ -1711,6 +1731,35 @@ func (s *EffectivePermissionService) check(ctx context.Context, user EffectivePe
 		}
 	}
 	return check, nil
+}
+
+func (s *EffectivePermissionService) effectiveCheckConditionsPass(ctx context.Context, tenantID int64, input EffectivePermissionCheckInput, sources []EffectiveResourcePermissionSource) (bool, error) {
+	if len(sources) == 0 {
+		return true, nil
+	}
+	conditions := make([]IAMPolicyConditions, 0, len(sources))
+	for _, source := range sources {
+		if iamPolicyConditionsEmpty(source.Conditions) {
+			return true, nil
+		}
+		conditions = append(conditions, source.Conditions)
+	}
+	if len(conditions) == 0 {
+		return true, nil
+	}
+	var attrs IAMResourceAttributes
+	var err error
+	if s != nil && s.pool != nil {
+		attrs, err = iamResourceAttributes(ctx, s.pool, tenantID, input.ResourceType, input.ResourcePublicID)
+		if err != nil {
+			return false, err
+		}
+	}
+	now := time.Now
+	if s != nil && s.now != nil {
+		now = s.now
+	}
+	return iamPolicyConditionsPassAny(conditions, iamConditionContextFromRequest(ctx, now().UTC(), false, "", attrs)), nil
 }
 
 func (s *EffectivePermissionService) evaluateBoundary(ctx context.Context, tenantID, userID int64, resourceType, resourcePublicID, action string) (IAMAccessBoundaryDecision, error) {
@@ -2778,10 +2827,16 @@ func (s *EffectivePermissionService) accessReviewBoundaryViolationItems(ctx cont
 		if err != nil {
 			return nil, err
 		}
-		if decision.Decision != IAMAccessBoundaryDecisionDenied {
+		if decision.Decision != IAMAccessBoundaryDecisionDenied && decision.Decision != IAMAccessBoundaryDecisionNotApplicable {
 			continue
 		}
-		review := accessReviewSensitiveLikeItem(item, "boundary_violation", "grant_outside_active_boundary", "narrow_grant_or_update_boundary", []string{"boundary_denied"})
+		reason := "boundary_denied"
+		finding := "grant_outside_active_boundary"
+		if decision.Decision == IAMAccessBoundaryDecisionNotApplicable {
+			reason = "missing_boundary"
+			finding = "sensitive_grant_without_boundary"
+		}
+		review := accessReviewSensitiveLikeItem(item, "boundary_violation", finding, "narrow_grant_or_update_boundary", []string{reason})
 		items = append(items, review)
 	}
 	return items, nil

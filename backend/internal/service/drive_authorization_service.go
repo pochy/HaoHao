@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type DriveAuthorizationConfig struct {
@@ -14,6 +16,7 @@ type DriveAuthorizationConfig struct {
 	Now        func() time.Time
 	Metrics    DriveAuthzMetrics
 	Boundary   *IAMAccessBoundaryService
+	Pool       *pgxpool.Pool
 }
 
 type DriveAuthorizationService struct {
@@ -23,6 +26,7 @@ type DriveAuthorizationService struct {
 	now        func() time.Time
 	metrics    DriveAuthzMetrics
 	boundary   *IAMAccessBoundaryService
+	pool       *pgxpool.Pool
 }
 
 type DriveAuthzMetrics interface {
@@ -45,6 +49,7 @@ func NewDriveAuthorizationService(client OpenFGAClient, cfg DriveAuthorizationCo
 		now:        now,
 		metrics:    cfg.Metrics,
 		boundary:   cfg.Boundary,
+		pool:       cfg.Pool,
 	}
 }
 
@@ -507,7 +512,7 @@ func (s *DriveAuthorizationService) checkResource(ctx context.Context, user, rel
 
 func (s *DriveAuthorizationService) checkBoundary(ctx context.Context, actor DriveActor, resourceType, resourcePublicID, action, metricResourceType string) error {
 	if s == nil || s.boundary == nil {
-		return nil
+		return s.checkIAMGroupConditions(ctx, actor, resourceType, resourcePublicID, action, metricResourceType)
 	}
 	decision, err := s.boundary.Evaluate(ctx, actor.TenantID, actor.UserID, resourceType, resourcePublicID, action)
 	if err != nil {
@@ -517,7 +522,92 @@ func (s *DriveAuthorizationService) checkBoundary(ctx context.Context, actor Dri
 		s.recordDenied(action, metricResourceType)
 		return ErrDrivePermissionDenied
 	}
-	return nil
+	return s.checkIAMGroupConditions(ctx, actor, resourceType, resourcePublicID, action, metricResourceType)
+}
+
+func (s *DriveAuthorizationService) checkIAMGroupConditions(ctx context.Context, actor DriveActor, resourceType, resourcePublicID, action, metricResourceType string) error {
+	if s == nil || s.pool == nil {
+		return nil
+	}
+	if ok, err := s.hasDirectDriveGrant(ctx, actor, resourceType, resourcePublicID, action); err != nil {
+		return err
+	} else if ok {
+		return nil
+	}
+	grants, err := listMatchingIAMGroupConditionalGrants(ctx, s.pool, actor.TenantID, actor.UserID, resourceType, resourcePublicID, action)
+	if err != nil {
+		return err
+	}
+	if len(grants) == 0 {
+		return nil
+	}
+	attrs, err := iamResourceAttributes(ctx, s.pool, actor.TenantID, resourceType, resourcePublicID)
+	if err != nil {
+		return err
+	}
+	conditions := make([]IAMPolicyConditions, 0, len(grants))
+	for _, grant := range grants {
+		conditions = append(conditions, grant.Conditions)
+	}
+	now := time.Now
+	if s.now != nil {
+		now = s.now
+	}
+	if iamPolicyConditionsPassAny(conditions, iamConditionContextFromRequest(ctx, now().UTC(), false, "", attrs)) {
+		return nil
+	}
+	s.recordDenied(action, metricResourceType)
+	return ErrDrivePermissionDenied
+}
+
+func (s *DriveAuthorizationService) hasDirectDriveGrant(ctx context.Context, actor DriveActor, resourceType, resourcePublicID, action string) (bool, error) {
+	parsed := uuidMust(resourcePublicID)
+	var ok bool
+	switch resourceType {
+	case IAMGroupScopeDriveFile:
+		err := s.pool.QueryRow(ctx, `
+SELECT EXISTS (
+  SELECT 1 FROM file_objects f
+  WHERE f.tenant_id = $1 AND f.public_id = $2 AND f.purpose = 'drive' AND f.deleted_at IS NULL AND f.uploaded_by_user_id = $3
+) OR EXISTS (
+  SELECT 1
+  FROM drive_resource_shares s
+  JOIN file_objects f ON f.id = s.resource_id AND f.tenant_id = s.tenant_id AND f.purpose = 'drive'
+  WHERE s.tenant_id = $1 AND f.public_id = $2 AND s.subject_type = 'user' AND s.subject_id = $3 AND s.status = 'active'
+    AND s.resource_type = 'file' AND (
+      s.role = 'owner'
+      OR (s.role = 'editor' AND $4 = ANY(ARRAY['can_view','can_download','can_edit']))
+      OR (s.role = 'viewer' AND $4 = ANY(ARRAY['can_view','can_download']))
+    )
+)`, actor.TenantID, parsed, actor.UserID, action).Scan(&ok)
+		return ok, err
+	case IAMGroupScopeDriveFolder:
+		err := s.pool.QueryRow(ctx, `
+SELECT EXISTS (
+  SELECT 1 FROM drive_folders f
+  WHERE f.tenant_id = $1 AND f.public_id = $2 AND f.deleted_at IS NULL AND f.created_by_user_id = $3
+) OR EXISTS (
+  SELECT 1
+  FROM drive_resource_shares s
+  JOIN drive_folders f ON f.id = s.resource_id AND f.tenant_id = s.tenant_id
+  WHERE s.tenant_id = $1 AND f.public_id = $2 AND s.subject_type = 'user' AND s.subject_id = $3 AND s.status = 'active'
+    AND s.resource_type = 'folder' AND (
+      s.role = 'owner'
+      OR (s.role = 'editor' AND $4 = ANY(ARRAY['can_view','can_download','can_edit']))
+      OR (s.role = 'viewer' AND $4 = ANY(ARRAY['can_view','can_download']))
+    )
+)`, actor.TenantID, parsed, actor.UserID, action).Scan(&ok)
+		return ok, err
+	case IAMGroupScopeDriveWorkspace:
+		err := s.pool.QueryRow(ctx, `
+SELECT EXISTS (
+  SELECT 1 FROM drive_workspaces w
+  WHERE w.tenant_id = $1 AND w.public_id = $2 AND w.deleted_at IS NULL AND w.created_by_user_id = $3
+)`, actor.TenantID, parsed, actor.UserID).Scan(&ok)
+		return ok, err
+	default:
+		return false, nil
+	}
 }
 
 func (s *DriveAuthorizationService) boundaryAllows(ctx context.Context, actor DriveActor, resourceType, resourcePublicID, action, metricResourceType string) bool {

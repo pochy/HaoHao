@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"net/netip"
 	"strings"
@@ -16,6 +17,38 @@ type IAMPolicyConditions struct {
 	ResourceClassifications []string   `json:"resourceClassifications,omitempty"`
 	ResourceTags            []string   `json:"resourceTags,omitempty"`
 	AllowedTriggerKinds     []string   `json:"allowedTriggerKinds,omitempty"`
+}
+
+type IAMConditionEvaluationContext struct {
+	Now                time.Time
+	ClientIP           string
+	StepUpSatisfied    bool
+	TriggerKind        string
+	ResourceAttributes IAMResourceAttributes
+}
+
+type IAMResourceAttributes struct {
+	Classifications []string
+	Tags            []string
+}
+
+type IAMConditionDecision struct {
+	Condition string
+	Decision  string
+	Reason    string
+}
+
+type iamConditionContextKey string
+
+const iamConditionStepUpContextKey iamConditionContextKey = "iam_condition_step_up_satisfied"
+
+func ContextWithIAMConditionStepUp(ctx context.Context, satisfied bool) context.Context {
+	return context.WithValue(ctx, iamConditionStepUpContextKey, satisfied)
+}
+
+func iamConditionStepUpFromContext(ctx context.Context) bool {
+	satisfied, _ := ctx.Value(iamConditionStepUpContextKey).(bool)
+	return satisfied
 }
 
 func normalizeIAMPolicyConditions(expiresAt *time.Time, conditions *IAMPolicyConditions) (IAMPolicyConditions, error) {
@@ -145,4 +178,111 @@ func normalizeIAMPolicyTriggerKinds(values []string) ([]string, error) {
 		values[i] = value
 	}
 	return values, nil
+}
+
+func iamPolicyConditionsEmpty(conditions IAMPolicyConditions) bool {
+	return conditions.ExpiresAt == nil &&
+		!conditions.RequiresStepUp &&
+		len(conditions.AllowedClientIPCIDRs) == 0 &&
+		len(conditions.ResourceClassifications) == 0 &&
+		len(conditions.ResourceTags) == 0 &&
+		len(conditions.AllowedTriggerKinds) == 0
+}
+
+func evaluateIAMPolicyConditions(conditions IAMPolicyConditions, eval IAMConditionEvaluationContext) (bool, []IAMConditionDecision) {
+	if eval.Now.IsZero() {
+		eval.Now = time.Now().UTC()
+	} else {
+		eval.Now = eval.Now.UTC()
+	}
+	decisions := make([]IAMConditionDecision, 0, 6)
+	allowed := true
+	if conditions.ExpiresAt != nil {
+		decision := IAMConditionDecision{Condition: "expiresAt", Decision: "allowed", Reason: "not_expired"}
+		if !conditions.ExpiresAt.After(eval.Now) {
+			decision.Decision = "denied"
+			decision.Reason = "expired"
+			allowed = false
+		}
+		decisions = append(decisions, decision)
+	}
+	if len(conditions.AllowedClientIPCIDRs) > 0 {
+		decision := IAMConditionDecision{Condition: "allowedClientIpCidrs", Decision: "denied", Reason: "client_ip_missing"}
+		if strings.TrimSpace(eval.ClientIP) != "" {
+			decision.Reason = "client_ip_outside_allowed_cidrs"
+			if addr, err := netip.ParseAddr(strings.TrimSpace(eval.ClientIP)); err == nil {
+				for _, cidr := range conditions.AllowedClientIPCIDRs {
+					prefix, err := netip.ParsePrefix(cidr)
+					if err == nil && prefix.Contains(addr) {
+						decision.Decision = "allowed"
+						decision.Reason = "client_ip_allowed"
+						break
+					}
+				}
+			}
+		}
+		if decision.Decision != "allowed" {
+			allowed = false
+		}
+		decisions = append(decisions, decision)
+	}
+	if conditions.RequiresStepUp {
+		decision := IAMConditionDecision{Condition: "requiresStepUp", Decision: "allowed", Reason: "step_up_satisfied"}
+		if !eval.StepUpSatisfied {
+			decision.Decision = "denied"
+			decision.Reason = "step_up_required"
+			allowed = false
+		}
+		decisions = append(decisions, decision)
+	}
+	if len(conditions.ResourceClassifications) > 0 {
+		decision := IAMConditionDecision{Condition: "resourceClassifications", Decision: "allowed", Reason: "classification_allowed"}
+		if !iamPolicyListIntersects(conditions.ResourceClassifications, eval.ResourceAttributes.Classifications) {
+			decision.Decision = "denied"
+			decision.Reason = "classification_not_allowed"
+			allowed = false
+		}
+		decisions = append(decisions, decision)
+	}
+	if len(conditions.ResourceTags) > 0 {
+		decision := IAMConditionDecision{Condition: "resourceTags", Decision: "allowed", Reason: "tag_allowed"}
+		if !iamPolicyListIntersects(conditions.ResourceTags, eval.ResourceAttributes.Tags) {
+			decision.Decision = "denied"
+			decision.Reason = "tag_not_allowed"
+			allowed = false
+		}
+		decisions = append(decisions, decision)
+	}
+	if len(conditions.AllowedTriggerKinds) > 0 {
+		decision := IAMConditionDecision{Condition: "allowedTriggerKinds", Decision: "allowed", Reason: "trigger_kind_allowed"}
+		if !iamPolicyListContains(conditions.AllowedTriggerKinds, eval.TriggerKind) {
+			decision.Decision = "denied"
+			decision.Reason = "trigger_kind_not_allowed"
+			allowed = false
+		}
+		decisions = append(decisions, decision)
+	}
+	return allowed, decisions
+}
+
+func iamPolicyListContains(values []string, value string) bool {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if value == "" {
+		return false
+	}
+	for _, candidate := range values {
+		if strings.ToLower(strings.TrimSpace(candidate)) == value {
+			return true
+		}
+	}
+	return false
+}
+
+func iamPolicyListIntersects(allowed, actual []string) bool {
+	for _, value := range actual {
+		if iamPolicyListContains(allowed, value) {
+			return true
+		}
+	}
+	return false
 }

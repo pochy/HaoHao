@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/netip"
 	"sort"
 	"strings"
 	"time"
@@ -396,30 +395,9 @@ func (s *IAMAccessBoundaryService) boundaryConditionsPass(ctx context.Context, c
 	if now == nil {
 		now = time.Now
 	}
-	if conditions.ExpiresAt != nil && !conditions.ExpiresAt.After(now().UTC()) {
-		return false, nil
-	}
-	if len(conditions.AllowedClientIPCIDRs) == 0 {
-		return true, nil
-	}
 	meta := platform.RequestMetadataFromContext(ctx)
-	if strings.TrimSpace(meta.ClientIP) == "" {
-		return false, nil
-	}
-	addr, err := netip.ParseAddr(strings.TrimSpace(meta.ClientIP))
-	if err != nil {
-		return false, nil
-	}
-	for _, cidr := range conditions.AllowedClientIPCIDRs {
-		prefix, err := netip.ParsePrefix(cidr)
-		if err != nil {
-			return false, nil
-		}
-		if prefix.Contains(addr) {
-			return true, nil
-		}
-	}
-	return false, nil
+	allowed, _ := evaluateIAMPolicyConditions(conditions, IAMConditionEvaluationContext{Now: now().UTC(), ClientIP: meta.ClientIP})
+	return allowed, nil
 }
 
 func (s *IAMAccessBoundaryService) boundaryResourceMatches(ctx context.Context, tenantID int64, boundaryScope, boundaryResourcePublicID, resourceType, resourcePublicID string) (bool, error) {

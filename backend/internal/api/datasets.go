@@ -1179,11 +1179,12 @@ func registerDatasetRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, err
 		}
-		if err := checkDatasetResourceAction(ctx, deps, tenant.ID, current.User.ID, service.DataResourceWorkTable, input.WorkTablePublicID, service.DataActionExport); err != nil {
-			return nil, toDatasetHTTPError(ctx, deps, "createDatasetWorkTableExport", err)
-		}
 		if err := requireStepUp(ctx, deps, current, "createDatasetWorkTableExport", &tenant.ID); err != nil {
 			return nil, err
+		}
+		ctx = service.ContextWithIAMConditionStepUp(ctx, true)
+		if err := checkDatasetResourceActionWithConditions(ctx, deps, tenant.ID, current.User.ID, service.DataResourceWorkTable, input.WorkTablePublicID, service.DataActionExport, service.IAMConditionEvaluationContext{StepUpSatisfied: true}); err != nil {
+			return nil, toDatasetHTTPError(ctx, deps, "createDatasetWorkTableExport", err)
 		}
 		format := ""
 		if input.Body != nil {
@@ -1342,11 +1343,12 @@ func registerDatasetRoutes(api huma.API, deps Dependencies) {
 		if err != nil {
 			return nil, toDatasetHTTPError(ctx, deps, "downloadDatasetWorkTableExport", err)
 		}
-		if err := checkDatasetResourceAction(ctx, deps, tenant.ID, current.User.ID, service.DataResourceWorkTable, workTablePublicID, service.DataActionExport); err != nil {
-			return nil, toDatasetHTTPError(ctx, deps, "downloadDatasetWorkTableExport", err)
-		}
 		if err := requireStepUp(ctx, deps, current, "downloadDatasetWorkTableExport", &tenant.ID); err != nil {
 			return nil, err
+		}
+		ctx = service.ContextWithIAMConditionStepUp(ctx, true)
+		if err := checkDatasetResourceActionWithConditions(ctx, deps, tenant.ID, current.User.ID, service.DataResourceWorkTable, workTablePublicID, service.DataActionExport, service.IAMConditionEvaluationContext{StepUpSatisfied: true}); err != nil {
+			return nil, toDatasetHTTPError(ctx, deps, "downloadDatasetWorkTableExport", err)
 		}
 		download, err := deps.DatasetService.DownloadWorkTableExport(ctx, tenant.ID, input.ExportPublicID)
 		if err != nil {
@@ -2420,6 +2422,13 @@ func checkDatasetResourceAction(ctx context.Context, deps Dependencies, tenantID
 		return service.ErrDataAuthzUnavailable
 	}
 	return deps.DatasetAuthorizationService.CheckResourceAction(ctx, tenantID, actorUserID, resourceType, resourcePublicID, action)
+}
+
+func checkDatasetResourceActionWithConditions(ctx context.Context, deps Dependencies, tenantID, actorUserID int64, resourceType, resourcePublicID, action string, eval service.IAMConditionEvaluationContext) error {
+	if deps.DatasetAuthorizationService == nil {
+		return service.ErrDataAuthzUnavailable
+	}
+	return deps.DatasetAuthorizationService.CheckResourceActionWithConditions(ctx, tenantID, actorUserID, resourceType, resourcePublicID, action, eval)
 }
 
 func checkDatasetScopeAction(ctx context.Context, deps Dependencies, tenantID, actorUserID int64, action string) error {

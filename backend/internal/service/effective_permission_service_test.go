@@ -71,6 +71,44 @@ func TestEffectivePermissionConditionDecisionsMissingStepUpDoesNotDeny(t *testin
 	}
 }
 
+func TestEvaluateIAMPolicyConditionsRuntime(t *testing.T) {
+	expiresAt := time.Date(2026, 6, 30, 0, 0, 0, 0, time.UTC)
+	conditions := IAMPolicyConditions{
+		ExpiresAt:               &expiresAt,
+		RequiresStepUp:          true,
+		AllowedClientIPCIDRs:    []string{"192.0.2.0/24"},
+		ResourceClassifications: []string{"restricted"},
+		ResourceTags:            []string{"finance"},
+		AllowedTriggerKinds:     []string{"manual"},
+	}
+	ok, decisions := evaluateIAMPolicyConditions(conditions, IAMConditionEvaluationContext{
+		Now:             expiresAt.Add(-time.Hour),
+		ClientIP:        "192.0.2.10",
+		StepUpSatisfied: true,
+		TriggerKind:     "manual",
+		ResourceAttributes: IAMResourceAttributes{
+			Classifications: []string{"restricted"},
+			Tags:            []string{"finance"},
+		},
+	})
+	if !ok || len(decisions) != 6 {
+		t.Fatalf("condition evaluation = ok:%v decisions:%#v", ok, decisions)
+	}
+	ok, decisions = evaluateIAMPolicyConditions(conditions, IAMConditionEvaluationContext{
+		Now:             expiresAt.Add(-time.Hour),
+		ClientIP:        "198.51.100.10",
+		StepUpSatisfied: true,
+		TriggerKind:     "scheduled",
+		ResourceAttributes: IAMResourceAttributes{
+			Classifications: []string{"public"},
+			Tags:            []string{"finance"},
+		},
+	})
+	if ok {
+		t.Fatalf("condition evaluation should deny: %#v", decisions)
+	}
+}
+
 func TestAccessReviewRemediationConditionMissingGroupBindingAvailable(t *testing.T) {
 	svc := NewEffectivePermissionService(nil, nil)
 	got := svc.accessReviewRemediationForItem(AccessReviewReportItem{
