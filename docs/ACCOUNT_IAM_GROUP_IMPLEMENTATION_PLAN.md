@@ -1876,6 +1876,8 @@ Status: Implemented v1。通常 Drive user API の `tenant_admin` resource bypas
 
 Phase 14E: Explanation / governance integration
 
+Status: Implemented v1。Effective permission response に action catalog / boundary / condition decision を追加し、Access review は boundary violation、condition missing、overbroad grant、break-glass usage の focus と summary を返す。
+
 - Effective permission response に boundary / condition decision を追加する。
 
 追加 field:

@@ -274,6 +274,89 @@ ORDER BY b.id ASC`, tenantID, actorUserID)
 	return IAMAccessBoundaryDecision{Decision: IAMAccessBoundaryDecisionDenied, Allowed: false, Reason: "boundary_denied"}, nil
 }
 
+func (s *IAMAccessBoundaryService) EvaluatePrincipal(ctx context.Context, tenantID int64, principalType, principalPublicID, resourceType, resourcePublicID, action string) (IAMAccessBoundaryDecision, error) {
+	if s == nil || s.pool == nil {
+		return IAMAccessBoundaryDecision{Decision: IAMAccessBoundaryDecisionNotApplicable, Allowed: true, Reason: "boundary_not_configured"}, nil
+	}
+	principalType = strings.ToLower(strings.TrimSpace(principalType))
+	principalPublicID = strings.TrimSpace(principalPublicID)
+	resourceType = strings.ToLower(strings.TrimSpace(resourceType))
+	resourcePublicID = strings.TrimSpace(resourcePublicID)
+	action = strings.ToLower(strings.TrimSpace(action))
+	item, ok := IAMActionCatalogForCheck(resourceType, action)
+	if !ok {
+		return IAMAccessBoundaryDecision{}, ErrIAMAccessBoundaryInvalidInput
+	}
+	parsedPrincipal, err := uuid.Parse(principalPublicID)
+	if err != nil {
+		return IAMAccessBoundaryDecision{}, ErrIAMAccessBoundaryInvalidInput
+	}
+	query := iamAccessBoundarySelectSQL
+	args := []any{tenantID, parsedPrincipal}
+	switch principalType {
+	case IAMAccessBoundaryPrincipalUser:
+		query += `
+WHERE b.tenant_id = $1
+  AND b.status = 'active'
+  AND (
+      b.principal_user_id = (SELECT id FROM users WHERE public_id = $2)
+      OR b.principal_group_id IN (
+          SELECT gm.group_id
+          FROM iam_group_members gm
+          JOIN iam_groups g ON g.id = gm.group_id
+          JOIN users u ON u.id = gm.user_id
+          WHERE u.public_id = $2
+            AND gm.deleted_at IS NULL
+            AND (gm.expires_at IS NULL OR gm.expires_at > now())
+            AND g.scope_type = 'tenant'
+            AND g.tenant_id = $1
+            AND g.status = 'active'
+            AND g.deleted_at IS NULL
+      )
+  )
+ORDER BY b.id ASC`
+	case IAMAccessBoundaryPrincipalIAMGroup:
+		query += `
+WHERE b.tenant_id = $1
+  AND b.status = 'active'
+  AND b.principal_group_id = (SELECT id FROM iam_groups WHERE tenant_id = $1 AND public_id = $2)
+ORDER BY b.id ASC`
+	default:
+		return IAMAccessBoundaryDecision{}, ErrIAMAccessBoundaryInvalidInput
+	}
+	rows, err := s.pool.Query(ctx, query, args...)
+	if err != nil {
+		return IAMAccessBoundaryDecision{}, fmt.Errorf("list boundary candidates: %w", err)
+	}
+	defer rows.Close()
+	boundaries, err := scanIAMAccessBoundaries(rows)
+	if err != nil {
+		return IAMAccessBoundaryDecision{}, err
+	}
+	if len(boundaries) == 0 {
+		return IAMAccessBoundaryDecision{Decision: IAMAccessBoundaryDecisionNotApplicable, Allowed: true, Reason: "no_active_boundary"}, nil
+	}
+	for _, boundary := range boundaries {
+		if !stringInSlice(item.Action, boundary.AllowedActions) {
+			continue
+		}
+		if ok, err := s.boundaryConditionsPass(ctx, boundary.Conditions); err != nil || !ok {
+			if err != nil {
+				return IAMAccessBoundaryDecision{}, err
+			}
+			continue
+		}
+		matches, err := s.boundaryResourceMatches(ctx, tenantID, boundary.ScopeType, boundary.ResourcePublicID, resourceType, resourcePublicID)
+		if err != nil {
+			return IAMAccessBoundaryDecision{}, err
+		}
+		if matches {
+			return IAMAccessBoundaryDecision{Decision: IAMAccessBoundaryDecisionAllowed, Allowed: true, Reason: "boundary_allowed", BoundaryPublicID: boundary.PublicID}, nil
+		}
+	}
+	return IAMAccessBoundaryDecision{Decision: IAMAccessBoundaryDecisionDenied, Allowed: false, Reason: "boundary_denied"}, nil
+}
+
 func (s *IAMAccessBoundaryService) normalizeInput(ctx context.Context, tenantID int64, input IAMAccessBoundaryInput) (IAMAccessBoundaryInput, int64, int64, error) {
 	input.Name = strings.TrimSpace(input.Name)
 	input.PrincipalType = strings.ToLower(strings.TrimSpace(input.PrincipalType))

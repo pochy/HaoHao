@@ -149,6 +149,10 @@ type AccessReviewReportSummaryBody struct {
 	Total                         int32 `json:"total"`
 	SensitivePermissionItemCount  int32 `json:"sensitivePermissionItemCount"`
 	UnusedGroupItemCount          int32 `json:"unusedGroupItemCount"`
+	BoundaryViolationItemCount    int32 `json:"boundaryViolationItemCount"`
+	ConditionMissingItemCount     int32 `json:"conditionMissingItemCount"`
+	OverbroadGrantItemCount       int32 `json:"overbroadGrantItemCount"`
+	BreakGlassUsageItemCount      int32 `json:"breakGlassUsageItemCount"`
 	HighPriorityCount             int32 `json:"highPriorityCount"`
 	MediumPriorityCount           int32 `json:"mediumPriorityCount"`
 	UserSubjectCount              int32 `json:"userSubjectCount"`
@@ -160,7 +164,7 @@ type AccessReviewReportSummaryBody struct {
 
 type AccessReviewReportItemBody struct {
 	Fingerprint        string     `json:"fingerprint"`
-	ReviewKind         string     `json:"reviewKind" enum:"sensitive_permission,unused_group"`
+	ReviewKind         string     `json:"reviewKind" enum:"sensitive_permission,unused_group,boundary_violation,condition_missing,overbroad_grant,break_glass_usage"`
 	Priority           string     `json:"priority" enum:"high,medium"`
 	SubjectType        string     `json:"subjectType" enum:"user,group"`
 	SubjectPublicID    string     `json:"subjectPublicId" format:"uuid"`
@@ -206,7 +210,7 @@ type AccessReviewDecisionBody struct {
 	PublicID        string     `json:"publicId" format:"uuid"`
 	TenantID        int64      `json:"tenantId"`
 	Fingerprint     string     `json:"fingerprint"`
-	ReviewKind      string     `json:"reviewKind" enum:"sensitive_permission,unused_group"`
+	ReviewKind      string     `json:"reviewKind" enum:"sensitive_permission,unused_group,boundary_violation,condition_missing,overbroad_grant,break_glass_usage"`
 	SubjectType     string     `json:"subjectType" enum:"user,group"`
 	SubjectPublicID string     `json:"subjectPublicId" format:"uuid"`
 	SubjectName     string     `json:"subjectName"`
@@ -227,7 +231,7 @@ type AccessReviewDecisionOutput struct {
 type AccessReviewAttestationBody struct {
 	PublicID            string    `json:"publicId" format:"uuid"`
 	TenantID            int64     `json:"tenantId"`
-	Focus               string    `json:"focus" enum:"all,sensitive_permissions,unused_groups"`
+	Focus               string    `json:"focus" enum:"all,sensitive_permissions,unused_groups,boundary_violations,condition_missing,overbroad_grants,break_glass_usage"`
 	IncludeSystem       bool      `json:"includeSystem"`
 	StaleDays           int32     `json:"staleDays"`
 	Limit               int32     `json:"limit"`
@@ -259,7 +263,7 @@ type AccessReviewDecisionWriteBody struct {
 }
 
 type AccessReviewAttestationCreateBody struct {
-	Focus         string `json:"focus,omitempty" enum:"all,sensitive_permissions,unused_groups"`
+	Focus         string `json:"focus,omitempty" enum:"all,sensitive_permissions,unused_groups,boundary_violations,condition_missing,overbroad_grants,break_glass_usage"`
 	IncludeSystem bool   `json:"includeSystem,omitempty"`
 	StaleDays     int32  `json:"staleDays,omitempty" minimum:"1" maximum:"3650"`
 	Limit         int32  `json:"limit,omitempty" minimum:"1" maximum:"1000"`
@@ -296,7 +300,7 @@ type GetTenantUnusedGroupReportInput struct {
 type GetTenantAccessReviewReportInput struct {
 	SessionCookie http.Cookie `cookie:"SESSION_ID"`
 	TenantSlug    string      `path:"tenantSlug" minLength:"3" maxLength:"64"`
-	Focus         string      `query:"focus,omitempty" enum:"all,sensitive_permissions,unused_groups" default:"all"`
+	Focus         string      `query:"focus,omitempty" enum:"all,sensitive_permissions,unused_groups,boundary_violations,condition_missing,overbroad_grants,break_glass_usage" default:"all"`
 	IncludeSystem bool        `query:"includeSystem,omitempty" default:"false"`
 	StaleDays     int32       `query:"staleDays,omitempty" minimum:"1" maximum:"3650" default:"90"`
 	Limit         int32       `query:"limit,omitempty" minimum:"1" maximum:"1000" default:"200"`
@@ -307,7 +311,7 @@ type PutTenantAccessReviewDecisionInput struct {
 	CSRFToken     string      `header:"X-CSRF-Token" required:"true"`
 	TenantSlug    string      `path:"tenantSlug" minLength:"3" maxLength:"64"`
 	Fingerprint   string      `path:"fingerprint" minLength:"64" maxLength:"64"`
-	Focus         string      `query:"focus,omitempty" enum:"all,sensitive_permissions,unused_groups" default:"all"`
+	Focus         string      `query:"focus,omitempty" enum:"all,sensitive_permissions,unused_groups,boundary_violations,condition_missing,overbroad_grants,break_glass_usage" default:"all"`
 	IncludeSystem bool        `query:"includeSystem,omitempty" default:"false"`
 	StaleDays     int32       `query:"staleDays,omitempty" minimum:"1" maximum:"3650" default:"90"`
 	Limit         int32       `query:"limit,omitempty" minimum:"1" maximum:"1000" default:"200"`
@@ -654,6 +658,10 @@ func toAccessReviewReportBody(report service.AccessReviewReport) AccessReviewRep
 			Total:                         report.Summary.Total,
 			SensitivePermissionItemCount:  report.Summary.SensitivePermissionItemCount,
 			UnusedGroupItemCount:          report.Summary.UnusedGroupItemCount,
+			BoundaryViolationItemCount:    report.Summary.BoundaryViolationItemCount,
+			ConditionMissingItemCount:     report.Summary.ConditionMissingItemCount,
+			OverbroadGrantItemCount:       report.Summary.OverbroadGrantItemCount,
+			BreakGlassUsageItemCount:      report.Summary.BreakGlassUsageItemCount,
 			HighPriorityCount:             report.Summary.HighPriorityCount,
 			MediumPriorityCount:           report.Summary.MediumPriorityCount,
 			UserSubjectCount:              report.Summary.UserSubjectCount,

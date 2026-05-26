@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 
 import { toApiErrorMessage } from '../api/client'
 import {
+  type EffectivePermissionCheckQuery,
   addTenantIamGroupMemberItem,
   fetchTenantEffectivePermissions,
   fetchTenantIamGroupDetail,
@@ -45,6 +46,9 @@ const addingGroups = ref(false)
 const groupSearch = ref('')
 const selectedGroupPublicIds = ref<string[]>([])
 const effectivePermissions = ref<EffectivePermissionReportBody | null>(null)
+const checkResourceType = ref('')
+const checkResourcePublicId = ref('')
+const checkAction = ref('')
 
 const userPublicId = computed(() => String(route.params.userPublicId ?? ''))
 const activeTenantSlug = computed(() => activeTenant.value?.slug ?? '')
@@ -121,6 +125,30 @@ async function load() {
     allGroups.value = groupItems.all
     groups.value = groupItems.current
     effectivePermissions.value = report
+  } catch (error) {
+    errorMessage.value = toApiErrorMessage(error)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function runPermissionCheck() {
+  if (!activeTenantSlug.value || !userPublicId.value) {
+    return
+  }
+  const check: EffectivePermissionCheckQuery = {
+    checkResourceType: checkResourceType.value.trim(),
+    checkResourcePublicId: checkResourcePublicId.value.trim(),
+    checkAction: checkAction.value.trim(),
+  }
+  if (!check.checkResourceType || !check.checkAction) {
+    return
+  }
+  loading.value = true
+  errorMessage.value = ''
+  message.value = ''
+  try {
+    effectivePermissions.value = await fetchTenantEffectivePermissions(activeTenantSlug.value, userPublicId.value, check)
   } catch (error) {
     errorMessage.value = toApiErrorMessage(error)
   } finally {
@@ -255,6 +283,16 @@ function permissionName(permission: EffectiveResourcePermissionBody) {
 function permissionSource(permission: EffectiveResourcePermissionBody) {
   return permission.groupName ? `${permission.source} / ${permission.groupName}` : permission.source
 }
+
+function checkTone(decision?: string) {
+  if (decision === 'allowed') {
+    return 'success'
+  }
+  if (decision === 'denied') {
+    return 'danger'
+  }
+  return 'warning'
+}
 </script>
 
 <template>
@@ -328,6 +366,89 @@ function permissionSource(permission: EffectiveResourcePermissionBody) {
     </nav>
 
     <DataCard v-if="activeTab === 'permissions'" title="許可ポリシー">
+      <form class="iam-check-form" @submit.prevent="runPermissionCheck">
+        <label class="field">
+          <span class="field-label">Resource type</span>
+          <input v-model="checkResourceType" class="field-input" type="text" placeholder="drive_file / dataset / data_pipeline">
+        </label>
+        <label class="field">
+          <span class="field-label">Resource public ID</span>
+          <input v-model="checkResourcePublicId" class="field-input" type="text" placeholder="UUID">
+        </label>
+        <label class="field">
+          <span class="field-label">Action</span>
+          <input v-model="checkAction" class="field-input" type="text" placeholder="can_view / can_export">
+        </label>
+        <button class="secondary-button" type="submit" :disabled="loading || !checkResourceType || !checkAction">
+          判定
+        </button>
+      </form>
+
+      <section v-if="effectivePermissions?.check" class="iam-check-result">
+        <div class="section-header">
+          <div>
+            <span :class="['status-pill', checkTone(effectivePermissions.check.decision)]">{{ effectivePermissions.check.decision }}</span>
+            <h3>{{ effectivePermissions.check.resourceType }} / {{ effectivePermissions.check.action }}</h3>
+          </div>
+        </div>
+        <dl class="iam-overview-grid">
+          <div>
+            <dt>Allowed</dt>
+            <dd>{{ effectivePermissions.check.allowed ? 'true' : 'false' }}</dd>
+          </div>
+          <div>
+            <dt>Denied by</dt>
+            <dd class="monospace-cell">{{ effectivePermissions.check.deniedBy || '-' }}</dd>
+          </div>
+          <div>
+            <dt>Boundary</dt>
+            <dd class="monospace-cell">{{ effectivePermissions.check.boundaryDecision || 'not_applicable' }}</dd>
+          </div>
+          <div>
+            <dt>Catalog</dt>
+            <dd class="monospace-cell">{{ effectivePermissions.check.matchedActionCatalogItem?.action || effectivePermissions.check.catalogAction || '-' }}</dd>
+          </div>
+        </dl>
+        <div v-if="(effectivePermissions.check.conditionDecisions ?? []).length > 0" class="admin-table iam-table">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Condition</th>
+                <th scope="col">Decision</th>
+                <th scope="col">Source</th>
+                <th scope="col">Reason</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="decision in effectivePermissions.check.conditionDecisions ?? []" :key="`${decision.condition}:${decision.source}:${decision.permissionId}`">
+                <td class="monospace-cell">{{ decision.condition }}</td>
+                <td>{{ decision.decision }}</td>
+                <td class="monospace-cell">{{ decision.source || '-' }}</td>
+                <td class="monospace-cell">{{ decision.reason }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div v-if="(effectivePermissions.check.matchedSources ?? []).length > 0" class="admin-table iam-table">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Matched source</th>
+                <th scope="col">Role/action</th>
+                <th scope="col">Conditions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="source in effectivePermissions.check.matchedSources ?? []" :key="`${source.source}:${source.permissionId}:${source.bindingPublicId}`">
+                <td>{{ permissionSource(source) }}</td>
+                <td class="monospace-cell">{{ source.roleCode || source.action }}</td>
+                <td class="monospace-cell">{{ source.conditions?.requiresStepUp ? 'step_up' : '-' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <div v-if="permissionRows.length > 0" class="admin-table iam-table">
         <table>
           <thead>

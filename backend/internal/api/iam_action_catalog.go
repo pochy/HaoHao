@@ -84,6 +84,7 @@ type iamCatalogMetadata struct {
 	LabelKey           string
 	Sensitivity        string
 	RequiredConditions []string
+	Item               *service.IAMActionCatalogItem
 }
 
 func iamCatalogMetadataForResourcePermission(permissionKind, scopeType, resourceType, roleCode, action string) iamCatalogMetadata {
@@ -112,10 +113,20 @@ func iamCatalogMetadataForCheck(resourceType, action string) iamCatalogMetadata 
 }
 
 func iamCatalogMetadataFromItem(item service.IAMActionCatalogItem) iamCatalogMetadata {
+	copied := item
 	return iamCatalogMetadata{
 		Action:             item.Action,
 		LabelKey:           item.LabelKey,
 		Sensitivity:        item.Sensitivity,
 		RequiredConditions: item.RequiredConditions,
+		Item:               &copied,
 	}
+}
+
+func iamCatalogBodyPtr(item *service.IAMActionCatalogItem) *IAMActionCatalogItemBody {
+	if item == nil {
+		return nil
+	}
+	body := toIAMActionCatalogItemBody(*item)
+	return &body
 }

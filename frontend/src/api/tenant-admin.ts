@@ -68,7 +68,7 @@ function csrfHeaders() {
   }
 }
 
-export type AccessReviewFocus = 'all' | 'sensitive_permissions' | 'unused_groups'
+export type AccessReviewFocus = 'all' | 'sensitive_permissions' | 'unused_groups' | 'boundary_violations' | 'condition_missing' | 'overbroad_grants' | 'break_glass_usage'
 
 export type TenantAccessReviewFilters = {
   focus?: AccessReviewFocus

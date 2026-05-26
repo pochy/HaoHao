@@ -202,9 +202,17 @@ function isCurrentBinding(binding: { status: string }) {
   return binding.status !== 'revoked'
 }
 
-export async function fetchPlatformEffectivePermissions(userPublicId: string): Promise<EffectivePermissionReportBody> {
+export type EffectivePermissionCheckQuery = {
+  checkTenantSlug?: string
+  checkResourceType?: string
+  checkResourcePublicId?: string
+  checkAction?: string
+}
+
+export async function fetchPlatformEffectivePermissions(userPublicId: string, check?: EffectivePermissionCheckQuery): Promise<EffectivePermissionReportBody> {
   return getPlatformEffectivePermissions({
     path: { userPublicId },
+    query: check,
     responseStyle: 'data',
     throwOnError: true,
   }) as unknown as Promise<EffectivePermissionReportBody>
@@ -213,9 +221,11 @@ export async function fetchPlatformEffectivePermissions(userPublicId: string): P
 export async function fetchTenantEffectivePermissions(
   tenantSlug: string,
   userPublicId: string,
+  check?: EffectivePermissionCheckQuery,
 ): Promise<EffectivePermissionReportBody> {
   return getTenantEffectivePermissions({
     path: { tenantSlug, userPublicId },
+    query: check,
     responseStyle: 'data',
     throwOnError: true,
   }) as unknown as Promise<EffectivePermissionReportBody>

@@ -1344,6 +1344,10 @@ async function runIamRoleScenario({ admin, tenantSlug, groups, contractor, admin
   if (boundaryDenied.check?.allowed || boundaryDenied.check?.decision !== 'denied' || boundaryDenied.check?.deniedBy !== 'boundary') {
     throw new Error(`effective permission check did not report boundary denial: ${JSON.stringify(boundaryDenied.check)}`)
   }
+  if (boundaryDenied.check?.matchedActionCatalogItem?.action !== 'data.pipeline.run' || boundaryDenied.check?.boundaryDecision !== 'denied') {
+    throw new Error(`effective permission check did not include Phase 14E explanation fields: ${JSON.stringify(boundaryDenied.check)}`)
+  }
+  await assertAccessReviewFocusValues(admin, tenantSlug)
   for (const boundary of boundaries) {
     await deleteAccessBoundary(admin, tenantSlug, boundary.publicId)
   }
@@ -1417,6 +1421,16 @@ async function effectivePermissionCheck(adminSession, tenantSlug, userPublicId, 
     checkAction: action,
   })
   return adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/users/${encodeURIComponent(userPublicId)}/effective-permissions?${params}`)
+}
+
+async function assertAccessReviewFocusValues(adminSession, tenantSlug) {
+  const focusValues = ['boundary_violations', 'condition_missing', 'overbroad_grants', 'break_glass_usage']
+  for (const focus of focusValues) {
+    const report = await adminSession.request(`/api/v1/admin/tenants/${encodeURIComponent(tenantSlug)}/iam/governance/access-review?focus=${encodeURIComponent(focus)}&limit=5`)
+    if (!report.summary || !Array.isArray(report.items)) {
+      throw new Error(`access review focus ${focus} did not return report shape: ${JSON.stringify(report)}`)
+    }
+  }
 }
 
 function assertIamRoleDetail(role, { name, groupPublicIds, policies, label }) {

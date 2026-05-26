@@ -142,6 +142,7 @@ type SensitivePermissionReportItem struct {
 	UpdatedAt          *time.Time
 	RevokedAt          *time.Time
 	ExpiresAt          *time.Time
+	Conditions         IAMPolicyConditions
 	sortCreatedAt      time.Time
 	sortResourceName   string
 	sortResourcePublic string
@@ -213,6 +214,10 @@ type AccessReviewReportSummary struct {
 	Total                         int32
 	SensitivePermissionItemCount  int32
 	UnusedGroupItemCount          int32
+	BoundaryViolationItemCount    int32
+	ConditionMissingItemCount     int32
+	OverbroadGrantItemCount       int32
+	BreakGlassUsageItemCount      int32
 	HighPriorityCount             int32
 	MediumPriorityCount           int32
 	UserSubjectCount              int32
@@ -383,21 +388,32 @@ type EffectivePermissionCheckInput struct {
 }
 
 type EffectivePermissionCheck struct {
-	Requested        bool
-	Allowed          bool
-	Decision         string
-	Reason           string
-	Tenant           *EffectivePermissionTenant
-	ResourceType     string
-	ResourcePublicID string
-	Action           string
-	Tuple            *OpenFGATuple
-	MatchedSources   []EffectiveResourcePermissionSource
-	ExplanationPaths []EffectivePermissionPathStep
-	OpenFGAError     string
-	BoundaryDecision string
-	BoundaryPublicID string
-	DeniedBy         string
+	Requested                bool
+	Allowed                  bool
+	Decision                 string
+	Reason                   string
+	Tenant                   *EffectivePermissionTenant
+	ResourceType             string
+	ResourcePublicID         string
+	Action                   string
+	Tuple                    *OpenFGATuple
+	MatchedSources           []EffectiveResourcePermissionSource
+	ExplanationPaths         []EffectivePermissionPathStep
+	OpenFGAError             string
+	BoundaryDecision         string
+	BoundaryPublicID         string
+	DeniedBy                 string
+	MatchedActionCatalogItem *IAMActionCatalogItem
+	ConditionDecisions       []EffectivePermissionConditionDecision
+}
+
+type EffectivePermissionConditionDecision struct {
+	Condition       string
+	Decision        string
+	Reason          string
+	Source          string
+	PermissionID    string
+	BindingPublicID string
 }
 
 func NewEffectivePermissionService(queries *db.Queries, openFGA OpenFGAClient) *EffectivePermissionService {
@@ -572,6 +588,58 @@ func (s *EffectivePermissionService) AccessReviewReport(ctx context.Context, ten
 		for _, item := range unused.Items {
 			items = append(items, accessReviewUnusedGroupItem(item))
 		}
+	}
+
+	if tenant.ID == 0 {
+		row, err := s.queries.GetTenantBySlug(ctx, strings.ToLower(strings.TrimSpace(tenantSlug)))
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return AccessReviewReport{}, ErrEffectivePermissionNotFound
+			}
+			return AccessReviewReport{}, fmt.Errorf("load tenant: %w", err)
+		}
+		tenant = EffectivePermissionTenant{ID: row.ID, Slug: row.Slug, DisplayName: row.DisplayName}
+	}
+
+	if accessReviewFocusMatches(filter.Focus, "condition_missing") || accessReviewFocusMatches(filter.Focus, "overbroad_grants") || accessReviewFocusMatches(filter.Focus, "boundary_violations") {
+		sensitive, err := s.SensitivePermissionReport(ctx, tenantSlug, SensitivePermissionReportFilter{
+			Kind:            "all",
+			PrincipalType:   "all",
+			IncludeInactive: false,
+			Limit:           1000,
+		})
+		if err != nil {
+			return AccessReviewReport{}, err
+		}
+		if accessReviewFocusMatches(filter.Focus, "condition_missing") {
+			for _, item := range sensitive.Items {
+				if review, ok := accessReviewConditionMissingItem(item); ok {
+					items = append(items, review)
+				}
+			}
+		}
+		if accessReviewFocusMatches(filter.Focus, "overbroad_grants") {
+			for _, item := range sensitive.Items {
+				if review, ok := accessReviewOverbroadGrantItem(item); ok {
+					items = append(items, review)
+				}
+			}
+		}
+		if accessReviewFocusMatches(filter.Focus, "boundary_violations") {
+			boundaryItems, err := s.accessReviewBoundaryViolationItems(ctx, tenant.ID, sensitive.Items)
+			if err != nil {
+				return AccessReviewReport{}, err
+			}
+			items = append(items, boundaryItems...)
+		}
+	}
+
+	if accessReviewFocusMatches(filter.Focus, "break_glass_usage") {
+		breakGlassItems, err := s.accessReviewBreakGlassUsageItems(ctx, tenant.ID, filter)
+		if err != nil {
+			return AccessReviewReport{}, err
+		}
+		items = append(items, breakGlassItems...)
 	}
 
 	sortAccessReviewReportItems(items)
@@ -1283,6 +1351,7 @@ func (s *EffectivePermissionService) check(ctx context.Context, user EffectivePe
 	}
 	tuple := OpenFGATuple{User: openFGAUser(user.PublicID), Relation: normalized.Action, Object: object}
 	matched, paths := s.explainMatchingSources(ctx, tenant, normalized, sources)
+	catalogItem, hasCatalogItem := IAMActionCatalogForCheck(normalized.ResourceType, normalized.Action)
 	check := EffectivePermissionCheck{
 		Requested:        true,
 		Decision:         "denied",
@@ -1294,6 +1363,11 @@ func (s *EffectivePermissionService) check(ctx context.Context, user EffectivePe
 		Tuple:            &tuple,
 		MatchedSources:   matched,
 		ExplanationPaths: paths,
+		BoundaryDecision: IAMAccessBoundaryDecisionNotApplicable,
+	}
+	if hasCatalogItem {
+		check.MatchedActionCatalogItem = &catalogItem
+		check.ConditionDecisions = effectivePermissionConditionDecisions(catalogItem, matched)
 	}
 	if s.openFGA == nil {
 		check.Decision = "unavailable"
@@ -1311,25 +1385,37 @@ func (s *EffectivePermissionService) check(ctx context.Context, user EffectivePe
 	if allowed {
 		check.Decision = "allowed"
 		check.Reason = "openfga_allowed"
-		if s.boundary != nil {
-			decision, err := s.boundary.Evaluate(ctx, tenant.ID, user.ID, normalized.ResourceType, normalized.ResourcePublicID, normalized.Action)
-			if err != nil {
-				check.Decision = "unavailable"
-				check.Reason = "boundary_error"
-				check.OpenFGAError = err.Error()
-				return check, nil
-			}
-			check.BoundaryDecision = decision.Decision
-			check.BoundaryPublicID = decision.BoundaryPublicID
-			if !decision.Allowed {
-				check.Allowed = false
-				check.Decision = "denied"
-				check.Reason = "boundary_denied"
-				check.DeniedBy = "boundary"
-			}
+		decision, err := s.evaluateBoundary(ctx, tenant.ID, user.ID, normalized.ResourceType, normalized.ResourcePublicID, normalized.Action)
+		if err != nil {
+			check.Decision = "unavailable"
+			check.Reason = "boundary_error"
+			check.OpenFGAError = err.Error()
+			check.DeniedBy = "boundary"
+			return check, nil
+		}
+		check.BoundaryDecision = decision.Decision
+		check.BoundaryPublicID = decision.BoundaryPublicID
+		if !decision.Allowed {
+			check.Allowed = false
+			check.Decision = "denied"
+			check.Reason = "boundary_denied"
+			check.DeniedBy = "boundary"
+		}
+	} else {
+		if user.Deactivated {
+			check.DeniedBy = "deactivated_user"
+		} else {
+			check.DeniedBy = "openfga"
 		}
 	}
 	return check, nil
+}
+
+func (s *EffectivePermissionService) evaluateBoundary(ctx context.Context, tenantID, userID int64, resourceType, resourcePublicID, action string) (IAMAccessBoundaryDecision, error) {
+	if s == nil || s.boundary == nil {
+		return IAMAccessBoundaryDecision{Decision: IAMAccessBoundaryDecisionNotApplicable, Allowed: true, Reason: "boundary_not_configured"}, nil
+	}
+	return s.boundary.Evaluate(ctx, tenantID, userID, resourceType, resourcePublicID, action)
 }
 
 func (s *EffectivePermissionService) normalizeCheck(ctx context.Context, tenantFilter *db.Tenant, input EffectivePermissionCheckInput) (EffectivePermissionCheckInput, db.Tenant, string, error) {
@@ -1565,6 +1651,45 @@ func matchingSources(input EffectivePermissionCheckInput, sources []EffectiveRes
 			if dataActionAllows(source.Action, input.Action) || source.RoleCode == input.Action {
 				out = append(out, source)
 			}
+		}
+	}
+	return out
+}
+
+func effectivePermissionConditionDecisions(item IAMActionCatalogItem, sources []EffectiveResourcePermissionSource) []EffectivePermissionConditionDecision {
+	if len(item.RequiredConditions) == 0 {
+		return nil
+	}
+	out := make([]EffectivePermissionConditionDecision, 0, len(item.RequiredConditions)*max(1, len(sources)))
+	for _, condition := range item.RequiredConditions {
+		if len(sources) == 0 {
+			out = append(out, EffectivePermissionConditionDecision{
+				Condition: condition,
+				Decision:  "not_applicable",
+				Reason:    "no_matching_source",
+			})
+			continue
+		}
+		for _, source := range sources {
+			decision := EffectivePermissionConditionDecision{
+				Condition:       condition,
+				Decision:        "not_applicable",
+				Reason:          "condition_not_evaluated",
+				Source:          source.Source,
+				PermissionID:    source.PermissionID,
+				BindingPublicID: source.BindingPublicID,
+			}
+			switch condition {
+			case IAMActionConditionStepUp:
+				if source.Conditions.RequiresStepUp {
+					decision.Decision = "allowed"
+					decision.Reason = "step_up_required_by_grant"
+				} else {
+					decision.Decision = "missing"
+					decision.Reason = "step_up_required_by_catalog"
+				}
+			}
+			out = append(out, decision)
 		}
 	}
 	return out
@@ -1846,6 +1971,7 @@ func sensitiveIAMGroupBindingItem(row db.ListSensitiveIAMGroupBindingReportRowsR
 		UpdatedAt:          effectiveTimePtr(row.UpdatedAt.Time, row.UpdatedAt.Valid),
 		RevokedAt:          effectiveTimePtr(row.RevokedAt.Time, row.RevokedAt.Valid),
 		ExpiresAt:          effectiveTimePtr(row.ExpiresAt.Time, row.ExpiresAt.Valid),
+		Conditions:         iamPolicyConditionsFromDB(row.ConditionsJson, effectiveTimePtr(row.ExpiresAt.Time, row.ExpiresAt.Valid)),
 		sortCreatedAt:      directGrantSortTime(row.CreatedAt),
 		sortResourceName:   resourceName,
 		sortResourcePublic: resourcePublicID,
@@ -2067,7 +2193,7 @@ func normalizeAccessReviewReportFilter(filter AccessReviewReportFilter) AccessRe
 		filter.Focus = "all"
 	}
 	switch filter.Focus {
-	case "all", "sensitive_permissions", "unused_groups":
+	case "all", "sensitive_permissions", "unused_groups", "boundary_violations", "condition_missing", "overbroad_grants", "break_glass_usage":
 	default:
 		filter.Focus = "all"
 	}
@@ -2289,6 +2415,181 @@ func accessReviewUnusedGroupItem(item UnusedGroupReportItem) AccessReviewReportI
 	}
 }
 
+func accessReviewConditionMissingItem(item SensitivePermissionReportItem) (AccessReviewReportItem, bool) {
+	catalog, ok := catalogItemForSensitivePermission(item)
+	if !ok || len(catalog.RequiredConditions) == 0 {
+		return AccessReviewReportItem{}, false
+	}
+	missing := make([]string, 0, len(catalog.RequiredConditions))
+	for _, condition := range catalog.RequiredConditions {
+		if condition == IAMActionConditionStepUp && !item.Conditions.RequiresStepUp {
+			missing = append(missing, "missing_step_up")
+		}
+	}
+	if len(missing) == 0 {
+		return AccessReviewReportItem{}, false
+	}
+	review := accessReviewSensitiveLikeItem(item, "condition_missing", "missing_required_condition", "add_required_condition_to_grant", missing)
+	review.Priority = "high"
+	review.sortPriority = 0
+	return review, true
+}
+
+func accessReviewOverbroadGrantItem(item SensitivePermissionReportItem) (AccessReviewReportItem, bool) {
+	reasons := make([]string, 0, 2)
+	if item.PrincipalType == "user" && item.RoleCode == "tenant_admin" {
+		reasons = append(reasons, "direct_tenant_admin")
+	}
+	if item.PrincipalType == "user" && highRiskSensitivePermission(item) {
+		reasons = append(reasons, "high_risk_direct_grant")
+	}
+	if (item.RoleCode == string(DriveRoleOwner) || item.Action == DataActionManagePermissions || item.RoleCode == DataActionManagePermissions) &&
+		(item.ResourceType == IAMGroupScopeDriveWorkspace || item.ResourceType == DataResourceScope) {
+		reasons = append(reasons, "broad_owner_or_manage_scope")
+	}
+	if len(reasons) == 0 {
+		return AccessReviewReportItem{}, false
+	}
+	review := accessReviewSensitiveLikeItem(item, "overbroad_grant", "overbroad_grant", "narrow_scope_or_move_to_group", reasons)
+	review.Priority = "high"
+	review.sortPriority = 0
+	return review, true
+}
+
+func (s *EffectivePermissionService) accessReviewBoundaryViolationItems(ctx context.Context, tenantID int64, sensitive []SensitivePermissionReportItem) ([]AccessReviewReportItem, error) {
+	if s == nil || s.boundary == nil {
+		return nil, nil
+	}
+	items := make([]AccessReviewReportItem, 0)
+	for _, item := range sensitive {
+		resourceType := item.ResourceType
+		action := item.Action
+		if strings.HasPrefix(resourceType, "drive_") {
+			action = driveRoleToRepresentativeAction(item.RoleCode)
+		} else if action == "" {
+			action = item.RoleCode
+		}
+		if resourceType == "" || action == "" {
+			continue
+		}
+		decision, err := s.boundary.EvaluatePrincipal(ctx, tenantID, boundaryPrincipalType(item.PrincipalType), item.PrincipalPublicID, resourceType, item.ResourcePublicID, action)
+		if err != nil {
+			return nil, err
+		}
+		if decision.Decision != IAMAccessBoundaryDecisionDenied {
+			continue
+		}
+		review := accessReviewSensitiveLikeItem(item, "boundary_violation", "grant_outside_active_boundary", "narrow_grant_or_update_boundary", []string{"boundary_denied"})
+		items = append(items, review)
+	}
+	return items, nil
+}
+
+func (s *EffectivePermissionService) accessReviewBreakGlassUsageItems(ctx context.Context, tenantID int64, filter AccessReviewReportFilter) ([]AccessReviewReportItem, error) {
+	events, err := s.queries.ListAuditEventsByTenantID(ctx, db.ListAuditEventsByTenantIDParams{
+		TenantID: pgtype.Int8{Int64: tenantID, Valid: true},
+		Limit:    1000,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list break-glass audit events: %w", err)
+	}
+	now := time.Now
+	if s.now != nil {
+		now = s.now
+	}
+	cutoff := now().AddDate(0, 0, -int(filter.StaleDays))
+	items := make([]AccessReviewReportItem, 0)
+	for _, event := range events {
+		if event.OccurredAt.Valid && event.OccurredAt.Time.Before(cutoff) {
+			continue
+		}
+		if !breakGlassUsageAction(event.Action) {
+			continue
+		}
+		subjectPublicID := event.PublicID.String()
+		subjectName := event.ActorType
+		if event.ActorUserID.Valid {
+			subjectName = fmt.Sprintf("user:%d", event.ActorUserID.Int64)
+		} else if event.ActorMachineClientID.Valid {
+			subjectName = fmt.Sprintf("machine:%d", event.ActorMachineClientID.Int64)
+		}
+		sortTime := time.Time{}
+		if event.OccurredAt.Valid {
+			sortTime = event.OccurredAt.Time
+		}
+		items = append(items, AccessReviewReportItem{
+			ReviewKind:        "break_glass_usage",
+			Priority:          "high",
+			SubjectType:       "user",
+			SubjectPublicID:   subjectPublicID,
+			SubjectName:       subjectName,
+			Finding:           "break_glass_usage",
+			Recommendation:    "review_break_glass_session_and_follow_up",
+			Action:            event.Action,
+			ResourceType:      event.TargetType,
+			ResourcePublicID:  event.TargetID,
+			ResourceName:      event.TargetID,
+			Reasons:           []string{"break_glass_usage"},
+			LastActivityAt:    effectiveTimePtr(event.OccurredAt.Time, event.OccurredAt.Valid),
+			CreatedAt:         effectiveTimePtr(event.CreatedAt.Time, event.CreatedAt.Valid),
+			sortPriority:      0,
+			sortTime:          sortTime,
+			sortSubjectName:   subjectPublicID,
+			sortSubjectPublic: subjectPublicID,
+		})
+	}
+	return items, nil
+}
+
+func accessReviewSensitiveLikeItem(item SensitivePermissionReportItem, kind, finding, recommendation string, reasons []string) AccessReviewReportItem {
+	review := accessReviewSensitiveItem(item)
+	review.ReviewKind = kind
+	review.Finding = finding
+	review.Recommendation = recommendation
+	review.Reasons = append([]string(nil), reasons...)
+	return review
+}
+
+func catalogItemForSensitivePermission(item SensitivePermissionReportItem) (IAMActionCatalogItem, bool) {
+	if item.PermissionKind == "data_access_permission" {
+		action := item.Action
+		if action == "" {
+			action = item.RoleCode
+		}
+		if item.Source == "direct" || item.Source == "local" || item.Source == "scim" || item.Source == "zitadel" || item.Source == "system" {
+			if catalog, ok := IAMActionCatalogForDirectGrant(item.ResourceType, action); ok {
+				return catalog, true
+			}
+		}
+		return IAMActionCatalogForIAMBinding(IAMRolePolicyDataAccess, item.ResourceType, action)
+	}
+	if strings.HasPrefix(item.ResourceType, "drive_") {
+		return IAMActionCatalogForIAMBinding(IAMRolePolicyDrive, item.ResourceType, item.RoleCode)
+	}
+	return IAMActionCatalogItem{}, false
+}
+
+func highRiskSensitivePermission(item SensitivePermissionReportItem) bool {
+	catalog, ok := catalogItemForSensitivePermission(item)
+	return ok && catalog.Sensitivity == IAMActionSensitivityHighRisk
+}
+
+func boundaryPrincipalType(principalType string) string {
+	if principalType == "group" {
+		return IAMAccessBoundaryPrincipalIAMGroup
+	}
+	return IAMAccessBoundaryPrincipalUser
+}
+
+func breakGlassUsageAction(action string) bool {
+	if strings.HasSuffix(action, ".denied") {
+		return false
+	}
+	return strings.HasPrefix(action, "drive.admin_content_access.") ||
+		action == "support_access.start" ||
+		action == "tenant_data_export.download"
+}
+
 func sortAccessReviewReportItems(items []AccessReviewReportItem) {
 	sort.SliceStable(items, func(i, j int) bool {
 		if items[i].sortPriority != items[j].sortPriority {
@@ -2315,6 +2616,14 @@ func summarizeAccessReviewReportItems(items []AccessReviewReportItem) AccessRevi
 			summary.SensitivePermissionItemCount++
 		case "unused_group":
 			summary.UnusedGroupItemCount++
+		case "boundary_violation":
+			summary.BoundaryViolationItemCount++
+		case "condition_missing":
+			summary.ConditionMissingItemCount++
+		case "overbroad_grant":
+			summary.OverbroadGrantItemCount++
+		case "break_glass_usage":
+			summary.BreakGlassUsageItemCount++
 		}
 		switch item.Priority {
 		case "high":

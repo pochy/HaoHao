@@ -190,6 +190,10 @@ function priorityClass(priority: string) {
           <option value="all">{{ t('tenantAdmin.accessReview.focus.all') }}</option>
           <option value="sensitive_permissions">{{ t('tenantAdmin.accessReview.focus.sensitive_permissions') }}</option>
           <option value="unused_groups">{{ t('tenantAdmin.accessReview.focus.unused_groups') }}</option>
+          <option value="boundary_violations">{{ t('tenantAdmin.accessReview.focus.boundary_violations') }}</option>
+          <option value="condition_missing">{{ t('tenantAdmin.accessReview.focus.condition_missing') }}</option>
+          <option value="overbroad_grants">{{ t('tenantAdmin.accessReview.focus.overbroad_grants') }}</option>
+          <option value="break_glass_usage">{{ t('tenantAdmin.accessReview.focus.break_glass_usage') }}</option>
         </select>
       </label>
 
@@ -232,6 +236,22 @@ function priorityClass(priority: string) {
       <div>
         <dt>{{ t('tenantAdmin.fields.pending') }}</dt>
         <dd>{{ summary.pendingItemCount }}</dd>
+      </div>
+      <div>
+        <dt>{{ t('tenantAdmin.accessReview.focus.boundary_violations') }}</dt>
+        <dd>{{ summary.boundaryViolationItemCount ?? 0 }}</dd>
+      </div>
+      <div>
+        <dt>{{ t('tenantAdmin.accessReview.focus.condition_missing') }}</dt>
+        <dd>{{ summary.conditionMissingItemCount ?? 0 }}</dd>
+      </div>
+      <div>
+        <dt>{{ t('tenantAdmin.accessReview.focus.overbroad_grants') }}</dt>
+        <dd>{{ summary.overbroadGrantItemCount ?? 0 }}</dd>
+      </div>
+      <div>
+        <dt>{{ t('tenantAdmin.accessReview.focus.break_glass_usage') }}</dt>
+        <dd>{{ summary.breakGlassUsageItemCount ?? 0 }}</dd>
       </div>
     </dl>
   </section>
@@ -300,7 +320,7 @@ function priorityClass(priority: string) {
         <dl class="metadata-grid">
           <div>
             <dt>{{ t('tenantAdmin.fields.kind') }}</dt>
-            <dd>{{ selectedItem.reviewKind }}</dd>
+            <dd>{{ t(`tenantAdmin.accessReview.reviewKind.${selectedItem.reviewKind}`) }}</dd>
           </div>
           <div>
             <dt>{{ t('tenantAdmin.fields.subject') }}</dt>
@@ -327,6 +347,21 @@ function priorityClass(priority: string) {
             <li v-for="reason in selectedItem.reasons ?? []" :key="reason">{{ reason }}</li>
           </ul>
         </div>
+
+        <dl class="metadata-grid">
+          <div v-if="selectedItem.catalogAction">
+            <dt>Catalog</dt>
+            <dd class="monospace-cell">{{ selectedItem.catalogAction }}</dd>
+          </div>
+          <div v-if="(selectedItem.requiredConditions ?? []).length > 0">
+            <dt>Required conditions</dt>
+            <dd class="monospace-cell">{{ (selectedItem.requiredConditions ?? []).join(', ') }}</dd>
+          </div>
+          <div v-if="selectedItem.sensitivity">
+            <dt>Sensitivity</dt>
+            <dd class="monospace-cell">{{ selectedItem.sensitivity }}</dd>
+          </div>
+        </dl>
 
         <form class="stack" @submit.prevent="saveDecision">
           <label class="field">

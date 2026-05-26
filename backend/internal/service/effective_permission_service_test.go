@@ -50,6 +50,27 @@ func TestMatchingSourcesIncludesEffectiveExactResource(t *testing.T) {
 	}
 }
 
+func TestEffectivePermissionConditionDecisionsMissingStepUpDoesNotDeny(t *testing.T) {
+	item, ok := IAMActionCatalogForCheck(DataResourceDataset, DataActionExport)
+	if !ok {
+		t.Fatal("dataset export catalog item not found")
+	}
+	decisions := effectivePermissionConditionDecisions(item, []EffectiveResourcePermissionSource{{
+		PermissionID: "grant-1",
+		ResourceType: DataResourceDataset,
+		Action:       DataActionExport,
+		Source:       "direct",
+		Effective:    true,
+		Conditions:   IAMPolicyConditions{},
+	}})
+	if len(decisions) != 1 {
+		t.Fatalf("condition decisions = %#v", decisions)
+	}
+	if decisions[0].Condition != IAMActionConditionStepUp || decisions[0].Decision != "missing" {
+		t.Fatalf("condition decision = %#v", decisions[0])
+	}
+}
+
 func TestValidDataCheckAction(t *testing.T) {
 	if !validDataCheckAction(DataResourceDataset, DataActionQuery) {
 		t.Fatal("dataset can_query should be valid")
@@ -286,6 +307,11 @@ func TestNormalizeAccessReviewReportFilter(t *testing.T) {
 	if got.Focus != "all" || got.StaleDays != 90 || got.Limit != 200 {
 		t.Fatalf("fallback access review filter = %#v", got)
 	}
+
+	got = normalizeAccessReviewReportFilter(AccessReviewReportFilter{Focus: "break_glass_usage"})
+	if got.Focus != "break_glass_usage" {
+		t.Fatalf("new access review focus = %#v", got)
+	}
 }
 
 func TestNormalizeAccessReviewDecisionInput(t *testing.T) {
@@ -334,18 +360,26 @@ func TestAccessReviewReportSummary(t *testing.T) {
 		{ReviewKind: "sensitive_permission", Priority: "high", SubjectType: "user", DecisionStatus: AccessReviewDecisionApproved, source: "direct", principalType: "user"},
 		{ReviewKind: "sensitive_permission", Priority: "high", SubjectType: "group", source: "iam_group", principalType: "group"},
 		{ReviewKind: "unused_group", Priority: "medium", SubjectType: "group"},
+		{ReviewKind: "boundary_violation", Priority: "high", SubjectType: "user"},
+		{ReviewKind: "condition_missing", Priority: "high", SubjectType: "group"},
+		{ReviewKind: "overbroad_grant", Priority: "high", SubjectType: "user"},
+		{ReviewKind: "break_glass_usage", Priority: "high", SubjectType: "user"},
 	}
 	got := summarizeAccessReviewReportItems(items)
-	if got.Total != 3 ||
+	if got.Total != 7 ||
 		got.SensitivePermissionItemCount != 2 ||
 		got.UnusedGroupItemCount != 1 ||
-		got.HighPriorityCount != 2 ||
+		got.BoundaryViolationItemCount != 1 ||
+		got.ConditionMissingItemCount != 1 ||
+		got.OverbroadGrantItemCount != 1 ||
+		got.BreakGlassUsageItemCount != 1 ||
+		got.HighPriorityCount != 6 ||
 		got.MediumPriorityCount != 1 ||
-		got.UserSubjectCount != 1 ||
-		got.GroupSubjectCount != 2 ||
+		got.UserSubjectCount != 4 ||
+		got.GroupSubjectCount != 3 ||
 		got.DirectSensitivePrincipalCount != 1 ||
 		got.ReviewedItemCount != 1 ||
-		got.PendingItemCount != 2 {
+		got.PendingItemCount != 6 {
 		t.Fatalf("access review summary = %#v", got)
 	}
 }
@@ -376,5 +410,42 @@ func TestAccessReviewItemMapping(t *testing.T) {
 		unused.Priority != "high" ||
 		unused.Recommendation != "fix_sync_or_revoke_stale_binding" {
 		t.Fatalf("unused access review item = %#v", unused)
+	}
+
+	conditionMissing, ok := accessReviewConditionMissingItem(SensitivePermissionReportItem{
+		PermissionKind:    "data_access_permission",
+		PrincipalType:     "group",
+		PrincipalPublicID: "group-1",
+		PrincipalName:     "Data Exporters",
+		Source:            "iam_group",
+		RoleCode:          DataActionExport,
+		Action:            DataActionExport,
+		ResourceType:      DataResourceDataset,
+	})
+	if !ok || conditionMissing.ReviewKind != "condition_missing" || !accessReviewReasonContains(conditionMissing.Reasons, "missing_step_up") {
+		t.Fatalf("condition missing access review item = %#v, ok=%v", conditionMissing, ok)
+	}
+
+	overbroad, ok := accessReviewOverbroadGrantItem(SensitivePermissionReportItem{
+		PermissionKind:    "tenant_role",
+		PrincipalType:     "user",
+		PrincipalPublicID: "user-1",
+		PrincipalName:     "Tenant Admin",
+		Source:            "direct",
+		RoleCode:          "tenant_admin",
+	})
+	if !ok || overbroad.ReviewKind != "overbroad_grant" || !accessReviewReasonContains(overbroad.Reasons, "direct_tenant_admin") {
+		t.Fatalf("overbroad access review item = %#v, ok=%v", overbroad, ok)
+	}
+}
+
+func TestBreakGlassUsageAction(t *testing.T) {
+	if !breakGlassUsageAction("drive.admin_content_access.start") ||
+		!breakGlassUsageAction("support_access.start") ||
+		!breakGlassUsageAction("tenant_data_export.download") {
+		t.Fatal("expected break-glass usage action")
+	}
+	if breakGlassUsageAction("drive.admin_content_access.denied") {
+		t.Fatal("denied break-glass action should not count as usage")
 	}
 }

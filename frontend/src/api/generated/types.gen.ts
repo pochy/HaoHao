@@ -29,7 +29,7 @@ export type AccessReviewAttestationBody = {
      * RFC3339 UTC の timestamp です。
      */
     createdAt: string;
-    focus: 'all' | 'sensitive_permissions' | 'unused_groups';
+    focus: 'all' | 'sensitive_permissions' | 'unused_groups' | 'boundary_violations' | 'condition_missing' | 'overbroad_grants' | 'break_glass_usage';
     highPriorityCount: number;
     includeSystem: boolean;
     /**
@@ -56,7 +56,7 @@ export type AccessReviewAttestationCreateBody = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
-    focus?: 'all' | 'sensitive_permissions' | 'unused_groups';
+    focus?: 'all' | 'sensitive_permissions' | 'unused_groups' | 'boundary_violations' | 'condition_missing' | 'overbroad_grants' | 'break_glass_usage';
     includeSystem?: boolean;
     /**
      * pagination で返す最大件数です。
@@ -94,7 +94,7 @@ export type AccessReviewDecisionBody = {
      * client や URL path で参照する public UUID です。
      */
     publicId: string;
-    reviewKind: 'sensitive_permission' | 'unused_group';
+    reviewKind: 'sensitive_permission' | 'unused_group' | 'boundary_violation' | 'condition_missing' | 'overbroad_grant' | 'break_glass_usage';
     subjectName: string;
     subjectPublicId: string;
     subjectType: 'user' | 'group';
@@ -158,7 +158,7 @@ export type AccessReviewReportItemBody = {
      * `file` や `folder` など、対象 resource の種類です。
      */
     resourceType?: string;
-    reviewKind: 'sensitive_permission' | 'unused_group';
+    reviewKind: 'sensitive_permission' | 'unused_group' | 'boundary_violation' | 'condition_missing' | 'overbroad_grant' | 'break_glass_usage';
     /**
      * resource に対して付与する role または tenant role code です。
      */
@@ -175,10 +175,14 @@ export type AccessReviewReportItemBody = {
 };
 
 export type AccessReviewReportSummaryBody = {
+    boundaryViolationItemCount: number;
+    breakGlassUsageItemCount: number;
+    conditionMissingItemCount: number;
     directSensitivePrincipalCount: number;
     groupSubjectCount: number;
     highPriorityCount: number;
     mediumPriorityCount: number;
+    overbroadGrantItemCount: number;
     pendingItemCount: number;
     reviewedItemCount: number;
     sensitivePermissionItemCount: number;
@@ -3652,9 +3656,11 @@ export type EffectivePermissionCheckBody = {
     boundaryPublicId?: string;
     catalogAction?: string;
     catalogLabelKey?: string;
+    conditionDecisions?: Array<EffectivePermissionConditionDecisionBody> | null;
     decision: string;
     deniedBy?: string;
     explanationPaths?: Array<EffectivePermissionPathBody> | null;
+    matchedActionCatalogItem?: IamActionCatalogItemBody;
     matchedSources: Array<EffectiveResourcePermissionBody> | null;
     openfgaError?: string;
     reason: string;
@@ -3671,6 +3677,18 @@ export type EffectivePermissionCheckBody = {
     sensitivity?: 'standard' | 'sensitive' | 'high_risk';
     tenant?: EffectivePermissionTenantBody;
     tuple?: EffectiveOpenFgaTupleBody;
+};
+
+export type EffectivePermissionConditionDecisionBody = {
+    bindingPublicId?: string;
+    condition: string;
+    decision: 'allowed' | 'denied' | 'missing' | 'not_applicable';
+    permissionId?: string;
+    reason: string;
+    /**
+     * record の発生元または permission の由来です。
+     */
+    source?: string;
 };
 
 export type EffectivePermissionPathBody = {
@@ -3746,6 +3764,7 @@ export type EffectiveResourcePermissionBody = {
     groupName?: string;
     groupPublicId?: string;
     inheritancePath?: Array<EffectivePermissionPathBody> | null;
+    matchedActionCatalogItem?: IamActionCatalogItemBody;
     openfgaObject?: string;
     openfgaRelation?: string;
     openfgaUser?: string;
@@ -6632,7 +6651,7 @@ export type AccessReviewAttestationBodyWritable = {
      * RFC3339 UTC の timestamp です。
      */
     createdAt: string;
-    focus: 'all' | 'sensitive_permissions' | 'unused_groups';
+    focus: 'all' | 'sensitive_permissions' | 'unused_groups' | 'boundary_violations' | 'condition_missing' | 'overbroad_grants' | 'break_glass_usage';
     highPriorityCount: number;
     includeSystem: boolean;
     /**
@@ -6655,7 +6674,7 @@ export type AccessReviewAttestationBodyWritable = {
 };
 
 export type AccessReviewAttestationCreateBodyWritable = {
-    focus?: 'all' | 'sensitive_permissions' | 'unused_groups';
+    focus?: 'all' | 'sensitive_permissions' | 'unused_groups' | 'boundary_violations' | 'condition_missing' | 'overbroad_grants' | 'break_glass_usage';
     includeSystem?: boolean;
     /**
      * pagination で返す最大件数です。
@@ -6685,7 +6704,7 @@ export type AccessReviewDecisionBodyWritable = {
      * client や URL path で参照する public UUID です。
      */
     publicId: string;
-    reviewKind: 'sensitive_permission' | 'unused_group';
+    reviewKind: 'sensitive_permission' | 'unused_group' | 'boundary_violation' | 'condition_missing' | 'overbroad_grant' | 'break_glass_usage';
     subjectName: string;
     subjectPublicId: string;
     subjectType: 'user' | 'group';
@@ -14326,7 +14345,7 @@ export type GetTenantAccessReviewReportData = {
         /**
          * 結果の絞り込みや pagination に使う query parameter `focus` です。
          */
-        focus?: 'all' | 'sensitive_permissions' | 'unused_groups';
+        focus?: 'all' | 'sensitive_permissions' | 'unused_groups' | 'boundary_violations' | 'condition_missing' | 'overbroad_grants' | 'break_glass_usage';
         /**
          * 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
          */
@@ -14460,7 +14479,7 @@ export type PutTenantAccessReviewDecisionData = {
         /**
          * 結果の絞り込みや pagination に使う query parameter `focus` です。
          */
-        focus?: 'all' | 'sensitive_permissions' | 'unused_groups';
+        focus?: 'all' | 'sensitive_permissions' | 'unused_groups' | 'boundary_violations' | 'condition_missing' | 'overbroad_grants' | 'break_glass_usage';
         /**
          * 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
          */

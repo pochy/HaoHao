@@ -55,6 +55,10 @@ components:
             - all
             - sensitive_permissions
             - unused_groups
+            - boundary_violations
+            - condition_missing
+            - overbroad_grants
+            - break_glass_usage
           examples:
             - all
           type: string
@@ -153,6 +157,10 @@ components:
             - all
             - sensitive_permissions
             - unused_groups
+            - boundary_violations
+            - condition_missing
+            - overbroad_grants
+            - break_glass_usage
           examples:
             - all
           type: string
@@ -264,6 +272,10 @@ components:
           enum:
             - sensitive_permission
             - unused_group
+            - boundary_violation
+            - condition_missing
+            - overbroad_grant
+            - break_glass_usage
           examples:
             - sensitive_permission
           type: string
@@ -497,6 +509,10 @@ components:
           enum:
             - sensitive_permission
             - unused_group
+            - boundary_violation
+            - condition_missing
+            - overbroad_grant
+            - break_glass_usage
           examples:
             - sensitive_permission
           type: string
@@ -554,6 +570,21 @@ components:
     AccessReviewReportSummaryBody:
       additionalProperties: false
       properties:
+        boundaryViolationItemCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        breakGlassUsageItemCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        conditionMissingItemCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
         directSensitivePrincipalCount:
           examples:
             - 3
@@ -570,6 +601,11 @@ components:
           format: int32
           type: integer
         mediumPriorityCount:
+          examples:
+            - 3
+          format: int32
+          type: integer
+        overbroadGrantItemCount:
           examples:
             - 3
           format: int32
@@ -608,6 +644,10 @@ components:
         - total
         - sensitivePermissionItemCount
         - unusedGroupItemCount
+        - boundaryViolationItemCount
+        - conditionMissingItemCount
+        - overbroadGrantItemCount
+        - breakGlassUsageItemCount
         - highPriorityCount
         - mediumPriorityCount
         - userSubjectCount
@@ -9329,6 +9369,14 @@ components:
           examples:
             - example
           type: string
+        conditionDecisions:
+          examples:
+            - - example
+          items:
+            $ref: "#/components/schemas/EffectivePermissionConditionDecisionBody"
+          type:
+            - array
+            - "null"
         decision:
           examples:
             - example
@@ -9345,6 +9393,10 @@ components:
           type:
             - array
             - "null"
+        matchedActionCatalogItem:
+          $ref: "#/components/schemas/IAMActionCatalogItemBody"
+          examples:
+            - example
         matchedSources:
           examples:
             - - support
@@ -9408,6 +9460,45 @@ components:
         - resourceType
         - action
         - matchedSources
+      type: object
+    EffectivePermissionConditionDecisionBody:
+      additionalProperties: false
+      properties:
+        bindingPublicId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          format: uuid
+          type: string
+        condition:
+          examples:
+            - example
+          type: string
+        decision:
+          enum:
+            - allowed
+            - denied
+            - missing
+            - not_applicable
+          examples:
+            - allowed
+          type: string
+        permissionId:
+          examples:
+            - 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
+          type: string
+        reason:
+          examples:
+            - example
+          type: string
+        source:
+          description: record の発生元または permission の由来です。
+          examples:
+            - support
+          type: string
+      required:
+        - condition
+        - decision
+        - reason
       type: object
     EffectivePermissionPathBody:
       additionalProperties: false
@@ -9602,6 +9693,10 @@ components:
           type:
             - array
             - "null"
+        matchedActionCatalogItem:
+          $ref: "#/components/schemas/IAMActionCatalogItemBody"
+          examples:
+            - example
         openfgaObject:
           examples:
             - example
@@ -26388,6 +26483,10 @@ paths:
               - all
               - sensitive_permissions
               - unused_groups
+              - boundary_violations
+              - condition_missing
+              - overbroad_grants
+              - break_glass_usage
             type: string
         - description: 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
           example: true
@@ -26463,10 +26562,14 @@ paths:
                         subjectType: user
                         updatedAt: "2026-01-15T09:30:00Z"
                     summary:
+                      boundaryViolationItemCount: 3
+                      breakGlassUsageItemCount: 3
+                      conditionMissingItemCount: 3
                       directSensitivePrincipalCount: 3
                       groupSubjectCount: 3
                       highPriorityCount: 3
                       mediumPriorityCount: 3
+                      overbroadGrantItemCount: 3
                       pendingItemCount: 3
                       reviewedItemCount: 3
                       sensitivePermissionItemCount: 3
@@ -26752,6 +26855,10 @@ paths:
               - all
               - sensitive_permissions
               - unused_groups
+              - boundary_violations
+              - condition_missing
+              - overbroad_grants
+              - break_glass_usage
             type: string
         - description: 結果の絞り込みや pagination に使う query parameter `includeSystem` です。
           example: true
@@ -31031,10 +31138,27 @@ paths:
                       boundaryPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       catalogAction: example
                       catalogLabelKey: example
+                      conditionDecisions:
+                        - example
                       decision: example
                       deniedBy: example
                       explanationPaths:
                         - example
+                      matchedActionCatalogItem:
+                        action: example
+                        checkAction: example
+                        directGrantAction: example
+                        domain: drive
+                        iamBindingKind: drive
+                        iamRoleCode: viewer
+                        labelKey: example
+                        openfgaRelations:
+                          - example
+                        requiredConditions:
+                          - example
+                        resourceType: support
+                        scopeType: example
+                        sensitivity: standard
                       matchedSources:
                         - support
                       openfgaError: example
@@ -31860,10 +31984,27 @@ paths:
                       boundaryPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                       catalogAction: example
                       catalogLabelKey: example
+                      conditionDecisions:
+                        - {}
                       decision: example
                       deniedBy: example
                       explanationPaths:
                         - {}
+                      matchedActionCatalogItem:
+                        action: example
+                        checkAction: example
+                        directGrantAction: example
+                        domain: drive
+                        iamBindingKind: drive
+                        iamRoleCode: viewer
+                        labelKey: example
+                        openfgaRelations:
+                          - example
+                        requiredConditions:
+                          - example
+                        resourceType: support
+                        scopeType: example
+                        sensitivity: standard
                       matchedSources:
                         - {}
                       openfgaError: example
@@ -31909,6 +32050,7 @@ paths:
                         groupName: Acme
                         groupPublicId: 018f2f05-c6c9-7a49-b32d-04f4dd84ef4a
                         inheritancePath: []
+                        matchedActionCatalogItem: {}
                         openfgaObject: example
                         openfgaRelation: example
                         openfgaUser: example

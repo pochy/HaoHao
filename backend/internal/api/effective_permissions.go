@@ -42,35 +42,36 @@ type EffectiveRoleSourceBody struct {
 }
 
 type EffectiveResourcePermissionBody struct {
-	PermissionID       string                        `json:"permissionId"`
-	PermissionKind     string                        `json:"permissionKind"`
-	ScopeType          string                        `json:"scopeType"`
-	Tenant             EffectivePermissionTenantBody `json:"tenant"`
-	ResourceType       string                        `json:"resourceType"`
-	ResourcePublicID   string                        `json:"resourcePublicId,omitempty" format:"uuid"`
-	ResourceName       string                        `json:"resourceName,omitempty"`
-	RoleCode           string                        `json:"roleCode,omitempty"`
-	Action             string                        `json:"action,omitempty"`
-	CatalogAction      string                        `json:"catalogAction,omitempty"`
-	CatalogLabelKey    string                        `json:"catalogLabelKey,omitempty"`
-	Sensitivity        string                        `json:"sensitivity,omitempty" enum:"standard,sensitive,high_risk"`
-	RequiredConditions []string                      `json:"requiredConditions,omitempty"`
-	Source             string                        `json:"source"`
-	Effective          bool                          `json:"effective"`
-	Reason             string                        `json:"reason"`
-	GroupPublicID      string                        `json:"groupPublicId,omitempty" format:"uuid"`
-	GroupName          string                        `json:"groupName,omitempty"`
-	BindingPublicID    string                        `json:"bindingPublicId,omitempty" format:"uuid"`
-	CreatedAt          *time.Time                    `json:"createdAt,omitempty" format:"date-time"`
-	UpdatedAt          *time.Time                    `json:"updatedAt,omitempty" format:"date-time"`
-	RevokedAt          *time.Time                    `json:"revokedAt,omitempty" format:"date-time"`
-	ExpiresAt          *time.Time                    `json:"expiresAt,omitempty" format:"date-time"`
-	Conditions         service.IAMPolicyConditions   `json:"conditions,omitempty"`
-	SyncedAt           *time.Time                    `json:"syncedAt,omitempty" format:"date-time"`
-	OpenFGAUser        string                        `json:"openfgaUser,omitempty"`
-	OpenFGARelation    string                        `json:"openfgaRelation,omitempty"`
-	OpenFGAObject      string                        `json:"openfgaObject,omitempty"`
-	InheritancePath    []EffectivePermissionPathBody `json:"inheritancePath,omitempty"`
+	PermissionID             string                        `json:"permissionId"`
+	PermissionKind           string                        `json:"permissionKind"`
+	ScopeType                string                        `json:"scopeType"`
+	Tenant                   EffectivePermissionTenantBody `json:"tenant"`
+	ResourceType             string                        `json:"resourceType"`
+	ResourcePublicID         string                        `json:"resourcePublicId,omitempty" format:"uuid"`
+	ResourceName             string                        `json:"resourceName,omitempty"`
+	RoleCode                 string                        `json:"roleCode,omitempty"`
+	Action                   string                        `json:"action,omitempty"`
+	CatalogAction            string                        `json:"catalogAction,omitempty"`
+	CatalogLabelKey          string                        `json:"catalogLabelKey,omitempty"`
+	Sensitivity              string                        `json:"sensitivity,omitempty" enum:"standard,sensitive,high_risk"`
+	RequiredConditions       []string                      `json:"requiredConditions,omitempty"`
+	MatchedActionCatalogItem *IAMActionCatalogItemBody     `json:"matchedActionCatalogItem,omitempty"`
+	Source                   string                        `json:"source"`
+	Effective                bool                          `json:"effective"`
+	Reason                   string                        `json:"reason"`
+	GroupPublicID            string                        `json:"groupPublicId,omitempty" format:"uuid"`
+	GroupName                string                        `json:"groupName,omitempty"`
+	BindingPublicID          string                        `json:"bindingPublicId,omitempty" format:"uuid"`
+	CreatedAt                *time.Time                    `json:"createdAt,omitempty" format:"date-time"`
+	UpdatedAt                *time.Time                    `json:"updatedAt,omitempty" format:"date-time"`
+	RevokedAt                *time.Time                    `json:"revokedAt,omitempty" format:"date-time"`
+	ExpiresAt                *time.Time                    `json:"expiresAt,omitempty" format:"date-time"`
+	Conditions               service.IAMPolicyConditions   `json:"conditions,omitempty"`
+	SyncedAt                 *time.Time                    `json:"syncedAt,omitempty" format:"date-time"`
+	OpenFGAUser              string                        `json:"openfgaUser,omitempty"`
+	OpenFGARelation          string                        `json:"openfgaRelation,omitempty"`
+	OpenFGAObject            string                        `json:"openfgaObject,omitempty"`
+	InheritancePath          []EffectivePermissionPathBody `json:"inheritancePath,omitempty"`
 }
 
 type EffectivePermissionPathBody struct {
@@ -88,25 +89,36 @@ type EffectiveOpenFGATupleBody struct {
 }
 
 type EffectivePermissionCheckBody struct {
-	Requested          bool                              `json:"requested"`
-	Allowed            bool                              `json:"allowed"`
-	Decision           string                            `json:"decision"`
-	Reason             string                            `json:"reason"`
-	Tenant             *EffectivePermissionTenantBody    `json:"tenant,omitempty"`
-	ResourceType       string                            `json:"resourceType"`
-	ResourcePublicID   string                            `json:"resourcePublicId,omitempty" format:"uuid"`
-	Action             string                            `json:"action"`
-	CatalogAction      string                            `json:"catalogAction,omitempty"`
-	CatalogLabelKey    string                            `json:"catalogLabelKey,omitempty"`
-	Sensitivity        string                            `json:"sensitivity,omitempty" enum:"standard,sensitive,high_risk"`
-	RequiredConditions []string                          `json:"requiredConditions,omitempty"`
-	Tuple              *EffectiveOpenFGATupleBody        `json:"tuple,omitempty"`
-	MatchedSources     []EffectiveResourcePermissionBody `json:"matchedSources"`
-	ExplanationPaths   []EffectivePermissionPathBody     `json:"explanationPaths,omitempty"`
-	OpenFGAError       string                            `json:"openfgaError,omitempty"`
-	BoundaryDecision   string                            `json:"boundaryDecision,omitempty" enum:"allowed,denied,not_applicable"`
-	BoundaryPublicID   string                            `json:"boundaryPublicId,omitempty" format:"uuid"`
-	DeniedBy           string                            `json:"deniedBy,omitempty"`
+	Requested                bool                                       `json:"requested"`
+	Allowed                  bool                                       `json:"allowed"`
+	Decision                 string                                     `json:"decision"`
+	Reason                   string                                     `json:"reason"`
+	Tenant                   *EffectivePermissionTenantBody             `json:"tenant,omitempty"`
+	ResourceType             string                                     `json:"resourceType"`
+	ResourcePublicID         string                                     `json:"resourcePublicId,omitempty" format:"uuid"`
+	Action                   string                                     `json:"action"`
+	CatalogAction            string                                     `json:"catalogAction,omitempty"`
+	CatalogLabelKey          string                                     `json:"catalogLabelKey,omitempty"`
+	Sensitivity              string                                     `json:"sensitivity,omitempty" enum:"standard,sensitive,high_risk"`
+	RequiredConditions       []string                                   `json:"requiredConditions,omitempty"`
+	MatchedActionCatalogItem *IAMActionCatalogItemBody                  `json:"matchedActionCatalogItem,omitempty"`
+	ConditionDecisions       []EffectivePermissionConditionDecisionBody `json:"conditionDecisions,omitempty"`
+	Tuple                    *EffectiveOpenFGATupleBody                 `json:"tuple,omitempty"`
+	MatchedSources           []EffectiveResourcePermissionBody          `json:"matchedSources"`
+	ExplanationPaths         []EffectivePermissionPathBody              `json:"explanationPaths,omitempty"`
+	OpenFGAError             string                                     `json:"openfgaError,omitempty"`
+	BoundaryDecision         string                                     `json:"boundaryDecision,omitempty" enum:"allowed,denied,not_applicable"`
+	BoundaryPublicID         string                                     `json:"boundaryPublicId,omitempty" format:"uuid"`
+	DeniedBy                 string                                     `json:"deniedBy,omitempty"`
+}
+
+type EffectivePermissionConditionDecisionBody struct {
+	Condition       string `json:"condition"`
+	Decision        string `json:"decision" enum:"allowed,denied,missing,not_applicable"`
+	Reason          string `json:"reason"`
+	Source          string `json:"source,omitempty"`
+	PermissionID    string `json:"permissionId,omitempty"`
+	BindingPublicID string `json:"bindingPublicId,omitempty" format:"uuid"`
 }
 
 type EffectivePermissionReportBody struct {
@@ -270,34 +282,35 @@ func toEffectiveRoleSourceBody(item service.EffectiveRoleSource) EffectiveRoleSo
 func toEffectiveResourcePermissionBody(item service.EffectiveResourcePermissionSource) EffectiveResourcePermissionBody {
 	metadata := iamCatalogMetadataForResourcePermission(item.PermissionKind, item.ScopeType, item.ResourceType, item.RoleCode, item.Action)
 	body := EffectiveResourcePermissionBody{
-		PermissionID:       item.PermissionID,
-		PermissionKind:     item.PermissionKind,
-		ScopeType:          item.ScopeType,
-		Tenant:             toEffectivePermissionTenantBody(item.Tenant),
-		ResourceType:       item.ResourceType,
-		ResourcePublicID:   item.ResourcePublicID,
-		ResourceName:       item.ResourceName,
-		RoleCode:           item.RoleCode,
-		Action:             item.Action,
-		CatalogAction:      metadata.Action,
-		CatalogLabelKey:    metadata.LabelKey,
-		Sensitivity:        metadata.Sensitivity,
-		RequiredConditions: metadata.RequiredConditions,
-		Source:             item.Source,
-		Effective:          item.Effective,
-		Reason:             item.Reason,
-		GroupPublicID:      item.GroupPublicID,
-		GroupName:          item.GroupName,
-		BindingPublicID:    item.BindingPublicID,
-		CreatedAt:          item.CreatedAt,
-		UpdatedAt:          item.UpdatedAt,
-		RevokedAt:          item.RevokedAt,
-		ExpiresAt:          item.ExpiresAt,
-		Conditions:         item.Conditions,
-		SyncedAt:           item.SyncedAt,
-		OpenFGAUser:        item.OpenFGAUser,
-		OpenFGARelation:    item.OpenFGARelation,
-		OpenFGAObject:      item.OpenFGAObject,
+		PermissionID:             item.PermissionID,
+		PermissionKind:           item.PermissionKind,
+		ScopeType:                item.ScopeType,
+		Tenant:                   toEffectivePermissionTenantBody(item.Tenant),
+		ResourceType:             item.ResourceType,
+		ResourcePublicID:         item.ResourcePublicID,
+		ResourceName:             item.ResourceName,
+		RoleCode:                 item.RoleCode,
+		Action:                   item.Action,
+		CatalogAction:            metadata.Action,
+		CatalogLabelKey:          metadata.LabelKey,
+		Sensitivity:              metadata.Sensitivity,
+		RequiredConditions:       metadata.RequiredConditions,
+		MatchedActionCatalogItem: iamCatalogBodyPtr(metadata.Item),
+		Source:                   item.Source,
+		Effective:                item.Effective,
+		Reason:                   item.Reason,
+		GroupPublicID:            item.GroupPublicID,
+		GroupName:                item.GroupName,
+		BindingPublicID:          item.BindingPublicID,
+		CreatedAt:                item.CreatedAt,
+		UpdatedAt:                item.UpdatedAt,
+		RevokedAt:                item.RevokedAt,
+		ExpiresAt:                item.ExpiresAt,
+		Conditions:               item.Conditions,
+		SyncedAt:                 item.SyncedAt,
+		OpenFGAUser:              item.OpenFGAUser,
+		OpenFGARelation:          item.OpenFGARelation,
+		OpenFGAObject:            item.OpenFGAObject,
 	}
 	for _, step := range item.InheritancePath {
 		body.InheritancePath = append(body.InheritancePath, toEffectivePermissionPathBody(step))
@@ -308,29 +321,41 @@ func toEffectiveResourcePermissionBody(item service.EffectiveResourcePermissionS
 func toEffectivePermissionCheckBody(item service.EffectivePermissionCheck) EffectivePermissionCheckBody {
 	metadata := iamCatalogMetadataForCheck(item.ResourceType, item.Action)
 	body := EffectivePermissionCheckBody{
-		Requested:          item.Requested,
-		Allowed:            item.Allowed,
-		Decision:           item.Decision,
-		Reason:             item.Reason,
-		Tenant:             toEffectivePermissionTenantBodyPtr(item.Tenant),
-		ResourceType:       item.ResourceType,
-		ResourcePublicID:   item.ResourcePublicID,
-		Action:             item.Action,
-		CatalogAction:      metadata.Action,
-		CatalogLabelKey:    metadata.LabelKey,
-		Sensitivity:        metadata.Sensitivity,
-		RequiredConditions: metadata.RequiredConditions,
-		MatchedSources:     make([]EffectiveResourcePermissionBody, 0, len(item.MatchedSources)),
-		OpenFGAError:       item.OpenFGAError,
-		BoundaryDecision:   item.BoundaryDecision,
-		BoundaryPublicID:   item.BoundaryPublicID,
-		DeniedBy:           item.DeniedBy,
+		Requested:                item.Requested,
+		Allowed:                  item.Allowed,
+		Decision:                 item.Decision,
+		Reason:                   item.Reason,
+		Tenant:                   toEffectivePermissionTenantBodyPtr(item.Tenant),
+		ResourceType:             item.ResourceType,
+		ResourcePublicID:         item.ResourcePublicID,
+		Action:                   item.Action,
+		CatalogAction:            metadata.Action,
+		CatalogLabelKey:          metadata.LabelKey,
+		Sensitivity:              metadata.Sensitivity,
+		RequiredConditions:       metadata.RequiredConditions,
+		MatchedActionCatalogItem: iamCatalogBodyPtr(item.MatchedActionCatalogItem),
+		ConditionDecisions:       make([]EffectivePermissionConditionDecisionBody, 0, len(item.ConditionDecisions)),
+		MatchedSources:           make([]EffectiveResourcePermissionBody, 0, len(item.MatchedSources)),
+		OpenFGAError:             item.OpenFGAError,
+		BoundaryDecision:         item.BoundaryDecision,
+		BoundaryPublicID:         item.BoundaryPublicID,
+		DeniedBy:                 item.DeniedBy,
 	}
 	if item.Tuple != nil {
 		body.Tuple = &EffectiveOpenFGATupleBody{User: item.Tuple.User, Relation: item.Tuple.Relation, Object: item.Tuple.Object}
 	}
 	for _, source := range item.MatchedSources {
 		body.MatchedSources = append(body.MatchedSources, toEffectiveResourcePermissionBody(source))
+	}
+	for _, decision := range item.ConditionDecisions {
+		body.ConditionDecisions = append(body.ConditionDecisions, EffectivePermissionConditionDecisionBody{
+			Condition:       decision.Condition,
+			Decision:        decision.Decision,
+			Reason:          decision.Reason,
+			Source:          decision.Source,
+			PermissionID:    decision.PermissionID,
+			BindingPublicID: decision.BindingPublicID,
+		})
 	}
 	for _, step := range item.ExplanationPaths {
 		body.ExplanationPaths = append(body.ExplanationPaths, toEffectivePermissionPathBody(step))
