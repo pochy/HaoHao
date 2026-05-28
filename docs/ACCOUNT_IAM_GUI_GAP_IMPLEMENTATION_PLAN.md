@@ -354,6 +354,14 @@ UX 要件:
 - tenant role / Drive / Data Access binding を同じ UX で付与できる。
 - high-risk permission が review step で明確に分かる。
 
+実装メモ:
+
+- 権限付与画面を Permission type / Target and role / Conditions / Review の 4 step wizard に再構成した。
+- tenant role、Drive、Data Access を同じステッパーと review UX で扱い、選択済み grant がない場合は次 step を抑止する。
+- Drive / Data Access では action catalog の `iamBindingKind`、`scopeType`、`iamRoleCode` に基づくロール候補とアクションプレビューを表示する。
+- Review step に impact summary、選択 grant 一覧、high-risk warning を表示し、誤付与の確認ポイントを付与直前に集約した。
+- help dialog は各 step の近くに配置し、閉じた dialog が DOM 上の操作対象に残らないようにした。
+
 ### Phase UI-3: Governance report 分離
 
 - direct grants、sensitive permissions、unused groups の個別画面を追加する。

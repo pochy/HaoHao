@@ -40,6 +40,5 @@ function close() {
   >
     <CircleHelp :size="15" aria-hidden="true" />
   </button>
-  <IamHelpDialog :open="open" :topic="topic" :close-label="t('common.close')" @close="close" />
+  <IamHelpDialog v-if="open" :open="open" :topic="topic" :close-label="t('common.close')" @close="close" />
 </template>
-

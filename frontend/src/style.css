@@ -2219,7 +2219,17 @@ code {
   gap: 10px;
   align-items: center;
   min-height: 44px;
+  border: 0;
   color: var(--muted);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.iam-stepper-item:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .iam-stepper-item span {
@@ -2246,6 +2256,17 @@ code {
 
 .iam-wizard-main {
   min-width: 0;
+}
+
+.section-heading-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.section-heading-row h3 {
+  margin: 0 0 4px;
 }
 
 .iam-next-preview {
@@ -2294,6 +2315,9 @@ code {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .iam-choice-card.active {
