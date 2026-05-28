@@ -47,6 +47,7 @@ const IamGroupDetailView = () => import('../views/IamGroupDetailView.vue')
 const IamGroupPermissionAttachView = () => import('../views/IamGroupPermissionAttachView.vue')
 const IamPlatformGroupsView = () => import('../views/IamPlatformGroupsView.vue')
 const IamExternalIdentityView = () => import('../views/IamExternalIdentityView.vue')
+const IamJoinRequestsView = () => import('../views/IamJoinRequestsView.vue')
 const IamActionCatalogView = () => import('../views/IamActionCatalogView.vue')
 const IamAccessBoundariesView = () => import('../views/IamAccessBoundariesView.vue')
 const IamAccessReviewView = () => import('../views/IamAccessReviewView.vue')
@@ -557,6 +558,18 @@ const router = createRouter({
         title: 'IAM External Identity',
         group: 'Admin',
         titleKey: 'routes.iamExternalIdentity',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/join-requests',
+      name: 'iam-join-requests',
+      component: IamJoinRequestsView,
+      meta: {
+        requiresAuth: true,
+        title: 'IAM Join Requests',
+        group: 'Admin',
+        titleKey: 'routes.iamJoinRequests',
         groupKey: 'nav.groups.admin',
       },
     },

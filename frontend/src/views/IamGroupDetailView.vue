@@ -685,8 +685,12 @@ function fromDateTimeLocal(value: string) {
             <thead>
               <tr>
                 <th scope="col">{{ t('common.user') }}</th>
+                <th scope="col">{{ t('iamJoinRequests.fields.reason') }}</th>
                 <th scope="col">{{ t('common.status') }}</th>
-                <th scope="col">{{ t('iamGroups.columns.expires') }}</th>
+                <th scope="col">
+                  {{ t('iamJoinRequests.fields.requestedExpiresAt') }}
+                  <IamHelpIconButton topic-key="expiresAt" />
+                </th>
                 <th scope="col">{{ t('iamGroups.columns.decisionNote') }}</th>
                 <th scope="col">{{ t('common.created') }}</th>
                 <th scope="col">{{ t('common.actions') }}</th>
@@ -698,6 +702,7 @@ function fromDateTimeLocal(value: string) {
                   <strong>{{ request.requesterDisplayName || request.requesterEmail }}</strong>
                   <span class="cell-subtle">{{ request.requesterEmail }}</span>
                 </td>
+                <td>{{ request.reason || '-' }}</td>
                 <td>
                   <StatusBadge :tone="request.status === 'pending' ? 'warning' : 'neutral'">
                     {{ request.status }}

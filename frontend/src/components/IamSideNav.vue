@@ -50,6 +50,7 @@ const groups: IamNavGroup[] = [
       { key: 'roles', labelKey: 'iamShell.items.roles', to: '/iam/roles', icon: Shield, activePrefixes: ['/iam/roles'] },
       { key: 'groups', labelKey: 'iamShell.items.groups', to: '/iam/groups', icon: UsersRound, activePrefixes: ['/iam/groups'] },
       { key: 'platform-groups', labelKey: 'iamShell.items.platformGroups', to: '/iam/platform-groups', icon: Shield, activePrefixes: ['/iam/platform-groups'] },
+      { key: 'join-requests', labelKey: 'iamShell.items.joinRequests', to: '/iam/join-requests', icon: ListChecks, activePrefixes: ['/iam/join-requests'] },
       { key: 'users', labelKey: 'iamShell.items.users', to: '/iam/users', icon: ShieldUser, activePrefixes: ['/iam/users'] },
       { key: 'machine-clients', labelKey: 'iamShell.items.machineClients', to: '/iam/machine-clients', icon: Bot, activePrefixes: ['/iam/machine-clients'] },
       { key: 'data-access', labelKey: 'iamShell.items.dataAccess', to: '/iam/data-access', icon: Database },

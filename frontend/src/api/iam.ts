@@ -4,10 +4,12 @@ import {
   approveTenantIamGroupJoinRequest,
   archiveTenantIamGroup,
   archiveTenantIamRole,
+  cancelTenantIamGroupJoinRequest,
   createTenantIamAccessBoundary,
   createTenantIamGroup,
   createTenantIamGroupDataAccessBinding,
   createTenantIamGroupDriveBinding,
+  createTenantIamGroupJoinRequest,
   createTenantIamRole,
   deleteTenantIamAccessBoundary,
   deleteTenantIamGroupBinding,
@@ -23,6 +25,7 @@ import {
   listTenantIamGroupDataAccessBindings,
   listTenantIamGroupDriveBindings,
   listTenantIamGroupJoinRequests,
+  listMyTenantIamGroupJoinRequests,
   listTenantIamGroupMembers,
   listTenantIamGroupOwners,
   listTenantIamActionCatalog,
@@ -51,6 +54,7 @@ import type {
   IamGroupDriveBindingBody,
   IamGroupDriveBindingCreateBody,
   IamGroupJoinRequestBody,
+  IamGroupJoinRequestCreateBodyWritable,
   IamGroupJoinRequestDecisionBodyWritable,
   IamGroupMemberBody,
   IamGroupPrincipalExpiryBodyWritable,
@@ -591,6 +595,47 @@ export async function rejectTenantIamGroupJoinRequestItem(
     responseStyle: 'data',
     throwOnError: true,
   }) as unknown as Promise<IamGroupJoinRequestBody>
+}
+
+export async function createTenantIamGroupJoinRequestItem(
+  tenantSlug: string,
+  groupPublicId: string,
+  body: IamGroupJoinRequestCreateBodyWritable,
+): Promise<IamGroupJoinRequestBody> {
+  return createTenantIamGroupJoinRequest({
+    headers: csrfHeaders(),
+    path: { tenantSlug, groupPublicId },
+    body,
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<IamGroupJoinRequestBody>
+}
+
+export async function cancelTenantIamGroupJoinRequestItem(
+  tenantSlug: string,
+  groupPublicId: string,
+  requestPublicId: string,
+): Promise<IamGroupJoinRequestBody> {
+  return cancelTenantIamGroupJoinRequest({
+    headers: csrfHeaders(),
+    path: { tenantSlug, groupPublicId, requestPublicId },
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<IamGroupJoinRequestBody>
+}
+
+export async function fetchMyTenantIamGroupJoinRequests(
+  tenantSlug: string,
+  status: 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled' = 'all',
+  limit = 100,
+): Promise<IamGroupJoinRequestBody[]> {
+  const data = await listMyTenantIamGroupJoinRequests({
+    path: { tenantSlug },
+    query: { status, limit },
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as { items: IamGroupJoinRequestBody[] | null }
+  return data.items ?? []
 }
 
 export async function fetchIamTenantSummary(tenantSlug: string): Promise<IamTenantSummary> {

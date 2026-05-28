@@ -411,6 +411,14 @@ UX 要件:
 - tenant member が自分で access request を作成、追跡、取消できる。
 - approver が group の既存 permission と request 理由を見て判断できる。
 
+実装メモ:
+
+- `/iam/join-requests` を追加し、tenant member が group を選択して参加理由と希望期限を添えて access request を作成できる self-service 画面を用意した。
+- 同画面で自分の join request を status 別に確認し、pending request は GUI から取消できるようにした。
+- IAM group detail の join requests タブに申請理由と希望期限を表示し、group owner / tenant admin が既存 permission タブと照合しながら approve / reject できるようにした。
+- 希望期限と権限概念の近くに help icon を配置し、複雑な判断点を画面近くで確認できるようにした。
+- `npm run build` と agent-browser で `/iam/join-requests`、group detail join requests タブ、mobile viewport を確認した。
+
 ### Phase UI-6: Sync health / repair
 
 - Drive / Data Access / external identity sync health を統合する。
