@@ -336,6 +336,13 @@ UX 要件:
 - tenant admin が group 管理の基本操作を GUI だけで完了できる。
 - read-only group の理由が GUI で説明される。
 
+実装メモ:
+
+- group detail の Overview から local / active group の name、displayName、description、groupType を編集できるようにする。
+- 外部管理または inactive group では read-only 理由を表示し、metadata / membership 操作を無効化する。
+- members tab で member expiry の更新とクリアを行えるようにする。
+- join requests tab で pending request の approve / reject と decision note 入力を行えるようにする。
+
 ### Phase UI-2: Permission wizard 改修
 
 - tenant binding wizard を完成させる。

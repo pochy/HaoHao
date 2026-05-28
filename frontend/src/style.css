@@ -2012,6 +2012,25 @@ code {
   gap: 10px;
 }
 
+.iam-expiry-editor {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 34px 34px;
+  gap: 6px;
+  align-items: center;
+  min-width: 270px;
+}
+
+.iam-row-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.iam-decision-note {
+  min-width: 220px;
+  resize: vertical;
+}
+
 .iam-overview-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2423,6 +2442,10 @@ code {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
+}
+
+.admin-form-wide {
+  grid-column: 1 / -1;
 }
 
 .drive-policy-form {
@@ -7989,6 +8012,8 @@ code {
   .iam-side-nav-group {
     display: flex;
     gap: 6px;
+    flex: 0 0 auto;
+    min-width: max-content;
   }
 
   .iam-side-nav-group + .iam-side-nav-group {
@@ -8007,6 +8032,10 @@ code {
   .section-local-link {
     flex: 0 0 auto;
     width: auto;
+  }
+
+  .iam-side-nav-link {
+    min-width: 126px;
   }
 
   .section-local-link {

@@ -1,6 +1,7 @@
 import {
   addTenantIamGroupMember,
   addTenantIamGroupOwner,
+  approveTenantIamGroupJoinRequest,
   archiveTenantIamGroup,
   archiveTenantIamRole,
   createTenantIamAccessBoundary,
@@ -30,7 +31,10 @@ import {
   removeTenantIamGroupMember,
   removeTenantIamGroupOwner,
   replaceTenantIamGroupBindings,
+  rejectTenantIamGroupJoinRequest,
   updateTenantIamAccessBoundary,
+  updateTenantIamGroup,
+  updateTenantIamGroupMemberExpiry,
   updateTenantIamRole,
 } from './generated/sdk.gen'
 import { readCookie } from './client'
@@ -47,8 +51,11 @@ import type {
   IamGroupDriveBindingBody,
   IamGroupDriveBindingCreateBody,
   IamGroupJoinRequestBody,
+  IamGroupJoinRequestDecisionBodyWritable,
   IamGroupMemberBody,
+  IamGroupPrincipalExpiryBodyWritable,
   IamGroupPrincipalWriteBody,
+  IamGroupUpdateBodyWritable,
   IamActionCatalogItemBody,
   IamPolicyConditions,
   IamRoleBody,
@@ -336,6 +343,20 @@ export async function archiveTenantIamGroupItem(
   })
 }
 
+export async function updateTenantIamGroupItem(
+  tenantSlug: string,
+  groupPublicId: string,
+  body: IamGroupUpdateBodyWritable,
+): Promise<IamGroupBody> {
+  return updateTenantIamGroup({
+    headers: csrfHeaders(),
+    path: { tenantSlug, groupPublicId },
+    body,
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<IamGroupBody>
+}
+
 export async function fetchTenantIamGroupDetail(
   tenantSlug: string,
   groupPublicId: string,
@@ -420,6 +441,21 @@ export async function removeTenantIamGroupMemberItem(
     path: { tenantSlug, groupPublicId, userPublicId },
     throwOnError: true,
   })
+}
+
+export async function updateTenantIamGroupMemberExpiryItem(
+  tenantSlug: string,
+  groupPublicId: string,
+  userPublicId: string,
+  body: IamGroupPrincipalExpiryBodyWritable,
+): Promise<IamGroupMemberBody> {
+  return updateTenantIamGroupMemberExpiry({
+    headers: csrfHeaders(),
+    path: { tenantSlug, groupPublicId, userPublicId },
+    body,
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<IamGroupMemberBody>
 }
 
 export async function addTenantIamGroupOwnerItem(
@@ -525,6 +561,36 @@ export async function deleteTenantIamGroupDataAccessBindingItem(
     path: { tenantSlug, groupPublicId, bindingPublicId },
     throwOnError: true,
   })
+}
+
+export async function approveTenantIamGroupJoinRequestItem(
+  tenantSlug: string,
+  groupPublicId: string,
+  requestPublicId: string,
+  body: IamGroupJoinRequestDecisionBodyWritable,
+): Promise<IamGroupJoinRequestBody> {
+  return approveTenantIamGroupJoinRequest({
+    headers: csrfHeaders(),
+    path: { tenantSlug, groupPublicId, requestPublicId },
+    body,
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<IamGroupJoinRequestBody>
+}
+
+export async function rejectTenantIamGroupJoinRequestItem(
+  tenantSlug: string,
+  groupPublicId: string,
+  requestPublicId: string,
+  body: IamGroupJoinRequestDecisionBodyWritable,
+): Promise<IamGroupJoinRequestBody> {
+  return rejectTenantIamGroupJoinRequest({
+    headers: csrfHeaders(),
+    path: { tenantSlug, groupPublicId, requestPublicId },
+    body,
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<IamGroupJoinRequestBody>
 }
 
 export async function fetchIamTenantSummary(tenantSlug: string): Promise<IamTenantSummary> {
