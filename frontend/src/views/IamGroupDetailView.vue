@@ -23,6 +23,7 @@ import type { IamGroupMemberBody, TenantAdminMembershipBody } from '../api/gener
 import AdminAccessDenied from '../components/AdminAccessDenied.vue'
 import DataCard from '../components/DataCard.vue'
 import EmptyState from '../components/EmptyState.vue'
+import IamHelpIconButton from '../components/IamHelpIconButton.vue'
 import PageHeader from '../components/PageHeader.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { useIamAccess } from '../composables/useIamAccess'
@@ -265,11 +266,17 @@ function formatDate(value?: string) {
           </dd>
         </div>
         <div>
-          <dt>{{ t('iamGroups.fields.groupType') }}</dt>
+          <dt>
+            {{ t('iamGroups.fields.groupType') }}
+            <IamHelpIconButton topic-key="tenantGroup" />
+          </dt>
           <dd class="monospace-cell">{{ group.groupType }}</dd>
         </div>
         <div>
-          <dt>{{ t('iamGroups.fields.source') }}</dt>
+          <dt>
+            {{ t('iamGroups.fields.source') }}
+            <IamHelpIconButton topic-key="externalManagedGroup" />
+          </dt>
           <dd class="monospace-cell">{{ group.source }}</dd>
         </div>
         <div>
@@ -371,6 +378,7 @@ function formatDate(value?: string) {
             <Plus :size="16" aria-hidden="true" />
             {{ t('iamGroups.addOwner') }}
           </button>
+          <IamHelpIconButton topic-key="groupOwner" />
         </div>
         <div v-if="detail.owners.length > 0" class="admin-table iam-table">
           <table>
@@ -421,8 +429,14 @@ function formatDate(value?: string) {
                 <th scope="col">{{ t('iamGroups.columns.scope') }}</th>
                 <th scope="col">{{ t('iamGroups.columns.role') }}</th>
                 <th scope="col">{{ t('common.status') }}</th>
-                <th scope="col">{{ t('iamGroups.columns.expires') }}</th>
-                <th scope="col">Conditions</th>
+                <th scope="col">
+                  {{ t('iamGroups.columns.expires') }}
+                  <IamHelpIconButton topic-key="expiresAt" />
+                </th>
+                <th scope="col">
+                  Conditions
+                  <IamHelpIconButton topic-key="policyCondition" />
+                </th>
                 <th scope="col">{{ t('common.updated') }}</th>
                 <th scope="col">{{ t('common.actions') }}</th>
               </tr>
@@ -464,6 +478,9 @@ function formatDate(value?: string) {
       </section>
 
       <section v-else>
+        <div class="iam-principal-toolbar">
+          <IamHelpIconButton topic-key="accessReview" />
+        </div>
         <div v-if="detail.joinRequests.length > 0" class="admin-table iam-table">
           <table>
             <thead>

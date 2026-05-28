@@ -799,6 +799,14 @@ const en = {
     eyebrow: 'Identity and Access Management',
     initialMembersSubtitle: 'Members can also be changed from the group detail page.',
     initialMembersTitle: 'Initial members',
+    impact: {
+      title: 'Impact summary',
+      items: {
+        selected: 'Selected grants',
+        permissionType: 'Permission type',
+        highRisk: 'High-risk grants',
+      },
+    },
     listDescription: 'Tenant-scoped groups for {tenant}.',
     listTitle: 'IAM Groups ({count})',
     membersAvailable: '{count} tenant members available',
@@ -3403,6 +3411,14 @@ const ja: MessageSchema = {
     eyebrow: 'Identity and Access Management',
     initialMembersSubtitle: 'メンバーはグループ詳細からも変更できます。',
     initialMembersTitle: '初期メンバー',
+    impact: {
+      title: '影響サマリー',
+      items: {
+        selected: '選択中の付与',
+        permissionType: '権限タイプ',
+        highRisk: '高リスク権限',
+      },
+    },
     listDescription: '{tenant} のテナント内グループです。',
     listTitle: 'IAM グループ ({count})',
     membersAvailable: '{count} 人のテナントメンバー',

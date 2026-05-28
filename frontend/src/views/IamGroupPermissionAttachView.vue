@@ -28,6 +28,8 @@ import type {
 import AdminAccessDenied from '../components/AdminAccessDenied.vue'
 import DataCard from '../components/DataCard.vue'
 import EmptyState from '../components/EmptyState.vue'
+import IamHelpIconButton from '../components/IamHelpIconButton.vue'
+import IamImpactSummary from '../components/IamImpactSummary.vue'
 import IamPolicyConditionsEditor from '../components/IamPolicyConditionsEditor.vue'
 import PageHeader from '../components/PageHeader.vue'
 import StatusBadge from '../components/StatusBadge.vue'
@@ -162,6 +164,25 @@ const canAttach = computed(() => (
   selectedCandidates.value.some((candidate) => !candidate.attached)
   && !saving.value
 ))
+const impactItems = computed(() => {
+  const selected = selectedCandidates.value.filter((candidate) => !candidate.attached)
+  const highRisk = selected.filter((candidate) => (
+    candidate.roleCode.includes('admin')
+    || candidate.roleCode.includes('owner')
+    || candidate.roleCode.includes('export')
+    || candidate.roleCode.includes('manage')
+  )).length
+
+  return [
+    { label: t('iamGroups.impact.items.selected'), value: n(selected.length, 'integer') },
+    { label: t('iamGroups.impact.items.permissionType'), value: t(`iamGroups.permissionKinds.${attachType.value === 'tenant_role' ? 'tenantRole' : attachType.value === 'drive' ? 'drive' : 'dataAccess'}`) },
+    {
+      label: t('iamGroups.impact.items.highRisk'),
+      value: n(highRisk, 'integer'),
+      tone: highRisk > 0 ? 'warning' as const : 'neutral' as const,
+    },
+  ]
+})
 
 watch([attachType, driveScopeType, dataScopeType], () => {
   selectedKeys.value = []
@@ -454,7 +475,10 @@ function dataAccessAttachKey(scopeType: string, roleCode: string, resourcePublic
     <DataCard :title="t('iamGroups.availablePermissionsTitle')" :subtitle="t('iamGroups.availablePermissionsSubtitle')">
       <div class="iam-permission-filter-grid">
         <label class="field">
-          <span class="field-label">{{ t('iamGroups.fields.permissionType') }}</span>
+          <span class="field-label">
+            {{ t('iamGroups.fields.permissionType') }}
+            <IamHelpIconButton topic-key="permissionBinding" />
+          </span>
           <select v-model="attachType" class="field-input">
             <option value="tenant_role">{{ t('iamGroups.permissionKinds.tenantRole') }}</option>
             <option value="drive">{{ t('iamGroups.permissionKinds.drive') }}</option>
@@ -463,7 +487,10 @@ function dataAccessAttachKey(scopeType: string, roleCode: string, resourcePublic
         </label>
 
         <label v-if="attachType === 'drive'" class="field">
-          <span class="field-label">{{ t('iamGroups.columns.scope') }}</span>
+          <span class="field-label">
+            {{ t('iamGroups.columns.scope') }}
+            <IamHelpIconButton topic-key="driveBinding" />
+          </span>
           <select v-model="driveScopeType" class="field-input">
             <option value="drive_workspace">drive_workspace</option>
             <option value="drive_folder">drive_folder</option>
@@ -479,7 +506,10 @@ function dataAccessAttachKey(scopeType: string, roleCode: string, resourcePublic
         </label>
 
         <label v-if="attachType === 'data_access'" class="field">
-          <span class="field-label">{{ t('iamGroups.columns.scope') }}</span>
+          <span class="field-label">
+            {{ t('iamGroups.columns.scope') }}
+            <IamHelpIconButton topic-key="dataAccessBinding" />
+          </span>
           <select v-model="dataScopeType" class="field-input">
             <option value="data_scope">data_scope</option>
             <option value="dataset">dataset</option>
@@ -511,7 +541,12 @@ function dataAccessAttachKey(scopeType: string, roleCode: string, resourcePublic
         </label>
       </div>
 
+      <div class="iam-principal-toolbar">
+        <IamHelpIconButton topic-key="policyCondition" />
+      </div>
       <IamPolicyConditionsEditor v-model="bindingConditions" />
+
+      <IamImpactSummary :title="t('iamGroups.impact.title')" :items="impactItems" />
 
       <div v-if="filteredCandidates.length > 0" class="admin-table iam-table">
         <table>
