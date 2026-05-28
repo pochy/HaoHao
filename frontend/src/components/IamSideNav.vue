@@ -61,6 +61,9 @@ const groups: IamNavGroup[] = [
     labelKey: 'iamShell.groups.governance',
     items: [
       { key: 'access-review', labelKey: 'iamShell.items.accessReview', to: '/iam/governance/access-review', icon: ListChecks },
+      { key: 'direct-grants', labelKey: 'iamShell.items.directGrants', to: '/iam/governance/direct-grants', icon: ShieldUser },
+      { key: 'sensitive-permissions', labelKey: 'iamShell.items.sensitivePermissions', to: '/iam/governance/sensitive-permissions', icon: Shield },
+      { key: 'unused-groups', labelKey: 'iamShell.items.unusedGroups', to: '/iam/governance/unused-groups', icon: UsersRound },
       { key: 'action-catalog', labelKey: 'iamShell.items.actionCatalog', to: '/iam/action-catalog', icon: FileKey2 },
       { key: 'support-access', labelKey: 'iamShell.items.supportAccess', to: '/iam/support-access', icon: KeyRound },
     ],

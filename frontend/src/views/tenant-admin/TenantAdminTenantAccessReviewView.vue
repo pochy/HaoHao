@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { toApiErrorMessage } from '../../api/client'
 import type {
@@ -27,15 +28,17 @@ import { useTenantAdminDetailContext } from '../../tenant-admin/detail-context'
 type DecisionStatus = NonNullable<AccessReviewReportItemBody['decisionStatus']>
 
 const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
 const { formatDate, tenant } = useTenantAdminDetailContext()
 
-const focus = ref<AccessReviewFocus>('all')
+const focus = ref<AccessReviewFocus>(routeFocus())
 const includeSystem = ref(false)
 const staleDays = ref(90)
 const limit = ref(200)
 const report = ref<AccessReviewReportBody | null>(null)
 const attestations = ref<AccessReviewAttestationBody[]>([])
-const selectedFingerprint = ref('')
+const selectedFingerprint = ref(routeFingerprint())
 const decisionStatus = ref<DecisionStatus>('approved')
 const decisionNote = ref('')
 const nextReviewDate = ref('')
@@ -81,6 +84,18 @@ watch(selectedItem, (item) => {
 
 watch(tenant, () => {
   void loadAll()
+})
+
+watch(() => route.fullPath, () => {
+  const nextFocus = routeFocus()
+  const nextFingerprint = routeFingerprint()
+  if (focus.value !== nextFocus) {
+    focus.value = nextFocus
+    void loadAll()
+  }
+  if (nextFingerprint && selectedFingerprint.value !== nextFingerprint) {
+    selectedFingerprint.value = nextFingerprint
+  }
 })
 
 onMounted(() => {
@@ -212,6 +227,34 @@ function dateInputValue(value?: string) {
   return value ? value.slice(0, 10) : ''
 }
 
+function routeFocus(): AccessReviewFocus {
+  const raw = String(route.query.focus ?? 'all')
+  if (
+    raw === 'sensitive_permissions'
+    || raw === 'unused_groups'
+    || raw === 'boundary_violations'
+    || raw === 'condition_missing'
+    || raw === 'overbroad_grants'
+    || raw === 'break_glass_usage'
+  ) {
+    return raw
+  }
+  return 'all'
+}
+
+function routeFingerprint() {
+  return String(route.params.fingerprint ?? route.query.fingerprint ?? '')
+}
+
+function selectItem(item: AccessReviewReportItemBody) {
+  selectedFingerprint.value = item.fingerprint
+  void router.replace({
+    name: 'iam-access-review-detail',
+    params: { fingerprint: item.fingerprint },
+    query: { focus: focus.value },
+  })
+}
+
 function itemContext(item: AccessReviewReportItemBody) {
   return [
     item.permissionKind,
@@ -340,6 +383,7 @@ function remediationStatusLabel(value?: string) {
               <th scope="col">{{ t('tenantAdmin.fields.finding') }}</th>
               <th scope="col">{{ t('tenantAdmin.fields.subject') }}</th>
               <th scope="col">{{ t('tenantAdmin.fields.decision') }}</th>
+              <th scope="col">{{ t('common.actions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -348,7 +392,7 @@ function remediationStatusLabel(value?: string) {
               :key="item.fingerprint"
               class="access-review-row"
               :class="{ active: selectedItem?.fingerprint === item.fingerprint }"
-              @click="selectedFingerprint = item.fingerprint"
+              @click="selectItem(item)"
             >
               <td>
                 <span :class="['status-pill', priorityClass(item.priority)]">{{ item.priority }}</span>
@@ -364,6 +408,15 @@ function remediationStatusLabel(value?: string) {
               <td>
                 {{ decisionLabel(item.decisionStatus) }}
                 <span v-if="item.decidedAt" class="cell-subtle">{{ formatDate(item.decidedAt) }}</span>
+              </td>
+              <td>
+                <RouterLink
+                  class="secondary-button link-button compact-button"
+                  :to="{ name: 'iam-access-review-detail', params: { fingerprint: item.fingerprint }, query: { focus } }"
+                  @click.stop
+                >
+                  {{ t('tenantAdmin.actions.openDetail') }}
+                </RouterLink>
               </td>
             </tr>
           </tbody>

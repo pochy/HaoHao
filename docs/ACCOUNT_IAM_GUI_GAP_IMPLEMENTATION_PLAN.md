@@ -373,6 +373,14 @@ UX 要件:
 - tenant admin が direct grant を見つけ、group binding へ移行する作業を GUI で完了できる。
 - sensitive / unused finding が action 可能な queue になる。
 
+実装メモ:
+
+- Governance nav に Direct Grants、Sensitive Permissions、Unused Groups の個別画面を追加した。
+- Direct Grants 画面では direct grant report API を使い、ユーザー単位の付与を一覧化して IAM group 移行導線を表示する。
+- Sensitive Permissions / Unused Groups 画面では専用 report API を使い、finding list と remediation preview を並べて表示する。
+- Access Review は `focus` query と `fingerprint` path に対応し、finding row から個別 detail URL へ遷移できるようにした。
+- Sensitive / unused finding の次操作は Access Review queue に集約し、既存の decision / remediation panel を使って action できるようにした。
+
 ### Phase UI-4: Platform / external identity admin
 
 - platform group 画面を追加する。

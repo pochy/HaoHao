@@ -6,8 +6,11 @@ import {
   applyTenantAccessReviewRemediation,
   createTenantAdminUser,
   deactivateTenantAdminTenant,
+  getTenantDirectGrantReport,
   getTenantAccessReviewRemediation,
   getTenantAccessReviewReport,
+  getTenantSensitivePermissionReport,
+  getTenantUnusedGroupReport,
   getTenantAdminDriveOpenFgaDrift,
   getTenantAdminDriveOcrStatus,
   getTenantAdminDriveOperationsHealth,
@@ -44,9 +47,11 @@ import type {
   AccessReviewRemediationApplyBodyWritable,
   AccessReviewRemediationBody,
   AccessReviewReportBody,
+  DirectGrantReportBody,
   DriveShareInvitationBody,
   LocalSearchIndexJobBody,
   SchemaMappingExampleBody,
+  SensitivePermissionReportBody,
   TenantAdminDriveAuditEventBody,
   TenantAdminDriveShareLinkStateBody,
   TenantAdminDriveShareStateBody,
@@ -64,6 +69,7 @@ import type {
   TenantAdminPasswordResetOutputBody,
   TenantAdminUserCreateBody,
   TenantAdminUserCreateRequestBodyWritable,
+  UnusedGroupReportBody,
 } from './generated/types.gen'
 
 function csrfHeaders() {
@@ -81,6 +87,12 @@ export type TenantAccessReviewFilters = {
   limit?: number
 }
 
+export type TenantGovernanceReportFilters = {
+  includeSystem?: boolean
+  staleDays?: number
+  limit?: number
+}
+
 export async function fetchTenantAccessReviewReport(
   tenantSlug: string,
   filters: TenantAccessReviewFilters = {},
@@ -91,6 +103,48 @@ export async function fetchTenantAccessReviewReport(
     responseStyle: 'data',
     throwOnError: true,
   }) as unknown as Promise<AccessReviewReportBody>
+}
+
+export async function fetchTenantDirectGrantReport(
+  tenantSlug: string,
+  filters: TenantGovernanceReportFilters = {},
+): Promise<DirectGrantReportBody> {
+  return getTenantDirectGrantReport({
+    path: { tenantSlug },
+    query: {
+      includeInactive: filters.includeSystem,
+      limit: filters.limit,
+    },
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<DirectGrantReportBody>
+}
+
+export async function fetchTenantSensitivePermissionReport(
+  tenantSlug: string,
+  filters: TenantGovernanceReportFilters = {},
+): Promise<SensitivePermissionReportBody> {
+  return getTenantSensitivePermissionReport({
+    path: { tenantSlug },
+    query: {
+      includeInactive: filters.includeSystem,
+      limit: filters.limit,
+    },
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<SensitivePermissionReportBody>
+}
+
+export async function fetchTenantUnusedGroupReport(
+  tenantSlug: string,
+  filters: TenantGovernanceReportFilters = {},
+): Promise<UnusedGroupReportBody> {
+  return getTenantUnusedGroupReport({
+    path: { tenantSlug },
+    query: filters,
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<UnusedGroupReportBody>
 }
 
 export async function saveTenantAccessReviewDecision(

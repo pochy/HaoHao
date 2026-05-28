@@ -48,6 +48,7 @@ const IamGroupPermissionAttachView = () => import('../views/IamGroupPermissionAt
 const IamActionCatalogView = () => import('../views/IamActionCatalogView.vue')
 const IamAccessBoundariesView = () => import('../views/IamAccessBoundariesView.vue')
 const IamAccessReviewView = () => import('../views/IamAccessReviewView.vue')
+const IamGovernanceReportView = () => import('../views/IamGovernanceReportView.vue')
 const IamDataAccessView = () => import('../views/IamDataAccessView.vue')
 const IamDrivePolicyView = () => import('../views/IamDrivePolicyView.vue')
 const IamSupportAccessView = () => import('../views/IamSupportAccessView.vue')
@@ -602,6 +603,30 @@ const router = createRouter({
         title: 'IAM Access Review',
         group: 'Admin',
         titleKey: 'routes.iamAccessReview',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/governance/access-review/:fingerprint',
+      name: 'iam-access-review-detail',
+      component: IamAccessReviewView,
+      meta: {
+        requiresAuth: true,
+        title: 'IAM Access Review Detail',
+        group: 'Admin',
+        titleKey: 'routes.iamAccessReview',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/governance/:reportKind(direct-grants|sensitive-permissions|unused-groups)',
+      name: 'iam-governance-report',
+      component: IamGovernanceReportView,
+      meta: {
+        requiresAuth: true,
+        title: 'IAM Governance Report',
+        group: 'Admin',
+        titleKey: 'routes.iamGovernanceReport',
         groupKey: 'nav.groups.admin',
       },
     },
