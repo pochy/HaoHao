@@ -19,7 +19,7 @@ import IamHelpIconButton from '../components/IamHelpIconButton.vue'
 import PageHeader from '../components/PageHeader.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 
 const loading = ref(false)
 const syncing = ref(false)
@@ -87,6 +87,16 @@ async function repairNow() {
   } finally {
     repairing.value = false
   }
+}
+
+function sourceLabel(value: string) {
+  const key = `iamGroups.sources.${value}`
+  return te(key) ? t(key) : value
+}
+
+function statusLabel(value: string) {
+  const key = `iamGroups.statuses.${value}`
+  return te(key) ? t(key) : value
 }
 </script>
 
@@ -158,11 +168,11 @@ async function repairNow() {
             <tbody>
               <tr v-for="group in managedGroups" :key="group.publicId">
                 <td>{{ group.displayName || group.name }}</td>
-                <td>{{ group.source }}</td>
+                <td>{{ sourceLabel(group.source) }}</td>
                 <td>{{ (group.members ?? []).length }}</td>
                 <td>
                   <StatusBadge :tone="group.status === 'active' ? 'success' : 'neutral'">
-                    {{ group.status }}
+                    {{ statusLabel(group.status) }}
                   </StatusBadge>
                 </td>
               </tr>
@@ -192,12 +202,12 @@ async function repairNow() {
               <tr v-for="mapping in roleMappings" :key="mapping.publicId">
                 <td class="monospace-cell">{{ mapping.externalRoleKey }}</td>
                 <td>{{ mapping.targetScope }} / {{ mapping.targetRoleCode }}</td>
-                <td>{{ mapping.status }}</td>
+                <td>{{ statusLabel(mapping.status) }}</td>
               </tr>
               <tr v-for="mapping in tenantMappings" :key="mapping.publicId">
                 <td class="monospace-cell">{{ mapping.externalOrgId }}</td>
                 <td>{{ mapping.tenantDisplayName }} / {{ mapping.tenantSlug }}</td>
-                <td>{{ mapping.status }}</td>
+                <td>{{ statusLabel(mapping.status) }}</td>
               </tr>
             </tbody>
           </table>

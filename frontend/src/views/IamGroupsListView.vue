@@ -15,7 +15,7 @@ import StatusBadge from '../components/StatusBadge.vue'
 import { useIamAccess } from '../composables/useIamAccess'
 import { useTenantAdminStore } from '../stores/tenant-admin'
 
-const { d, n, t } = useI18n()
+const { d, n, t, te } = useI18n()
 const tenantAdminStore = useTenantAdminStore()
 const { activeTenant, canUseActiveTenantIam, hasAccess, loadIamAccess } = useIamAccess()
 
@@ -96,6 +96,21 @@ function permissionCount(group: IamGroupBody) {
   return permissionCounts.value[group.publicId] ?? 0
 }
 
+function groupTypeLabel(value: string) {
+  const key = `iamGroups.groupTypes.${value}`
+  return te(key) ? t(key) : value
+}
+
+function sourceLabel(value: string) {
+  const key = `iamGroups.sources.${value}`
+  return te(key) ? t(key) : value
+}
+
+function statusLabel(value: string) {
+  const key = `iamGroups.statuses.${value}`
+  return te(key) ? t(key) : value
+}
+
 function formatDate(value: string) {
   return d(new Date(value), 'short')
 }
@@ -168,13 +183,13 @@ function formatDate(value: string) {
                 </RouterLink>
                 <span class="cell-subtle">{{ group.name }}</span>
               </td>
-              <td class="monospace-cell">{{ group.groupType }}</td>
+              <td>{{ groupTypeLabel(group.groupType) }}</td>
               <td>{{ t('iamGroups.userOwnerCount', { users: n(memberCount(group), 'integer'), owners: n(ownerCount(group), 'integer') }) }}</td>
               <td>{{ n(permissionCount(group), 'integer') }}</td>
-              <td class="monospace-cell">{{ group.source }}</td>
+              <td>{{ sourceLabel(group.source) }}</td>
               <td>
                 <StatusBadge :tone="group.status === 'active' ? 'success' : 'warning'">
-                  {{ group.status }}
+                  {{ statusLabel(group.status) }}
                 </StatusBadge>
               </td>
               <td>{{ formatDate(group.updatedAt) }}</td>

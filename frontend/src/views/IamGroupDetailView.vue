@@ -39,7 +39,7 @@ type EditableGroupType = 'org' | 'access' | 'collaboration' | 'enforcement'
 
 const route = useRoute()
 const router = useRouter()
-const { d, n, t } = useI18n()
+const { d, n, t, te } = useI18n()
 const tenantAdminStore = useTenantAdminStore()
 const { activeTenant, hasAccess, loadIamAccess } = useIamAccess()
 
@@ -330,6 +330,31 @@ function permissionKindLabel(kind: IamGroupPermissionRow['kind']) {
   return t('iamGroups.permissionKinds.dataAccess')
 }
 
+function groupTypeLabel(value: string) {
+  const key = `iamGroups.groupTypes.${value}`
+  return te(key) ? t(key) : value
+}
+
+function sourceLabel(value: string) {
+  const key = `iamGroups.sources.${value}`
+  return te(key) ? t(key) : value
+}
+
+function statusLabel(value: string) {
+  const key = `iamGroups.statuses.${value}`
+  return te(key) ? t(key) : value
+}
+
+function joinRequestStatusLabel(value: string) {
+  const key = `iamJoinRequests.status.${value}`
+  return te(key) ? t(key) : value
+}
+
+function scopeTypeLabel(value: string) {
+  const key = `iamGroups.scopeTypes.${value}`
+  return te(key) ? t(key) : value
+}
+
 function groupLabel() {
   return group.value ? group.value.displayName || group.value.name : t('iamGroups.detailFallbackTitle')
 }
@@ -452,20 +477,20 @@ function fromDateTimeLocal(value: string) {
             {{ t('iamGroups.fields.groupType') }}
             <IamHelpIconButton topic-key="tenantGroup" />
           </dt>
-          <dd class="monospace-cell">{{ group.groupType }}</dd>
+          <dd>{{ groupTypeLabel(group.groupType) }}</dd>
         </div>
         <div>
           <dt>
             {{ t('iamGroups.fields.source') }}
             <IamHelpIconButton topic-key="externalManagedGroup" />
           </dt>
-          <dd class="monospace-cell">{{ group.source }}</dd>
+          <dd>{{ sourceLabel(group.source) }}</dd>
         </div>
         <div>
           <dt>{{ t('common.status') }}</dt>
           <dd>
             <StatusBadge :tone="group.status === 'active' ? 'success' : 'warning'">
-              {{ group.status }}
+              {{ statusLabel(group.status) }}
             </StatusBadge>
           </dd>
         </div>
@@ -633,7 +658,7 @@ function fromDateTimeLocal(value: string) {
                   <IamHelpIconButton topic-key="expiresAt" />
                 </th>
                 <th scope="col">
-                  Conditions
+                  {{ t('iamPolicyConditions.title') }}
                   <IamHelpIconButton topic-key="policyCondition" />
                 </th>
                 <th scope="col">{{ t('common.updated') }}</th>
@@ -645,11 +670,11 @@ function fromDateTimeLocal(value: string) {
                 <td class="monospace-cell">{{ permission.policyName }}</td>
                 <td>{{ permissionKindLabel(permission.kind) }}</td>
                 <td>{{ permission.target }}</td>
-                <td class="monospace-cell">{{ permission.scopeType }}</td>
+                <td>{{ scopeTypeLabel(permission.scopeType) }}</td>
                 <td class="monospace-cell">{{ permission.roleCode }}</td>
                 <td>
                   <StatusBadge :tone="permission.status === 'active' ? 'success' : 'warning'">
-                    {{ permission.status }}
+                    {{ statusLabel(permission.status) }}
                   </StatusBadge>
                 </td>
                 <td>
@@ -705,7 +730,7 @@ function fromDateTimeLocal(value: string) {
                 <td>{{ request.reason || '-' }}</td>
                 <td>
                   <StatusBadge :tone="request.status === 'pending' ? 'warning' : 'neutral'">
-                    {{ request.status }}
+                    {{ joinRequestStatusLabel(request.status) }}
                   </StatusBadge>
                 </td>
                 <td>{{ formatDate(request.requestedExpiresAt) }}</td>

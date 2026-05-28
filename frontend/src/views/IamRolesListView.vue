@@ -14,7 +14,7 @@ import PageHeader from '../components/PageHeader.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { useIamAccess } from '../composables/useIamAccess'
 
-const { d, n, t } = useI18n()
+const { d, n, t, te } = useI18n()
 const { activeTenant, canUseActiveTenantIam, hasAccess, loadIamAccess } = useIamAccess()
 
 const roles = ref<IamRoleBody[]>([])
@@ -63,6 +63,11 @@ async function load() {
 
 function formatDate(value: string) {
   return d(new Date(value), 'short')
+}
+
+function statusLabel(value: string) {
+  const key = `iamGroups.statuses.${value}`
+  return te(key) ? t(key) : value
 }
 </script>
 
@@ -161,7 +166,7 @@ function formatDate(value: string) {
               </td>
               <td>
                 <StatusBadge :tone="role.status === 'active' ? 'success' : 'warning'">
-                  {{ role.status }}
+                  {{ statusLabel(role.status) }}
                 </StatusBadge>
               </td>
               <td>{{ formatDate(role.updatedAt) }}</td>

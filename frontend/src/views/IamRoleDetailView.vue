@@ -18,7 +18,7 @@ type DetailTab = 'permissions' | 'groups'
 
 const route = useRoute()
 const router = useRouter()
-const { d, n, t } = useI18n()
+const { d, n, t, te } = useI18n()
 const { activeTenant, hasAccess, loadIamAccess } = useIamAccess()
 
 const detail = ref<IamRoleDetailBody | null>(null)
@@ -98,6 +98,16 @@ function policyTarget(policy: NonNullable<IamRoleDetailBody['policies']>[number]
   return policy.resourcePublicId || policy.scopeType
 }
 
+function statusLabel(value: string) {
+  const key = `iamGroups.statuses.${value}`
+  return te(key) ? t(key) : value
+}
+
+function scopeTypeLabel(value: string) {
+  const key = `iamGroups.scopeTypes.${value}`
+  return te(key) ? t(key) : value
+}
+
 function openArchiveConfirm() {
   showArchiveConfirm.value = true
 }
@@ -157,7 +167,7 @@ function formatDate(value?: string) {
         </div>
         <div>
           <dt>状態</dt>
-          <dd><StatusBadge :tone="detail.status === 'active' ? 'success' : 'warning'">{{ detail.status }}</StatusBadge></dd>
+          <dd><StatusBadge :tone="detail.status === 'active' ? 'success' : 'warning'">{{ statusLabel(detail.status) }}</StatusBadge></dd>
         </div>
         <div>
           <dt>Trusted entity</dt>
@@ -169,7 +179,7 @@ function formatDate(value?: string) {
         <dl class="iam-summary-grid">
           <div><dt>ARN</dt><dd class="monospace-cell">haohao:iam:role/{{ detail.publicId }}</dd></div>
           <div><dt>信頼されたエンティティ</dt><dd>{{ detail.trustedEntityType }}</dd></div>
-          <div><dt>状態</dt><dd><StatusBadge :tone="detail.status === 'active' ? 'success' : 'warning'">{{ detail.status }}</StatusBadge></dd></div>
+          <div><dt>状態</dt><dd><StatusBadge :tone="detail.status === 'active' ? 'success' : 'warning'">{{ statusLabel(detail.status) }}</StatusBadge></dd></div>
           <div><dt>作成日時</dt><dd>{{ formatDate(detail.createdAt) }}</dd></div>
           <div><dt>更新日時</dt><dd>{{ formatDate(detail.updatedAt) }}</dd></div>
         </dl>
@@ -207,7 +217,7 @@ function formatDate(value?: string) {
                   <span class="cell-subtle">{{ policy.kind }}</span>
                 </td>
                 <td class="monospace-cell">{{ policy.kind }}</td>
-                <td class="monospace-cell">{{ policy.scopeType }}</td>
+                <td>{{ scopeTypeLabel(policy.scopeType) }}</td>
                 <td>{{ policyTarget(policy) }}</td>
                 <td class="monospace-cell">{{ policy.conditions ? Object.keys(policy.conditions).join(', ') : '-' }}</td>
                 <td>{{ formatDate(policy.createdAt) }}</td>
@@ -237,7 +247,7 @@ function formatDate(value?: string) {
                   </RouterLink>
                   <span class="cell-subtle">{{ assignment.groupName }}</span>
                 </td>
-                <td><StatusBadge :tone="assignment.status === 'active' ? 'success' : 'warning'">{{ assignment.status }}</StatusBadge></td>
+                <td><StatusBadge :tone="assignment.status === 'active' ? 'success' : 'warning'">{{ statusLabel(assignment.status) }}</StatusBadge></td>
                 <td>{{ formatDate(assignment.createdAt) }}</td>
               </tr>
             </tbody>

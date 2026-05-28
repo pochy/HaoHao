@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { IamPolicyConditions } from '../api/generated/types.gen'
 
@@ -11,6 +12,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: IamPolicyConditions | undefined]
 }>()
 
+const { t } = useI18n()
 const expiresAt = ref('')
 const requiresStepUp = ref(false)
 const allowedClientIpCidrs = ref('')
@@ -132,15 +134,15 @@ function sameConditions(left: IamPolicyConditions | undefined, right: IamPolicyC
   <section class="stack">
     <div class="section-header compact-section-header">
       <div>
-        <span class="status-pill">Conditions</span>
-        <h3>条件</h3>
+        <span class="status-pill">{{ t('iamPolicyConditions.badge') }}</span>
+        <h3>{{ t('iamPolicyConditions.title') }}</h3>
       </div>
       <div class="action-row">
         <button class="secondary-button compact-button" type="button" @click="jsonMode = !jsonMode">
-          {{ jsonMode ? 'フォーム' : 'JSON' }}
+          {{ jsonMode ? t('iamPolicyConditions.formMode') : t('iamPolicyConditions.jsonMode') }}
         </button>
         <button class="secondary-button compact-button" type="button" :disabled="!hasConditions" @click="clearConditions">
-          クリア
+          {{ t('common.clear') }}
         </button>
       </div>
     </div>
@@ -148,30 +150,30 @@ function sameConditions(left: IamPolicyConditions | undefined, right: IamPolicyC
     <template v-if="!jsonMode">
       <div class="admin-form">
         <label class="field">
-          <span class="field-label">Expires at</span>
+          <span class="field-label">{{ t('iamPolicyConditions.fields.expiresAt') }}</span>
           <input v-model="expiresAt" class="field-input" type="datetime-local">
         </label>
         <label class="checkbox-field">
           <input v-model="requiresStepUp" type="checkbox">
-          <span>Step-up を要求</span>
+          <span>{{ t('iamPolicyConditions.fields.requiresStepUp') }}</span>
         </label>
         <label class="field form-span">
-          <span class="field-label">Allowed client IP CIDRs</span>
+          <span class="field-label">{{ t('iamPolicyConditions.fields.allowedClientIpCidrs') }}</span>
           <textarea v-model="allowedClientIpCidrs" class="field-input textarea-input" rows="3" placeholder="203.0.113.0/24" />
         </label>
         <label class="field">
-          <span class="field-label">Resource classifications</span>
+          <span class="field-label">{{ t('iamPolicyConditions.fields.resourceClassifications') }}</span>
           <textarea v-model="resourceClassifications" class="field-input textarea-input" rows="3" placeholder="internal&#10;public" />
         </label>
         <label class="field">
-          <span class="field-label">Resource tags</span>
+          <span class="field-label">{{ t('iamPolicyConditions.fields.resourceTags') }}</span>
           <textarea v-model="resourceTags" class="field-input textarea-input" rows="3" placeholder="project:alpha" />
         </label>
         <fieldset class="field form-span">
-          <legend class="field-label">Allowed trigger kinds</legend>
+          <legend class="field-label">{{ t('iamPolicyConditions.fields.allowedTriggerKinds') }}</legend>
           <label v-for="kind in triggerKindOptions" :key="kind" class="checkbox-field">
             <input v-model="allowedTriggerKinds" type="checkbox" :value="kind">
-            <span>{{ kind }}</span>
+            <span>{{ t(`iamPolicyConditions.triggerKinds.${kind}`) }}</span>
           </label>
         </fieldset>
       </div>
@@ -179,12 +181,12 @@ function sameConditions(left: IamPolicyConditions | undefined, right: IamPolicyC
 
     <template v-else>
       <label class="field">
-        <span class="field-label">Conditions JSON</span>
+        <span class="field-label">{{ t('iamPolicyConditions.fields.conditionsJson') }}</span>
         <textarea v-model="jsonDraft" class="field-input textarea-input monospace-cell" rows="10" />
       </label>
       <p v-if="jsonError" class="error-message">{{ jsonError }}</p>
       <div class="action-row">
-        <button class="primary-button" type="button" @click="applyJson">JSON を適用</button>
+        <button class="primary-button" type="button" @click="applyJson">{{ t('iamPolicyConditions.applyJson') }}</button>
       </div>
     </template>
   </section>

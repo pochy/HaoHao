@@ -2606,6 +2606,67 @@ code {
   align-items: start;
 }
 
+.iam-sync-health-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.iam-sync-health-card {
+  min-width: 0;
+}
+
+.iam-sync-health-summary {
+  grid-template-columns: minmax(90px, 0.55fr) minmax(110px, 0.65fr) minmax(150px, 1fr) minmax(220px, 1.3fr);
+}
+
+.iam-sync-health-card .iam-form-actions {
+  justify-content: flex-start;
+}
+
+.iam-governance-detail-panel {
+  min-width: 0;
+}
+
+.iam-governance-filter-bar .primary-button {
+  justify-self: end;
+  width: fit-content;
+  min-width: 132px;
+}
+
+.iam-governance-next-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.iam-governance-next-card strong {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--text-strong);
+}
+
+.iam-governance-next-card span {
+  display: block;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.iam-governance-action {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.iam-governance-action .link-button {
+  width: fit-content;
+  max-width: 100%;
+}
+
 .access-review-row {
   cursor: pointer;
 }
@@ -7959,6 +8020,7 @@ code {
 
   .sidebar-group {
     display: flex;
+    flex: 0 0 auto;
     gap: 6px;
   }
 
@@ -7969,6 +8031,12 @@ code {
 
   .sidebar-link {
     flex: 0 0 auto;
+    min-width: max-content;
+    white-space: nowrap;
+  }
+
+  .sidebar-link-label {
+    white-space: nowrap;
   }
 
   .app-sidebar.collapsed .sidebar-link {
@@ -8284,6 +8352,7 @@ code {
   .data-access-inline-form,
   .data-access-permission-layout,
   .drive-policy-section-grid,
+  .iam-sync-health-summary,
   .iam-resource-grid,
   .metadata-grid,
   .snapshot-preview-metrics {
@@ -8484,6 +8553,11 @@ code {
   .iam-overview-grid div:last-child {
     border-bottom: 0;
     padding-bottom: 0;
+  }
+
+  .iam-governance-filter-bar .primary-button {
+    justify-self: start;
+    width: fit-content;
   }
 
   .drive-file-detail-bar,

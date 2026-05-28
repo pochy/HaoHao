@@ -26,7 +26,7 @@ const tenantRoleOptions = [
   'customer_signal_user',
 ]
 
-const { n, t } = useI18n()
+const { n, t, te } = useI18n()
 const { activeTenant, canUseActiveTenantIam, hasAccess, loadIamAccess } = useIamAccess()
 
 const step = ref<CreateStep>(1)
@@ -137,6 +137,16 @@ function toggleRole(roleCode: string) {
 
 function groupLabel(group: IamGroupBody) {
   return group.displayName || group.name
+}
+
+function groupTypeLabel(value: string) {
+  const key = `iamGroups.groupTypes.${value}`
+  return te(key) ? t(key) : value
+}
+
+function sourceLabel(value: string) {
+  const key = `iamGroups.sources.${value}`
+  return te(key) ? t(key) : value
 }
 
 function selectedGroupLabel(groupPublicId: string) {
@@ -265,7 +275,7 @@ function selectedGroupLabel(groupPublicId: string) {
                     <input v-model="selectedGroupPublicIds" type="checkbox" :value="group.publicId">
                     <span>
                       <strong>{{ groupLabel(group) }}</strong>
-                      <small>{{ group.groupType }} / {{ group.source }}</small>
+                      <small>{{ groupTypeLabel(group.groupType) }} / {{ sourceLabel(group.source) }}</small>
                     </span>
                   </label>
                 </div>

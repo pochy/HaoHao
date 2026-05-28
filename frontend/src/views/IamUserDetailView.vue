@@ -34,7 +34,7 @@ import { useTenantAdminStore } from '../stores/tenant-admin'
 type DetailTab = 'permissions' | 'groups' | 'roles'
 
 const route = useRoute()
-const { n, t } = useI18n()
+const { n, t, te } = useI18n()
 const tenantAdminStore = useTenantAdminStore()
 const { activeTenant, hasAccess, loadIamAccess } = useIamAccess()
 
@@ -276,6 +276,24 @@ function userLabel(item: TenantAdminMembershipBody) {
   return item.displayName || item.email
 }
 
+function groupTypeLabel(value: string) {
+  const key = `iamGroups.groupTypes.${value}`
+  return te(key) ? t(key) : value
+}
+
+function statusLabel(value: string) {
+  const key = `iamGroups.statuses.${value}`
+  return te(key) ? t(key) : value
+}
+
+function userStatusLabel() {
+  return user.value?.deactivated ? statusLabel('inactive') : statusLabel('active')
+}
+
+function effectiveStatusLabel(effective: boolean) {
+  return effective ? statusLabel('effective') : statusLabel('inactive')
+}
+
 function roleSource(role: EffectiveRoleSourceBody) {
   return role.groupName ? `${role.source} / ${role.groupName}` : role.source
 }
@@ -350,7 +368,7 @@ function checkTone(decision?: string) {
           <dt>状態</dt>
           <dd>
             <StatusBadge :tone="user.deactivated ? 'warning' : 'success'">
-              {{ user.deactivated ? 'inactive' : 'active' }}
+              {{ userStatusLabel() }}
             </StatusBadge>
           </dd>
         </div>
@@ -445,7 +463,7 @@ function checkTone(decision?: string) {
               <tr>
                 <th scope="col">Matched source</th>
                 <th scope="col">Role/action</th>
-                <th scope="col">Conditions</th>
+                <th scope="col">{{ t('iamPolicyConditions.title') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -477,7 +495,7 @@ function checkTone(decision?: string) {
               <td>{{ permission.source }}</td>
               <td>
                 <StatusBadge :tone="permission.effective ? 'success' : 'warning'">
-                  {{ permission.effective ? 'effective' : 'inactive' }}
+                  {{ effectiveStatusLabel(permission.effective) }}
                 </StatusBadge>
               </td>
               <td class="monospace-cell">{{ permission.reason }}</td>
@@ -554,10 +572,10 @@ function checkTone(decision?: string) {
                   </RouterLink>
                   <span class="cell-subtle">{{ group.name }}</span>
                 </td>
-                <td class="monospace-cell">{{ group.groupType }}</td>
+                <td>{{ groupTypeLabel(group.groupType) }}</td>
                 <td>
                   <StatusBadge :tone="group.status === 'active' ? 'success' : 'warning'">
-                    {{ group.status }}
+                    {{ statusLabel(group.status) }}
                   </StatusBadge>
                 </td>
                 <td>{{ group.createdAt ? new Date(group.createdAt).toLocaleString() : '-' }}</td>
@@ -596,10 +614,10 @@ function checkTone(decision?: string) {
                 </RouterLink>
                 <span class="cell-subtle">{{ group.name }}</span>
               </td>
-              <td class="monospace-cell">{{ group.groupType }}</td>
+              <td>{{ groupTypeLabel(group.groupType) }}</td>
               <td>
                 <StatusBadge :tone="group.status === 'active' ? 'success' : 'warning'">
-                  {{ group.status }}
+                  {{ statusLabel(group.status) }}
                 </StatusBadge>
               </td>
               <td>
@@ -631,7 +649,7 @@ function checkTone(decision?: string) {
               <td class="monospace-cell">{{ role.source }}</td>
               <td>
                 <StatusBadge :tone="role.active ? 'success' : 'warning'">
-                  {{ role.active ? 'active' : 'inactive' }}
+                  {{ statusLabel(role.active ? 'active' : 'inactive') }}
                 </StatusBadge>
               </td>
               <td>

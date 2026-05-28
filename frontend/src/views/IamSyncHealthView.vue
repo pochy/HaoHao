@@ -30,7 +30,7 @@ type SyncRow = {
   repairable?: boolean
 }
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const { activeTenant, loadIamAccess } = useIamAccess()
 
 const drive = ref<TenantAdminDriveSyncOutputBody | null>(null)
@@ -167,6 +167,22 @@ function previewLabel(domain: SyncDomainKey) {
   return errors.value[domain] ? t('iamSyncHealth.previewUnavailable') : t('common.loading')
 }
 
+function repairButtonLabel(domain: SyncDomainKey) {
+  const output = outputFor(domain)
+  if (!output) {
+    return t('iamSyncHealth.repairUnavailable')
+  }
+  if (driftCount(output) === 0) {
+    return t('iamSyncHealth.noRepairNeeded')
+  }
+  return t('iamSyncHealth.repair')
+}
+
+function syncItemStatusLabel(value: string) {
+  const key = `iamSyncHealth.status.${value}`
+  return te(key) ? t(key) : value
+}
+
 function repairedCount(output: SyncOutput | null) {
   if (!output) {
     return 0
@@ -195,7 +211,7 @@ function rowsFor(domain: SyncDomainKey): SyncRow[] {
     key: `${domain}:${item.kind}:${item.publicId}:${item.action}:${item.status}`,
     title: `${item.kind} / ${item.action}`,
     subtitle: item.publicId,
-    status: item.status,
+    status: syncItemStatusLabel(item.status),
     error: item.error,
     repairable: !item.error,
   }))
@@ -226,17 +242,17 @@ function resultLabel(domain: SyncDomainKey) {
       </template>
     </PageHeader>
 
-    <section class="access-review-layout">
+    <section class="iam-sync-health-grid">
       <DataCard
         v-for="domain in (['drive', 'dataAccess', 'externalIdentity'] as SyncDomainKey[])"
         :key="domain"
         :title="t(`iamSyncHealth.domains.${domain}.title`)"
         :subtitle="t(`iamSyncHealth.domains.${domain}.description`)"
       >
-        <div class="stack">
+        <div class="stack iam-sync-health-card">
           <p v-if="errors[domain]" class="error-message">{{ errors[domain] }}</p>
 
-          <dl class="iam-overview-grid">
+          <dl class="iam-overview-grid iam-sync-health-summary">
             <div>
               <dt>{{ t('iamSyncHealth.fields.drift') }}</dt>
               <dd>{{ driftCount(outputFor(domain)) }}</dd>
@@ -271,7 +287,7 @@ function resultLabel(domain: SyncDomainKey) {
               @click="repairDomain(domain)"
             >
               <Wrench :size="16" aria-hidden="true" />
-              {{ repairing[domain] ? t('common.saving') : t('iamSyncHealth.repair') }}
+              {{ repairing[domain] ? t('common.saving') : repairButtonLabel(domain) }}
             </button>
           </div>
 

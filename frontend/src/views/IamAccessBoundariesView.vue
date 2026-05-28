@@ -47,7 +47,7 @@ const scopeTypes: ScopeType[] = ['drive_workspace', 'drive_folder', 'drive_file'
 const tenantAdminStore = useTenantAdminStore()
 const route = useRoute()
 const router = useRouter()
-const { d, n, t } = useI18n()
+const { d, n, t, te } = useI18n()
 const { activeTenant, hasAccess, loadIamAccess } = useIamAccess()
 
 const items = ref<IamAccessBoundaryBody[]>([])
@@ -238,6 +238,16 @@ async function revokePending() {
 function formatDate(value: string) {
   return d(new Date(value), 'short')
 }
+
+function scopeTypeLabel(value: string) {
+  const key = `iamGroups.scopeTypes.${value}`
+  return te(key) ? t(key) : value
+}
+
+function statusLabel(value: string) {
+  const key = `iamGroups.statuses.${value}`
+  return te(key) ? t(key) : value
+}
 </script>
 
 <template>
@@ -295,9 +305,9 @@ function formatDate(value: string) {
                 <span class="cell-subtle">{{ item.publicId }}</span>
               </td>
               <td class="monospace-cell">{{ item.principalType }} / {{ item.principalDisplayName || item.principalPublicId }}</td>
-              <td class="monospace-cell">{{ item.scopeType }} / {{ item.resourceName || item.resourcePublicId || '-' }}</td>
+              <td>{{ scopeTypeLabel(item.scopeType) }} / {{ item.resourceName || item.resourcePublicId || '-' }}</td>
               <td class="monospace-cell">{{ (item.allowedActions ?? []).join(', ') }}</td>
-              <td><StatusBadge :tone="item.status === 'active' ? 'success' : 'warning'">{{ item.status }}</StatusBadge></td>
+              <td><StatusBadge :tone="item.status === 'active' ? 'success' : 'warning'">{{ statusLabel(item.status) }}</StatusBadge></td>
               <td>{{ formatDate(item.updatedAt) }}</td>
               <td>
                 <button class="icon-button danger" type="button" :disabled="saving" @click="openRevokeConfirm(item)">
@@ -335,7 +345,7 @@ function formatDate(value: string) {
           <label class="field">
             <span class="field-label">{{ t('iamBoundaries.fields.scope') }}</span>
             <select v-model="scopeType" class="field-input">
-              <option v-for="scope in scopeTypes" :key="scope" :value="scope">{{ scope }}</option>
+              <option v-for="scope in scopeTypes" :key="scope" :value="scope">{{ scopeTypeLabel(scope) }}</option>
             </select>
           </label>
           <label v-if="scopeType !== 'data_scope'" class="field">

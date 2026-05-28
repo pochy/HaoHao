@@ -62,7 +62,7 @@ const policyKindOptions: Array<{ value: PolicyKind, label: string, description: 
 ]
 
 const router = useRouter()
-const { d, n, t } = useI18n()
+const { d, n, t, te } = useI18n()
 const { activeTenant, canUseActiveTenantIam, hasAccess, loadIamAccess } = useIamAccess()
 
 const step = ref<CreateStep>(1)
@@ -344,6 +344,21 @@ async function submit() {
 function formatDate(value: string) {
   return d(new Date(value), 'short')
 }
+
+function groupTypeLabel(value: string) {
+  const key = `iamGroups.groupTypes.${value}`
+  return te(key) ? t(key) : value
+}
+
+function scopeTypeLabel(value: string) {
+  const key = `iamGroups.scopeTypes.${value}`
+  return te(key) ? t(key) : value
+}
+
+function statusLabel(value: string) {
+  const key = `iamGroups.statuses.${value}`
+  return te(key) ? t(key) : value
+}
 </script>
 
 <template>
@@ -450,8 +465,8 @@ function formatDate(value: string) {
                       <strong>{{ group.displayName || group.name }}</strong>
                       <span class="cell-subtle">{{ group.name }}</span>
                     </td>
-                    <td class="monospace-cell">{{ group.groupType }}</td>
-                    <td><StatusBadge :tone="group.status === 'active' ? 'success' : 'warning'">{{ group.status }}</StatusBadge></td>
+                    <td>{{ groupTypeLabel(group.groupType) }}</td>
+                    <td><StatusBadge :tone="group.status === 'active' ? 'success' : 'warning'">{{ statusLabel(group.status) }}</StatusBadge></td>
                   </tr>
                 </tbody>
               </table>
@@ -489,9 +504,9 @@ function formatDate(value: string) {
                 <label class="field">
                   <span class="field-label">Scope</span>
                   <select v-model="driveScopeType" class="field-input">
-                    <option value="drive_workspace">Workspace</option>
-                    <option value="drive_folder">Folder</option>
-                    <option value="drive_file">File</option>
+                    <option value="drive_workspace">{{ scopeTypeLabel('drive_workspace') }}</option>
+                    <option value="drive_folder">{{ scopeTypeLabel('drive_folder') }}</option>
+                    <option value="drive_file">{{ scopeTypeLabel('drive_file') }}</option>
                   </select>
                 </label>
                 <label class="field">
@@ -522,10 +537,10 @@ function formatDate(value: string) {
                 <label class="field">
                   <span class="field-label">Scope</span>
                   <select v-model="dataScopeType" class="field-input">
-                    <option value="data_scope">Tenant data scope</option>
-                    <option value="dataset">Dataset</option>
-                    <option value="work_table">Work table</option>
-                    <option value="data_pipeline">Data pipeline</option>
+                    <option value="data_scope">{{ scopeTypeLabel('data_scope') }}</option>
+                    <option value="dataset">{{ scopeTypeLabel('dataset') }}</option>
+                    <option value="work_table">{{ scopeTypeLabel('work_table') }}</option>
+                    <option value="data_pipeline">{{ scopeTypeLabel('data_pipeline') }}</option>
                   </select>
                 </label>
                 <label class="field">
@@ -539,7 +554,7 @@ function formatDate(value: string) {
                   <select v-model="dataResourcePublicId" class="field-input">
                     <option value="">選択してください</option>
                     <option v-for="item in dataResourceOptions" :key="item.publicId" :value="item.publicId">
-                      {{ item.label }} / {{ item.status }}
+                      {{ item.label }} / {{ statusLabel(item.status) }}
                     </option>
                   </select>
                 </label>

@@ -39,6 +39,7 @@ const tenantSlug = computed(() => activeTenant.value?.slug ?? '')
 const requestableGroups = computed(() => groups.value.filter((group) => group.status === 'active' && group.source === 'local'))
 const selectedGroup = computed(() => requestableGroups.value.find((group) => group.publicId === selectedGroupPublicId.value) ?? requestableGroups.value[0] ?? null)
 const pendingRequestGroupIds = computed(() => new Set(requests.value.filter((item) => item.status === 'pending').map((item) => item.groupPublicId)))
+const statusOptions: RequestStatus[] = ['all', 'pending', 'approved', 'rejected', 'cancelled']
 
 onMounted(() => {
   void load()
@@ -178,11 +179,9 @@ async function cancelRequest(request: IamGroupJoinRequestBody) {
           <label class="field">
             <span class="field-label">{{ t('common.status') }}</span>
             <select v-model="status" class="field-input">
-              <option value="all">{{ t('tenantAdmin.accessReview.focus.all') }}</option>
-              <option value="pending">pending</option>
-              <option value="approved">approved</option>
-              <option value="rejected">rejected</option>
-              <option value="cancelled">cancelled</option>
+              <option v-for="option in statusOptions" :key="option" :value="option">
+                {{ t(`iamJoinRequests.status.${option}`) }}
+              </option>
             </select>
           </label>
           <button class="secondary-button" type="submit" :disabled="loading">{{ t('tenantAdmin.actions.applyFilters') }}</button>
@@ -205,7 +204,7 @@ async function cancelRequest(request: IamGroupJoinRequestBody) {
                 <td>{{ request.reason || '-' }}</td>
                 <td>
                   <StatusBadge :tone="request.status === 'approved' ? 'success' : request.status === 'pending' ? 'warning' : 'neutral'">
-                    {{ request.status }}
+                    {{ t(`iamJoinRequests.status.${request.status}`) }}
                   </StatusBadge>
                 </td>
                 <td>{{ request.requestedExpiresAt ? request.requestedExpiresAt.slice(0, 10) : '-' }}</td>

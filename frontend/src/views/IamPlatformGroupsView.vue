@@ -18,7 +18,7 @@ import IamHelpIconButton from '../components/IamHelpIconButton.vue'
 import PageHeader from '../components/PageHeader.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 
 const groups = ref<IamGroupBody[]>([])
 const tenants = ref<TenantBody[]>([])
@@ -122,6 +122,21 @@ async function createGroup() {
     creating.value = false
   }
 }
+
+function groupTypeLabel(value: string) {
+  const key = `iamGroups.groupTypes.${value}`
+  return te(key) ? t(key) : value
+}
+
+function sourceLabel(value: string) {
+  const key = `iamGroups.sources.${value}`
+  return te(key) ? t(key) : value
+}
+
+function statusLabel(value: string) {
+  const key = `iamGroups.statuses.${value}`
+  return te(key) ? t(key) : value
+}
 </script>
 
 <template>
@@ -166,11 +181,11 @@ async function createGroup() {
                   {{ group.displayName || group.name }}
                   <span class="cell-subtle">{{ group.publicId }}</span>
                 </td>
-                <td>{{ group.groupType }}</td>
-                <td>{{ group.source }}</td>
+                <td>{{ groupTypeLabel(group.groupType) }}</td>
+                <td>{{ sourceLabel(group.source) }}</td>
                 <td>
                   <StatusBadge :tone="group.status === 'active' ? 'success' : 'neutral'">
-                    {{ group.status }}
+                    {{ statusLabel(group.status) }}
                   </StatusBadge>
                 </td>
               </tr>
@@ -184,7 +199,7 @@ async function createGroup() {
         <template v-if="selectedGroup">
           <div class="section-heading-row">
             <div>
-              <span class="status-pill">{{ selectedGroup.source }}</span>
+              <span class="status-pill">{{ sourceLabel(selectedGroup.source) }}</span>
               <h2>{{ selectedGroup.displayName || selectedGroup.name }}</h2>
             </div>
             <IamHelpIconButton topic-key="permissionBinding" />
@@ -254,9 +269,13 @@ async function createGroup() {
           <tbody>
             <tr v-for="group in externalGroups" :key="group.publicId">
               <td>{{ group.displayName || group.name }}</td>
-              <td>{{ group.source }}</td>
+              <td>{{ sourceLabel(group.source) }}</td>
               <td>{{ (group.members ?? []).length }}</td>
-              <td>{{ group.status }}</td>
+              <td>
+                <StatusBadge :tone="group.status === 'active' ? 'success' : 'neutral'">
+                  {{ statusLabel(group.status) }}
+                </StatusBadge>
+              </td>
             </tr>
           </tbody>
         </table>

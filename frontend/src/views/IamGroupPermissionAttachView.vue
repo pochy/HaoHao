@@ -78,7 +78,7 @@ const fallbackDataRoleOptions: DataRoleCode[] = [
 
 const route = useRoute()
 const router = useRouter()
-const { n, t } = useI18n()
+const { n, t, te } = useI18n()
 const { activeTenant, hasAccess, loadIamAccess } = useIamAccess()
 
 const detail = ref<IamGroupDetail | null>(null)
@@ -273,6 +273,16 @@ function uniqueCatalogRoleCodes(kind: string, scopeType: string) {
   return Array.from(new Set(actionCatalog.value
     .filter((item) => item.iamBindingKind === kind && item.scopeType === scopeType && item.iamRoleCode)
     .map((item) => item.iamRoleCode as string)))
+}
+
+function scopeTypeLabel(value: string) {
+  const key = `iamGroups.scopeTypes.${value}`
+  return te(key) ? t(key) : value
+}
+
+function statusLabel(value: string) {
+  const key = `iamGroups.statuses.${value}`
+  return te(key) ? t(key) : value
 }
 
 function stepNumber(step: WizardStep) {
@@ -548,7 +558,7 @@ function dataAccessAttachKey(scopeType: string, roleCode: string, resourcePublic
                 <td class="monospace-cell">{{ permission.roleCode }}</td>
                 <td>
                   <StatusBadge :tone="permission.status === 'active' ? 'success' : 'warning'">
-                    {{ permission.status }}
+                    {{ statusLabel(permission.status) }}
                   </StatusBadge>
                 </td>
               </tr>
@@ -652,9 +662,9 @@ function dataAccessAttachKey(scopeType: string, roleCode: string, resourcePublic
               <label v-if="attachType === 'drive'" class="field">
                 <span class="field-label">{{ t('iamGroups.columns.scope') }}</span>
                 <select v-model="driveScopeType" class="field-input">
-                  <option value="drive_workspace">drive_workspace</option>
-                  <option value="drive_folder">drive_folder</option>
-                  <option value="drive_file">drive_file</option>
+                  <option value="drive_workspace">{{ t('iamGroups.scopeTypes.drive_workspace') }}</option>
+                  <option value="drive_folder">{{ t('iamGroups.scopeTypes.drive_folder') }}</option>
+                  <option value="drive_file">{{ t('iamGroups.scopeTypes.drive_file') }}</option>
                 </select>
               </label>
 
@@ -668,10 +678,10 @@ function dataAccessAttachKey(scopeType: string, roleCode: string, resourcePublic
               <label v-if="attachType === 'data_access'" class="field">
                 <span class="field-label">{{ t('iamGroups.columns.scope') }}</span>
                 <select v-model="dataScopeType" class="field-input">
-                  <option value="data_scope">data_scope</option>
-                  <option value="dataset">dataset</option>
-                  <option value="work_table">work_table</option>
-                  <option value="data_pipeline">data_pipeline</option>
+                  <option value="data_scope">{{ t('iamGroups.scopeTypes.data_scope') }}</option>
+                  <option value="dataset">{{ t('iamGroups.scopeTypes.dataset') }}</option>
+                  <option value="work_table">{{ t('iamGroups.scopeTypes.work_table') }}</option>
+                  <option value="data_pipeline">{{ t('iamGroups.scopeTypes.data_pipeline') }}</option>
                 </select>
               </label>
 
@@ -736,7 +746,7 @@ function dataAccessAttachKey(scopeType: string, roleCode: string, resourcePublic
                     <td class="monospace-cell">{{ candidate.policyName }}</td>
                     <td>{{ candidate.type === 'tenant_role' ? t('iamGroups.permissionKinds.tenantRole') : candidate.type === 'drive' ? t('iamGroups.permissionKinds.drive') : t('iamGroups.permissionKinds.dataAccess') }}</td>
                     <td>{{ candidate.target }}</td>
-                    <td class="monospace-cell">{{ candidate.scopeType }}</td>
+                    <td>{{ scopeTypeLabel(candidate.scopeType) }}</td>
                     <td class="monospace-cell">{{ candidate.roleCode }}</td>
                     <td>
                       <StatusBadge :tone="candidate.attached ? 'success' : 'neutral'">
@@ -794,7 +804,7 @@ function dataAccessAttachKey(scopeType: string, roleCode: string, resourcePublic
                     <td class="monospace-cell">{{ candidate.policyName }}</td>
                     <td>{{ candidate.type === 'tenant_role' ? t('iamGroups.permissionKinds.tenantRole') : candidate.type === 'drive' ? t('iamGroups.permissionKinds.drive') : t('iamGroups.permissionKinds.dataAccess') }}</td>
                     <td>{{ candidate.target }}</td>
-                    <td class="monospace-cell">{{ candidate.scopeType }}</td>
+                    <td>{{ scopeTypeLabel(candidate.scopeType) }}</td>
                     <td class="monospace-cell">{{ candidate.roleCode }}</td>
                     <td>
                       <StatusBadge :tone="candidate.attached ? 'success' : 'neutral'">

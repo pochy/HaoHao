@@ -117,12 +117,12 @@ function rowTitle(item: ReportItem) {
 
 function rowKind(item: ReportItem) {
   if ('userPublicId' in item) {
-    return item.grantKind
+    return t(`iamGovernance.kinds.${item.grantKind}`)
   }
   if ('principalPublicId' in item) {
-    return item.permissionKind
+    return t(`iamGovernance.kinds.${item.permissionKind}`)
   }
-  return item.groupType
+  return t(`iamGroups.groupTypes.${item.groupType}`)
 }
 
 function rowResource(item: ReportItem) {
@@ -147,6 +147,10 @@ function rowStatus(item: ReportItem) {
     return 'sync_error'
   }
   return item.effectiveBindingCount > 0 ? 'review' : 'unused'
+}
+
+function rowStatusLabel(item: ReportItem) {
+  return t(`iamGovernance.statuses.${rowStatus(item)}`)
 }
 
 function statusTone(item: ReportItem) {
@@ -180,7 +184,7 @@ function statusTone(item: ReportItem) {
     </PageHeader>
 
     <DataCard>
-      <form class="access-review-filter-bar" @submit.prevent="load">
+      <form class="access-review-filter-bar iam-governance-filter-bar" @submit.prevent="load">
         <label class="field">
           <span class="field-label">{{ t('tenantAdmin.fields.staleDays') }}</span>
           <input v-model.number="staleDays" class="field-input" type="number" min="1" max="3650">
@@ -193,7 +197,7 @@ function statusTone(item: ReportItem) {
           <input v-model="includeSystem" type="checkbox">
           <span>{{ t('tenantAdmin.fields.includeSystem') }}</span>
         </label>
-        <button class="primary-button" type="submit" :disabled="loading">
+        <button class="primary-button compact-button" type="submit" :disabled="loading">
           {{ loading ? t('common.loading') : t('tenantAdmin.actions.applyFilters') }}
         </button>
       </form>
@@ -231,7 +235,7 @@ function statusTone(item: ReportItem) {
                 <td class="monospace-cell">{{ rowRole(item) }}</td>
                 <td>
                   <StatusBadge :tone="statusTone(item)">
-                    {{ rowStatus(item) }}
+                    {{ rowStatusLabel(item) }}
                   </StatusBadge>
                 </td>
               </tr>
@@ -241,7 +245,7 @@ function statusTone(item: ReportItem) {
         <EmptyState v-else :title="t('tenantAdmin.empty.accessReviewItems')" :message="loading ? t('common.loading') : t('iamGovernance.emptyReport')" />
       </DataCard>
 
-      <aside class="panel stack">
+      <aside class="panel stack iam-governance-detail-panel">
         <template v-if="selectedItem">
           <div class="section-header">
             <div>
@@ -261,25 +265,25 @@ function statusTone(item: ReportItem) {
             </div>
             <div>
               <dt>{{ t('common.status') }}</dt>
-              <dd>{{ rowStatus(selectedItem) }}</dd>
+              <dd>{{ rowStatusLabel(selectedItem) }}</dd>
             </div>
           </dl>
 
-          <div class="iam-next-preview">
-            <div>
+          <div class="iam-governance-next-card">
+            <div class="iam-governance-remediation">
               <strong>{{ t('iamGovernance.remediationPreviewTitle') }}</strong>
               <span>{{ t(`iamGovernance.reports.${reportKind}.remediation`) }}</span>
             </div>
-            <div>
+            <div class="iam-governance-action">
               <strong>{{ t('iamGovernance.nextActionTitle') }}</strong>
               <RouterLink
                 v-if="reportKind !== 'direct-grants'"
-                class="secondary-button link-button"
+                class="secondary-button compact-button link-button"
                 :to="{ path: '/iam/governance/access-review', query: { focus: reviewFocus } }"
               >
                 {{ t('iamGovernance.openReviewQueue') }}
               </RouterLink>
-              <RouterLink v-else class="secondary-button link-button" to="/iam/groups">
+              <RouterLink v-else class="secondary-button compact-button link-button" to="/iam/groups">
                 {{ t('iamGovernance.openGroupsForMigration') }}
               </RouterLink>
             </div>

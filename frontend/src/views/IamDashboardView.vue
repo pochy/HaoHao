@@ -27,7 +27,7 @@ import { useIamAccess } from '../composables/useIamAccess'
 import { useTenantAdminStore } from '../stores/tenant-admin'
 import { useTenantStore } from '../stores/tenants'
 
-const { d, n, t } = useI18n()
+const { d, n, t, te } = useI18n()
 const tenantStore = useTenantStore()
 const tenantAdminStore = useTenantAdminStore()
 const {
@@ -227,6 +227,21 @@ async function load() {
 function formatDate(value: string) {
   return d(new Date(value), 'short')
 }
+
+function groupTypeLabel(value: string) {
+  const key = `iamGroups.groupTypes.${value}`
+  return te(key) ? t(key) : value
+}
+
+function sourceLabel(value: string) {
+  const key = `iamGroups.sources.${value}`
+  return te(key) ? t(key) : value
+}
+
+function statusLabel(value: string) {
+  const key = `iamGroups.statuses.${value}`
+  return te(key) ? t(key) : value
+}
 </script>
 
 <template>
@@ -321,11 +336,11 @@ function formatDate(value: string) {
                     <strong>{{ group.displayName || group.name }}</strong>
                     <span class="cell-subtle">{{ group.name }}</span>
                   </td>
-                  <td class="monospace-cell">{{ group.groupType }}</td>
-                  <td class="monospace-cell">{{ group.source }}</td>
+                  <td>{{ groupTypeLabel(group.groupType) }}</td>
+                  <td>{{ sourceLabel(group.source) }}</td>
                   <td>
                     <StatusBadge :tone="group.status === 'active' ? 'success' : 'warning'">
-                      {{ group.status }}
+                      {{ statusLabel(group.status) }}
                     </StatusBadge>
                   </td>
                   <td>{{ formatDate(group.updatedAt) }}</td>

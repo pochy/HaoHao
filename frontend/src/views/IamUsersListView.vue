@@ -69,6 +69,10 @@ function userLabel(user: TenantAdminMembershipBody) {
 function activeRoleCount(user: TenantAdminMembershipBody) {
   return (user.roles ?? []).filter((role) => role.active).length
 }
+
+function userStatusLabel(user: TenantAdminMembershipBody) {
+  return user.deactivated ? t('iamGroups.statuses.inactive') : t('iamGroups.statuses.active')
+}
 </script>
 
 <template>
@@ -131,7 +135,7 @@ function activeRoleCount(user: TenantAdminMembershipBody) {
               <td>{{ n(activeRoleCount(user), 'integer') }}</td>
               <td>
                 <StatusBadge :tone="user.deactivated ? 'warning' : 'success'">
-                  {{ user.deactivated ? 'inactive' : 'active' }}
+                  {{ userStatusLabel(user) }}
                 </StatusBadge>
               </td>
               <td class="monospace-cell">{{ user.userPublicId }}</td>
