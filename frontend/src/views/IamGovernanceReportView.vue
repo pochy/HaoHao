@@ -21,6 +21,7 @@ import {
 } from '../api/tenant-admin'
 import DataCard from '../components/DataCard.vue'
 import EmptyState from '../components/EmptyState.vue'
+import IamHelpIconButton from '../components/IamHelpIconButton.vue'
 import PageHeader from '../components/PageHeader.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { createTenantAdminDetailContext, provideTenantAdminDetailContext } from '../tenant-admin/detail-context'
@@ -271,9 +272,18 @@ function statusTone(item: ReportItem) {
 
           <div class="iam-governance-next-card">
             <div class="iam-governance-remediation">
-              <strong>{{ t('iamGovernance.remediationPreviewTitle') }}</strong>
+              <strong>
+                {{ t('iamGovernance.remediationPreviewTitle') }}
+                <IamHelpIconButton v-if="reportKind === 'direct-grants'" topic-key="permissionBinding" />
+              </strong>
               <span>{{ t(`iamGovernance.reports.${reportKind}.remediation`) }}</span>
             </div>
+            <ol v-if="reportKind === 'direct-grants'" class="iam-governance-remediation-steps">
+              <li>{{ t('iamGovernance.directGrantMigration.steps.chooseGroup') }}</li>
+              <li>{{ t('iamGovernance.directGrantMigration.steps.copyBinding') }}</li>
+              <li>{{ t('iamGovernance.directGrantMigration.steps.moveUser') }}</li>
+              <li>{{ t('iamGovernance.directGrantMigration.steps.removeGrant') }}</li>
+            </ol>
             <div class="iam-governance-action">
               <strong>{{ t('iamGovernance.nextActionTitle') }}</strong>
               <RouterLink
@@ -284,7 +294,7 @@ function statusTone(item: ReportItem) {
                 {{ t('iamGovernance.openReviewQueue') }}
               </RouterLink>
               <RouterLink v-else class="secondary-button compact-button link-button" to="/iam/groups">
-                {{ t('iamGovernance.openGroupsForMigration') }}
+                {{ t('iamGovernance.directGrantMigration.openGroups') }}
               </RouterLink>
             </div>
           </div>

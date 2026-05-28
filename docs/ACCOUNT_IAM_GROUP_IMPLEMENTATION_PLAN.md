@@ -2666,37 +2666,33 @@ Tenant:
 
 ## GUI 対応状況
 
-2026-05-28 時点のコード調査では、IAM 周りの API 実装は **全て GUI 対応済みではない**。
-
-現状 GUI で実用対応されているのは、主に tenant scope の IAM group / role / binding / effective permission / access review である。
-
-Platform admin IAM group API、SCIM `/Groups`、Zitadel identity mapping / sync、Data Access OpenFGA drift repair、join request の本人申請・取消、member expiry 更新、direct / sensitive / unused の個別 report 画面は未対応または一部対応である。
+2026-05-28 の UI-7 以降の実装で、IAM 周りの主要 API は **GUI 対応済み、またはブラウザ GUI 非対象として明示済み** になった。
 
 判定では、generated client に関数が存在するだけでは GUI 対応とは見なさない。実際の view、frontend API wrapper、または画面からの呼び出しがあるものを GUI 対応として扱う。
 
-| 計画 / API 領域 | GUI 対応 | コード上の根拠 | 不足 |
+| 計画 / API 領域 | GUI 対応 | コード上の根拠 | 残事項 |
 | --- | --- | --- | --- |
-| Phase 3 tenant IAM group CRUD | 一部対応 | `/iam/groups`、`/iam/groups/new`、`/iam/groups/:groupPublicId` があり、`list/create/get/archiveTenantIAMGroup` を使う。`frontend/src/router/index.ts`、`frontend/src/api/iam.ts`、`frontend/src/views/IamGroupsListView.vue`、`frontend/src/views/IamGroupCreateView.vue`、`frontend/src/views/IamGroupDetailView.vue` | `PATCH /groups/{groupPublicId}` の更新画面は見当たらない。 |
-| Phase 3 tenant group members / owners | 対応 | group detail 画面で member / owner の add / remove を行う。`frontend/src/views/IamGroupDetailView.vue`、`frontend/src/api/iam.ts` | `PATCH /members/{userPublicId}` の expiry 更新は未使用。 |
-| Phase 3 platform IAM group CRUD / members / owners | 未対応 | backend には `/api/v1/admin/iam/groups...` がある。`backend/internal/api/iam_groups.go`。frontend では platform IAM group 関数は generated client にあるだけで、通常 wrapper / view から使われていない。 | platform group 管理 GUI がない。 |
-| Phase 4 tenant role binding | 対応 | permission attach 画面で `replaceTenantIamGroupTenantRoleBindings` を使い、detail 画面で binding を削除する。`frontend/src/views/IamGroupPermissionAttachView.vue`、`frontend/src/views/IamGroupDetailView.vue`、`frontend/src/api/iam.ts` | 既存 binding の期限 / 条件を編集する UI は見当たらない。 |
-| Phase 4 platform group binding | 未対応 | backend には `/api/v1/admin/iam/groups/{groupPublicId}/bindings` がある。frontend wrapper は tenant binding 中心である。 | platform group に tenant role binding する GUI がない。 |
-| Phase 5 tenant Drive binding | 対応 | permission attach 画面で Drive workspace / folder / file candidate を選び、`createTenantIamGroupDriveBindingItem` を呼ぶ。`frontend/src/views/IamGroupPermissionAttachView.vue`、`frontend/src/api/iam.ts` | 既存 binding の期限 / 条件を編集する UI は見当たらない。 |
-| Phase 5 tenant Data Access binding | 対応 | permission attach 画面で dataset / work table / data pipeline / data scope candidate を選び、`createTenantIamGroupDataAccessBindingItem` を呼ぶ。`frontend/src/views/IamGroupPermissionAttachView.vue`、`frontend/src/api/iam.ts` | 既存 binding の期限 / 条件を編集する UI は見当たらない。 |
-| Phase 5 platform Drive / Data Access binding | 未対応 | backend には `/api/v1/admin/iam/groups/{groupPublicId}/drive-bindings` と `/data-access-bindings` がある。frontend wrapper は tenant endpoints のみ使っている。 | platform group resource binding GUI がない。 |
-| Phase 5 Drive OpenFGA drift / repair | 対応 | tenant admin drive operations から drift / repair を使う。`frontend/src/api/tenant-admin.ts`、`frontend/src/views/tenant-admin/TenantAdminTenantDriveOperationsView.vue` | IAM group 専用画面ではなく、Drive admin operations としての対応である。 |
-| Phase 5 Data Access OpenFGA drift / repair | 未対応 | generated client には `getTenantAdminDataAccessOpenFgaDrift` / `repairTenantAdminDataAccessOpenFgaSync` があるが、frontend view / wrapper から使われていない。 | `/api/v1/iam/tenants/{tenantSlug}/data-access/openfga-sync/*` の GUI がない。 |
-| Phase 6 effective permissions | 対応 | user detail で tenant effective permission と任意 check を表示する。`frontend/src/views/IamUserDetailView.vue`、`frontend/src/api/iam.ts` | platform endpoint wrapper はあるが、GUI は tenant user detail 中心である。 |
-| Phase 7 SCIM `/Groups` | 未対応 | 計画書上は SCIM API 実装済みだが、frontend に SCIM group 管理画面はない。 | IdP / SCIM client 用 API であり、ブラウザ GUI 対象外に近い。 |
-| Phase 7 SCIM group tenant allowlist / tenant policies | 未対応 | backend / generated client に `tenant-policies` はあるが、frontend から使われていない。 | SCIM group をどの tenant に binding 可能にするか管理する GUI がない。 |
-| Phase 8 direct grants report | 未対応 | backend endpoint はある。`backend/internal/api/iam_governance.go`。frontend は access review 経由中心である。 | 個別 `/governance/direct-grants` 画面がない。 |
-| Phase 8 sensitive permissions report | 一部対応 | access review が sensitive findings を横断表示する。`frontend/src/views/tenant-admin/TenantAdminTenantAccessReviewView.vue` | 個別 `/governance/sensitive-permissions` 画面がない。 |
-| Phase 8 unused groups report | 一部対応 | access review が unused group findings を横断表示する。`frontend/src/views/tenant-admin/TenantAdminTenantAccessReviewView.vue` | 個別 `/governance/unused-groups` 画面がない。 |
-| Phase 8 access review report / decision / attestation / remediation | 対応 | `/iam/governance/access-review` と tenant admin view があり、report / decision / attestation / remediation を使う。`frontend/src/router/index.ts`、`frontend/src/api/tenant-admin.ts`、`frontend/src/views/tenant-admin/TenantAdminTenantAccessReviewView.vue` | reminder 設定変更 UI は計画上も後続である。 |
-| Phase 8 join request 本人申請 / 取消 | 未対応 | generated client に `createTenantIamGroupJoinRequest`、`cancelTenantIamGroupJoinRequest`、`listMyTenantIamGroupJoinRequests` はあるが、frontend view / wrapper から使われていない。 | tenant member が自分で申請 / 取消する GUI がない。 |
-| Phase 8 join request 承認 / 却下 | 一部対応 | group detail は join requests tab と一覧取得を持つ。`frontend/src/views/IamGroupDetailView.vue`、`frontend/src/api/iam.ts` | approve / reject 関数が wrapper / 画面で未使用。 |
-| Phase 8 reminder job / notification | 一部対応 | backend job と通知は実装済み。通知は既存 Notifications UI で確認できる。 | reminder 設定 GUI はない。 |
-| Phase 9+ Zitadel identity mapping / sync / drift | 未対応 | backend / cmd に service wiring はあるが、frontend に専用画面はない。 | mapping / sync / drift / repair 操作 GUI がない。 |
+| Phase 3 tenant IAM group CRUD | 対応 | `/iam/groups`、`/iam/groups/new`、`/iam/groups/:groupPublicId` で一覧 / 作成 / 詳細 / 更新 / archive を扱う。`frontend/src/api/iam.ts`、`frontend/src/views/IamGroupDetailView.vue` | なし |
+| Phase 3 tenant group members / owners | 対応 | group detail 画面で member / owner の add / remove と member expiry 更新を行う。`frontend/src/views/IamGroupDetailView.vue` | owner expiry 更新は API 仕様上対象外。 |
+| Phase 3 platform IAM group CRUD / members / owners | 対応 | `/iam/platform-groups` で platform group の作成 / 更新 / archive、member / owner の add / remove、member expiry 更新を行う。`frontend/src/api/platform-iam.ts`、`frontend/src/views/IamPlatformGroupsView.vue` | 外部 source group は read-only。 |
+| Phase 4 tenant role binding | 対応 | permission attach 画面で tenant role binding を追加し、detail 画面で削除する。`frontend/src/views/IamGroupPermissionAttachView.vue`、`frontend/src/views/IamGroupDetailView.vue` | 既存 binding の inline 編集は後続。 |
+| Phase 4 platform group binding | 対応 | `/iam/platform-groups` の Bindings tab で platform group の tenant role binding を追加 / 削除する。`frontend/src/api/platform-iam.ts`、`frontend/src/views/IamPlatformGroupsView.vue` | 複雑な condition は preset UI を優先し、raw editor は非対象。 |
+| Phase 5 tenant Drive binding | 対応 | permission attach 画面で Drive workspace / folder / file binding を追加し、detail 画面で削除する。`frontend/src/views/IamGroupPermissionAttachView.vue` | 既存 binding の inline 編集は後続。 |
+| Phase 5 tenant Data Access binding | 対応 | permission attach 画面で dataset / work table / data pipeline / data scope binding を追加し、detail 画面で削除する。`frontend/src/views/IamGroupPermissionAttachView.vue` | 既存 binding の inline 編集は後続。 |
+| Phase 5 platform Drive / Data Access binding | 対応 | `/iam/platform-groups` の Bindings tab で platform group resource binding を追加 / 削除する。`frontend/src/api/platform-iam.ts`、`frontend/src/views/IamPlatformGroupsView.vue` | resource selector は public ID 入力から開始。検索 UI は後続。 |
+| Phase 5 Drive OpenFGA drift / repair | 対応 | tenant admin drive operations と `/iam/sync-health` から drift / repair を使う。`frontend/src/api/tenant-admin.ts`、`frontend/src/views/IamSyncHealthView.vue` | なし |
+| Phase 5 Data Access OpenFGA drift / repair | 対応 | `/iam/sync-health` で Data Access OpenFGA drift / repair を実行する。`frontend/src/api/tenant-admin.ts`、`frontend/src/views/IamSyncHealthView.vue` | なし |
+| Phase 6 effective permissions | 対応 | user detail で effective permission と任意 check を表示する。`frontend/src/views/IamUserDetailView.vue` | platform endpoint の表示面は tenant user detail 中心。 |
+| Phase 7 SCIM `/Groups` | GUI 非対象 | SCIM client / IdP 用 API であり、ブラウザから group CRUD しない。外部 source group は platform / external identity 画面で read-only 表示する。 | 非目標として維持。 |
+| Phase 7 SCIM / external group tenant allowlist | 対応 | `/iam/platform-groups` で external managed group を read-only 表示し、tenant allowlist を編集できる。 | 外部 membership は HaoHao では編集しない。 |
+| Phase 8 direct grants report | 対応 | `/iam/governance/direct-grants` で個別 report と group migration 手順を表示する。`frontend/src/views/IamGovernanceReportView.vue` | direct grant 自動 revoke API がない場合は manual follow-up。 |
+| Phase 8 sensitive permissions report | 対応 | `/iam/governance/sensitive-permissions` で個別 report と access review queue 導線を表示する。 | なし |
+| Phase 8 unused groups report | 対応 | `/iam/governance/unused-groups` で個別 report と access review queue 導線を表示する。 | なし |
+| Phase 8 access review report / decision / attestation / remediation | 対応 | `/iam/governance/access-review` と tenant admin view が report / decision / attestation / remediation を扱う。 | reminder 設定は env / job 管理。 |
+| Phase 8 join request 本人申請 / 取消 | 対応 | `/iam/join-requests` で本人申請、状態確認、取消を行う。`frontend/src/api/iam.ts`、`frontend/src/views/IamJoinRequestsView.vue` | なし |
+| Phase 8 join request 承認 / 却下 | 対応 | group detail の join requests tab で approve / reject、decision note、承認期限の上書きを行う。`backend/internal/api/iam_groups.go`、`frontend/src/views/IamGroupDetailView.vue` | なし |
+| Phase 8 reminder job / notification | 一部対応 | backend job と通知は実装済み。通知は既存 Notifications UI で確認できる。 | reminder interval / stale days は env 管理であり、設定 GUI は未実装。 |
+| Phase 9+ Zitadel identity mapping / sync / drift | 対応 | `/iam/external-identity` で role mapping / tenant mapping の作成・取消、group import、sync、drift、repair を扱う。`frontend/src/api/platform-iam.ts`、`frontend/src/views/IamExternalIdentityView.vue` | 外部 group / membership の正本は Zitadel。 |
 
 ## 参照元
 

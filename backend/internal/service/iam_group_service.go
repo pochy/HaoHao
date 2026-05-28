@@ -240,7 +240,8 @@ type IAMGroupJoinRequestInput struct {
 }
 
 type IAMGroupJoinRequestDecisionInput struct {
-	DecisionNote string
+	DecisionNote      string
+	ApprovedExpiresAt *time.Time
 }
 
 type IAMGroupInput struct {
@@ -1710,7 +1711,11 @@ func (s *IAMGroupService) decideJoinRequest(ctx context.Context, actorUserID, te
 		if err != nil {
 			return IAMGroupJoinRequest{}, fmt.Errorf("get iam group join request requester: %w", err)
 		}
-		if err := s.AddMember(ctx, actorUserID, groupPublicID, user.PublicID.String(), timePtrFromTimestamptz(request.RequestedExpiresAt), auditCtx); err != nil {
+		expiresAt := timePtrFromTimestamptz(request.RequestedExpiresAt)
+		if input.ApprovedExpiresAt != nil {
+			expiresAt = input.ApprovedExpiresAt
+		}
+		if err := s.AddMember(ctx, actorUserID, groupPublicID, user.PublicID.String(), expiresAt, auditCtx); err != nil {
 			if errors.Is(err, ErrIAMGroupDuplicate) {
 				return IAMGroupJoinRequest{}, ErrIAMGroupAlreadyMember
 			}

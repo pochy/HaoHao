@@ -223,7 +223,8 @@ type IAMGroupJoinRequestCreateBody struct {
 }
 
 type IAMGroupJoinRequestDecisionBody struct {
-	DecisionNote string `json:"decisionNote,omitempty" maxLength:"2000"`
+	DecisionNote      string     `json:"decisionNote,omitempty" maxLength:"2000"`
+	ApprovedExpiresAt *time.Time `json:"approvedExpiresAt,omitempty" format:"date-time"`
 }
 
 type IAMGroupBindingWriteBody struct {
@@ -1522,7 +1523,7 @@ func iamGroupJoinRequestInput(body IAMGroupJoinRequestCreateBody) service.IAMGro
 }
 
 func iamGroupJoinRequestDecisionInput(body IAMGroupJoinRequestDecisionBody) service.IAMGroupJoinRequestDecisionInput {
-	return service.IAMGroupJoinRequestDecisionInput{DecisionNote: body.DecisionNote}
+	return service.IAMGroupJoinRequestDecisionInput{DecisionNote: body.DecisionNote, ApprovedExpiresAt: body.ApprovedExpiresAt}
 }
 
 func iamGroupJoinRequestBodies(items []service.IAMGroupJoinRequest) []IAMGroupJoinRequestBody {

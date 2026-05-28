@@ -4453,6 +4453,10 @@ export type IamGroupJoinRequestCreateBody = {
 
 export type IamGroupJoinRequestDecisionBody = {
     /**
+     * RFC3339 UTC の timestamp です。
+     */
+    approvedExpiresAt?: string;
+    /**
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
@@ -9171,6 +9175,10 @@ export type IamGroupJoinRequestCreateBodyWritable = {
 };
 
 export type IamGroupJoinRequestDecisionBodyWritable = {
+    /**
+     * RFC3339 UTC の timestamp です。
+     */
+    approvedExpiresAt?: string;
     decisionNote?: string;
 };
 

@@ -58,6 +58,7 @@ const groupForm = ref({
 })
 const memberExpiryEdits = ref<Record<string, string>>({})
 const joinDecisionNotes = ref<Record<string, string>>({})
+const joinApprovedExpiryEdits = ref<Record<string, string>>({})
 
 const groupPublicId = computed(() => String(route.params.groupPublicId ?? ''))
 const activeTenantSlug = computed(() => activeTenant.value?.slug ?? '')
@@ -105,6 +106,7 @@ async function load() {
     detail.value = groupDetail
     syncGroupForm()
     syncMemberExpiryEdits()
+    syncJoinApprovedExpiryEdits()
   } catch (error) {
     errorMessage.value = toApiErrorMessage(error)
   } finally {
@@ -134,6 +136,14 @@ function syncMemberExpiryEdits() {
     next[member.userPublicId] = toDateTimeLocal(member.expiresAt)
   }
   memberExpiryEdits.value = next
+}
+
+function syncJoinApprovedExpiryEdits() {
+  const next: Record<string, string> = {}
+  for (const request of detail.value?.joinRequests ?? []) {
+    next[request.publicId] = toDateTimeLocal(request.requestedExpiresAt)
+  }
+  joinApprovedExpiryEdits.value = next
 }
 
 function candidates(existing: IamGroupMemberBody[]) {
@@ -279,13 +289,18 @@ async function decideJoinRequest(requestPublicId: string, decision: 'approve' | 
   saving.value = true
   errorMessage.value = ''
   try {
-    const body = { decisionNote: joinDecisionNotes.value[requestPublicId]?.trim() || undefined }
+    const approvedExpiresAt = joinApprovedExpiryEdits.value[requestPublicId]
+    const body = {
+      decisionNote: joinDecisionNotes.value[requestPublicId]?.trim() || undefined,
+      ...(decision === 'approve' && approvedExpiresAt ? { approvedExpiresAt: fromDateTimeLocal(approvedExpiresAt) } : {}),
+    }
     if (decision === 'approve') {
       await approveTenantIamGroupJoinRequestItem(activeTenantSlug.value, groupPublicId.value, requestPublicId, body)
     } else {
       await rejectTenantIamGroupJoinRequestItem(activeTenantSlug.value, groupPublicId.value, requestPublicId, body)
     }
     joinDecisionNotes.value[requestPublicId] = ''
+    joinApprovedExpiryEdits.value[requestPublicId] = ''
     await load()
   } catch (error) {
     errorMessage.value = toApiErrorMessage(error)
@@ -716,6 +731,10 @@ function fromDateTimeLocal(value: string) {
                   {{ t('iamJoinRequests.fields.requestedExpiresAt') }}
                   <IamHelpIconButton topic-key="expiresAt" />
                 </th>
+                <th scope="col">
+                  {{ t('iamJoinRequests.fields.approvedExpiresAt') }}
+                  <IamHelpIconButton topic-key="expiresAt" />
+                </th>
                 <th scope="col">{{ t('iamGroups.columns.decisionNote') }}</th>
                 <th scope="col">{{ t('common.created') }}</th>
                 <th scope="col">{{ t('common.actions') }}</th>
@@ -734,6 +753,16 @@ function fromDateTimeLocal(value: string) {
                   </StatusBadge>
                 </td>
                 <td>{{ formatDate(request.requestedExpiresAt) }}</td>
+                <td>
+                  <input
+                    v-if="request.status === 'pending'"
+                    v-model="joinApprovedExpiryEdits[request.publicId]"
+                    class="field-input"
+                    type="datetime-local"
+                    :aria-label="t('iamJoinRequests.fields.approvedExpiresAt')"
+                  >
+                  <span v-else>{{ formatDate(request.requestedExpiresAt) }}</span>
+                </td>
                 <td>
                   <textarea
                     v-if="request.status === 'pending'"

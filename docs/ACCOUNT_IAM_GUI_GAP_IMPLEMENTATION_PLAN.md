@@ -242,7 +242,7 @@ UX 要件:
 - `/iam/governance/direct-grants`
 - `/iam/governance/sensitive-permissions`
 - `/iam/governance/unused-groups`
-- `/iam/governance/sync-health`
+- `/iam/sync-health`
 - Access review は横断 queue として維持する。
 - 各 report 画面から remediation action へ誘導する。
 
@@ -287,7 +287,7 @@ UX 要件:
 
 実装内容:
 
-- `/iam/governance/sync-health` に統合する。
+- `/iam/sync-health` に統合する。
 - cards:
   - Drive authorization sync
   - Data Access authorization sync
@@ -440,20 +440,86 @@ UX 要件:
 - `syncHealth` help icon を画面上部に置き、drift / repair の意味を近くで確認できるようにした。
 - `npm run build` と agent-browser で `/iam/sync-health`、help dialog、mobile viewport を確認した。
 
+### Phase UI-7: Documentation reconciliation
+
+- `ACCOUNT_IAM_GROUP_IMPLEMENTATION_PLAN.md` の GUI 対応表を最新コードに合わせて更新する。
+- 実装済み、部分対応、意図的な GUI 非対象を分ける。
+- `/iam/governance/sync-health` という古い表記は実 route の `/iam/sync-health` に統一する。
+
+実装メモ:
+
+- GUI 対応状況では generated client の存在だけを対応扱いせず、view / frontend API wrapper から呼ばれているかで判定する。
+- SCIM `/Groups` CRUD は IdP / SCIM client 用 API のため、ブラウザ GUI 非対象として明記した。
+- reminder job は notification 表示まで GUI 対応、interval / stale days 設定は env 管理として残事項に整理した。
+
+### Phase UI-8: Platform group full admin
+
+- `/iam/platform-groups` を master-detail 画面として拡張する。
+- platform group の metadata update / archive、member / owner の add / remove、member expiry 更新を追加する。
+- external source group は read-only とし、編集できない理由を画面に表示する。
+
+実装メモ:
+
+- `frontend/src/api/platform-iam.ts` に platform group CRUD、members、owners、expiry wrapper を追加した。
+- `frontend/src/views/IamPlatformGroupsView.vue` に Overview / Members / Owners / Tenant allowlist / Bindings tab を追加した。
+- group archive 前に impact summary と confirmation を表示し、誤操作を避ける。
+
+### Phase UI-9: Platform binding wizard
+
+- platform group の tenant role / Drive / Data Access binding を GUI から作成・削除できるようにする。
+- 操作前に tenant、resource、role、expiry を同じ場所で確認できるようにする。
+- allowlist と binding の違いを UI 近くで説明する。
+
+実装メモ:
+
+- Bindings tab に tenant role、Drive、Data Access の追加フォームと既存 binding 一覧を追加した。
+- resource selector は初期実装では public ID 入力とし、検索 UI は後続改善に残す。
+- complex condition は raw editor を出さず、期限を最初の安全な条件として扱う。
+
+### Phase UI-10: External identity / Zitadel mapping admin
+
+- `/iam/external-identity` で Zitadel role mapping、tenant mapping、group import を管理できるようにする。
+- sync / drift / repair と mapping 管理を同じ画面に置き、外部 ID の正本が Zitadel であることを説明する。
+
+実装メモ:
+
+- `frontend/src/api/platform-iam.ts` に create / revoke role mapping、create / revoke tenant mapping、group import wrapper を追加した。
+- `frontend/src/views/IamExternalIdentityView.vue` に mapping 作成フォーム、取消 action、group import form を追加した。
+- drift item の `yes/no` 表示を i18n 済みの enabled / disabled 表示へ変更した。
+
+### Phase UI-11: Join approval expiry
+
+- join request approve 時に、承認者が membership expiry を上書きできるようにする。
+- 未指定時は既存通り request の `requestedExpiresAt` を採用する。
+
+実装メモ:
+
+- `IAMGroupJoinRequestDecisionBody` / `IAMGroupJoinRequestDecisionInput` に `approvedExpiresAt` を追加した。
+- `IAMGroupService.decideJoinRequest` は approve 時に `approvedExpiresAt` があれば優先し、なければ `requestedExpiresAt` を使う。
+- group detail の join requests tab に承認期限入力を追加した。
+
+### Phase UI-12: Direct grant migration guidance
+
+- direct grants report で、group-based access へ移す手順を画面上に表示する。
+- 自動 revoke がない grant は手動 follow-up として残す前提を明示する。
+
+実装メモ:
+
+- `/iam/governance/direct-grants` の detail panel に migration steps を追加した。
+- 次操作は IAM groups 画面へ誘導し、継続アクセスを group binding に移す流れを説明する。
+
 ## 優先順位
 
-1. `Phase UI-0` と `Phase UI-1` を先に行う。既存 tenant IAM 画面の使い勝手と説明不足を直す。
-2. `Phase UI-2` で権限付与 wizard を改善する。誤付与のリスクを下げる効果が最も大きい。
-3. `Phase UI-3` で governance report を action 可能にする。運用改善に直結する。
-4. `Phase UI-4` は platform admin / external identity を使う運用が固まってから行う。
-5. `Phase UI-5` は self-service access request を運用に乗せるタイミングで行う。
-6. `Phase UI-6` は OpenFGA / Zitadel sync を本番運用する前に必ず完了する。
+1. `Phase UI-0` から `Phase UI-12` まで実装済み。
+2. 次の改善候補は resource selector の検索化、既存 binding の inline edit、reminder 設定 GUI である。
+3. いずれも API 呼び出しの露出よりも、誤操作を減らす review / impact summary を優先する。
 
 ## 非目標
 
 - SCIM `/Groups` 自体をブラウザから作成 / 更新 / 削除する画面は作らない。SCIM client / IdP が source of truth である。
 - raw OpenFGA tuple editor は作らない。admin は drift / repair と permission explanation だけを扱う。
 - condition の raw expression editor は初期実装では作らない。preset UI で表現できない条件は後続にする。
+- reminder interval / stale days の GUI 設定は初期実装では作らない。現状は env / job 設定を source of truth とする。
 
 ## 検証
 
@@ -462,6 +528,10 @@ UX 要件:
   - group create / edit / archive
   - member add / remove / expiry edit
   - tenant role / Drive / Data Access binding wizard
+  - platform group overview / members / owners / tenant allowlist / bindings
+  - external identity mapping create / revoke / import / sync / repair
+  - join request approve with approved expiry
+  - direct grant migration guidance
   - effective permission explanation
   - access review decision / attestation / remediation
   - join request create / approve / reject
@@ -471,7 +541,7 @@ UX 要件:
   - `/iam/groups/{groupPublicId}`
   - `/iam/groups/{groupPublicId}/permissions/new`
   - `/iam/governance/access-review`
-  - `/iam/governance/sync-health`
+  - `/iam/sync-health`
 
 ## 参照
 
