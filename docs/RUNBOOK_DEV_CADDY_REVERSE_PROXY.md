@@ -60,7 +60,7 @@ Caddy は `compose.yaml` の `caddy` profile で起動する。現在の `make u
 - `seaweedfs.haohao.local` は SeaweedFS master UI (`9333`) へ転送する。
 - `seaweedfs-filer.haohao.local` は SeaweedFS filer UI (`8888`) へ転送する。SeaweedFS は `make up` で起動する。個別に起動する場合は `make seaweedfs-up` を使う。
 - Caddy container から host process へは `host.docker.internal` を使う。
-- 開発用途なので HTTP 固定。HTTPS はこの runbook では扱わない。
+- 既定構成は HTTP 固定。HTTPS が必要な場合は、この runbook の「ローカル HTTPS を警告なしで使う」を明示的に適用する。
 
 ## 初期設定
 
@@ -71,6 +71,17 @@ Caddy は `compose.yaml` の `caddy` profile で起動する。現在の `make u
 ```
 
 IP は実際の開発機に合わせる。Linux / macOS は `/etc/hosts`、Windows は `C:\Windows\System32\drivers\etc\hosts` を編集する。
+
+別 PC から使う場合は、その別 PC の hosts で `haohao.local` を `127.0.0.1` に向けない。`127.0.0.1` は接続元自身を指すため、開発機ではなく client PC の port 80 / 443 / 5173 へ接続しに行く。
+
+悪い例:
+
+```text
+127.0.0.1 haohao.local zitadel.haohao.local
+192.168.1.28 haohao.local zitadel.haohao.local
+```
+
+このように同じ host が複数行にあると、OS や resolver の挙動によって先に `127.0.0.1` が使われる。別 PC では LAN IP の行だけにする。
 
 `.env` と `dev/zitadel/.env` を Caddy 用 URL に揃える。
 
@@ -133,6 +144,201 @@ make caddy-logs
 ```bash
 make caddy-down
 ```
+
+## ローカル HTTPS を警告なしで使う
+
+既定の Caddy 開発構成は HTTP だけを公開する。`https://haohao.local/` を開くと接続できない、または証明書警告が出るのは正常な挙動である。
+
+警告なしの HTTPS にするには、server certificate だけでなく、その certificate を発行した CA を browser / OS が信頼している必要がある。`haohao.local` は public DNS の実ドメインではないため、通常の Let's Encrypt HTTP-01 では証明書を取れない。現実的な選択肢は次の 3 つ。
+
+| 方法 | 向いている用途 | 注意点 |
+| --- | --- | --- |
+| `mkcert` | 開発機と少数の client PC | mkcert の root CA を接続元端末ごとに信頼させる必要がある |
+| Caddy `tls internal` | Caddy だけで閉じたいローカル検証 | Caddy の local CA root を接続元端末ごとに信頼させる必要がある |
+| 実ドメイン + DNS-01 | 共有検証環境、警告なしを全員に配りたい場合 | DNS 管理と ACME DNS challenge 設定が必要 |
+
+`haohao.local` のまま LAN 内で使うなら、まず `mkcert` を使うのが一番単純。
+
+### mkcert で証明書を作る
+
+開発機で `mkcert` を入れ、開発機の OS trust store に root CA を入れる。
+
+```bash
+mkcert -install
+```
+
+証明書を作る。LAN IP でも直接アクセスする可能性があるなら IP も SAN に入れる。
+
+```bash
+mkdir -p dev/caddy/certs
+mkcert \
+  -cert-file dev/caddy/certs/haohao.local.pem \
+  -key-file dev/caddy/certs/haohao.local-key.pem \
+  haohao.local "*.haohao.local" 192.168.1.28
+```
+
+`dev/caddy/certs` は private key を含むため commit しない。必要なら `.gitignore` に次を追加する。
+
+```gitignore
+dev/caddy/certs/
+```
+
+別 PC / Mac / iPhone / Android からも警告なしで開くには、mkcert の root CA をその端末へ配布して信頼させる。root CA の場所は次で確認できる。
+
+```bash
+mkcert -CAROOT
+```
+
+配布するのは root CA certificate だけにする。`rootCA-key.pem` は CA の秘密鍵なので配布しない。
+
+### Caddy を HTTPS 対応にする
+
+`compose.yaml` の Caddy service に 443 の公開と certificate mount を追加する。
+
+```yaml
+services:
+  caddy:
+    ports:
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./dev/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./dev/caddy/certs:/certs:ro
+      - caddy-data:/data
+      - caddy-config:/config
+```
+
+`.env` に HTTPS port を追加する。
+
+```dotenv
+CADDY_HTTPS_PORT=443
+```
+
+`dev/caddy/Caddyfile` は HTTP と HTTPS を両方受ける形にする。HTTPS 側で `tls` に mkcert の certificate / key を指定する。
+
+```caddyfile
+{
+	auto_https off
+}
+
+http://{$CADDY_HAOHAO_HOST:haohao.local} {
+	redir https://{host}{uri} 308
+}
+
+https://{$CADDY_HAOHAO_HOST:haohao.local} {
+	tls /certs/haohao.local.pem /certs/haohao.local-key.pem
+
+	@backend path /api* /schemas* /openapi* /docs* /_docs* /readyz /healthz /metrics
+
+	handle @backend {
+		reverse_proxy {$CADDY_BACKEND_UPSTREAM:host.docker.internal:8080}
+	}
+
+	handle {
+		reverse_proxy {$CADDY_FRONTEND_UPSTREAM:host.docker.internal:5173}
+	}
+}
+
+http://{$CADDY_ZITADEL_HOST:zitadel.haohao.local} {
+	redir https://{host}{uri} 308
+}
+
+https://{$CADDY_ZITADEL_HOST:zitadel.haohao.local} {
+	tls /certs/haohao.local.pem /certs/haohao.local-key.pem
+	reverse_proxy {$CADDY_ZITADEL_UPSTREAM:host.docker.internal:8081}
+}
+```
+
+補助 UI も HTTPS にしたい場合は、`postgres.haohao.local` なども同じように `http://...` から `https://...` へ redirect し、HTTPS site block 側に `tls /certs/haohao.local.pem /certs/haohao.local-key.pem` と `reverse_proxy` を置く。
+
+HaoHao / Zitadel の URL も HTTPS に揃える。
+
+```dotenv
+APP_BASE_URL=https://haohao.local
+FRONTEND_BASE_URL=https://haohao.local
+ZITADEL_ISSUER=https://zitadel.haohao.local
+ZITADEL_REDIRECT_URI=https://haohao.local/api/v1/auth/callback
+ZITADEL_POST_LOGOUT_REDIRECT_URI=https://haohao.local/login
+COOKIE_SECURE=true
+```
+
+Zitadel Console の Web application にも HTTPS の redirect URI と post logout redirect URI を追加する。
+
+```text
+Redirect URI:
+https://haohao.local/api/v1/auth/callback
+
+Post logout redirect URI:
+https://haohao.local/login
+```
+
+ローカル HTTP 検証も残したい場合は、既存の `http://haohao.local/...` URI を削除せず併存させる。
+
+### HTTPS 化後の検証
+
+Caddy の compose config を確認する。
+
+```bash
+docker compose --profile caddy config --quiet
+```
+
+Caddy を再作成する。
+
+```bash
+make caddy-up
+```
+
+443 が公開されていることを確認する。
+
+```bash
+docker compose --profile caddy ps caddy
+```
+
+期待値は `0.0.0.0:443->443/tcp` が表示されること。
+
+HTTP から HTTPS へ redirect されることを確認する。
+
+```bash
+curl -I http://haohao.local/
+```
+
+期待値は `308` と `Location: https://haohao.local/`。
+
+HTTPS の証明書検証込みで通ることを確認する。`-k` を付けると証明書検証を無効化してしまうため、警告なし HTTPS の確認には使わない。
+
+```bash
+curl -I https://haohao.local/
+curl -I https://zitadel.haohao.local/.well-known/openid-configuration
+```
+
+browser では次を確認する。
+
+1. `https://haohao.local/` が証明書警告なしで開く。
+2. login 開始時の authorize URL が `https://zitadel.haohao.local/...` になる。
+3. callback の `redirect_uri` が `https://haohao.local/api/v1/auth/callback` になる。
+4. logout 後に `https://haohao.local/login` へ戻る。
+
+### Caddy `tls internal` を使う場合
+
+mkcert の代わりに Caddy の local CA を使うこともできる。その場合の site block は次のようになる。
+
+```caddyfile
+https://{$CADDY_HAOHAO_HOST:haohao.local} {
+	tls internal
+
+	@backend path /api* /schemas* /openapi* /docs* /_docs* /readyz /healthz /metrics
+
+	handle @backend {
+		reverse_proxy {$CADDY_BACKEND_UPSTREAM:host.docker.internal:8080}
+	}
+
+	handle {
+		reverse_proxy {$CADDY_FRONTEND_UPSTREAM:host.docker.internal:5173}
+	}
+}
+```
+
+ただし、警告を消すには Caddy が生成した root CA を接続元端末へ信頼登録する必要がある。container 内の CA は Caddy data volume に保存されるため、取り出しと配布の手間がある。少数端末の開発では mkcert の方が扱いやすい。
 
 ## Bruno で API を確認する
 
@@ -304,6 +510,39 @@ Account settings の browser smoke では次も確認する。
 ### `haohao.local` が開けない
 
 hosts が開発機と client PC の両方に入っているか確認する。client PC から `ping haohao.local` したとき、開発機の LAN IP に解決される必要がある。
+
+`http://192.168.1.28:5173/` は開けるが `https://haohao.local/` が開けない場合、まず protocol と port を分けて考える。
+
+- `192.168.1.28:5173` は Vite dev server へ直接接続している。
+- `http://haohao.local/` は Caddy の port 80 へ接続している。
+- `https://haohao.local/` は Caddy の port 443 へ接続している。
+
+既定構成では Caddy は port 80 だけを host に公開し、Caddyfile も `http://...` site block だけを定義する。`docker compose --profile caddy ps caddy` で `0.0.0.0:80->80/tcp` だけが表示され、`0.0.0.0:443->443/tcp` がなければ `https://haohao.local/` は動かない。この場合は `http://haohao.local/` を使うか、「ローカル HTTPS を警告なしで使う」を適用する。
+
+開発機または client PC で名前解決先を確認する。
+
+```bash
+getent hosts haohao.local
+```
+
+macOS では次を使う。
+
+```bash
+dscacheutil -q host -a name haohao.local
+```
+
+別 PC から使う場合、`haohao.local` が `127.0.0.1` に解決されてはいけない。次のように `127.0.0.1` と LAN IP の両方に同じ host を置くと、`127.0.0.1` が先に返り、client PC 自身へ接続してしまうことがある。
+
+```text
+127.0.0.1 haohao.local
+192.168.1.28 haohao.local
+```
+
+別 PC の hosts は LAN IP の行だけにする。
+
+```text
+192.168.1.28 haohao.local zitadel.haohao.local
+```
 
 ### `make caddy-up` が port 80 conflict で失敗する
 
