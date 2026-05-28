@@ -45,6 +45,8 @@ const IamGroupsListView = () => import('../views/IamGroupsListView.vue')
 const IamGroupCreateView = () => import('../views/IamGroupCreateView.vue')
 const IamGroupDetailView = () => import('../views/IamGroupDetailView.vue')
 const IamGroupPermissionAttachView = () => import('../views/IamGroupPermissionAttachView.vue')
+const IamPlatformGroupsView = () => import('../views/IamPlatformGroupsView.vue')
+const IamExternalIdentityView = () => import('../views/IamExternalIdentityView.vue')
 const IamActionCatalogView = () => import('../views/IamActionCatalogView.vue')
 const IamAccessBoundariesView = () => import('../views/IamAccessBoundariesView.vue')
 const IamAccessReviewView = () => import('../views/IamAccessReviewView.vue')
@@ -531,6 +533,30 @@ const router = createRouter({
         title: 'Attach IAM Group Permissions',
         group: 'Admin',
         titleKey: 'routes.iamGroupPermissionNew',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/platform-groups',
+      name: 'iam-platform-groups',
+      component: IamPlatformGroupsView,
+      meta: {
+        requiresAuth: true,
+        title: 'IAM Platform Groups',
+        group: 'Admin',
+        titleKey: 'routes.iamPlatformGroups',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/external-identity',
+      name: 'iam-external-identity',
+      component: IamExternalIdentityView,
+      meta: {
+        requiresAuth: true,
+        title: 'IAM External Identity',
+        group: 'Admin',
+        titleKey: 'routes.iamExternalIdentity',
         groupKey: 'nav.groups.admin',
       },
     },

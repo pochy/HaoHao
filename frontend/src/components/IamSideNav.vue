@@ -49,6 +49,7 @@ const groups: IamNavGroup[] = [
     items: [
       { key: 'roles', labelKey: 'iamShell.items.roles', to: '/iam/roles', icon: Shield, activePrefixes: ['/iam/roles'] },
       { key: 'groups', labelKey: 'iamShell.items.groups', to: '/iam/groups', icon: UsersRound, activePrefixes: ['/iam/groups'] },
+      { key: 'platform-groups', labelKey: 'iamShell.items.platformGroups', to: '/iam/platform-groups', icon: Shield, activePrefixes: ['/iam/platform-groups'] },
       { key: 'users', labelKey: 'iamShell.items.users', to: '/iam/users', icon: ShieldUser, activePrefixes: ['/iam/users'] },
       { key: 'machine-clients', labelKey: 'iamShell.items.machineClients', to: '/iam/machine-clients', icon: Bot, activePrefixes: ['/iam/machine-clients'] },
       { key: 'data-access', labelKey: 'iamShell.items.dataAccess', to: '/iam/data-access', icon: Database },
@@ -64,6 +65,7 @@ const groups: IamNavGroup[] = [
       { key: 'direct-grants', labelKey: 'iamShell.items.directGrants', to: '/iam/governance/direct-grants', icon: ShieldUser },
       { key: 'sensitive-permissions', labelKey: 'iamShell.items.sensitivePermissions', to: '/iam/governance/sensitive-permissions', icon: Shield },
       { key: 'unused-groups', labelKey: 'iamShell.items.unusedGroups', to: '/iam/governance/unused-groups', icon: UsersRound },
+      { key: 'external-identity', labelKey: 'iamShell.items.externalIdentity', to: '/iam/external-identity', icon: KeyRound },
       { key: 'action-catalog', labelKey: 'iamShell.items.actionCatalog', to: '/iam/action-catalog', icon: FileKey2 },
       { key: 'support-access', labelKey: 'iamShell.items.supportAccess', to: '/iam/support-access', icon: KeyRound },
     ],

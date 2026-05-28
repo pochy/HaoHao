@@ -392,6 +392,14 @@ UX 要件:
 - platform admin が platform group と external managed group の tenant allowlist / binding を GUI で管理できる。
 - tenant admin と platform admin の画面責務が混ざらない。
 
+実装メモ:
+
+- `/iam/platform-groups` を追加し、platform-scoped group の一覧、作成、tenant policy allowlist 編集を tenant IAM group 画面から分離した。
+- Platform group detail 側では tenant allowlist を「この group に binding してよい tenant」の安全境界として表示し、binding そのものとは分けた。
+- SCIM / Zitadel など外部管理 source の group は managed groups として read-only 表示し、HaoHao 側で直接編集できない理由を表示する。
+- `/iam/external-identity` を追加し、Zitadel role / tenant mapping、sync health、drift item、repair action を platform admin 用の画面に集約した。
+- Tenant admin 用の group / governance 画面には platform group 管理と外部 ID repair を混ぜず、責務境界をナビゲーション上でも分離した。
+
 ### Phase UI-5: Join request self-service
 
 - tenant member の request access / cancel / my requests を追加する。
