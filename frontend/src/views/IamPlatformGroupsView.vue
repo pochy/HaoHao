@@ -118,12 +118,13 @@ const memberExpiryEdits = ref<Record<string, string>>({})
 const selectedGroup = computed(() => groups.value.find((group) => group.publicId === selectedGroupPublicId.value) ?? groups.value[0] ?? null)
 const externalGroups = computed(() => groups.value.filter((group) => group.source !== 'local'))
 const canEditSelectedGroup = computed(() => selectedGroup.value?.source === 'local' && selectedGroup.value.status === 'active')
+const canEditTenantPolicies = computed(() => selectedGroup.value?.source !== 'local' && selectedGroup.value?.status === 'active')
 const selectedTenantDisplay = computed(() => tenants.value.find((tenant) => tenant.slug === tenantBindingForm.value.tenantSlug)?.displayName ?? tenantBindingForm.value.tenantSlug)
 const tabs = computed(() => [
   { key: 'overview' as const, label: t('iamPlatform.tabs.overview') },
   { key: 'members' as const, label: t('iamPlatform.tabs.members'), count: members.value.length },
   { key: 'owners' as const, label: t('iamPlatform.tabs.owners'), count: owners.value.length },
-  { key: 'allowlist' as const, label: t('iamPlatform.tabs.allowlist'), count: selectedTenantSlugs.value.length },
+  ...(selectedGroup.value?.source !== 'local' ? [{ key: 'allowlist' as const, label: t('iamPlatform.tabs.allowlist'), count: selectedTenantSlugs.value.length }] : []),
   { key: 'bindings' as const, label: t('iamPlatform.tabs.bindings'), count: tenantBindings.value.length + driveBindings.value.length + dataBindings.value.length },
 ])
 
@@ -168,8 +169,12 @@ async function loadGroupDetail(groupPublicId: string) {
   loadingDetail.value = true
   errorMessage.value = ''
   try {
+    const group = groups.value.find((item) => item.publicId === groupPublicId)
+    if (group?.source === 'local' && activeTab.value === 'allowlist') {
+      activeTab.value = 'overview'
+    }
     const [loadedPolicies, loadedMembers, loadedOwners, loadedTenantBindings, loadedDriveBindings, loadedDataBindings] = await Promise.all([
-      fetchPlatformIamGroupTenantPolicies(groupPublicId),
+      group?.source !== 'local' ? fetchPlatformIamGroupTenantPolicies(groupPublicId) : Promise.resolve([]),
       fetchPlatformIamGroupMembers(groupPublicId),
       fetchPlatformIamGroupOwners(groupPublicId),
       fetchPlatformIamGroupBindings(groupPublicId),
@@ -247,7 +252,7 @@ async function archiveSelectedGroup() {
 }
 
 async function savePolicies() {
-  if (!selectedGroup.value) {
+  if (!selectedGroup.value || !canEditTenantPolicies.value) {
     return
   }
   saving.value = true
@@ -743,7 +748,7 @@ function fromDateTimeLocal(value: string) {
               </label>
             </div>
             <div class="iam-form-actions">
-              <button class="primary-button" type="button" :disabled="saving" @click="savePolicies">
+              <button class="primary-button" type="button" :disabled="saving || !canEditTenantPolicies" @click="savePolicies">
                 <Save :size="16" aria-hidden="true" />
                 {{ saving ? t('common.saving') : t('iamPlatform.allowlist.save') }}
               </button>

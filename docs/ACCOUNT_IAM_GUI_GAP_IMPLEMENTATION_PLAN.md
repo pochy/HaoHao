@@ -466,13 +466,15 @@ UX 要件:
 
 ### Phase UI-9: Platform binding wizard
 
-- platform group の tenant role / Drive / Data Access binding を GUI から作成・削除できるようにする。
+- local platform group の tenant role / Drive / Data Access binding を GUI から作成・削除できるようにする。
+- SCIM / Zitadel 由来 group の tenant allowlist は、外部 managed group 専用の安全境界として扱う。
 - 操作前に tenant、resource、role、expiry を同じ場所で確認できるようにする。
 - allowlist と binding の違いを UI 近くで説明する。
 
 実装メモ:
 
 - Bindings tab に tenant role、Drive、Data Access の追加フォームと既存 binding 一覧を追加した。
+- tenant allowlist API は backend 仕様通り SCIM / Zitadel 由来 group だけで呼び、local group では表示しない。
 - resource selector は初期実装では public ID 入力とし、検索 UI は後続改善に残す。
 - complex condition は raw editor を出さず、期限を最初の安全な条件として扱う。
 

@@ -231,6 +231,16 @@ function statusLabel(value: string) {
   const key = `iamGroups.statuses.${value}`
   return te(key) ? t(key) : value
 }
+
+function driftKindLabel(value: string) {
+  const key = `iamPlatform.syncHealth.driftKinds.${value}`
+  return te(key) ? t(key) : value
+}
+
+function driftMessageLabel(value: string) {
+  const key = `iamPlatform.syncHealth.driftMessages.${value}`
+  return te(key) ? t(key) : value
+}
 </script>
 
 <template>
@@ -458,9 +468,9 @@ function statusLabel(value: string) {
           </thead>
           <tbody>
             <tr v-for="item in drift?.items ?? []" :key="`${item.kind}:${item.externalId}:${item.subject}`">
-              <td>{{ item.kind }}</td>
+              <td>{{ driftKindLabel(item.kind) }}</td>
               <td>{{ item.subject || item.externalId || '-' }}</td>
-              <td>{{ item.message }}</td>
+              <td>{{ driftMessageLabel(item.message) }}</td>
               <td>{{ item.repairable ? t('common.enabled') : t('common.disabled') }}</td>
             </tr>
           </tbody>

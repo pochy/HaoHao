@@ -2684,7 +2684,7 @@ Tenant:
 | Phase 5 Data Access OpenFGA drift / repair | 対応 | `/iam/sync-health` で Data Access OpenFGA drift / repair を実行する。`frontend/src/api/tenant-admin.ts`、`frontend/src/views/IamSyncHealthView.vue` | なし |
 | Phase 6 effective permissions | 対応 | user detail で effective permission と任意 check を表示する。`frontend/src/views/IamUserDetailView.vue` | platform endpoint の表示面は tenant user detail 中心。 |
 | Phase 7 SCIM `/Groups` | GUI 非対象 | SCIM client / IdP 用 API であり、ブラウザから group CRUD しない。外部 source group は platform / external identity 画面で read-only 表示する。 | 非目標として維持。 |
-| Phase 7 SCIM / external group tenant allowlist | 対応 | `/iam/platform-groups` で external managed group を read-only 表示し、tenant allowlist を編集できる。 | 外部 membership は HaoHao では編集しない。 |
+| Phase 7 SCIM / external group tenant allowlist | 対応 | `/iam/platform-groups` で external managed group を read-only 表示し、SCIM / Zitadel 由来 group の tenant allowlist を編集できる。 | local platform group は tenant policy allowlist の対象外。外部 membership は HaoHao では編集しない。 |
 | Phase 8 direct grants report | 対応 | `/iam/governance/direct-grants` で個別 report と group migration 手順を表示する。`frontend/src/views/IamGovernanceReportView.vue` | direct grant 自動 revoke API がない場合は manual follow-up。 |
 | Phase 8 sensitive permissions report | 対応 | `/iam/governance/sensitive-permissions` で個別 report と access review queue 導線を表示する。 | なし |
 | Phase 8 unused groups report | 対応 | `/iam/governance/unused-groups` で個別 report と access review queue 導線を表示する。 | なし |
