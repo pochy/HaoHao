@@ -48,6 +48,7 @@ const IamGroupPermissionAttachView = () => import('../views/IamGroupPermissionAt
 const IamPlatformGroupsView = () => import('../views/IamPlatformGroupsView.vue')
 const IamExternalIdentityView = () => import('../views/IamExternalIdentityView.vue')
 const IamJoinRequestsView = () => import('../views/IamJoinRequestsView.vue')
+const IamSyncHealthView = () => import('../views/IamSyncHealthView.vue')
 const IamActionCatalogView = () => import('../views/IamActionCatalogView.vue')
 const IamAccessBoundariesView = () => import('../views/IamAccessBoundariesView.vue')
 const IamAccessReviewView = () => import('../views/IamAccessReviewView.vue')
@@ -570,6 +571,18 @@ const router = createRouter({
         title: 'IAM Join Requests',
         group: 'Admin',
         titleKey: 'routes.iamJoinRequests',
+        groupKey: 'nav.groups.admin',
+      },
+    },
+    {
+      path: '/iam/sync-health',
+      name: 'iam-sync-health',
+      component: IamSyncHealthView,
+      meta: {
+        requiresAuth: true,
+        title: 'IAM Sync Health',
+        group: 'Admin',
+        titleKey: 'routes.iamSyncHealth',
         groupKey: 'nav.groups.admin',
       },
     },

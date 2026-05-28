@@ -430,6 +430,16 @@ UX 要件:
 - admin が GUI から drift を確認し、影響を理解して repair できる。
 - sync error が権限不整合として放置されにくくなる。
 
+実装メモ:
+
+- `/iam/sync-health` を追加し、Drive OpenFGA、Data Access OpenFGA、External Identity の sync health を 1 画面で確認できるようにした。
+- Drive / Data Access は tenant admin scope、External Identity は platform admin scope として個別に読み込み、片方が権限不足でも他の health check を阻害しない構成にした。
+- 各 card で drift 件数、status、正本、dry-run preview、repair action、repair result summary を表示する。
+- Data Access OpenFGA drift / repair API を frontend API wrapper に追加し、GUI から修復を実行できるようにした。
+- 権限不足や service error で確認できない sync target は `unavailable` として表示し、clean と誤認しないようにした。
+- `syncHealth` help icon を画面上部に置き、drift / repair の意味を近くで確認できるようにした。
+- `npm run build` と agent-browser で `/iam/sync-health`、help dialog、mobile viewport を確認した。
+
 ## 優先順位
 
 1. `Phase UI-0` と `Phase UI-1` を先に行う。既存 tenant IAM 画面の使い勝手と説明不足を直す。

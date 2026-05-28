@@ -11,6 +11,7 @@ import {
   getTenantAccessReviewReport,
   getTenantSensitivePermissionReport,
   getTenantUnusedGroupReport,
+  getTenantAdminDataAccessOpenFgaDrift,
   getTenantAdminDriveOpenFgaDrift,
   getTenantAdminDriveOcrStatus,
   getTenantAdminDriveOperationsHealth,
@@ -32,6 +33,7 @@ import {
   rebuildTenantAdminSchemaMappingSearchDocuments,
   listTenantAdminTenants,
   rejectTenantAdminDriveShareApproval,
+  repairTenantAdminDataAccessOpenFgaSync,
   repairTenantAdminDriveOpenFgaSync,
   requestTenantAdminMemberPasswordReset,
   revokeTenantAdminRole,
@@ -391,6 +393,14 @@ export async function fetchTenantAdminDriveDrift(tenantSlug: string): Promise<Te
   }) as unknown as Promise<TenantAdminDriveSyncOutputBody>
 }
 
+export async function fetchTenantAdminDataAccessDrift(tenantSlug: string): Promise<TenantAdminDriveSyncOutputBody> {
+  return getTenantAdminDataAccessOpenFgaDrift({
+    path: { tenantSlug },
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<TenantAdminDriveSyncOutputBody>
+}
+
 export async function fetchTenantAdminDriveOperationsHealth(tenantSlug: string): Promise<TenantAdminDriveOperationsHealthBody> {
   return getTenantAdminDriveOperationsHealth({
     path: { tenantSlug },
@@ -496,6 +506,15 @@ export async function rebuildTenantAdminSchemaMappingSearchIndex(
 
 export async function repairTenantAdminDriveSync(tenantSlug: string): Promise<TenantAdminDriveSyncOutputBody> {
   return repairTenantAdminDriveOpenFgaSync({
+    headers: csrfHeaders(),
+    path: { tenantSlug },
+    responseStyle: 'data',
+    throwOnError: true,
+  }) as unknown as Promise<TenantAdminDriveSyncOutputBody>
+}
+
+export async function repairTenantAdminDataAccessSync(tenantSlug: string): Promise<TenantAdminDriveSyncOutputBody> {
+  return repairTenantAdminDataAccessOpenFgaSync({
     headers: csrfHeaders(),
     path: { tenantSlug },
     responseStyle: 'data',
