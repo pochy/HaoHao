@@ -314,6 +314,70 @@ func TestInferOutputSchemasForUnionPipeline(t *testing.T) {
 	}
 }
 
+func TestInferOutputSchemasForJoinPreservesEdgeOrder(t *testing.T) {
+	graph := DataPipelineGraph{
+		Nodes: []DataPipelineNode{
+			{
+				ID: "z_left_input",
+				Data: DataPipelineNodeData{
+					StepType: DataPipelineStepInput,
+					Config: map[string]any{
+						"sourceKind": dataPipelineDriveFileSource,
+						"inputMode":  "json",
+						"fields": []any{
+							map[string]any{"column": "id"},
+							map[string]any{"column": "left_value"},
+						},
+					},
+				},
+			},
+			{
+				ID: "a_right_input",
+				Data: DataPipelineNodeData{
+					StepType: DataPipelineStepInput,
+					Config: map[string]any{
+						"sourceKind": dataPipelineDriveFileSource,
+						"inputMode":  "json",
+						"fields": []any{
+							map[string]any{"column": "id"},
+							map[string]any{"column": "right_value"},
+						},
+					},
+				},
+			},
+			{
+				ID: "join",
+				Data: DataPipelineNodeData{
+					StepType: DataPipelineStepJoin,
+					Config: map[string]any{
+						"leftKeys":      []any{"id"},
+						"rightKeys":     []any{"id"},
+						"selectColumns": []any{"right_value"},
+					},
+				},
+			},
+		},
+		Edges: []DataPipelineEdge{
+			{Source: "z_left_input", Target: "join"},
+			{Source: "a_right_input", Target: "join"},
+		},
+	}
+
+	schemas, err := (&DataPipelineService{}).inferOutputSchemas(context.Background(), 1, graph)
+	if err != nil {
+		t.Fatalf("inferOutputSchemas() error = %v", err)
+	}
+	join := schemaColumnsByNode(schemas)["join"]
+	for _, column := range []string{"id", "left_value", "right_value"} {
+		if !dataPipelineContainsString(join, column) {
+			t.Fatalf("join schema missing %q: %#v", column, join)
+		}
+	}
+	if dataPipelineContainsString(join, "right_value_right") {
+		t.Fatalf("join schema used sorted upstreams instead of edge order: %#v", join)
+	}
+}
+
 func TestInferOutputSchemasForTypedOutputPipeline(t *testing.T) {
 	graph := DataPipelineGraph{
 		Nodes: []DataPipelineNode{

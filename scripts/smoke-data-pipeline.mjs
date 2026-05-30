@@ -1,8 +1,35 @@
+/*
+ * Data Pipeline smoke scenarios.
+ *
+ * このスクリプトは Data Pipeline の代表的な入出力、変換、検証、評価、出力登録を
+ * API 経由で実行する smoke test です。小売業務向けの複雑なシナリオは
+ * scripts/lib/data-pipeline-retail-scenarios.mjs に分割しています。
+ *
+ * 小売シナリオ概要:
+ * - retail_promo_inventory
+ *   日本の食品スーパーやドラッグストアで、POS売上、店舗別在庫、販促予定が
+ *   別々に管理される課題を想定します。3つのソースをJOINし、欠品や日配品の
+ *   売れ残りを見つける店舗向けアクションと、本部向け販促効果確認を出力します。
+ * - retail_product_catalog_quality
+ *   商品登録依頼の神エクセル、楽天/Amazon風ECカテゴリーマスター、EC販売・検索・
+ *   返品実績が分断される課題を想定します。商品掲載改善リストと、商品部MD向けの
+ *   カテゴリ見直しレポートを出力します。
+ */
+import { createRetailDataPipelineScenarios } from './lib/data-pipeline-retail-scenarios.mjs'
+import { browserCookiesToMap, defaultBrowserExecutable, loginWithZitadelBrowser } from './lib/zitadel-browser-login.mjs'
+
 const baseURL = (process.env.HAOHAO_SMOKE_BASE_URL ?? process.env.HAOHAO_BASE_URL ?? 'http://127.0.0.1:8080').replace(/\/+$/, '')
+const authBaseURL = (process.env.HAOHAO_SMOKE_AUTH_BASE_URL ?? process.env.HAOHAO_AUTH_BASE_URL ?? baseURL).replace(/\/+$/, '')
 const frontendURL = (process.env.HAOHAO_FRONTEND_BASE_URL ?? 'http://127.0.0.1:5173').replace(/\/+$/, '')
 const tenantSlug = process.env.HAOHAO_TENANT_SLUG ?? 'acme'
-const email = process.env.HAOHAO_SMOKE_EMAIL ?? process.env.HAOHAO_DEMO_EMAIL ?? 'demo@example.com'
-const password = process.env.HAOHAO_SMOKE_PASSWORD ?? process.env.HAOHAO_DEMO_PASSWORD ?? 'changeme123'
+const configuredEmail = process.env.HAOHAO_SMOKE_EMAIL ?? process.env.HAOHAO_DEMO_EMAIL
+const configuredPassword = process.env.HAOHAO_SMOKE_PASSWORD ?? process.env.HAOHAO_DEMO_PASSWORD
+const localEmail = configuredEmail ?? 'demo@example.com'
+const localPassword = configuredPassword ?? 'changeme123'
+const zitadelEmail = process.env.HAOHAO_SMOKE_ZITADEL_EMAIL ?? configuredEmail ?? 'acme-admin@example.com'
+const zitadelPassword = process.env.HAOHAO_SMOKE_ZITADEL_PASSWORD ?? configuredPassword ?? 'Password1!'
+const zitadelHeadless = process.env.HAOHAO_SMOKE_ZITADEL_HEADLESS !== '0'
+const browserExecutable = process.env.HAOHAO_SMOKE_ZITADEL_BROWSER_PATH ?? defaultBrowserExecutable()
 const configuredWorkspacePublicID = process.env.HAOHAO_DRIVE_WORKSPACE_PUBLIC_ID ?? ''
 const pollAttempts = Number(process.env.HAOHAO_SMOKE_POLL_ATTEMPTS ?? '60')
 const pollDelayMs = Number(process.env.HAOHAO_SMOKE_POLL_DELAY_MS ?? '1500')
@@ -71,15 +98,35 @@ function sleep(ms) {
 }
 
 async function login() {
+  const settings = await request('/api/v1/auth/settings')
+  if (settings.mode === 'zitadel') {
+    await loginWithZitadel()
+    await jsonRequest('/api/v1/session/tenant', 'POST', { tenantSlug })
+    return
+  }
   await request('/api/v1/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email: localEmail, password: localPassword }),
   })
   if (!cookies.has('SESSION_ID')) {
     throw new Error('login did not set SESSION_ID')
   }
   await jsonRequest('/api/v1/session/tenant', 'POST', { tenantSlug })
+}
+
+async function loginWithZitadel() {
+  const browserCookies = await loginWithZitadelBrowser({
+    authBaseURL,
+    frontendURL,
+    email: zitadelEmail,
+    password: zitadelPassword,
+    headless: zitadelHeadless,
+    browserExecutable,
+  })
+  for (const [key, value] of browserCookiesToMap(browserCookies)) {
+    cookies.set(key, value)
+  }
 }
 
 async function resolveWorkspacePublicID() {
@@ -253,6 +300,8 @@ async function uploadLLMSupportTextFile(workspacePublicId) {
   ].join('\n')
   return uploadFile(workspacePublicId, `data-pipeline-llm-support-smoke-${Date.now()}.txt`, 'text/plain', text)
 }
+
+
 
 async function uploadXLSXFile(workspacePublicId) {
   const rows = [
@@ -974,6 +1023,9 @@ function validateNode() {
   })
 }
 
+
+
+
 function linearEdges(ids) {
   return ids.slice(0, -1).map((source, index) => {
     const target = ids[index + 1]
@@ -1619,6 +1671,25 @@ async function runScenario(workspacePublicId, scenario) {
   }
 }
 
+
+
+
+
+const retailScenarios = createRetailDataPipelineScenarios({
+  uploadFile,
+  createMinimalXLSX,
+  node,
+  outputNode,
+  linearEdges,
+  jsonRequest,
+  createPublishedVersion,
+  requestRun,
+  waitForRun,
+  findStep,
+  frontendURL,
+  created,
+})
+
 async function runLLMExtractFieldsScenario(workspacePublicId) {
   const tenantOCR = await updateTenantLMStudioPolicy()
   const passSuffix = `llm_extract_pass_${Date.now()}`
@@ -2013,7 +2084,7 @@ async function cleanup() {
 }
 
 async function main() {
-  const scenarioNames = ['json', 'typed_output', 'partition', 'watermark_previous', 'snapshot_scd2', 'snapshot_append', 'snapshot_merge', 'snapshot_merge_delete', 'snapshot_merge_conflict', 'snapshot_merge_composite', 'snapshot_merge_backfill', 'union', 'excel', 'text', 'quarantine', 'route', 'review', 'field_review', 'table_review', 'schema_mapping_review', 'product_review', 'llm_extract_fields', 'validation']
+  const scenarioNames = ['json', 'typed_output', 'partition', 'watermark_previous', 'snapshot_scd2', 'snapshot_append', 'snapshot_merge', 'snapshot_merge_delete', 'snapshot_merge_conflict', 'snapshot_merge_composite', 'snapshot_merge_backfill', 'union', 'excel', 'text', 'quarantine', 'route', 'review', 'field_review', 'table_review', 'schema_mapping_review', 'product_review', 'llm_extract_fields', 'retail_promo_inventory', 'retail_product_catalog_quality', 'validation']
   const scenarios = requestedScenario === 'suite' ? ['json', 'typed_output', 'partition', 'watermark_previous', 'snapshot_scd2', 'snapshot_append', 'snapshot_merge', 'snapshot_merge_delete', 'snapshot_merge_conflict', 'snapshot_merge_composite', 'snapshot_merge_backfill', 'union', 'excel', 'text', 'quarantine', 'route', 'review', 'field_review', 'table_review', 'schema_mapping_review', 'product_review'] : [requestedScenario]
   for (const scenario of scenarios) {
     if (!scenarioNames.includes(scenario)) {
@@ -2040,6 +2111,10 @@ async function main() {
                   ? await runSnapshotMergeBackfillScenario(workspacePublicId)
                   : scenario === 'llm_extract_fields'
                     ? await runLLMExtractFieldsScenario(workspacePublicId)
+                    : scenario === 'retail_promo_inventory'
+                      ? await retailScenarios.runRetailPromoInventoryScenario(workspacePublicId)
+                      : scenario === 'retail_product_catalog_quality'
+                        ? await retailScenarios.runRetailProductCatalogQualityScenario(workspacePublicId)
       : await runScenario(workspacePublicId, scenario))
   }
   console.log(JSON.stringify(requestedScenario === 'suite' ? { scenarios: results } : results[0], null, 2))

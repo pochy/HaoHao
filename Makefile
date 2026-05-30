@@ -229,6 +229,12 @@ smoke-data-pipeline-product-review:
 smoke-data-pipeline-llm-extract-fields:
 	node scripts/smoke-data-pipeline.mjs llm_extract_fields
 
+smoke-data-pipeline-retail-promo-inventory:
+	node scripts/smoke-data-pipeline.mjs retail_promo_inventory
+
+smoke-data-pipeline-retail-product-catalog-quality:
+	node scripts/smoke-data-pipeline.mjs retail_product_catalog_quality
+
 smoke-data-pipeline-validation:
 	node scripts/smoke-data-pipeline.mjs validation
 

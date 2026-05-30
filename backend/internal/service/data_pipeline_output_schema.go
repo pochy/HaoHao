@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"fmt"
-	"sort"
 	"strings"
 )
 
@@ -22,9 +21,6 @@ func (s *DataPipelineService) inferOutputSchemas(ctx context.Context, tenantID i
 	incoming := make(map[string][]string, len(graph.Nodes))
 	for _, edge := range graph.Edges {
 		incoming[edge.Target] = append(incoming[edge.Target], edge.Source)
-	}
-	for nodeID := range incoming {
-		sort.Strings(incoming[nodeID])
 	}
 
 	columnsByNode := make(map[string][]string, len(graph.Nodes))
